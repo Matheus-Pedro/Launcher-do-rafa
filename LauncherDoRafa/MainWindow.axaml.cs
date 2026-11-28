@@ -55,9 +55,8 @@ public partial class MainWindow : Window
         SettingsBtn.Click += (_, _) => OpenSettings();
         SettingsHintBtn.Click += (_, _) => OpenSettings();
         SettingsHintIcon.Data = ((Avalonia.Controls.Shapes.Path)SettingsBtn.Content!).Data; // a mesma engrenagem da barra de cima
-        SettingsCloseBtn.Click += (_, _) => SettingsOverlay.IsVisible = false;
-        SettingsCancelBtn.Click += (_, _) => SettingsOverlay.IsVisible = false;
-        SettingsSaveBtn.Click += (_, _) => SaveSettings();
+        SettingsCloseBtn.Click += (_, _) => CloseSettings();
+        SettingsSaveBtn.Click += (_, _) => CloseSettings();
         SettingsResetBtn.Click += (_, _) => ResetSettings();
         ShortcutsBtn.IsVisible = Shortcuts.Supported;
         ShortcutsBtn.Click += (_, _) => OpenShortcuts(firstTime: false);
@@ -76,7 +75,7 @@ public partial class MainWindow : Window
         {
             if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
-            else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) SettingsOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) CloseSettings();
             else if (e.Key == Key.F1) OpenSettings();
         };
 
@@ -757,7 +756,7 @@ public partial class MainWindow : Window
                 Width = 210, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
                 FontSize = 12, Tag = opt
             };
-            combo.SelectionChanged += (_, _) => { SettingsNote.Text = ""; UpdateSettingsVisibility(); };
+            combo.SelectionChanged += (_, _) => OnSettingChanged(opt.Var);
             _settingsCombos[opt.Var] = combo;
 
             var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
@@ -773,18 +772,63 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Preenchendo as listas ao abrir: não conta como mudança.</summary>
+    private bool _settingsLoading;
+    /// <summary>O que estava valendo ao abrir (ou no último salvamento): só o que muda disso é gravado.</summary>
+    private Dictionary<string, string> _settingsShown = new();
+
     private void OpenSettings()
     {
         var current = VictorySettings.Current();
+        _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
         {
             var opt = (VictoryOption)combo.Tag!;
             combo.SelectedIndex = Math.Max(0, Array.FindIndex(opt.Values, v => v.Value == current[key]));
         }
+        _settingsLoading = false;
+        _settingsShown = SelectedSettings();
         SettingsNote.Text = "";
         UpdateSettingsVisibility();
         SettingsOverlay.IsVisible = true;
     }
+
+    private void OnSettingChanged(string var)
+    {
+        UpdateSettingsVisibility();
+        if (_settingsLoading) return;
+        MatchSeriesS(var);
+        SaveSettings();
+    }
+
+    /// <summary>
+    /// No Series S, resolução e modo do DLSS são uma escolha só (como no F1, match_series_s):
+    /// mudar um ajusta o outro. Sem isso o Victory troca o DLSS pela resolução salva ao iniciar.
+    /// </summary>
+    private void MatchSeriesS(string changed)
+    {
+        const string dlss = "VICTORY_MENU_DLSS", res = "VICTORY_MENU_S_RES";
+        var sel = SelectedSettings();
+        if (sel.GetValueOrDefault("VICTORY_MENU_CONSOLE") != "series-s") return;
+        if (changed == dlss)
+            SelectValue(res, VictorySettings.SeriesSSizes.FirstOrDefault(m => m.Dlss == sel[dlss]).Height ?? "720");
+        else if (changed == res && !(sel[dlss] == "off" && sel[res] == "720")
+                 && VictorySettings.SeriesSSizes.FirstOrDefault(m => m.Height == sel[res]).Dlss is { } mode)
+            SelectValue(dlss, mode);
+    }
+
+    private void SelectValue(string var, string value)
+    {
+        var combo = _settingsCombos[var];
+        var i = Array.FindIndex(((VictoryOption)combo.Tag!).Values, v => v.Value == value);
+        if (i < 0) return;
+        _settingsLoading = true;
+        combo.SelectedIndex = i;
+        _settingsLoading = false;
+    }
+
+    /// <summary>Tudo já está salvo a cada mudança: fechar (X, Esc, PRONTO) só esconde a tela.</summary>
+    private void CloseSettings() => SettingsOverlay.IsVisible = false;
 
     private Dictionary<string, string> SelectedSettings() =>
         _settingsCombos.ToDictionary(p => p.Key,
@@ -801,13 +845,22 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Grava na hora só as opções que a pessoa mudou (como o F1 faz), para não sobrescrever
+    /// o que foi escolhido no F1 com valores que o launcher não mostra.
+    /// </summary>
     private void SaveSettings()
     {
         try
         {
-            VictorySettings.Save(SelectedSettings());
+            var selected = SelectedSettings();
+            var changed = selected.Where(p => _settingsShown.GetValueOrDefault(p.Key) != p.Value)
+                                  .ToDictionary(p => p.Key, p => p.Value);
+            if (changed.Count == 0) return;
+            VictorySettings.Save(changed);
+            _settingsShown = selected;
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = "Salvo. Vale no próximo início do jogo.";
+            SettingsNote.Text = "✓ Salvo. Vale quando você clicar em JOGAR.";
         }
         catch (Exception ex)
         {
