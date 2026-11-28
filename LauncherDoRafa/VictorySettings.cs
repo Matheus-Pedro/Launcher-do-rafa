@@ -36,6 +36,10 @@ public static class VictorySettings
         new("VICTORY_MENU_S_RES", "Resolução (Series S)", "Fora de 720 precisa de DLSS ligado.",
             [("1080", "1920x1080 (DLAA)"), ("720", "1280x720 (do jogo)"), ("626", "1113x626"), ("540", "960x540"), ("360", "640x360 (mais rápido)")],
             OnlyWhenVar: "VICTORY_MENU_CONSOLE", OnlyWhenValue: "series-s"),
+        // VICTORY_WINDOW_MAX (crates/victory-hle/src/modules/lifecycle.rs): limita a janela, a imagem é esticada nela.
+        new("VICTORY_WINDOW_MAX", "Tamanho da janela", "Limite da janela do jogo. Não muda a resolução em que ele renderiza.",
+            [("", "Automático (cabe na tela)"), ("1280x720", "1280x720"), ("1600x900", "1600x900"), ("1920x1080", "1920x1080"),
+             ("2560x1440", "2560x1440"), ("3840x2160", "3840x2160")]),
         new("VICTORY_FULLSCREEN", "Tela cheia (sem borda)", "", OffOn),
         new("VICTORY_MOUSE_CAPTURE", "Prender o mouse na janela", "", OffOn),
         new("VICTORY_MNK", "Mouse e teclado", "Teclas e sensibilidade no bindings.ini (na mesma pasta das configurações).", OffOn),
@@ -45,17 +49,19 @@ public static class VictorySettings
         new("VICTORY_MFG_UNLOCKER", "MFG Unlocker (mod, RTX 20/30)", "Mod de terceiros, não suportado pela NVIDIA. Se o jogo falhar, desligue.", OffOn),
     ];
 
-    public static string FilePath
+    /// <summary>A pasta do Victory: %VICTORY_HOME% ou %LOCALAPPDATA%ictory (home() em play.rs).</summary>
+    public static string Home
     {
         get
         {
             var home = Environment.GetEnvironmentVariable("VICTORY_HOME");
-            var dir = !string.IsNullOrWhiteSpace(home)
+            return !string.IsNullOrWhiteSpace(home)
                 ? home
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "victory");
-            return Path.Combine(dir, "victory-settings.txt");
         }
     }
+
+    public static string FilePath => Path.Combine(Home, "victory-settings.txt");
 
     /// <summary>Todos os pares CHAVE=valor do arquivo, na ordem em que estão.</summary>
     public static List<KeyValuePair<string, string>> Read()

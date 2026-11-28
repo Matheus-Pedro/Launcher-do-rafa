@@ -71,9 +71,19 @@ public partial class MainWindow : Window
         ModsPathBtn.Click += async (_, _) => await PickModsFolderAsync();
         ModsPauseBtn.Click += (_, _) => PauseOrResumeMods();
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
+        BindingsOpenBtn.Click += (_, _) => OpenBindings();
+        BindingsCloseBtn.Click += (_, _) => CloseBindings();
+        BindingsDoneBtn.Click += (_, _) => CloseBindings();
+        BindingsResetBtn.Click += (_, _) => ResetBindings();
+        BindingsMnkOnBtn.Click += (_, _) => TurnOnMnk();
+        SensitivitySlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) OnSensitivityChanged(); };
+        // Capturando uma tecla: pega antes de qualquer outra coisa (Esc, F1, Tab, Enter...).
+        AddHandler(KeyDownEvent, OnCaptureKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
+            if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
+            else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
             else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) CloseSettings();
             else if (e.Key == Key.F1) OpenSettings();
@@ -860,7 +870,7 @@ public partial class MainWindow : Window
             VictorySettings.Save(changed);
             _settingsShown = selected;
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = "✓ Salvo. Vale quando você clicar em JOGAR.";
+            SettingsNote.Text = "✓ Salvo, vale no JOGAR";
         }
         catch (Exception ex)
         {
@@ -882,6 +892,212 @@ public partial class MainWindow : Window
         {
             SettingsNote.Foreground = Red;
             SettingsNote.Text = $"Não deu para restaurar: {ex.Message}";
+        }
+    }
+
+    // ------------------------------------------------------------------ teclas e mouse (bindings.ini)
+
+    private Bindings.State _binds = new();
+    /// <summary>Esperando uma tecla: a ação e o índice da tecla trocada (-1 = adicionar mais uma).</summary>
+    private (string Action, int Index)? _capture;
+    private bool _bindsLoading;
+
+    private void OpenBindings()
+    {
+        _binds = Bindings.Load();
+        _capture = null;
+        _bindsLoading = true;
+        SensitivitySlider.Value = _binds.Sensitivity;
+        _bindsLoading = false;
+        SensitivityText.Text = _binds.Sensitivity.ToString("0.000", CultureInfo.InvariantCulture);
+        BindingsNote.Text = "";
+        BindingsMnkOff.IsVisible = VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") != "1";
+        BuildBindingsList();
+        BindingsOverlay.IsVisible = true;
+    }
+
+    private void CloseBindings()
+    {
+        _capture = null;
+        BindingsOverlay.IsVisible = false;
+    }
+
+    private void BuildBindingsList()
+    {
+        BindingsList.Children.Clear();
+        string? group = null;
+        foreach (var action in Bindings.Actions)
+        {
+            if (action.Group != group)
+            {
+                group = action.Group;
+                BindingsList.Children.Add(new TextBlock
+                {
+                    Text = group.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, 8, 0, 2)
+                });
+            }
+            var keys = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var list = _binds.Keys[action.Name];
+            for (var i = 0; i < list.Count; i++) keys.Children.Add(KeyChip(action.Name, i, list[i]));
+            if (_capture is { Index: -1 } c && c.Action == action.Name) keys.Children.Add(KeyChip(action.Name, -1, null));
+            else keys.Children.Add(SmallButton("+", "Adicionar mais uma tecla", () => StartCapture(action.Name, -1)));
+            if (list.Count > 0) keys.Children.Add(SmallButton("✕", "Tirar as teclas deste botão", () => ClearKeys(action.Name)));
+
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            row.Children.Add(new TextBlock
+            {
+                Text = action.Label, FontSize = 13, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center
+            });
+            Grid.SetColumn(keys, 1);
+            row.Children.Add(keys);
+            BindingsList.Children.Add(row);
+        }
+    }
+
+    /// <summary>Uma tecla (clique para trocar). key null = esperando a tecla nova.</summary>
+    private Button KeyChip(string action, int index, string? key)
+    {
+        var waiting = _capture is { } c && c.Action == action && c.Index == index;
+        var b = new Button
+        {
+            Content = waiting ? "aperte uma tecla…" : Bindings.Display(key!),
+            MinWidth = 64, FontSize = 12, Padding = new Thickness(12, 6), Margin = new Thickness(4, 0, 0, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        b.Classes.Add("ghost");
+        if (waiting) { b.Background = new SolidColorBrush(Color.Parse("#55FF2A6D")); b.BorderBrush = Pink; }
+        ToolTip.SetTip(b, waiting ? "Aperte uma tecla ou clique com o mouse" : $"{key} · clique para trocar");
+        b.Click += (_, _) => StartCapture(action, index);
+        return b;
+    }
+
+    private Button SmallButton(string text, string tip, Action click)
+    {
+        var b = new Button { Content = text, FontSize = 12, Padding = new Thickness(9, 6), Margin = new Thickness(4, 0, 0, 0) };
+        b.Classes.Add("ghost");
+        ToolTip.SetTip(b, tip);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private void StartCapture(string action, int index)
+    {
+        _capture = (action, index);
+        BindingsNote.Foreground = Yellow;
+        BindingsNote.Text = "Aperte a tecla (ou clique com o mouse) para esse botão.";
+        BuildBindingsList();
+    }
+
+    private void OnCaptureKey(object? sender, KeyEventArgs e)
+    {
+        if (_capture is null || !BindingsOverlay.IsVisible) return;
+        e.Handled = true;
+        var name = Bindings.FromAvaloniaKey(e.Key);
+        if (name is null)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = "Essa tecla o Victory não usa. Tente outra.";
+            return;
+        }
+        SetCaptured(name);
+    }
+
+    private void OnCapturePointer(object? sender, PointerPressedEventArgs e)
+    {
+        if (_capture is null || !BindingsOverlay.IsVisible) return;
+        var name = e.GetCurrentPoint(this).Properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.LeftButtonPressed => "Mouse1",
+            PointerUpdateKind.RightButtonPressed => "Mouse2",
+            PointerUpdateKind.MiddleButtonPressed => "Mouse3",
+            PointerUpdateKind.XButton1Pressed => "Mouse4",
+            PointerUpdateKind.XButton2Pressed => "Mouse5",
+            _ => null,
+        };
+        if (name is null) return;
+        e.Handled = true;
+        SetCaptured(name);
+    }
+
+    private void SetCaptured(string key)
+    {
+        var (action, index) = _capture!.Value;
+        _capture = null;
+        var list = _binds.Keys[action];
+        if (index >= 0 && index < list.Count) list[index] = key;
+        else if (!list.Contains(key, StringComparer.OrdinalIgnoreCase)) list.Add(key);
+        // a mesma tecla em outro botão: avisa (o Victory aceita, os dois botões apertam juntos)
+        var others = Bindings.Actions.Where(a => a.Name != action
+            && _binds.Keys[a.Name].Contains(key, StringComparer.OrdinalIgnoreCase)).Select(a => a.Label).ToList();
+        SaveBindings(others.Count > 0 ? $"Salvo. Atenção: {Bindings.Display(key)} também está em {string.Join(", ", others)}." : null);
+        BuildBindingsList();
+    }
+
+    private void ClearKeys(string action)
+    {
+        _capture = null;
+        _binds.Keys[action].Clear();
+        SaveBindings(null);
+        BuildBindingsList();
+    }
+
+    private void OnSensitivityChanged()
+    {
+        var v = Math.Round(SensitivitySlider.Value, 3);
+        SensitivityText.Text = v.ToString("0.000", CultureInfo.InvariantCulture);
+        if (_bindsLoading || !BindingsOverlay.IsVisible) return;
+        _binds.Sensitivity = v;
+        SaveBindings(null);
+    }
+
+    private void SaveBindings(string? warning)
+    {
+        try
+        {
+            Bindings.Save(_binds);
+            BindingsNote.Foreground = warning is null ? Green : Yellow;
+            BindingsNote.Text = warning ?? "✓ Salvo. Vale quando você clicar em JOGAR.";
+        }
+        catch (Exception ex)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = $"Não deu para salvar: {ex.Message}";
+        }
+    }
+
+    private void ResetBindings()
+    {
+        try
+        {
+            Bindings.Reset();
+            OpenBindings();
+            BindingsNote.Foreground = Green;
+            BindingsNote.Text = "Teclas de volta ao padrão do Victory.";
+        }
+        catch (Exception ex)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = $"Não deu para restaurar: {ex.Message}";
+        }
+    }
+
+    /// <summary>Liga o "Mouse e teclado" (VICTORY_MNK) direto daqui, como a opção da tela de configurações.</summary>
+    private void TurnOnMnk()
+    {
+        try
+        {
+            VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "1" });
+            BindingsMnkOff.IsVisible = false;
+            if (!File.Exists(Bindings.FilePath)) Bindings.Save(_binds); // já deixa o arquivo com as teclas da tela
+            BindingsNote.Foreground = Green;
+            BindingsNote.Text = "✓ Mouse e teclado ligado.";
+            if (SettingsOverlay.IsVisible) OpenSettings(); // a lista de configurações por trás mostra o novo valor
+        }
+        catch (Exception ex)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = $"Não deu para ligar: {ex.Message}";
         }
     }
 
@@ -1052,6 +1268,14 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary("JOGAR", PlayIcon, null);
                 OpenSettings();
+                break;
+            case "bindings":
+                VersionInstalled.Text = "v2026.11.28.01";
+                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                Progress.IsVisible = false;
+                SetPrimary("JOGAR", PlayIcon, null);
+                OpenSettings();
+                OpenBindings();
                 break;
             case "shortcuts":
                 VersionInstalled.Text = "v2026.11.28.01";
