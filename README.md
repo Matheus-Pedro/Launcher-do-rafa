@@ -74,4 +74,5 @@ Um `launcher.json` ao lado do `.exe` muda de onde ele baixa (veja `launcher.exam
 - O código deste launcher é MIT (veja [LICENSE](LICENSE)).
 - O Victory NVIDIA é de [trustno1-coder](https://github.com/trustno1-coder/VIctory-NVIDIA), sob GPL-3.0. Os backups daqui são cópias sem alteração, publicadas junto com o código-fonte.
 - Os arquivos da NVIDIA (DLSS) e da AMD (FSR) são baixados pelo próprio Victory, das fontes oficiais, e não ficam neste repositório.
+- A faixa "Tropa do Juvitando" usa a fonte Pricedown, de Ray Larabie ([Typodermic](https://typodermicfonts.com/pricedown/)), convertida em desenho. O arquivo da fonte não faz parte do launcher.
 - Este projeto não tem relação com o desenvolvedor ou a distribuidora do jogo, nem com a NVIDIA.
