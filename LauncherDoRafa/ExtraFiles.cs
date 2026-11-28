@@ -10,13 +10,17 @@ public static class ExtraFiles
 {
     private const string Prefix = "Extras/";
 
-    /// <summary>Caminhos relativos (ex.: "arquivo.exe", "sub/pasta/x.dll") de tudo que está embutido.</summary>
-    public static IReadOnlyList<(string Resource, string RelPath)> All { get; } =
+    /// <summary>Tudo que está embutido da pasta Extras (caminhos relativos, ex.: "arquivo.exe", "sub/pasta/x.dll").</summary>
+    public static IReadOnlyList<(string Resource, string RelPath)> Embedded { get; } =
         Assembly.GetExecutingAssembly().GetManifestResourceNames()
             .Select(r => (Resource: r, Norm: r.Replace('\\', '/')))
             .Where(x => x.Norm.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
             .Select(x => (x.Resource, RelPath: x.Norm[Prefix.Length..]))
             .ToList();
+
+    /// <summary>Os que são copiados para a pasta do jogo (.torrent e magnet.txt não: esses viram download).</summary>
+    public static IReadOnlyList<(string Resource, string RelPath)> All { get; } =
+        Embedded.Where(f => !TorrentDownloads.IsTorrentRecipe(f.RelPath)).ToList();
 
     /// <summary>Quais extras ainda não estão na pasta.</summary>
     public static List<(string Resource, string RelPath)> Missing(string gameDir) =>
