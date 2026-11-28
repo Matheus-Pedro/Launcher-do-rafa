@@ -8,7 +8,7 @@ AppBuilder.Configure<LauncherDoRafa.App>()
     .WithInterFont()
     .SetupWithoutStarting();
 
-foreach (var state in new[] { "ready", "download", "folder", "nogame", "settings", "bindings", "preload", "shortcuts", "mods", "modsdl" })
+foreach (var state in new[] { "ready", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "shortcuts", "mods", "modsdl" })
 {
     var w = new LauncherDoRafa.MainWindow(autoStart: false);
     w.Show();
