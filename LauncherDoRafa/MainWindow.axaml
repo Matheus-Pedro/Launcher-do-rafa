@@ -434,11 +434,62 @@
                       ToolTip.Tip="Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"/>
               <TextBlock Grid.Column="1" x:Name="SettingsNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center"
                          Margin="12,0" TextTrimming="CharacterEllipsis"/>
-                            <Button Grid.Column="3" x:Name="SettingsSaveBtn" Classes="ghost" Content="PRONTO"
+              <Button Grid.Column="2" x:Name="BindingsOpenBtn" Classes="ghost" Content="TECLAS E MOUSE" Margin="0,0,8,0"
+                      ToolTip.Tip="Escolher as teclas do mouse e teclado do Victory"/>
+              <Button Grid.Column="3" x:Name="SettingsSaveBtn" Classes="ghost" Content="PRONTO"
                       Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel x:Name="SettingsList" Spacing="10" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+      <!-- ===================== TECLAS E MOUSE (bindings.ini do Victory) ===================== -->
+      <Border x:Name="BindingsOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="600" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="TECLAS E MOUSE" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <Button Grid.Column="1" x:Name="BindingsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR."/>
+              <Border x:Name="BindingsMnkOff" IsVisible="False" Background="#26FFD166" BorderBrush="#66FFD166" BorderThickness="1"
+                      CornerRadius="8" Padding="10,6" Margin="0,6,0,0">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock FontSize="11" Foreground="#FFD166" TextWrapping="Wrap" VerticalAlignment="Center"
+                             Text="O mouse e teclado está desligado: as teclas só valem com ele ligado."/>
+                  <Button Grid.Column="1" x:Name="BindingsMnkOnBtn" Classes="ghost" Content="LIGAR" Margin="10,0,0,0"/>
+                </Grid>
+              </Border>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,0">
+              <Button x:Name="BindingsResetBtn" Classes="ghost" Content="PADRÃO DO VICTORY"
+                      ToolTip.Tip="Volta as teclas e a sensibilidade para as que vêm com o Victory"/>
+              <TextBlock Grid.Column="1" x:Name="BindingsNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center"
+                         Margin="12,0" TextTrimming="CharacterEllipsis"/>
+              <Button Grid.Column="2" x:Name="BindingsDoneBtn" Classes="ghost" Content="PRONTO"
+                      Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="6" Margin="0,0,12,0">
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Sensibilidade do mouse" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock Text="Quanto a câmera gira por movimento do mouse. Padrão: 0,135." FontSize="10.5" Foreground="#8CFFFFFF"/>
+                  </StackPanel>
+                  <Slider Grid.Column="1" x:Name="SensitivitySlider" Width="170" Minimum="0.02" Maximum="0.5"
+                          SmallChange="0.005" LargeChange="0.025" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" x:Name="SensitivityText" Width="48" TextAlignment="Right" FontSize="13"
+                             FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel x:Name="BindingsList" Spacing="6"/>
+              </StackPanel>
             </ScrollViewer>
           </DockPanel>
         </Border>
