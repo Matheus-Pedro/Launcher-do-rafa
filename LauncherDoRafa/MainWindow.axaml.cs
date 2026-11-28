@@ -123,6 +123,7 @@ public partial class MainWindow : Window
         if (!HasFolder) { SetNeedFolder(); return; }
 
         if (!await EnsureExtrasAsync()) return;
+        if (!await EnsureTorrentsAsync()) return;
 
         if (IsUpToDate(_latest))
         {
@@ -250,6 +251,70 @@ public partial class MainWindow : Window
         }
         return false;
     }
+
+    private bool _torrentsSkipped;
+
+    /// <summary>
+    /// Baixa para a pasta do jogo os torrents embutidos (Extras/*.torrent, Extras/magnet.txt) que ainda faltam.
+    /// O botão PULAR deixa para depois (continua de onde parou na próxima vez que abrir).
+    /// Retorna false se deu erro (a tela já fica mostrando o erro com "tentar novamente").
+    /// </summary>
+    private async Task<bool> EnsureTorrentsAsync()
+    {
+        if (_torrentsSkipped || !HasGame || TorrentDownloads.Sources.Count == 0) return true;
+        var dir = _settings.GamePath;
+        var pending = TorrentDownloads.Pending(_settings, dir);
+        if (pending.Count == 0) return true;
+
+        using var skip = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        SetBusy("Conectando para baixar os mods e pacotes...", indeterminate: true);
+        SetPrimary("PULAR", PlayIcon, () => { _torrentsSkipped = true; skip.Cancel(); return Task.CompletedTask; });
+
+        var progress = new Progress<TorrentProgress>(p =>
+        {
+            var name = p.Count > 1 ? $"{p.Name} ({p.Index}/{p.Count})" : p.Name;
+            if (!p.HasMetadata)
+            {
+                Progress.IsIndeterminate = true;
+                StatusText.Text = $"Buscando informações de {name}  ·  {p.Peers} fontes";
+                return;
+            }
+            Progress.IsIndeterminate = false;
+            Progress.Value = p.Percent;
+            var speed = p.BytesPerSecond / 1048576.0;
+            StatusText.Text = p.Peers == 0 && p.BytesPerSecond == 0
+                ? $"Baixando {name}  ·  {p.Percent:0}%  ·  procurando fontes..."
+                : $"Baixando {name}  ·  {p.Percent:0}%  ·  {Gb(p.Done)} de {Gb(p.Total)}  ·  {speed:0.0} MB/s  ·  {p.Peers} fontes";
+        });
+
+        try
+        {
+            await TorrentDownloads.DownloadAsync(_settings, dir, pending, progress, skip.Token);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return !_cts.IsCancellationRequested; // PULAR: segue o fluxo; fechando a janela: para
+        }
+        catch (UnauthorizedAccessException)
+        {
+            if (!Elevation.IsAdmin)
+            {
+                SetBusy("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows...", true);
+                if (Elevation.RelaunchAsAdmin()) { Close(); return false; }
+            }
+            SetError("Sem permissão para gravar na pasta do jogo.", CheckAndUpdateAsync);
+        }
+        catch (Exception ex)
+        {
+            SetError($"Erro ao baixar os mods: {ex.Message}", CheckAndUpdateAsync);
+        }
+        return false;
+    }
+
+    private static string Gb(long bytes) => bytes >= 1L << 30
+        ? (bytes / 1073741824.0).ToString("0.00", CultureInfo.InvariantCulture) + " GB"
+        : (bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
 
     private async Task LaunchAsync()
     {
