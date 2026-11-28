@@ -53,6 +53,8 @@ public partial class MainWindow : Window
         PrimaryBtn.Click += async (_, _) => { if (_primaryAction != null) await _primaryAction(); };
         Closing += (_, _) => _cts.Cancel();
         SettingsBtn.Click += (_, _) => OpenSettings();
+        SettingsHintBtn.Click += (_, _) => OpenSettings();
+        SettingsHintIcon.Data = ((Avalonia.Controls.Shapes.Path)SettingsBtn.Content!).Data; // a mesma engrenagem da barra de cima
         SettingsCloseBtn.Click += (_, _) => SettingsOverlay.IsVisible = false;
         SettingsCancelBtn.Click += (_, _) => SettingsOverlay.IsVisible = false;
         SettingsSaveBtn.Click += (_, _) => SaveSettings();
