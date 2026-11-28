@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Text;
 using MonoTorrent;
@@ -6,18 +7,44 @@ using MonoTorrent.Client;
 namespace LauncherDoRafa;
 
 /// <summary>Um torrent embutido na pasta Extras: um arquivo .torrent ou uma linha do magnet.txt.</summary>
-public sealed record TorrentSource(string Name, byte[]? TorrentBytes, string? Magnet);
+public sealed record TorrentSource(string Key, string Name, byte[]? TorrentBytes, string? Magnet)
+{
+    /// <summary>Tamanho total (só conhecido de antemão para .torrent; magnet descobre ao começar).</summary>
+    public long? Size { get; init; }
+    public int? FileCount { get; init; }
+}
 
-/// <summary>Progresso para a tela.</summary>
-public readonly record struct TorrentProgress(
-    string Name, int Index, int Count, bool HasMetadata, double Percent,
-    long Done, long Total, long BytesPerSecond, int Peers);
+public readonly record struct TorrentFileProgress(string Path, long Size, double Percent);
+
+/// <summary>Tudo o que a tela mostra sobre o download em andamento.</summary>
+public sealed record TorrentStatus
+{
+    public string Name { get; init; } = "";
+    public int Index { get; init; }
+    public int Count { get; init; }
+    public string State { get; init; } = "";
+    public bool HasMetadata { get; init; }
+    public double Percent { get; init; }
+    public long Done { get; init; }
+    public long Total { get; init; }
+    public long DownRate { get; init; }
+    public long UpRate { get; init; }
+    public long Downloaded { get; init; }
+    public long Uploaded { get; init; }
+    public int Seeds { get; init; }
+    public int Leechers { get; init; }
+    public int Available { get; init; }
+    public TimeSpan Elapsed { get; init; }
+    public TimeSpan? Remaining { get; init; }
+    public string SavePath { get; init; } = "";
+    public IReadOnlyList<TorrentFileProgress> Files { get; init; } = [];
+}
 
 /// <summary>
-/// Baixa para a pasta do jogo os torrents que vierem embutidos na pasta Extras
-/// (arquivos *.torrent e/ou links magnet no Extras/magnet.txt, um por linha).
-/// O conteúdo vai direto para a pasta do jogo (sem a pasta-raiz do torrent).
-/// Se fechar no meio, continua de onde parou na próxima vez.
+/// Torrents embutidos na pasta Extras (arquivos *.torrent e/ou links magnet no Extras/magnet.txt, um por linha).
+/// Nada baixa sozinho: a tela pergunta, a pessoa escolhe a pasta e manda baixar.
+/// O conteúdo vai direto para a pasta escolhida (sem a pasta-raiz do torrent).
+/// Se parar no meio, continua de onde parou na próxima vez.
 /// </summary>
 public static class TorrentDownloads
 {
@@ -43,103 +70,108 @@ public static class TorrentDownloads
 
             if (relPath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase))
             {
-                list.Add(new TorrentSource(Path.GetFileNameWithoutExtension(relPath), ms.ToArray(), null));
+                try
+                {
+                    var t = Torrent.Load(ms.ToArray());
+                    list.Add(new TorrentSource(t.InfoHashes.V1OrV2.ToHex(), t.Name, ms.ToArray(), null)
+                    { Size = t.Size, FileCount = t.Files.Count });
+                }
+                catch { /* .torrent inválido: ignora */ }
                 continue;
             }
             foreach (var raw in Encoding.UTF8.GetString(ms.ToArray()).Split('\n'))
             {
                 var line = raw.Trim().TrimStart('﻿');
                 if (!line.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)) continue; // ignora vazias e comentários
-                string name;
-                try { name = MagnetLink.Parse(line).Name ?? ""; } catch { continue; }   // link inválido: ignora
-                list.Add(new TorrentSource(string.IsNullOrWhiteSpace(name) ? "conteúdo extra" : name, null, line));
+                try
+                {
+                    var m = MagnetLink.Parse(line);
+                    list.Add(new TorrentSource(m.InfoHashes.V1OrV2.ToHex(),
+                        string.IsNullOrWhiteSpace(m.Name) ? "Conteúdo extra" : m.Name!, null, line)
+                    { Size = m.Size });
+                }
+                catch { /* link inválido: ignora */ }
             }
         }
-        return list;
+        // o mesmo conteúdo como .torrent e como magnet conta uma vez só
+        return list.GroupBy(x => x.Key).Select(g => g.OrderBy(x => x.TorrentBytes is null).First()).ToList();
     }
 
-    /// <summary>
-    /// Quais torrents ainda precisam ser baixados nesta pasta: nunca terminou, ou algum arquivo
-    /// que ele baixou sumiu/mudou de tamanho.
-    /// </summary>
-    public static List<TorrentSource> Pending(Settings settings, string gameDir) =>
+    /// <summary>Quais ainda precisam ser baixados: nunca terminou, ou algum arquivo sumiu/mudou de tamanho.</summary>
+    public static List<TorrentSource> Pending(Settings settings) =>
         Sources.Where(src =>
         {
-            var rec = settings.TorrentFor(gameDir, KeyOf(src));
-            return rec is null || rec.Files.Any(f =>
+            var rec = settings.TorrentFor(src.Key);
+            return rec is null || !rec.Complete || rec.Files.Any(f =>
             {
-                var p = Path.Combine(gameDir, f.Path);
+                var p = Path.Combine(rec.SavePath, f.Path);
                 return !File.Exists(p) || new FileInfo(p).Length != f.Size;
             });
         }).ToList();
 
-    /// <summary>Identificador estável do torrent (infohash quando der).</summary>
-    public static string KeyOf(TorrentSource src)
+    /// <summary>
+    /// Baixa os torrents, um por vez, para <paramref name="saveDir"/>. Lança exceção se der erro.
+    /// Cancelar = pausar: o progresso fica salvo e continua depois.
+    /// </summary>
+    public static async Task DownloadAsync(Settings settings, string saveDir, IReadOnlyList<TorrentSource> items,
+        IProgress<TorrentStatus> progress, CancellationToken ct)
     {
-        try
-        {
-            if (src.TorrentBytes is not null) return Torrent.Load(src.TorrentBytes).InfoHashes.V1OrV2.ToHex();
-            if (src.Magnet is not null) return MagnetLink.Parse(src.Magnet).InfoHashes.V1OrV2.ToHex();
-        }
-        catch { /* cai no nome */ }
-        return src.Name;
-    }
-
-    /// <summary>Baixa os torrents pendentes, um por vez. Lança exceção se der erro; cancelável (o progresso fica salvo).</summary>
-    public static async Task DownloadAsync(Settings settings, string gameDir, IReadOnlyList<TorrentSource> pending,
-        IProgress<TorrentProgress> progress, CancellationToken ct)
-    {
-        // Testa permissão de escrita antes (pasta em Program Files etc. -> pede admin)
-        var probe = Path.Combine(gameDir, $".rafa_write_test_{Guid.NewGuid():N}");
-        File.WriteAllText(probe, "");
-        File.Delete(probe);
-
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LauncherDoRafa", "torrent");
         Directory.CreateDirectory(cache);
 
         var engine = new ClientEngine(new EngineSettingsBuilder
         {
             CacheDirectory = cache,
-            AutoSaveLoadFastResume = true,           // fechou no meio? continua de onde parou
+            AutoSaveLoadFastResume = true,           // parou no meio? continua de onde parou
             AutoSaveLoadMagnetLinkMetadata = true,
             AllowPortForwarding = true,
         }.ToSettings());
 
         try
         {
-            for (var i = 0; i < pending.Count; i++)
+            for (var i = 0; i < items.Count; i++)
             {
-                var src = pending[i];
+                var src = items[i];
+                // Se já começou em outra pasta, continua lá; senão usa a escolhida agora.
+                var prev = settings.TorrentFor(src.Key);
+                var dir = prev is { Complete: false } && Directory.Exists(prev.SavePath) ? prev.SavePath : saveDir;
+                Directory.CreateDirectory(dir);
+                // Testa permissão de escrita antes (pasta em Program Files etc.)
+                var probe = Path.Combine(dir, $".rafa_write_test_{Guid.NewGuid():N}");
+                File.WriteAllText(probe, "");
+                File.Delete(probe);
+                settings.SetTorrent(src.Key, new TorrentRecord { Name = src.Name, SavePath = dir, Complete = false });
+                settings.Save();
+
                 var torrentSettings = new TorrentSettingsBuilder { CreateContainingDirectory = false }.ToSettings();
                 var manager = src.TorrentBytes is not null
-                    ? await engine.AddAsync(Torrent.Load(src.TorrentBytes), gameDir, torrentSettings)
-                    : await engine.AddAsync(MagnetLink.Parse(src.Magnet!), gameDir, torrentSettings);
+                    ? await engine.AddAsync(Torrent.Load(src.TorrentBytes), dir, torrentSettings)
+                    : await engine.AddAsync(MagnetLink.Parse(src.Magnet!), dir, torrentSettings);
 
                 try
                 {
+                    var clock = Stopwatch.StartNew();
                     await manager.StartAsync();
-                    while (!manager.Complete)
+                    while (true)
                     {
                         ct.ThrowIfCancellationRequested();
                         if (manager.State == TorrentState.Error)
                             throw manager.Error?.Exception ?? new IOException("Erro desconhecido no torrent.");
 
-                        var total = manager.HasMetadata ? manager.Torrent!.Size : 0;
-                        progress.Report(new TorrentProgress(
-                            manager.Torrent?.Name ?? src.Name, i + 1, pending.Count, manager.HasMetadata,
-                            manager.HasMetadata ? manager.Progress : 0,
-                            (long)(total * manager.Progress / 100.0), total,
-                            manager.Monitor.DownloadRate, manager.Peers.Seeds + manager.Peers.Leechs));
+                        progress.Report(Snapshot(manager, src, i, items.Count, clock.Elapsed, dir));
+                        if (manager.Complete && manager.State is TorrentState.Seeding or TorrentState.Downloading) break;
                         await Task.Delay(500, ct);
                     }
 
                     // Guarda o que foi baixado (para saber depois se algo sumiu)
-                    settings.SetTorrent(gameDir, KeyOf(src), new TorrentRecord
+                    settings.SetTorrent(src.Key, new TorrentRecord
                     {
                         Name = manager.Torrent?.Name ?? src.Name,
+                        SavePath = dir,
+                        Complete = true,
                         Files = manager.Files.Select(f => new TorrentFileRecord
                         {
-                            Path = Path.GetRelativePath(gameDir, f.FullPath),
+                            Path = Path.GetRelativePath(dir, f.FullPath),
                             Size = f.Length
                         }).ToList()
                     });
@@ -159,5 +191,46 @@ public static class TorrentDownloads
             try { await engine.StopAllAsync(TimeSpan.FromSeconds(5)); } catch { /* ignora */ }
             engine.Dispose();
         }
+    }
+
+    private static TorrentStatus Snapshot(TorrentManager m, TorrentSource src, int index, int count, TimeSpan elapsed, string dir)
+    {
+        var total = m.HasMetadata ? m.Torrent!.Size : src.Size ?? 0;
+        var done = m.HasMetadata ? (long)(total * m.PartialProgress / 100.0) : 0;
+        var rate = m.Monitor.DownloadRate;
+        return new TorrentStatus
+        {
+            Name = m.Torrent?.Name ?? src.Name,
+            Index = index + 1,
+            Count = count,
+            State = m.State switch
+            {
+                TorrentState.Metadata => "Buscando informações do torrent",
+                TorrentState.Hashing => "Conferindo arquivos já baixados",
+                TorrentState.Starting => "Iniciando",
+                TorrentState.Downloading when rate == 0 && m.Peers.Available == 0 => "Procurando fontes",
+                TorrentState.Downloading => "Baixando",
+                TorrentState.Seeding => "Concluído",
+                TorrentState.Paused or TorrentState.Stopping or TorrentState.Stopped => "Pausado",
+                _ => m.State.ToString()
+            },
+            HasMetadata = m.HasMetadata,
+            Percent = m.HasMetadata ? m.PartialProgress : 0,
+            Done = done,
+            Total = total,
+            DownRate = rate,
+            UpRate = m.Monitor.UploadRate,
+            Downloaded = m.Monitor.DataBytesReceived,
+            Uploaded = m.Monitor.DataBytesSent,
+            Seeds = m.Peers.Seeds,
+            Leechers = m.Peers.Leechs,
+            Available = m.Peers.Available,
+            Elapsed = elapsed,
+            Remaining = rate > 0 && total > done ? TimeSpan.FromSeconds((total - done) / (double)rate) : null,
+            SavePath = dir,
+            Files = m.HasMetadata
+                ? m.Files.Select(f => new TorrentFileProgress(f.Path, f.Length, f.BitField.PercentComplete)).ToList()
+                : []
+        };
     }
 }
