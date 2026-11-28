@@ -241,7 +241,7 @@
         <!-- barra superior (arrastar) -->
         <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
           <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
-            <Ellipse Width="8" Height="8" Fill="#FF2A6D"/>
+            <Image Source="/Assets/icon.png" Width="20" Height="20" RenderOptions.BitmapInterpolationMode="HighQuality"/>
             <TextBlock Text="LAUNCHER DO RAFA" FontSize="11" FontWeight="Bold" LetterSpacing="3" Foreground="#B3FFFFFF"/>
             <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
           </StackPanel>
