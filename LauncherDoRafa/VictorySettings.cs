@@ -2,9 +2,12 @@ using System.Text;
 
 namespace LauncherDoRafa;
 
-/// <summary>Uma opção do menu F1 do Victory: a variável, o nome e os valores (o primeiro é o padrão).</summary>
+/// <summary>
+/// Uma opção do CONFIGURAR: a variável, o nome e os valores (o primeiro é o padrão).
+/// Section: título que aparece antes dela (separa os grupos na tela).
+/// </summary>
 public sealed record VictoryOption(string Var, string Label, string Help, (string Value, string Label)[] Values,
-    string? OnlyWhenVar = null, string? OnlyWhenValue = null);
+    string? OnlyWhenVar = null, string? OnlyWhenValue = null, string? Section = null);
 
 /// <summary>
 /// Lê e grava o mesmo arquivo que o menu F1 do Victory usa: victory-settings.txt em

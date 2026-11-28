@@ -36,10 +36,9 @@ public sealed class ShaderPreload
 
     public bool Running => _proc is { HasExited: false };
 
-    /// <summary>Roda até terminar, dar erro ou Stop(); cada linha nova atualiza o estado e chama onChange.</summary>
-    public async Task<PreloadState> RunAsync(string victoryExe, Action<PreloadState> onChange)
+    /// <summary>Victory NVIDIA: o victory.exe como o JOGAR abre, com VICTORY_PRELOAD=1.</summary>
+    public static ProcessStartInfo VictoryStartInfo(string victoryExe)
     {
-        var st = new PreloadState();
         var psi = new ProcessStartInfo(victoryExe, "play")
         {
             WorkingDirectory = Path.GetDirectoryName(victoryExe)!,
@@ -51,8 +50,16 @@ public sealed class ShaderPreload
             RedirectStandardError = true,
         };
         psi.Environment["VICTORY_PRELOAD"] = "1";
+        return psi;
+    }
+
+    /// <summary>Roda até terminar, dar erro ou Stop(); cada linha nova atualiza o estado e chama onChange.</summary>
+    /// <param name="psi">VictoryStartInfo (NVIDIA) ou Xen.WarmStartInfo (AMD): os dois escrevem o progresso igual (warm.rs).</param>
+    public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange)
+    {
+        var st = new PreloadState();
         _stopping = false;
-        _proc = Process.Start(psi) ?? throw new InvalidOperationException("victory.exe não abriu");
+        _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
         _proc.StandardInput.Close();
 
         var gate = new object();
@@ -75,7 +82,9 @@ public sealed class ShaderPreload
         {
             if (_stopping && !st.Finished) st.Stopped = true;
             else if (!st.Finished && st.Error is null)
-                st.Error = st.LastLines.LastOrDefault(l => l.Length > 0) ?? $"victory.exe saiu (código {_proc.ExitCode})";
+                st.Error = st.LastLines.LastOrDefault(l => l.Length > 0 && !l.StartsWith("Press any key", StringComparison.OrdinalIgnoreCase)
+                                                             && !l.StartsWith("Pressione qualquer", StringComparison.OrdinalIgnoreCase))
+                           ?? $"{Path.GetFileName(psi.FileName)} saiu (código {_proc.ExitCode})";
         }
         onChange(st);
         return st;
@@ -102,6 +111,8 @@ public sealed class ShaderPreload
     private static readonly Regex LibAt = new(@"^(\d+) of (\d+) in the library, (\d+) s$");
     private static readonly Regex LibEnd = new(@"^(\d+) of (\d+) in the pipeline library in (\d+) s$");
     private static readonly Regex AllDone = new(@"^Shaders preloaded in ([\d.]+) min");
+    // RAZDA4A XEN (warm --used): a última linha do warm.rs dele
+    private static readonly Regex XenLibDone = new(@"^host pipeline library: (\d+) already stored, (\d+) stored now");
 
     /// <summary>Lê uma linha. true = a pré-compilação acabou (bem ou mal) e o processo pode ser encerrado.</summary>
     public static bool Parse(PreloadState st, string raw)
@@ -158,6 +169,19 @@ public sealed class ShaderPreload
             st.Finished = true;
             st.Minutes = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
+            return true;
+        }
+        else if ((m = XenLibDone.Match(line)).Success)
+        {
+            st.Finished = true;
+            st.Done[PreloadStage.Library] = (long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)
+                                             + long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)).ToString(CultureInfo.InvariantCulture);
+            foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
+            return true;
+        }
+        else if (line.StartsWith("[ERROR]", StringComparison.Ordinal))
+        {
+            st.Error = line["[ERROR]".Length..].Trim(); // mensagens dos .bat do XEN
             return true;
         }
         else if (line.StartsWith("The preload stopped", StringComparison.Ordinal))

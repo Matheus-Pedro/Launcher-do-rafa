@@ -117,6 +117,46 @@
       </Setter>
     </Style>
 
+    <!-- seletor NVIDIA | AMD -->
+    <Style Selector="Button.vendor">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="#99FFFFFF"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="ExtraBold"/>
+      <Setter Property="Padding" Value="15,3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button.vendor /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="TextElement.FontWeight" Value="ExtraBold"/>
+    </Style>
+    <Style Selector="Button.vendor:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#26FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#88FFFFFF"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.vendor.selected">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#CCFF2A6D"/>
+          <GradientStop Offset="1" Color="#CCFF8A3D"/>
+        </LinearGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+    </Style>
+    <Style Selector="Button.vendor.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#FF2A6D"/>
+          <GradientStop Offset="1" Color="#FF8A3D"/>
+        </LinearGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#FFB3C8"/>
+    </Style>
+
     <!-- linhas do cartão de status (pasta, Victory, shaders, controle) -->
     <Style Selector="Grid.statusRow">
       <Setter Property="MinHeight" Value="44"/>
@@ -346,8 +386,9 @@
           <DockPanel>
             <!-- logo -->
             <StackPanel DockPanel.Dock="Top" Margin="0,18,0,0">
-              <TextBlock Text="VICTORY" FontSize="84" FontWeight="Black" FontStyle="Italic" LetterSpacing="-3"
-                         Margin="-4,0,0,-14">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock x:Name="HeroTitle" Text="VICTORY" FontSize="84" FontWeight="Black" FontStyle="Italic" LetterSpacing="-3"
+                         Margin="-4,0,0,-14" VerticalAlignment="Bottom">
                 <TextBlock.Foreground>
                   <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
                     <GradientStop Offset="0" Color="#FF3D8B"/>
@@ -359,12 +400,22 @@
                   <DropShadowEffect BlurRadius="40" OffsetX="0" OffsetY="0" Color="#FF2A6D" Opacity="0.55"/>
                 </TextBlock.Effect>
               </TextBlock>
-              <TextBlock Text="NVIDIA EDITION" FontSize="17" FontWeight="ExtraBold" LetterSpacing="9" Foreground="White" Margin="2,0,0,0"/>
+              <TextBlock x:Name="HeroSub" Text="XEN" IsVisible="False" FontSize="40" FontWeight="Black" FontStyle="Italic"
+                         Foreground="White" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
+              </StackPanel>
+              <!-- qual placa: cada uma tem a sua versão (Victory NVIDIA ou RAZDA4A XEN) -->
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,4,0,0">
+                <Button x:Name="VendorNvidiaBtn" Classes="vendor" Content="NVIDIA"/>
+                <Button x:Name="VendorAmdBtn" Classes="vendor" Content="AMD"/>
+                <TextBlock Text="EDITION" FontSize="17" FontWeight="ExtraBold" LetterSpacing="9" Foreground="White"
+                           VerticalAlignment="Center" Margin="6,0,0,0"/>
+              </StackPanel>
+              <TextBlock x:Name="GpuHint" FontSize="11" Foreground="#80FFFFFF" Margin="2,4,0,0" TextTrimming="CharacterEllipsis"/>
               <TextBlock Text="Sempre na última versão." TextWrapping="Wrap"
-                         FontSize="13" Foreground="#A6FFFFFF" Margin="2,14,0,0"/>
+                         FontSize="13" Foreground="#A6FFFFFF" Margin="2,6,0,0"/>
               <!-- dica: o menu F1 do jogo também dá para configurar aqui, antes de abrir -->
-              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,8,0,0">
-                <TextBlock Text="No jogo, F1 abre o menu. Ou configure já aqui:" FontSize="13" Foreground="#A6FFFFFF"
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,4,0,0">
+                <TextBlock x:Name="SettingsHintText" Text="No jogo, F1 abre o menu. Ou configure já aqui:" FontSize="13" Foreground="#A6FFFFFF"
                            VerticalAlignment="Center"/>
                 <Button x:Name="SettingsHintBtn" Classes="ghost" Padding="10,5" VerticalAlignment="Center"
                         ToolTip.Tip="Abre as mesmas opções do F1 (também na engrenagem lá em cima)">
@@ -393,7 +444,7 @@
                   <Grid Classes="statusRow" ColumnDefinitions="26,*,Auto">
                     <Path Classes="rowIcon" Data="M8,0 L16,9 L11,9 L11,16 L5,16 L5,9 L0,9 Z"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                      <TextBlock Classes="rowLabel" Text="VICTORY"/>
+                      <TextBlock x:Name="VersionLabel" Classes="rowLabel" Text="VICTORY"/>
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock x:Name="VersionInstalled" Classes="rowValue" Text="—"/>
                         <TextBlock x:Name="VersionLatest" Classes="rowValue" Text="" Foreground="#FFB36B" IsVisible="False"/>
@@ -517,12 +568,12 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="CONFIGURAÇÕES DO VICTORY" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <TextBlock x:Name="SettingsTitle" Text="CONFIGURAÇÕES DO VICTORY" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
                 <Button Grid.Column="1" x:Name="SettingsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
                   <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
                 </Button>
               </Grid>
-              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+              <TextBlock x:Name="SettingsSub" FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                          Text="São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas."/>
             </StackPanel>
             <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,14,0,0">

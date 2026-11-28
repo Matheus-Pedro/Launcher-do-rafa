@@ -35,6 +35,13 @@ public sealed class Config
     /// <summary>false = não procura nova versão do launcher ao abrir.</summary>
     public bool SelfUpdate { get; set; } = true;
 
+    // ---- RAZDA4A XEN (placas AMD): não tem releases, a versão pronta é o branch main
+    public string AmdOwner { get; set; } = "crossducking";
+    public string AmdRepo { get; set; } = "RAZDA4A-XEN";
+    public string AmdBranch { get; set; } = "main";
+    /// <summary>Prefixo das tags de backup do XEN no repositório do launcher (ex.: xen-30db75c).</summary>
+    public string XenMirrorTagPrefix { get; set; } = "xen-";
+
     // ---- Pasta do jogo
     /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
     public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];

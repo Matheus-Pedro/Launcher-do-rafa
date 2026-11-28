@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly Config _cfg = Config.Load();
     private readonly Settings _settings = Settings.Load();
     private readonly Updater _updater;
+    private readonly XenUpdater _xen;
     private readonly SelfUpdater _selfUpdater;
     private readonly Dictionary<string, ComboBox> _settingsCombos = new();
     private readonly CancellationTokenSource _cts = new();
@@ -40,11 +41,21 @@ public partial class MainWindow : Window
         InitializeComponent();
         Tr.Apply(this);
         _updater = new Updater(_cfg);
+        _xen = new XenUpdater(_cfg);
+        if (_settings.Gpu is not ("nvidia" or "amd"))
+        {
+            // primeira vez: sugere pela placa (dá para trocar no seletor NVIDIA | AMD)
+            _settings.Gpu = SuggestedGpu() ?? "nvidia";
+            _settings.Save();
+        }
         _selfUpdater = new SelfUpdater(_cfg);
         SelfUpdater.CleanupOld();
         LauncherVersion.Text = $"v{AppInfo.Version.ToString(3)}";
         BuildScenery();
         BuildSettingsPanel();
+        VendorNvidiaBtn.Click += async (_, _) => await SwitchVendorAsync("nvidia");
+        VendorAmdBtn.Click += async (_, _) => await SwitchVendorAsync("amd");
+        ApplyVendorUi();
 
         TopBar.PointerPressed += (_, e) =>
         {
@@ -110,7 +121,15 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ fluxo
 
     private bool HasFolder => !string.IsNullOrWhiteSpace(_settings.GamePath) && Directory.Exists(_settings.GamePath);
-    private InstallRecord? Installed => HasFolder ? _settings.InstalledFor(_settings.GamePath) : null;
+    private InstallRecord? Installed => HasFolder ? _settings.InstalledFor(_settings.GamePath, IsAmd) : null;
+
+    /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre).</summary>
+    private bool IsAmd => _settings.Gpu == "amd";
+    private string EngineName => IsAmd ? "RAZDA4A XEN" : "Victory";
+    private string? XenDir => HasFolder ? Xen.Dir(_settings.GamePath) : null;
+
+    /// <summary>A versão mais nova do que está escolhido (Victory: release; XEN: commit do main).</summary>
+    private Task<ReleaseInfo> LatestAsync(CancellationToken ct) => IsAmd ? _xen.GetLatestAsync(ct) : _updater.GetLatestAsync(ct);
 
     private bool HasGame => HasFolder && GameLocator.LooksLikeGameFolder(_cfg, _settings.GamePath);
 
@@ -138,7 +157,7 @@ public partial class MainWindow : Window
         SetBusy(T("Procurando atualizações..."), indeterminate: true);
         try
         {
-            _latest = await _updater.GetLatestAsync(_cts.Token);
+            _latest = await LatestAsync(_cts.Token);
             ShowRelease(_latest);
         }
         catch (OperationCanceledException) { return; }
@@ -206,16 +225,30 @@ public partial class MainWindow : Window
         var sw = Stopwatch.StartNew();
         var progress = new Progress<(long done, long total)>(p =>
         {
-            Progress.IsIndeterminate = false;
+            if (p.total == XenUpdater.Installing)
+            {
+                // baixou: agora confere o SHA256 e copia (o XEN são uns 160 MB)
+                Progress.IsIndeterminate = true;
+                StatusText.Text = F("Conferindo os arquivos e instalando {0}...", rel.Tag);
+                return;
+            }
+            var speed = (p.done / Math.Max(sw.Elapsed.TotalSeconds, 0.1) / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture);
+            // o GitHub não diz o tamanho do zip do XEN: sem total, barra animada e só o que já baixou
+            Progress.IsIndeterminate = p.total <= 0;
             Progress.Value = p.total > 0 ? p.done * 100.0 / p.total : 0;
-            var speed = p.done / Math.Max(sw.Elapsed.TotalSeconds, 0.1) / 1048576.0;
-            StatusText.Text = F("Baixando {0}  ·  {1} de {2} MB  ·  {3} MB/s", rel.Tag, Mb(p.done), Mb(p.total), speed.ToString("0.0", CultureInfo.InvariantCulture));
+            StatusText.Text = p.total > 0
+                ? F("Baixando {0}  ·  {1} de {2} MB  ·  {3} MB/s", rel.Tag, Mb(p.done), Mb(p.total), speed)
+                : F("Baixando {0}  ·  {1} MB  ·  {2} MB/s", rel.Tag, Mb(p.done), speed);
         });
 
         try
         {
-            var exe = await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
-            _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size });
+            var amd = IsAmd;
+            var exe = amd
+                ? await _xen.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
+            if (amd) Xen.WriteOptionFiles(Xen.Dir(_settings.GamePath), Xen.Current(_settings)); // as escolhas do CONFIGURAR
+            _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size }, amd);
             _settings.Save();
             SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
         }
@@ -223,7 +256,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (!rel.FromMirror && IsDownloadFailure(ex))
         {
             // Download da origem falhou: tenta o backup da mesma versão no repositório do launcher.
-            var mirror = await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
+            var mirror = IsAmd ? await _xen.GetMirrorOfAsync(rel.Tag, _cts.Token) : await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
             if (mirror is null) { SetError(F("Erro ao baixar: {0}", ex.Message), InstallAsync); return; }
             _latest = mirror;
             ShowRelease(mirror);
@@ -246,6 +279,91 @@ public partial class MainWindow : Window
         {
             SetError(F("Erro ao atualizar: {0}", ex.Message), InstallAsync);
         }
+    }
+
+    /// <summary>Pela placa do Windows: "amd" se for Radeon, "nvidia" se for GeForce/RTX; null se não der para saber.</summary>
+    private static string? SuggestedGpu()
+    {
+        var g = GpuInfo.Current;
+        var nv = g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || g.Contains("GeForce", StringComparison.OrdinalIgnoreCase);
+        var amd = g.Contains("Radeon", StringComparison.OrdinalIgnoreCase) || g.Contains("AMD", StringComparison.OrdinalIgnoreCase);
+        return nv && !amd ? "nvidia" : amd && !nv ? "amd" : null;
+    }
+
+    /// <summary>
+    /// A placa, sem a versão do driver (ex.: "AMD Radeon RX 7600"). Com duas (vídeo integrado + placa),
+    /// mostra a da marca escolhida, para o "Sua placa" não apontar o vídeo do processador.
+    /// </summary>
+    private string GpuName()
+    {
+        var cards = GpuInfo.Current.Split(" | ", StringSplitOptions.RemoveEmptyEntries)
+                                   .Select(c => Regex.Replace(c, @"\s+[\d.]+$", "").Trim()).ToList();
+        if (cards.Count == 0) return "";
+        var mine = IsAmd ? new[] { "Radeon", "AMD" } : new[] { "NVIDIA", "GeForce" };
+        return cards.FirstOrDefault(c => mine.Any(k => c.Contains(k, StringComparison.OrdinalIgnoreCase))) ?? cards[0];
+    }
+
+    /// <summary>Troca entre NVIDIA e AMD: cada um tem a sua versão, as suas configurações e a sua pré-compilação.</summary>
+    private async Task SwitchVendorAsync(string gpu)
+    {
+        if (_settings.Gpu == gpu) return;
+        if (Progress.IsVisible || _preloadRunning)
+        {
+            SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow);
+            return;
+        }
+        _settings.Gpu = gpu;
+        _settings.Save();
+        _latest = null;
+        _victoryNew = null;
+        ChangelogText.Text = "";
+        ChangelogTitle.Text = T("NOVIDADES");
+        ChangelogDate.Text = "";
+        BuildSettingsPanel();
+        _preloadRows.Clear();
+        ApplyVendorUi();
+        RefreshPath();
+        ShowControllers();
+        await CheckAndUpdateAsync();
+    }
+
+    /// <summary>Tudo o que muda na tela entre NVIDIA e AMD (nomes, seletor, dicas).</summary>
+    private void ApplyVendorUi()
+    {
+        var amd = IsAmd;
+        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : "Launcher do Rafa · Victory NVIDIA";
+        VendorNvidiaBtn.Classes.Set("selected", !amd);
+        VendorAmdBtn.Classes.Set("selected", amd);
+        HeroTitle.Text = amd ? "RAZDA4A" : "VICTORY";
+        HeroTitle.FontSize = amd ? 70 : 84;
+        HeroSub.Text = amd ? "XEN" : "";
+        HeroSub.IsVisible = amd;
+        VersionLabel.Text = amd ? "RAZDA4A XEN" : "VICTORY";
+        SettingsHintText.Text = amd ? T("No jogo, F2 ou ~ liga o mouse. Ou configure aqui:") : T("No jogo, F1 abre o menu. Ou configure já aqui:");
+        ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
+        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : T("Configurações do Victory (as mesmas do F1)"));
+        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : T("CONFIGURAÇÕES DO VICTORY");
+        SettingsSub.Text = amd
+            ? T("As mesmas opções do launcher do XEN. Cada mudança já fica salva e vale quando você clicar em JOGAR. \"Padrão do perfil\" deixa valer o que o perfil escolhido define. No jogo: F2 ou ~ liga o mouse na câmera, F3 mostra o painel.")
+            : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
+        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : T("PADRÃO DO VICTORY");
+        ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)") : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
+        BindingsOpenBtn.IsVisible = !amd; // teclas e mouse: bindings.ini do Victory (o XEN não tem)
+        PreloadIntro.Text = amd
+            ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
+            : T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo.");
+
+        // a placa do PC: avisa se parece ser da outra marca
+        var name = GpuName();
+        var suggested = SuggestedGpu();
+        var mismatch = suggested is not null && suggested != _settings.Gpu;
+        GpuHint.Text = name.Length == 0 ? ""
+            : mismatch ? (amd ? F("⚠ Sua placa: {0}. Para NVIDIA, escolha NVIDIA.", name) : F("⚠ Sua placa: {0}. Para AMD, escolha AMD.", name))
+            : F("Sua placa: {0}", name);
+        GpuHint.Foreground = mismatch ? Yellow : new SolidColorBrush(Color.Parse("#80FFFFFF"));
+        GpuHint.IsVisible = name.Length > 0;
+        ToolTip.SetTip(VendorNvidiaBtn, T("Victory NVIDIA: para placas GeForce RTX e GTX 16"));
+        ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
     }
 
     /// <summary>
@@ -294,10 +412,11 @@ public partial class MainWindow : Window
         if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
-        ApplyControllerMnk();
+        if (!IsAmd) ApplyControllerMnk();
         try
         {
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
+            if (IsAmd) StartXen();
+            else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
             if (ModsRunning)
             {
                 // não fecha: o download dos mods continua aqui
@@ -316,6 +435,21 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Abre o jogo pelo XEN: escreve onde está o jogo (config.bat) e as escolhas do CONFIGURAR, e roda o script
+    /// dele ("RAZDA4A XEN.bat --no-gui", com as opções avançadas por cima). A janela de console é a do XEN.
+    /// </summary>
+    private void StartXen()
+    {
+        var dir = XenDir ?? throw new InvalidOperationException(T("Escolha a pasta do jogo."));
+        if (Xen.RuntimeRunning()) throw new InvalidOperationException(T("O RAZDA4A XEN já está aberto. Feche o jogo antes de abrir de novo."));
+        var game = Xen.GameExe(_cfg, _settings.GamePath) ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+        Xen.WriteConfig(dir, _settings.GamePath, game);
+        Xen.WriteOptionFiles(dir, Xen.Current(_settings));
+        var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
+        Process.Start(Xen.BatStartInfo(dir, bat, "--no-gui"));
+    }
+
+    /// <summary>
     /// Atualizado = mesma versão registrada E o arquivo do Victory ainda está na pasta com o tamanho certo
     /// (se alguém apagou ou trocou por um exe antigo na mão, baixa de novo).
     /// </summary>
@@ -323,6 +457,7 @@ public partial class MainWindow : Window
     {
         var rec = Installed;
         if (rec is null || rec.Tag != latest.Tag || ResolveLaunchExe() is null) return false;
+        if (IsAmd) return XenDir is { } xd && Xen.LooksComplete(xd); // faltou algum arquivo do XEN: baixa de novo
 
         if (latest.Asset.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && latest.Asset.Size > 0)
         {
@@ -335,7 +470,7 @@ public partial class MainWindow : Window
     private string? ResolveLaunchExe()
     {
         if (!HasFolder) return null;
-        var rel = !string.IsNullOrWhiteSpace(_cfg.LaunchExe) ? _cfg.LaunchExe : Installed?.Exe;
+        var rel = !IsAmd && !string.IsNullOrWhiteSpace(_cfg.LaunchExe) ? _cfg.LaunchExe : Installed?.Exe;
         if (string.IsNullOrWhiteSpace(rel)) return null;
         var full = System.IO.Path.Combine(_settings.GamePath, rel);
         return File.Exists(full) ? full : null;
@@ -769,7 +904,7 @@ public partial class MainWindow : Window
 
     private void SetNeedFolder()
     {
-        SetStatus(T("Selecione a pasta onde o Victory deve ficar para começar."), Yellow);
+        SetStatus(IsAmd ? T("Selecione a pasta do jogo: o RAZDA4A XEN fica numa pasta dentro dela.") : T("Selecione a pasta onde o Victory deve ficar para começar."), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         SetPrimary(T("ESCOLHER PASTA"), FolderIcon, PickFolderAsync);
@@ -782,7 +917,7 @@ public partial class MainWindow : Window
     /// <summary>O Victory está na pasta, mas falta o jogo (o dump de cada um, que o launcher não fornece).</summary>
     private void SetNeedGame()
     {
-        SetStatus(T("Victory pronto. Falta só apontar a pasta com o seu dump do jogo."), Yellow);
+        SetStatus(F("{0} pronto. Falta só apontar a pasta com o seu dump do jogo.", EngineName), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
@@ -791,11 +926,26 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ configurações (as do F1)
 
+    /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
+    private VictoryOption[] CurrentOptions => IsAmd ? Xen.Options : VictorySettings.Options;
+
     private void BuildSettingsPanel()
     {
         var help = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
-        foreach (var opt in VictorySettings.Options)
+        SettingsList.Children.Clear();
+        _settingsCombos.Clear();
+        var first = true;
+        foreach (var opt in CurrentOptions)
         {
+            if (opt.Section is { } section)
+            {
+                SettingsList.Children.Add(new TextBlock
+                {
+                    Text = T(section), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, first ? 0 : 10, 0, 0)
+                });
+            }
+            first = false;
             var combo = new ComboBox
             {
                 ItemsSource = opt.Values.Select(v => T(v.Label)).ToList(),
@@ -825,8 +975,8 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        var current = VictorySettings.Current();
-        if (_settings.MnkSuspended) current["VICTORY_MNK"] = "1";
+        var current = IsAmd ? Xen.Current(_settings) : VictorySettings.Current();
+        if (!IsAmd && _settings.MnkSuspended) current["VICTORY_MNK"] = "1";
         _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
         {
@@ -844,7 +994,7 @@ public partial class MainWindow : Window
     {
         UpdateSettingsVisibility();
         if (_settingsLoading) return;
-        MatchSeriesS(var);
+        if (!IsAmd) MatchSeriesS(var);
         SaveSettings();
     }
 
@@ -883,11 +1033,11 @@ public partial class MainWindow : Window
 
     private void UpdateSettingsVisibility()
     {
-        if (_settingsCombos.Count < VictorySettings.Options.Length) return;
+        if (_settingsCombos.Count < CurrentOptions.Length) return;
         var sel = SelectedSettings();
         foreach (var row in SettingsList.Children.OfType<Grid>())
         {
-            var opt = (VictoryOption)row.Tag!;
+            if (row.Tag is not VictoryOption opt) continue;
             row.IsVisible = opt.OnlyWhenVar is null || sel.GetValueOrDefault(opt.OnlyWhenVar) == opt.OnlyWhenValue;
         }
     }
@@ -904,6 +1054,16 @@ public partial class MainWindow : Window
             var changed = selected.Where(p => _settingsShown.GetValueOrDefault(p.Key) != p.Value)
                                   .ToDictionary(p => p.Key, p => p.Value);
             if (changed.Count == 0) return;
+            if (IsAmd)
+            {
+                Xen.Save(_settings, XenDir, changed);
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = changed.ContainsKey("XEN_PROFILE") && selected["XEN_PROFILE"] == "wave13_fps"
+                    ? T("✓ Salvo. Pré-compile os shaders antes de jogar com este perfil.")
+                    : T("✓ Salvo, vale no JOGAR");
+                return;
+            }
             if (changed.ContainsKey("VICTORY_MNK") && _settings.MnkSuspended)
             {
                 _settings.MnkSuspended = false; // a pessoa escolheu de novo: vale a escolha dela
@@ -925,10 +1085,11 @@ public partial class MainWindow : Window
     {
         try
         {
-            VictorySettings.Reset();
+            if (IsAmd) Xen.Reset(_settings, XenDir);
+            else VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = T("Tudo de volta ao padrão do Victory.");
+            SettingsNote.Text = IsAmd ? T("Tudo de volta ao padrão do XEN.") : T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
@@ -979,7 +1140,7 @@ public partial class MainWindow : Window
             try { _launcherNew = await _selfUpdater.CheckAsync(_cts.Token); } catch { /* sem internet: tenta depois */ }
             try
             {
-                var latest = await _updater.GetLatestAsync(_cts.Token);
+                var latest = await LatestAsync(_cts.Token);
                 _victoryNew = HasFolder && Installed?.Tag is { Length: > 0 } tag && tag != latest.Tag ? latest : null;
                 if (_victoryNew is not null) { _latest = latest; ShowRelease(latest); }
             }
@@ -991,7 +1152,7 @@ public partial class MainWindow : Window
 
     private string? BannerKey =>
         _launcherNew is { } l ? "launcher:" + l.Tag
-        : _victoryNew is { } v ? "victory:" + v.Tag
+        : _victoryNew is { } v ? $"{_settings.Gpu}:" + v.Tag
         : !_preloadRunning && PreloadStaleReason() is { } why ? $"shaders:{why}:{Installed?.Tag}:{GpuInfo.Current}"
         : null;
 
@@ -1006,7 +1167,7 @@ public partial class MainWindow : Window
         }
         else if (_victoryNew is { } v)
         {
-            UpdateBannerTitle.Text = F("Victory {0} disponível", v.Tag);
+            UpdateBannerTitle.Text = F("{0} {1} disponível", EngineName, v.Tag);
             UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", Installed?.Tag ?? "—");
         }
         else
@@ -1014,7 +1175,7 @@ public partial class MainWindow : Window
             UpdateBannerTitle.Text = T("Vale pré-compilar os shaders de novo");
             UpdateBannerText.Text = PreloadStaleReason() == "gpu"
                 ? T("A placa ou o driver de vídeo mudou. Refaz só o que precisa.")
-                : F("O Victory foi para a {0}. Refaz só o que mudou.", Installed?.Tag ?? "—");
+                : F("O {0} foi para a {1}. Refaz só o que mudou.", EngineName, Installed?.Tag ?? "—");
         }
         UpdateBannerBtn.Content = _launcherNew is null && _victoryNew is null ? T("PRÉ-COMPILAR") : T("ATUALIZAR");
         UpdateBannerBtn.IsEnabled = true;
@@ -1061,7 +1222,7 @@ public partial class MainWindow : Window
     private bool _padScanning;
 
     /// <summary>A pessoa quer o mouse e teclado ligado (mesmo que o launcher tenha desligado por causa do controle)?</summary>
-    private bool MnkWanted => _settings.MnkSuspended || VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") == "1";
+    private bool MnkWanted => !IsAmd && (_settings.MnkSuspended || VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") == "1");
 
     /// <summary>Confere os controles agora e a cada 3 s (pluga e despluga com o launcher aberto).</summary>
     private void StartControllerWatch()
@@ -1088,7 +1249,32 @@ public partial class MainWindow : Window
         var mnk = MnkWanted;
         string text, tip;
         IBrush color;
-        if (p.Any)
+        if (IsAmd && p.PlayStation.Count > 0 && p.Xbox == 0)
+        {
+            // o XEN lê controle de Xbox (XInput/GameInput), mas não tem o suporte a PlayStation que o Victory NVIDIA tem
+            text = F("{0} · o XEN não lê", string.Join(", ", p.PlayStation.Concat(p.Unsupported)));
+            color = Yellow;
+            tip = T("O RAZDA4A XEN lê controles de Xbox (XInput). Para os de PlayStation e outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows, para o controle aparecer como um de Xbox. No mouse e teclado: F2 ou ~ liga o mouse na câmera.");
+        }
+        else if (IsAmd && p.Xbox > 0)
+        {
+            text = p.Xbox == 1 ? T("controle de Xbox ✓") : F("{0} controles de Xbox ✓", p.Xbox);
+            color = Green;
+            tip = T("O RAZDA4A XEN lê esse controle direto. É só jogar. O mouse e teclado também funcionam: F2 ou ~ liga o mouse na câmera.");
+        }
+        else if (IsAmd && p.Unsupported.Count > 0)
+        {
+            text = F("{0} · o XEN não lê", string.Join(", ", p.Unsupported));
+            color = Yellow;
+            tip = T("O RAZDA4A XEN lê controles de Xbox (XInput). Para os outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows ou o x360ce, para o controle aparecer como um de Xbox.");
+        }
+        else if (IsAmd)
+        {
+            text = T("Nenhum · joga no mouse e teclado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("No jogo, F2 ou ~ liga o mouse na câmera (Esc solta o cursor). Pode conectar um controle de Xbox a qualquer momento.");
+        }
+        else if (p.Any)
         {
             var names = new List<string>();
             if (p.Xbox == 1) names.Add(T("controle de Xbox"));
@@ -1153,14 +1339,25 @@ public partial class MainWindow : Window
     private PreloadState? _preloadLast;
     private readonly List<(TextBlock Name, TextBlock Info, ProgressBar Bar)> _preloadRows = new();
 
-    private static readonly (PreloadStage Stage, string Name)[] PreloadSteps =
+    private static readonly (PreloadStage Stage, string Name)[] VictorySteps =
     [
         (PreloadStage.Shaders, "1. Traduzir os shaders do jogo"),
         (PreloadStage.Pipelines, "2. Montar os pipelines das partidas anteriores"),
         (PreloadStage.Library, "3. Guardar na biblioteca de pipelines"),
     ];
 
-    private static string PreloadKey(string path) => System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant();
+    /// <summary>O XEN (warm --used) não tem a etapa de traduzir: monta os pipelines e guarda na biblioteca.</summary>
+    private static readonly (PreloadStage Stage, string Name)[] XenSteps =
+    [
+        (PreloadStage.Pipelines, "1. Montar os pipelines das partidas anteriores"),
+        (PreloadStage.Library, "2. Guardar na biblioteca de pipelines"),
+    ];
+
+    private (PreloadStage Stage, string Name)[] PreloadSteps => IsAmd ? XenSteps : VictorySteps;
+
+    /// <summary>Cada marca tem a sua pré-compilação (pastas e programas diferentes).</summary>
+    private string PreloadKey(string path) =>
+        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : "");
 
     private PreloadRecord? PreloadRec => HasFolder ? _settings.Preloads.GetValueOrDefault(PreloadKey(_settings.GamePath)) : null;
 
@@ -1171,10 +1368,11 @@ public partial class MainWindow : Window
         if (_preloadRunning)
         {
             var st = _preloadLast;
-            var step = st is null ? 1 : (int)st.Stage;
+            var steps = PreloadSteps;
+            var step = st is null ? 1 : Math.Max(1, Array.FindIndex(steps, x => x.Stage == st.Stage) + 1);
             PreloadStatus.Text = st is { Total: > 0 }
-                ? F("Pré-compilando · etapa {0} de 3 · {1}%", step, (int)(st.Count * 100 / st.Total))
-                : F("Pré-compilando · etapa {0} de 3", step);
+                ? F("Pré-compilando · etapa {0} de {1} · {2}%", step, steps.Length, (int)(st.Count * 100 / st.Total))
+                : F("Pré-compilando · etapa {0} de {1}", step, steps.Length);
             PreloadStatus.Foreground = Pink;
             PreloadOpenBtn.Content = T("VER");
         }
@@ -1188,7 +1386,7 @@ public partial class MainWindow : Window
         {
             PreloadStatus.Text = PreloadStaleReason() switch
             {
-                "victory" => T("Victory novo: refazer"),
+                "victory" => F("{0} novo: refazer", IsAmd ? "XEN" : "Victory"),
                 "gpu" => T("Driver de vídeo novo: refazer"),
                 _ => T("Não pré-compilados"),
             };
@@ -1250,7 +1448,7 @@ public partial class MainWindow : Window
             if (!HasGame || ResolveLaunchExe() is null)
             {
                 PreloadErrorBox.IsVisible = true;
-                PreloadErrorText.Text = T("Primeiro o Victory precisa estar instalado na pasta do jogo (a com o game_scarlett_master.exe).");
+                PreloadErrorText.Text = F("Primeiro o {0} precisa estar instalado na pasta do jogo (a com o game_scarlett_master.exe).", EngineName);
             }
         }
         UpdatePreloadButtons();
@@ -1270,6 +1468,26 @@ public partial class MainWindow : Window
         if (_preloadRunning) { _preload.Stop(); PreloadNote.Text = T("Parando..."); return; }
         var exe = ResolveLaunchExe();
         if (exe is null || !HasGame) return;
+        System.Diagnostics.ProcessStartInfo psi;
+        try
+        {
+            if (IsAmd)
+            {
+                // o warm_shaders.bat do XEN lê a pasta do jogo do config.bat; e não roda junto com o jogo
+                if (Xen.RuntimeRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
+                var dir = XenDir!;
+                var game = Xen.GameExe(_cfg, _settings.GamePath) ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+                Xen.WriteConfig(dir, _settings.GamePath, game);
+                psi = Xen.WarmStartInfo(dir);
+            }
+            else psi = ShaderPreload.VictoryStartInfo(exe);
+        }
+        catch (Exception ex)
+        {
+            PreloadErrorBox.IsVisible = true;
+            PreloadErrorText.Text = ex.Message;
+            return;
+        }
 
         _preloadRunning = true;
         _preloadStarted = DateTime.Now;
@@ -1286,7 +1504,7 @@ public partial class MainWindow : Window
         PreloadState st;
         try
         {
-            st = await _preload.RunAsync(exe, s => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPreloadState(s)));
+            st = await _preload.RunAsync(psi, s => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPreloadState(s)));
         }
         catch (Exception ex)
         {
@@ -1306,7 +1524,9 @@ public partial class MainWindow : Window
             };
             _settings.Save();
             PreloadNote.Foreground = Green;
-            PreloadNote.Text = F("✓ Pronto em {0} min. Agora é só jogar.", (st.Minutes ?? (DateTime.Now - _preloadStarted).TotalMinutes).ToString("0.0", Tr.Culture));
+            PreloadNote.Text = IsAmd && st.Done.GetValueOrDefault(PreloadStage.Pipelines) == "0"
+                ? T("✓ Nada novo para montar. Jogue um pouco (o jogo aprende quais são), feche e pré-compile de novo.")
+                : F("✓ Pronto em {0} min. Agora é só jogar.", (st.Minutes ?? (DateTime.Now - _preloadStarted).TotalMinutes).ToString("0.0", Tr.Culture));
         }
         else if (st.Stopped)
         {
@@ -1317,7 +1537,7 @@ public partial class MainWindow : Window
         {
             PreloadNote.Text = "";
             PreloadErrorBox.IsVisible = true;
-            PreloadErrorText.Text = T("O Victory parou com este aviso:") + "\n" + st.Error;
+            PreloadErrorText.Text = F("O {0} parou com este aviso:", EngineName) + "\n" + st.Error;
         }
         UpdatePreloadButtons();
         RefreshPreloadStatus();
@@ -1818,9 +2038,22 @@ public partial class MainWindow : Window
     public void DemoState(string state)
     {
         _settings.GamePath = "";
-        var rel = new ReleaseInfo("v2026.11.28.01", "Victory NVIDIA",
-            "## Novidades (exemplo)\n- Menu **F1** com mais opções\n- Correções na água\n- Ajustes de geração de quadros",
-            DateTimeOffset.Now, new ReleaseAsset("victory.exe", "", 0));
+        // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
+        var amd = state.StartsWith("amd", StringComparison.Ordinal);
+        _settings.Gpu = amd ? "amd" : "nvidia";
+        if (amd) state = state.Length > 3 ? state[3..] : "ready";
+        BuildSettingsPanel();
+        _preloadRows.Clear();
+        ApplyVendorUi();
+        GpuHint.IsVisible = true;
+        GpuHint.Text = amd ? F("Sua placa: {0}", "AMD Radeon RX 7600") : F("Sua placa: {0}", "NVIDIA GeForce RTX 4070");
+        var rel = amd
+            ? new ReleaseInfo("Wave 13 · 30db75c", "RAZDA4A XEN",
+                "- **Instant Launch (Skip Intro)**: opt-in checkbox skips startup boot videos cleanly without touching game files or in-game cutscenes.\n- **Live Shader Compilation Banner**: shows `COMPILING SHADERS: N LEFT` while pipelines compile.\n- **Honest Dual `NATIVE / FG` HUD**: native FPS and Frame Generation FPS side-by-side.",
+                DateTimeOffset.Now, new ReleaseAsset("RAZDA4A-XEN.zip", "", 0))
+            : new ReleaseInfo("v2026.11.28.01", "Victory NVIDIA",
+                "## Novidades (exemplo)\n- Menu **F1** com mais opções\n- Correções na água\n- Ajustes de geração de quadros",
+                DateTimeOffset.Now, new ReleaseAsset("victory.exe", "", 0));
         _latest = rel;
         ShowRelease(rel);
         PathHint.IsVisible = false;
@@ -1835,21 +2068,21 @@ public partial class MainWindow : Window
                 StatusText.Text = "Baixando v2026.11.28.01  ·  6.9 de 11.1 MB  ·  8.4 MB/s";
                 break;
             case "nogame":
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 PathText.Text = "⚠ " + PathText.Text; PathText.Foreground = Yellow;
                 SetStatus(T("Victory pronto. Falta só apontar a pasta com o seu dump do jogo."), Yellow);
                 Progress.IsVisible = false;
                 SetPrimary(T("ESCOLHER PASTA"), FolderIcon, null);
                 break;
             case "settings":
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSettings();
                 break;
             case "preload":
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
@@ -1866,7 +2099,7 @@ public partial class MainWindow : Window
                 break;
             case "update":
             case "updatevictory":
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
@@ -1905,7 +2138,7 @@ public partial class MainWindow : Window
                 UpdateBanner.IsVisible = true;
                 break;
             case "bindings":
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
@@ -1913,7 +2146,7 @@ public partial class MainWindow : Window
                 OpenBindings();
                 break;
             case "shortcuts":
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
@@ -1921,7 +2154,7 @@ public partial class MainWindow : Window
                 break;
             case "mods":
             case "modsdl":
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
@@ -1973,7 +2206,7 @@ public partial class MainWindow : Window
                 SetNeedFolder();
                 break;
             default:
-                VersionInstalled.Text = "v2026.11.28.01";
+                VersionInstalled.Text = _latest!.Tag;
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
