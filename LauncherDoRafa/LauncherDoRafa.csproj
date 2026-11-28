@@ -18,6 +18,11 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
+  <!-- Pasta Extras (só no seu PC, fora do git): tudo que estiver nela vai embutido no .exe
+       e o launcher copia para a pasta do jogo se faltar. Sem a pasta, o build funciona igual. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Extras\**\*" LogicalName="Extras/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.2.3" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />

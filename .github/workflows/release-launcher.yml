@@ -1,15 +1,16 @@
-# Gera o LauncherDoRafa.exe e publica a release quando você cria uma tag "launcher-vX.Y.Z".
-#   git tag launcher-v3.0.1 && git push origin launcher-v3.0.1
-# Os launchers já instalados veem a release nova ao abrir e se atualizam sozinhos.
+# A release oficial do launcher é feita no SEU PC com o publicar.ps1 (ou publicar.cmd),
+# porque o .exe leva junto a pasta LauncherDoRafa/Extras, que não vai para o git.
+#
+# Este workflow ficou só como reserva (manual, em Actions > "Release do launcher" > Run workflow).
+# ATENÇÃO: o .exe gerado aqui sai SEM os extras. Ele não roda mais ao criar tag, para não
+# sobrescrever a release que o publicar.ps1 cria, e se a release já existir ele não mexe nela.
 name: Release do launcher
 
 on:
-  push:
-    tags: ['launcher-v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versão (ex.: 3.0.1)'
+        description: 'Versão (ex.: 3.0.1). O .exe sai SEM os extras.'
         required: true
 
 permissions:
@@ -29,7 +30,7 @@ jobs:
         id: v
         shell: bash
         run: |
-          if [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}"; else v="${GITHUB_REF_NAME#launcher-v}"; fi
+          v="${{ inputs.version }}"
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "tag=launcher-v$v" >> "$GITHUB_OUTPUT"
 
@@ -44,6 +45,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
+            echo "Release ${{ steps.v.outputs.tag }} já existe (provavelmente feita pelo publicar.ps1). Não vou mexer."; exit 1
+          fi
           cd out
           sha256sum LauncherDoRafa.exe > LauncherDoRafa.exe.sha256
           cat > notes.md <<NOTES
@@ -54,5 +58,4 @@ jobs:
           SHA-256: \`$(cut -d' ' -f1 LauncherDoRafa.exe.sha256)\`
           NOTES
           gh release create "${{ steps.v.outputs.tag }}" LauncherDoRafa.exe LauncherDoRafa.exe.sha256 \
-            --title "Launcher do Rafa v${{ steps.v.outputs.version }}" --notes-file notes.md --latest \
-            || gh release upload "${{ steps.v.outputs.tag }}" LauncherDoRafa.exe LauncherDoRafa.exe.sha256 --clobber
+            --title "Launcher do Rafa v${{ steps.v.outputs.version }}" --notes-file notes.md --latest
