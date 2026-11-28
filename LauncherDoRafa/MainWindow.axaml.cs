@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -697,17 +698,34 @@ public partial class MainWindow : Window
 
     private void RefreshPath()
     {
-        PathText.Text = HasFolder ? _settings.GamePath : T("Nenhuma pasta selecionada");
-        PathText.Foreground = HasFolder ? Brushes.White : new SolidColorBrush(Color.Parse("#80FFFFFF"));
-        ToolTip.SetTip(PathText, HasFolder ? _settings.GamePath : null);
-        PathHint.IsVisible = HasFolder && !HasGame;
+        // Pasta sem o jogo: o caminho fica amarelo com ⚠ e a explicação vai na dica (a linha de status já avisa).
+        var noGame = HasFolder && !HasGame;
+        PathText.Text = !HasFolder ? T("Nenhuma pasta selecionada") : noGame ? "⚠ " + _settings.GamePath : _settings.GamePath;
+        PathText.Foreground = !HasFolder ? new SolidColorBrush(Color.Parse("#80FFFFFF")) : noGame ? Yellow : Brushes.White;
+        ToolTip.SetTip(PathText, !HasFolder ? null
+            : noGame ? _settings.GamePath + Environment.NewLine + T("⚠ Não achei o game_scarlett_master.exe nesta pasta. Escolha a pasta do seu build.")
+            : _settings.GamePath);
+        PathHint.IsVisible = false;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
+        UpdateVersionRow();
         RefreshPreloadStatus();
+    }
+
+    /// <summary>Linha VICTORY do cartão: a instalada e, se houver, "→ nova disponível" em laranja.</summary>
+    private void UpdateVersionRow()
+    {
+        var installed = Installed?.Tag;
+        var latest = _latest?.Tag;
+        var newer = latest is { Length: > 0 } && installed is { Length: > 0 } && latest != installed;
+        VersionLatest.IsVisible = newer;
+        if (newer) VersionLatest.Text = F("→ {0} disponível", latest);
+        if (installed is { Length: > 0 } && latest == installed) VersionInstalled.Text = F("{0} · a mais recente ✓", installed);
     }
 
     private void ShowRelease(ReleaseInfo rel)
     {
         VersionLatest.Text = rel.Tag;
+        UpdateVersionRow();
         ChangelogTitle.Text = rel.FromMirror ? F("NOVIDADES  ·  {0}  ·  BACKUP", rel.Tag) : F("NOVIDADES  ·  {0}", rel.Tag);
         ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("d", Tr.Culture) ?? "";
         var notes = CleanMarkdown(rel.Notes);
@@ -1058,7 +1076,7 @@ public partial class MainWindow : Window
             if (p.Xbox == 1) names.Add(T("controle de Xbox"));
             else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
             names.AddRange(p.PlayStation);
-            text = F("Controle conectado: {0} ✓", string.Join(", ", names));
+            text = F("{0} ✓", string.Join(", ", names));
             color = Green;
             tip = p.Xbox > 0 && mnk
                 ? T("O mouse e teclado está ligado, e com ele o Victory ignora o controle de Xbox. Ao clicar em JOGAR o launcher desliga o mouse e teclado enquanto o controle estiver conectado, e liga de novo quando não estiver.")
@@ -1066,13 +1084,13 @@ public partial class MainWindow : Window
         }
         else if (p.Unsupported.Count > 0)
         {
-            text = F("Controle que o Victory não lê: {0}", string.Join(", ", p.Unsupported));
+            text = F("{0} · o Victory não lê", string.Join(", ", p.Unsupported));
             color = Yellow;
             tip = T("O Victory lê controles de Xbox (XInput) e os de PlayStation 4 e 5. Para os outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows ou o x360ce, para o controle aparecer como um de Xbox.");
         }
         else
         {
-            text = mnk ? T("Nenhum controle: joga no mouse e teclado") : T("Nenhum controle conectado");
+            text = mnk ? T("Nenhum · joga no mouse e teclado") : T("Nenhum conectado");
             color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             tip = T("Pode conectar um controle de Xbox ou de PlayStation 4/5 a qualquer momento.");
         }
@@ -1137,20 +1155,20 @@ public partial class MainWindow : Window
             var st = _preloadLast;
             var step = st is null ? 1 : (int)st.Stage;
             PreloadStatus.Text = st is { Total: > 0 }
-                ? F("Pré-compilando shaders · etapa {0} de 3 · {1}%", step, (int)(st.Count * 100 / st.Total))
-                : F("Pré-compilando shaders · etapa {0} de 3", step);
+                ? F("Pré-compilando · etapa {0} de 3 · {1}%", step, (int)(st.Count * 100 / st.Total))
+                : F("Pré-compilando · etapa {0} de 3", step);
             PreloadStatus.Foreground = Pink;
             PreloadOpenBtn.Content = T("VER");
         }
         else if (rec is not null && rec.Tag == Installed?.Tag)
         {
-            PreloadStatus.Text = T("Shaders pré-compilados ✓");
+            PreloadStatus.Text = T("Pré-compilados ✓");
             PreloadStatus.Foreground = Green;
             PreloadOpenBtn.Content = T("REFAZER");
         }
         else
         {
-            PreloadStatus.Text = rec is not null ? T("Victory novo: vale pré-compilar de novo") : T("Shaders não pré-compilados");
+            PreloadStatus.Text = rec is not null ? T("Victory novo: pré-compile de novo") : T("Não pré-compilados");
             PreloadStatus.Foreground = rec is not null ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
         }
@@ -1328,17 +1346,69 @@ public partial class MainWindow : Window
     private void BuildLanguageMenu()
     {
         LanguageText.Text = Tr.Lang.ToUpperInvariant();
-        var menu = new MenuFlyout();
-        void Add(string code, string name)
+        var list = new StackPanel { Spacing = 2 };
+        list.Children.Add(new TextBlock
         {
-            var item = new MenuItem { Header = (_settings.Language == code ? "✓  " : "     ") + name };
-            item.Click += (_, _) => ChangeLanguage(code);
-            menu.Items.Add(item);
-        }
+            Text = T("IDIOMA"), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+            Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(10, 4, 10, 6)
+        });
         var pcName = Tr.Languages.First(l => l.Code == Tr.Detect()).Name;
-        Add("", $"{T("Automático (idioma do PC)")} · {pcName}");
-        foreach (var (code, name) in Tr.Languages) Add(code, name);
-        LanguageBtn.Flyout = menu;
+        list.Children.Add(LanguageRow("", T("Automático (idioma do PC)"), pcName, null));
+        list.Children.Add(new Rectangle { Height = 1, Fill = new SolidColorBrush(Color.Parse("#1FFFFFFF")), Margin = new Thickness(8, 4) });
+        foreach (var (code, name) in Tr.Languages) list.Children.Add(LanguageRow(code, name, null, code.ToUpperInvariant()));
+
+        LanguageBtn.Flyout = new Flyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Content = LanguagePanel(list),
+            FlyoutPresenterClasses = { "bare" },
+        };
+    }
+
+    private static Border LanguagePanel(Control list) => new()
+    {
+        Background = new SolidColorBrush(Color.Parse("#F70E0620")),
+        BorderBrush = new SolidColorBrush(Color.Parse("#66FF6B9D")), BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(12), Padding = new Thickness(6, 8), MinWidth = 250,
+        BoxShadow = BoxShadows.Parse("0 12 30 0 #99000000"),
+        Child = list,
+    };
+
+    /// <summary>Uma linha do menu de idioma: marca (✓ no escolhido), nome, e à direita a sigla ou o idioma do PC.</summary>
+    private Button LanguageRow(string code, string name, string? sub, string? tag)
+    {
+        var chosen = _settings.Language == code;
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
+        row.Children.Add(new TextBlock
+        {
+            Text = chosen ? "✓" : "", Foreground = Pink, FontWeight = FontWeight.Bold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center
+        });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = name, FontSize = 13, Foreground = Brushes.White, FontWeight = chosen ? FontWeight.SemiBold : FontWeight.Normal });
+        if (sub is not null)
+            text.Children.Add(new TextBlock { Text = F("agora: {0}", sub), FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")) });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+        if (tag is not null)
+        {
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.Parse(code == Tr.Lang ? "#40FF2A6D" : "#14FFFFFF")), CornerRadius = new CornerRadius(5), // o idioma em uso
+                Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
+                Child = new TextBlock { Text = tag, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#CCFFFFFF")) },
+            };
+            Grid.SetColumn(badge, 2);
+            row.Children.Add(badge);
+        }
+        var b = new Button
+        {
+            Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(10, 7), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        b.Classes.Add("langRow");
+        if (chosen) b.Classes.Add("chosen");
+        b.Click += (_, _) => { LanguageBtn.Flyout?.Hide(); ChangeLanguage(code); };
+        return b;
     }
 
     private void ChangeLanguage(string code)
@@ -1361,7 +1431,9 @@ public partial class MainWindow : Window
     private async Task ResumeAfterLanguageChangeAsync()
     {
         RefreshPath();
+        RefreshModsButton(); // o presente lá em cima, como na abertura
         await CheckAndUpdateAsync();
+        StartUpdateWatch();
     }
 
     // ------------------------------------------------------------------ teclas e mouse (bindings.ini)
@@ -1726,7 +1798,7 @@ public partial class MainWindow : Window
                 break;
             case "nogame":
                 VersionInstalled.Text = "v2026.11.28.01";
-                PathHint.IsVisible = true;
+                PathText.Text = "⚠ " + PathText.Text; PathText.Foreground = Yellow;
                 SetStatus(T("Victory pronto. Falta só apontar a pasta com o seu dump do jogo."), Yellow);
                 Progress.IsVisible = false;
                 SetPrimary(T("ESCOLHER PASTA"), FolderIcon, null);
@@ -1769,6 +1841,18 @@ public partial class MainWindow : Window
                 }
                 ShowUpdateBanner();
                 if (state == "updatevictory") UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", "v2026.11.28.01");
+                break;
+            case "language":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                if (LanguageBtn.Flyout is Flyout { Content: Border open })
+                {
+                    open.HorizontalAlignment = HorizontalAlignment.Right;
+                    open.VerticalAlignment = VerticalAlignment.Top;
+                    open.Margin = new Thickness(0, 40, 92, 0);
+                    ((Grid)((Border)Content!).Child!).Children.Add(open);
+                }
                 break;
             case "bindings":
                 VersionInstalled.Text = "v2026.11.28.01";
