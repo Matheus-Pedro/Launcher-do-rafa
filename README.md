@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.png" alt="Launcher do Rafa" width="720"></p>
+<p align="center"><img src="docs/logo-horizontal.png" alt="Launcher do Rafa" width="600"></p>
 
 # Launcher do Rafa · Victory NVIDIA
 
