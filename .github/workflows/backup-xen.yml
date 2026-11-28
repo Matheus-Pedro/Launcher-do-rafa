@@ -1,0 +1,71 @@
+# Backup do RAZDA4A XEN (versão AMD): a cada 3 horas confere o branch main do repositório oficial
+# (o XEN não tem releases: a versão pronta é o próprio main) e, se mudou, guarda uma cópia aqui
+# como release "xen-<commit>" (não vira a "latest"). O launcher usa esta cópia se o GitHub de lá falhar.
+# O RAZDA4A XEN é GPL-3.0: cada backup leva o código-fonte daquela versão (branch dev) e o link da origem.
+# O backup contém só o que o repositório oficial publica. Nenhum arquivo do jogo.
+name: Backup do RAZDA4A XEN
+
+on:
+  schedule:
+    - cron: '47 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit específico do main (vazio = o mais recente)'
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: crossducking/RAZDA4A-XEN
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir e copiar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="${{ inputs.commit }}"
+          if [ -z "$sha" ]; then sha=$(gh api "repos/$UPSTREAM/commits/main" -q .sha); fi
+          sha=$(gh api "repos/$UPSTREAM/commits/$sha" -q .sha)
+          short="${sha:0:7}"
+          mine="xen-$short"
+          echo "RAZDA4A XEN no main: $sha"
+
+          if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Backup $mine já existe. Nada a fazer."; exit 0
+          fi
+
+          wave_json=$(gh api "repos/$UPSTREAM/contents/WAVE.json?ref=$sha" -q .content | base64 -d || echo '{}')
+          wave=$(echo "$wave_json" | jq -r '.wave // empty')
+          src=$(echo "$wave_json" | jq -r '.commit // empty')
+
+          mkdir dl
+          gh api "repos/$UPSTREAM/zipball/$sha" > "dl/RAZDA4A-XEN-$short.zip"
+          # código-fonte: o commit do dev que o WAVE.json aponta; se não der, o dev de agora
+          if [ -z "$src" ] || ! gh api "repos/$UPSTREAM/zipball/$src" > "dl/RAZDA4A-XEN-$short-source.zip"; then
+            src=$(gh api "repos/$UPSTREAM/commits/dev" -q .sha)
+            gh api "repos/$UPSTREAM/zipball/$src" > "dl/RAZDA4A-XEN-$short-source.zip"
+          fi
+          (cd dl && sha256sum * > SHA256SUMS.txt)
+
+          label="$short"
+          if [ -n "$wave" ]; then label="Wave $wave · $short"; fi
+          {
+            echo "> **Backup automático** do [RAZDA4A XEN](https://github.com/$UPSTREAM/tree/$sha) (branch main, commit \`$short\`),"
+            echo "> feito pelo Launcher do Rafa."
+            echo "> O RAZDA4A XEN é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$sha/LICENSE);"
+            echo "> o código-fonte desta versão está anexado (\`RAZDA4A-XEN-$short-source.zip\`, commit \`${src:0:7}\` do branch dev)."
+            echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+            echo
+            echo "---"
+            echo
+            echo "$wave_json" | jq -r '.notes // empty'
+          } > notes.md
+
+          gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "RAZDA4A XEN $label (backup)" --notes-file notes.md --latest=false

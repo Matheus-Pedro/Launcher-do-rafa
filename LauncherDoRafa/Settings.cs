@@ -44,6 +44,12 @@ public sealed class Settings
 {
     public string GamePath { get; set; } = "";
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
+    /// <summary>"nvidia" (Victory NVIDIA) ou "amd" (RAZDA4A XEN). Vazio = ainda não escolheu (o launcher sugere pela placa).</summary>
+    public string Gpu { get; set; } = "";
+    /// <summary>RAZDA4A XEN instalado em cada pasta do jogo (separado do Victory: os dois podem estar na mesma pasta).</summary>
+    public Dictionary<string, InstallRecord> InstalledAmd { get; set; } = new();
+    /// <summary>Escolhas do CONFIGURAR do AMD (XEN_* e VICTORY_*). Ficam aqui e são escritas na pasta do XEN.</summary>
+    public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
     /// <summary>Idioma do launcher: "" = automático (o do Windows), ou pt, en, es, ru.</summary>
@@ -70,10 +76,10 @@ public sealed class Settings
     private static string Key(string path) =>
         Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant();
 
-    public InstallRecord? InstalledFor(string path) =>
-        string.IsNullOrWhiteSpace(path) ? null : Installed.GetValueOrDefault(Key(path));
+    public InstallRecord? InstalledFor(string path, bool amd = false) =>
+        string.IsNullOrWhiteSpace(path) ? null : (amd ? InstalledAmd : Installed).GetValueOrDefault(Key(path));
 
-    public void SetInstalled(string path, InstallRecord rec) => Installed[Key(path)] = rec;
+    public void SetInstalled(string path, InstallRecord rec, bool amd = false) => (amd ? InstalledAmd : Installed)[Key(path)] = rec;
 
     public static Settings Load()
     {
