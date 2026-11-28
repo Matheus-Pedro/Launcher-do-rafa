@@ -304,5 +304,26 @@ public static class Tr
         ["{0} shaders"] = ("{0} shaders", "{0} shaders", "шейдеров: {0}"),
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
+
+        // ---- controle
+        ["Procurando controle..."] = ("Looking for a controller...", "Buscando mando...", "Поиск геймпада..."),
+        ["controle de Xbox"] = ("Xbox controller", "mando de Xbox", "геймпад Xbox"),
+        ["{0} controles de Xbox"] = ("{0} Xbox controllers", "{0} mandos de Xbox", "геймпадов Xbox: {0}"),
+        ["Controle conectado: {0} ✓"] = ("Controller connected: {0} ✓", "Mando conectado: {0} ✓", "Геймпад подключён: {0} ✓"),
+        ["O mouse e teclado está ligado, e com ele o Victory ignora o controle de Xbox. Ao clicar em JOGAR o launcher desliga o mouse e teclado enquanto o controle estiver conectado, e liga de novo quando não estiver."] =
+            ("Mouse and keyboard is on, and with it Victory ignores Xbox controllers. When you click PLAY, the launcher turns mouse and keyboard off while the controller is connected, and back on when it isn't.",
+             "El ratón y teclado está activado, y con él Victory ignora los mandos de Xbox. Al hacer clic en JUGAR, el launcher desactiva el ratón y teclado mientras el mando esté conectado, y lo vuelve a activar cuando no lo esté.",
+             "Включены мышь и клавиатура, а с ними Victory не видит геймпад Xbox. При нажатии «Играть» лаунчер выключит мышь и клавиатуру, пока геймпад подключён, и включит снова, когда его не будет."),
+        ["O Victory lê esse controle direto. É só jogar."] = ("Victory reads this controller directly. Just play.", "Victory lee este mando directamente. Solo juega.", "Victory читает этот геймпад напрямую. Просто играйте."),
+        ["Controle que o Victory não lê: {0}"] = ("Controller Victory can't read: {0}", "Mando que Victory no lee: {0}", "Геймпад, который Victory не читает: {0}"),
+        ["O Victory lê controles de Xbox (XInput) e os de PlayStation 4 e 5. Para os outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows ou o x360ce, para o controle aparecer como um de Xbox."] =
+            ("Victory reads Xbox (XInput) controllers and PlayStation 4 and 5 ones. For others, launch through Steam with Steam Input on, or use DS4Windows or x360ce, so the controller shows up as an Xbox one.",
+             "Victory lee mandos de Xbox (XInput) y los de PlayStation 4 y 5. Para los demás, ábrelo desde Steam con Steam Input activado, o usa DS4Windows o x360ce, para que el mando aparezca como uno de Xbox.",
+             "Victory читает геймпады Xbox (XInput) и PlayStation 4 и 5. Для других запускайте через Steam с включённым Steam Input или используйте DS4Windows или x360ce, чтобы геймпад определялся как Xbox."),
+        ["Nenhum controle: joga no mouse e teclado"] = ("No controller: playing with mouse and keyboard", "Sin mando: se juega con ratón y teclado", "Геймпада нет: игра на мыши и клавиатуре"),
+        ["Nenhum controle conectado"] = ("No controller connected", "Ningún mando conectado", "Геймпад не подключён"),
+        ["Xbox (sem XInput)"] = ("Xbox (no XInput)", "Xbox (sin XInput)", "Xbox (без XInput)"),
+        ["controle genérico ({0})"] = ("generic controller ({0})", "mando genérico ({0})", "обычный геймпад ({0})"),
+        ["Pode conectar um controle de Xbox ou de PlayStation 4/5 a qualquer momento."] = ("You can connect an Xbox or PlayStation 4/5 controller at any time.", "Puedes conectar un mando de Xbox o de PlayStation 4/5 en cualquier momento.", "Геймпад Xbox или PlayStation 4/5 можно подключить в любой момент."),
     };
 }

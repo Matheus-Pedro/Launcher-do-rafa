@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         ModsPauseBtn.Click += (_, _) => PauseOrResumeMods();
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         BuildLanguageMenu();
+        StartControllerWatch();
         PreloadOpenBtn.Click += (_, _) => OpenPreload();
         PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
         PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
@@ -289,6 +290,7 @@ public partial class MainWindow : Window
         if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
+        ApplyControllerMnk();
         try
         {
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
@@ -803,6 +805,7 @@ public partial class MainWindow : Window
     private void OpenSettings()
     {
         var current = VictorySettings.Current();
+        if (_settings.MnkSuspended) current["VICTORY_MNK"] = "1";
         _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
         {
@@ -880,6 +883,11 @@ public partial class MainWindow : Window
             var changed = selected.Where(p => _settingsShown.GetValueOrDefault(p.Key) != p.Value)
                                   .ToDictionary(p => p.Key, p => p.Value);
             if (changed.Count == 0) return;
+            if (changed.ContainsKey("VICTORY_MNK") && _settings.MnkSuspended)
+            {
+                _settings.MnkSuspended = false; // a pessoa escolheu de novo: vale a escolha dela
+                _settings.Save();
+            }
             VictorySettings.Save(changed);
             _settingsShown = selected;
             SettingsNote.Foreground = Green;
@@ -906,6 +914,96 @@ public partial class MainWindow : Window
             SettingsNote.Foreground = Red;
             SettingsNote.Text = F("Não deu para restaurar: {0}", ex.Message);
         }
+    }
+
+    // ------------------------------------------------------------------ controle
+
+    private ControllerScan? _pads;
+    private Avalonia.Threading.DispatcherTimer? _padTimer;
+    private bool _padScanning;
+
+    /// <summary>A pessoa quer o mouse e teclado ligado (mesmo que o launcher tenha desligado por causa do controle)?</summary>
+    private bool MnkWanted => _settings.MnkSuspended || VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") == "1";
+
+    /// <summary>Confere os controles agora e a cada 3 s (pluga e despluga com o launcher aberto).</summary>
+    private void StartControllerWatch()
+    {
+        _padTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(3), Avalonia.Threading.DispatcherPriority.Background,
+            async (_, _) => await ScanControllersAsync());
+        _padTimer.Start();
+        _ = ScanControllersAsync();
+    }
+
+    private async Task ScanControllersAsync()
+    {
+        if (_padScanning) return;
+        _padScanning = true;
+        try { _pads = await Task.Run(Controllers.Scan); }
+        catch { /* sem detecção: a linha fica como estava */ }
+        finally { _padScanning = false; }
+        ShowControllers();
+    }
+
+    private void ShowControllers()
+    {
+        if (_pads is not { } p) return;
+        var mnk = MnkWanted;
+        string text, tip;
+        IBrush color;
+        if (p.Any)
+        {
+            var names = new List<string>();
+            if (p.Xbox == 1) names.Add(T("controle de Xbox"));
+            else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
+            names.AddRange(p.PlayStation);
+            text = F("Controle conectado: {0} ✓", string.Join(", ", names));
+            color = Green;
+            tip = p.Xbox > 0 && mnk
+                ? T("O mouse e teclado está ligado, e com ele o Victory ignora o controle de Xbox. Ao clicar em JOGAR o launcher desliga o mouse e teclado enquanto o controle estiver conectado, e liga de novo quando não estiver.")
+                : T("O Victory lê esse controle direto. É só jogar.");
+        }
+        else if (p.Unsupported.Count > 0)
+        {
+            text = F("Controle que o Victory não lê: {0}", string.Join(", ", p.Unsupported));
+            color = Yellow;
+            tip = T("O Victory lê controles de Xbox (XInput) e os de PlayStation 4 e 5. Para os outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows ou o x360ce, para o controle aparecer como um de Xbox.");
+        }
+        else
+        {
+            text = mnk ? T("Nenhum controle: joga no mouse e teclado") : T("Nenhum controle conectado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("Pode conectar um controle de Xbox ou de PlayStation 4/5 a qualquer momento.");
+        }
+        ControllerStatus.Text = text;
+        ControllerStatus.Foreground = color;
+        ToolTip.SetTip(ControllerStatus, tip);
+        ToolTip.SetTip(ControllerIcon, tip);
+    }
+
+    /// <summary>
+    /// Na hora do JOGAR: com o mouse e teclado ligado o Victory ignora controles de Xbox (gameinput.rs, xinput()).
+    /// Com um conectado, desliga o mouse e teclado no arquivo e lembra; sem controle, liga de volta.
+    /// </summary>
+    private void ApplyControllerMnk()
+    {
+        try
+        {
+            var pads = Controllers.Scan();
+            var inFile = VictorySettings.Current().GetValueOrDefault("VICTORY_MNK");
+            if (inFile == "1" && pads.Xbox > 0)
+            {
+                VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "" });
+                _settings.MnkSuspended = true;
+                _settings.Save();
+            }
+            else if (_settings.MnkSuspended && pads.Xbox == 0)
+            {
+                VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "1" });
+                _settings.MnkSuspended = false;
+                _settings.Save();
+            }
+        }
+        catch { /* não impede de jogar */ }
     }
 
     // ------------------------------------------------------------------ pré-compilar shaders
@@ -1180,7 +1278,7 @@ public partial class MainWindow : Window
         _bindsLoading = false;
         SensitivityText.Text = _binds.Sensitivity.ToString("0.000", CultureInfo.InvariantCulture);
         BindingsNote.Text = "";
-        BindingsMnkOff.IsVisible = VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") != "1";
+        BindingsMnkOff.IsVisible = !MnkWanted;
         BuildBindingsList();
         BindingsOverlay.IsVisible = true;
     }

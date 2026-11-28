@@ -322,7 +322,7 @@
                 </Button>
               </StackPanel>
 
-              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,20,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,14,0,0">
                 <Border Background="#14FFFFFF" CornerRadius="8" Padding="12,7">
                   <StackPanel Spacing="1">
                     <TextBlock Classes="label" Text="INSTALADA" FontSize="9"/>
@@ -337,7 +337,7 @@
                 </Border>
               </StackPanel>
               <!-- pré-compilação de shaders (a mesma do "PRELOAD SHADERS" do F1) -->
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,10,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,8,0,0">
                 <Path Width="10" Height="14" Stretch="Uniform" Fill="#FFD166" VerticalAlignment="Center"
                       Data="M6,0 L0,9 L4.5,9 L3.5,16 L10,6 L5.5,6 Z"/>
                 <TextBlock x:Name="PreloadStatus" Text="Shaders não pré-compilados" FontSize="12" Foreground="#A6FFFFFF"
@@ -345,6 +345,13 @@
                 <Button x:Name="PreloadOpenBtn" Classes="ghost" Content="PRÉ-COMPILAR" Padding="10,5" FontSize="10.5"
                         VerticalAlignment="Center"
                         ToolTip.Tip="Prepara os shaders antes de jogar, para o jogo não travar montando eles durante a partida"/>
+              </StackPanel>
+              <!-- controle conectado (o que o Victory lê) -->
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,4,0,0">
+                <Path x:Name="ControllerIcon" Width="14" Height="10" Stretch="Uniform" Fill="#A6FFFFFF" VerticalAlignment="Center"
+                      Data="M4,0 L12,0 C14.5,0 16,2 16,5 L16,7 C16,9 14.8,10 13.6,10 C12.6,10 12,9.4 11.4,8.6 L10.6,7.6 L5.4,7.6 L4.6,8.6 C4,9.4 3.4,10 2.4,10 C1.2,10 0,9 0,7 L0,5 C0,2 1.5,0 4,0 Z"/>
+                <TextBlock x:Name="ControllerStatus" Text="Procurando controle..." FontSize="12" Foreground="#A6FFFFFF"
+                           VerticalAlignment="Center" MaxWidth="350" TextTrimming="CharacterEllipsis"/>
               </StackPanel>
             </StackPanel>
 
