@@ -20,7 +20,8 @@ public static class VictorySettings
     public static readonly VictoryOption[] Options =
     [
         new("VICTORY_MENU_DLSS", "DLSS", "Qualidade do upscaling da NVIDIA. OFF usa o do próprio jogo.",
-            [("quality", "Quality"), ("balanced", "Balanced"), ("performance", "Performance"), ("dlaa", "DLAA (nativo)"), ("off", "Desligado")]),
+            [("quality", "Quality"), ("balanced", "Balanced"), ("performance", "Performance"), ("ultraperformance", "Ultra Performance"),
+             ("dlaa", "DLAA (nativo)"), ("off", "Desligado")]),
         new("VICTORY_MENU_FRAMEGEN", "Geração de quadros", "Acima de 2x precisa de RTX 50. RTX 20/30 e outras: no máximo 2x (FSR 3).",
             [("0", "Desligada"), ("2", "2x"), ("3", "3x"), ("4", "4x"), ("5", "5x"), ("6", "6x (máximo)")]),
         new("VICTORY_MENU_FG_TYPE", "Tipo de geração de quadros", "AUTO: DLSS se a placa tiver, senão FSR 3.",
@@ -33,10 +34,11 @@ public static class VictorySettings
             [("1440", "2560x1440"), ("1080to1440", "1080p → 1440p"), ("4k", "3840x2160")],
             OnlyWhenVar: "VICTORY_MENU_CONSOLE", OnlyWhenValue: "series-x"),
         new("VICTORY_MENU_S_RES", "Resolução (Series S)", "Fora de 720 precisa de DLSS ligado.",
-            [("1080", "1920x1080 (DLAA)"), ("720", "1280x720 (do jogo)"), ("626", "1113x626"), ("540", "960x540 (mais rápido)")],
+            [("1080", "1920x1080 (DLAA)"), ("720", "1280x720 (do jogo)"), ("626", "1113x626"), ("540", "960x540"), ("360", "640x360 (mais rápido)")],
             OnlyWhenVar: "VICTORY_MENU_CONSOLE", OnlyWhenValue: "series-s"),
         new("VICTORY_FULLSCREEN", "Tela cheia (sem borda)", "", OffOn),
         new("VICTORY_MOUSE_CAPTURE", "Prender o mouse na janela", "", OffOn),
+        new("VICTORY_MNK", "Mouse e teclado", "Teclas e sensibilidade no bindings.ini (na mesma pasta das configurações).", OffOn),
         new("VICTORY_FPS_LINE", "FPS no topo da tela", "", [("1", "Ligado"), ("0", "Desligado")]),
         new("VICTORY_PANEL", "Painel de estatísticas (F3)", "Também abre e fecha com F3 no jogo.", [("0", "Desligado"), ("1", "Ligado")]),
         new("VICTORY_IME_ENGLISH", "Teclado em inglês", "", OffOn),
@@ -76,29 +78,36 @@ public static class VictorySettings
         return list;
     }
 
-    /// <summary>Valor atual de cada opção conhecida (o padrão quando o arquivo não tem a chave).</summary>
+    /// <summary>Resolução do Series S de cada modo do DLSS (S_SIZES em apps/victory/src/play.rs).</summary>
+    public static readonly (string Height, string Dlss)[] SeriesSSizes =
+        [("1080", "dlaa"), ("720", "quality"), ("626", "balanced"), ("540", "performance"), ("360", "ultraperformance")];
+
+    /// <summary>
+    /// Valor atual de cada opção, como o Victory vai usar ao iniciar: o do arquivo, ou o padrão dele
+    /// (o primeiro da lista). A resolução do Series S, sem valor salvo, segue o modo do DLSS.
+    /// </summary>
     public static Dictionary<string, string> Current()
     {
         var file = Read().ToDictionary(p => p.Key, p => p.Value);
-        return Options.ToDictionary(o => o.Var,
+        var cur = Options.ToDictionary(o => o.Var,
             o => file.TryGetValue(o.Var, out var v) && o.Values.Any(x => x.Value == v) ? v : o.Values[0].Value);
+        if (!file.ContainsKey("VICTORY_MENU_S_RES"))
+            cur["VICTORY_MENU_S_RES"] = SeriesSSizes.FirstOrDefault(s => s.Dlss == cur["VICTORY_MENU_DLSS"]).Height ?? "720";
+        return cur;
     }
 
     /// <summary>
-    /// Grava as mudanças por cima do arquivo, mantendo as chaves que o launcher não mostra
-    /// (as opções avançadas que alguém mudou no F1).
+    /// Grava só as opções que mudaram (como o F1 faz), por cima do arquivo, mantendo tudo o que
+    /// já estava lá: as opções avançadas do F1 e valores que o launcher não conhece.
     /// </summary>
-    public static void Save(IReadOnlyDictionary<string, string> values)
+    public static void Save(IReadOnlyDictionary<string, string> changed)
     {
+        if (changed.Count == 0) return;
         var kept = Read();
-        var before = Current();
-        foreach (var o in Options)
+        foreach (var (k, v) in changed)
         {
-            if (!values.TryGetValue(o.Var, out var v)) continue;
-            var inFile = kept.Any(p => p.Key == o.Var);
-            if (!inFile && v == before[o.Var]) continue; // continua no padrão: não escreve nada
-            kept.RemoveAll(p => p.Key == o.Var);
-            kept.Add(new(o.Var, v));
+            kept.RemoveAll(p => p.Key == k);
+            kept.Add(new(k, v));
         }
 
         var sb = new StringBuilder("# Saved by the F1 menu; applied over the play settings at every start (an empty value: unset).\r\n");
