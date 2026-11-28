@@ -74,6 +74,9 @@ public partial class MainWindow : Window
         ModsPauseBtn.Click += (_, _) => PauseOrResumeMods();
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         BuildLanguageMenu();
+        PreloadOpenBtn.Click += (_, _) => OpenPreload();
+        PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
+        PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
         BindingsOpenBtn.Click += (_, _) => OpenBindings();
         BindingsCloseBtn.Click += (_, _) => CloseBindings();
         BindingsDoneBtn.Click += (_, _) => CloseBindings();
@@ -85,7 +88,8 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
+            if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
             else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) CloseSettings();
@@ -281,6 +285,7 @@ public partial class MainWindow : Window
     private async Task LaunchAsync()
     {
         if (!HasGame) { SetNeedGame(); return; }
+        if (_preloadRunning) { OpenPreload(); return; } // os dois juntos disputariam os mesmos arquivos
         if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
@@ -665,6 +670,7 @@ public partial class MainWindow : Window
             Close();
             return;
         }
+        if (_preloadRunning) _preload.Stop();
         _cts.Cancel();
     }
 
@@ -691,6 +697,7 @@ public partial class MainWindow : Window
         ToolTip.SetTip(PathText, HasFolder ? _settings.GamePath : null);
         PathHint.IsVisible = HasFolder && !HasGame;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
+        RefreshPreloadStatus();
     }
 
     private void ShowRelease(ReleaseInfo rel)
@@ -898,6 +905,220 @@ public partial class MainWindow : Window
         {
             SettingsNote.Foreground = Red;
             SettingsNote.Text = F("Não deu para restaurar: {0}", ex.Message);
+        }
+    }
+
+    // ------------------------------------------------------------------ pré-compilar shaders
+
+    private readonly ShaderPreload _preload = new();
+    private bool _preloadRunning;
+    private DateTime _preloadStarted;
+    private Avalonia.Threading.DispatcherTimer? _preloadTimer;
+    private PreloadState? _preloadLast;
+    private readonly List<(TextBlock Name, TextBlock Info, ProgressBar Bar)> _preloadRows = new();
+
+    private static readonly (PreloadStage Stage, string Name)[] PreloadSteps =
+    [
+        (PreloadStage.Shaders, "1. Traduzir os shaders do jogo"),
+        (PreloadStage.Pipelines, "2. Montar os pipelines das partidas anteriores"),
+        (PreloadStage.Library, "3. Guardar na biblioteca de pipelines"),
+    ];
+
+    private static string PreloadKey(string path) => System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant();
+
+    private PreloadRecord? PreloadRec => HasFolder ? _settings.Preloads.GetValueOrDefault(PreloadKey(_settings.GamePath)) : null;
+
+    /// <summary>A linha da tela principal: feito (com esta versão do Victory), por fazer, ou rodando.</summary>
+    private void RefreshPreloadStatus()
+    {
+        var rec = PreloadRec;
+        if (_preloadRunning)
+        {
+            var st = _preloadLast;
+            var step = st is null ? 1 : (int)st.Stage;
+            PreloadStatus.Text = st is { Total: > 0 }
+                ? F("Pré-compilando shaders · etapa {0} de 3 · {1}%", step, (int)(st.Count * 100 / st.Total))
+                : F("Pré-compilando shaders · etapa {0} de 3", step);
+            PreloadStatus.Foreground = Pink;
+            PreloadOpenBtn.Content = T("VER");
+        }
+        else if (rec is not null && rec.Tag == Installed?.Tag)
+        {
+            PreloadStatus.Text = T("Shaders pré-compilados ✓");
+            PreloadStatus.Foreground = Green;
+            PreloadOpenBtn.Content = T("REFAZER");
+        }
+        else
+        {
+            PreloadStatus.Text = rec is not null ? T("Victory novo: vale pré-compilar de novo") : T("Shaders não pré-compilados");
+            PreloadStatus.Foreground = rec is not null ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
+        }
+    }
+
+    private void BuildPreloadSteps()
+    {
+        _preloadRows.Clear();
+        PreloadStepsPanel.Children.Clear();
+        foreach (var (_, name) in PreloadSteps)
+        {
+            var title = new TextBlock { Text = T(name), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White };
+            var info = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), HorizontalAlignment = HorizontalAlignment.Right };
+            var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            head.Children.Add(title);
+            Grid.SetColumn(info, 1);
+            head.Children.Add(info);
+            var bar = new ProgressBar { Minimum = 0, Maximum = 100, Margin = new Thickness(0, 5, 0, 0) };
+            bar.Classes.Add("neon");
+            var box = new StackPanel();
+            box.Children.Add(head);
+            box.Children.Add(bar);
+            PreloadStepsPanel.Children.Add(box);
+            _preloadRows.Add((title, info, bar));
+        }
+    }
+
+    private void OpenPreload()
+    {
+        if (_preloadRows.Count == 0) BuildPreloadSteps();
+        if (!_preloadRunning)
+        {
+            _preloadLast = null;
+            PreloadErrorBox.IsVisible = false;
+            PreloadElapsed.Text = "";
+            var rec = PreloadRec;
+            PreloadNote.Foreground = Green;
+            PreloadNote.Text = rec is not null
+                ? F("Última vez: {0} ({1}).", rec.When.ToLocalTime().ToString("g", Tr.Culture), rec.Tag)
+                : "";
+            ShowPreloadState(null);
+            if (!HasGame || ResolveLaunchExe() is null)
+            {
+                PreloadErrorBox.IsVisible = true;
+                PreloadErrorText.Text = T("Primeiro o Victory precisa estar instalado na pasta do jogo (a com o game_scarlett_master.exe).");
+            }
+        }
+        UpdatePreloadButtons();
+        PreloadOverlay.IsVisible = true;
+    }
+
+    private void UpdatePreloadButtons()
+    {
+        PreloadStartBtn.Content = _preloadRunning ? T("PARAR") : T("COMEÇAR");
+        PreloadStartBtn.IsEnabled = _preloadRunning || (HasGame && ResolveLaunchExe() is not null);
+        PreloadCloseBtn.Content = _preloadRunning ? T("ESCONDER") : T("FECHAR");
+        ToolTip.SetTip(PreloadCloseBtn, _preloadRunning ? T("Esconde esta janela; a pré-compilação continua") : null);
+    }
+
+    private async Task StartOrStopPreloadAsync()
+    {
+        if (_preloadRunning) { _preload.Stop(); PreloadNote.Text = T("Parando..."); return; }
+        var exe = ResolveLaunchExe();
+        if (exe is null || !HasGame) return;
+
+        _preloadRunning = true;
+        _preloadStarted = DateTime.Now;
+        _preloadLast = null;
+        PreloadErrorBox.IsVisible = false;
+        PreloadNote.Foreground = Yellow;
+        PreloadNote.Text = T("Pode demorar. Dá para esconder esta janela; só não dá para jogar até terminar.");
+        _preloadTimer ??= new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(1), Avalonia.Threading.DispatcherPriority.Normal, (_, _) => TickPreload());
+        _preloadTimer.Start();
+        UpdatePreloadButtons();
+        ShowPreloadState(new PreloadState());
+        RefreshPreloadStatus();
+
+        PreloadState st;
+        try
+        {
+            st = await _preload.RunAsync(exe, s => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPreloadState(s)));
+        }
+        catch (Exception ex)
+        {
+            st = new PreloadState { Error = ex.Message };
+        }
+        _preloadRunning = false;
+        _preloadTimer.Stop();
+        TickPreload();
+        ShowPreloadState(st);
+
+        if (st.Finished)
+        {
+            _settings.Preloads[PreloadKey(_settings.GamePath)] = new PreloadRecord
+            {
+                Tag = Installed?.Tag ?? "", When = DateTimeOffset.Now, Shaders = st.ShadersTotal > 0 ? st.ShadersTotal : PreloadRec?.Shaders ?? 0
+            };
+            _settings.Save();
+            PreloadNote.Foreground = Green;
+            PreloadNote.Text = F("✓ Pronto em {0} min. Agora é só jogar.", (st.Minutes ?? (DateTime.Now - _preloadStarted).TotalMinutes).ToString("0.0", Tr.Culture));
+        }
+        else if (st.Stopped)
+        {
+            PreloadNote.Foreground = Yellow;
+            PreloadNote.Text = T("Parado. O que já foi feito fica guardado: da próxima vez continua dali.");
+        }
+        else
+        {
+            PreloadNote.Text = "";
+            PreloadErrorBox.IsVisible = true;
+            PreloadErrorText.Text = T("O Victory parou com este aviso:") + "\n" + st.Error;
+        }
+        UpdatePreloadButtons();
+        RefreshPreloadStatus();
+    }
+
+    private void TickPreload()
+    {
+        var t = DateTime.Now - _preloadStarted;
+        PreloadElapsed.Text = _preloadStarted == default ? "" : Duration(t);
+        if (_preloadRunning) RefreshPreloadStatus();
+    }
+
+    /// <summary>As três etapas: feita, rodando (com contagem e barra) ou aguardando.</summary>
+    private void ShowPreloadState(PreloadState? st)
+    {
+        if (_preloadRows.Count == 0) BuildPreloadSteps();
+        if (st is not null) _preloadLast = st;
+        var known = PreloadRec?.Shaders ?? 0; // total da última vez: dá para estimar a etapa 1
+        for (var i = 0; i < PreloadSteps.Length; i++)
+        {
+            var (stage, _) = PreloadSteps[i];
+            var (_, info, bar) = _preloadRows[i];
+            if (st is null)
+            {
+                bar.IsIndeterminate = false; bar.Value = 0; info.Text = "";
+            }
+            else if (st.Done.TryGetValue(stage, out var summary))
+            {
+                bar.IsIndeterminate = false; bar.Value = 100;
+                info.Text = stage == PreloadStage.Shaders && summary.Length > 0 ? F("✓ {0} shaders", summary) : T("✓ feito");
+                info.Foreground = Green;
+            }
+            else if (st.Stage == stage && _preloadRunning)
+            {
+                info.Foreground = Brushes.White;
+                if (st.Total > 0)
+                {
+                    bar.IsIndeterminate = false; bar.Value = st.Count * 100.0 / st.Total;
+                    info.Text = F("{0} de {1}", st.Count.ToString("N0", Tr.Culture), st.Total.ToString("N0", Tr.Culture));
+                }
+                else if (stage == PreloadStage.Shaders && known > 0)
+                {
+                    bar.IsIndeterminate = false; bar.Value = Math.Min(99, st.Count * 100.0 / known);
+                    info.Text = F("{0} shaders (uns {1} no total)", st.Count.ToString("N0", Tr.Culture), known.ToString("N0", Tr.Culture));
+                }
+                else
+                {
+                    bar.IsIndeterminate = true;
+                    info.Text = st.Count > 0 ? F("{0} shaders", st.Count.ToString("N0", Tr.Culture)) : T("começando...");
+                }
+            }
+            else
+            {
+                bar.IsIndeterminate = false; bar.Value = 0;
+                info.Text = _preloadRunning ? T("aguardando") : "";
+                info.Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF"));
+            }
         }
     }
 
@@ -1316,6 +1537,22 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSettings();
+                break;
+            case "preload":
+                VersionInstalled.Text = "v2026.11.28.01";
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _preloadRunning = true;
+                _preloadStarted = DateTime.Now.AddMinutes(-4).AddSeconds(-12);
+                OpenPreload();
+                var demo = new PreloadState { Stage = PreloadStage.Pipelines, Count = 1000, Total = 2500 };
+                demo.Done[PreloadStage.Shaders] = "5321";
+                ShowPreloadState(demo);
+                UpdatePreloadButtons();
+                TickPreload();
+                PreloadNote.Foreground = Yellow;
+                PreloadNote.Text = T("Pode demorar. Dá para esconder esta janela; só não dá para jogar até terminar.");
                 break;
             case "bindings":
                 VersionInstalled.Text = "v2026.11.28.01";
