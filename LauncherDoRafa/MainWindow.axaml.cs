@@ -87,6 +87,8 @@ public partial class MainWindow : Window
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         BuildLanguageMenu();
         StartControllerWatch();
+        NoticeOkBtn.Click += (_, _) => AcceptNotice();
+        NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         UpdateBannerBtn.Click += async (_, _) => await ApplyBannerUpdateAsync();
         UpdateBannerClose.Click += (_, _) => DismissBanner();
         PreloadOpenBtn.Click += (_, _) => OpenPreload();
@@ -138,7 +140,8 @@ public partial class MainWindow : Window
         if (await TrySelfUpdateAsync()) return;
 
         Shortcuts.Refresh();
-        if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
+        if (!_settings.NoticeSeen) ShowNotice();
+        else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
 
         if (!HasFolder)
         {
@@ -934,6 +937,8 @@ public partial class MainWindow : Window
         var help = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
         SettingsList.Children.Clear();
         _settingsCombos.Clear();
+        _presetButtons.Clear();
+        if (!IsAmd) SettingsList.Children.Add(BuildPresetsRow());
         var first = true;
         foreach (var opt in CurrentOptions)
         {
@@ -987,6 +992,7 @@ public partial class MainWindow : Window
         _settingsShown = SelectedSettings();
         SettingsNote.Text = "";
         UpdateSettingsVisibility();
+        HighlightPreset();
         SettingsOverlay.IsVisible = true;
     }
 
@@ -996,6 +1002,99 @@ public partial class MainWindow : Window
         if (_settingsLoading) return;
         if (!IsAmd) MatchSeriesS(var);
         SaveSettings();
+        HighlightPreset();
+    }
+
+    // ------------------------------------------------------------------ presets (NVIDIA)
+
+    /// <summary>Três combinações prontas das opções principais do Victory. As outras opções ficam como estão.</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] Presets =
+    [
+        ("Qualidade", "Series X 1440p · DLSS Quality", new()
+        {
+            ["VICTORY_MENU_CONSOLE"] = "series-x", ["VICTORY_MENU_RES"] = "1440", ["VICTORY_MENU_DLSS"] = "quality",
+            ["VICTORY_MENU_FRAMEGEN"] = "0", ["VICTORY_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Equilíbrio", "1080p → 1440p · DLSS Balanced · 2x", new()
+        {
+            ["VICTORY_MENU_CONSOLE"] = "series-x", ["VICTORY_MENU_RES"] = "1080to1440", ["VICTORY_MENU_DLSS"] = "balanced",
+            ["VICTORY_MENU_FRAMEGEN"] = "2", ["VICTORY_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Desempenho", "Series S · DLSS Performance · 2x", new()
+        {
+            // no Series S a resolução e o modo do DLSS andam juntos (540 = Performance), como no F1
+            ["VICTORY_MENU_CONSOLE"] = "series-s", ["VICTORY_MENU_S_RES"] = "540", ["VICTORY_MENU_DLSS"] = "performance",
+            ["VICTORY_MENU_FRAMEGEN"] = "2", ["VICTORY_MENU_FG_TYPE"] = "auto",
+        }),
+    ];
+
+    private readonly List<Button> _presetButtons = new();
+    private TextBlock? _presetNote;
+
+    private Border BuildPresetsRow()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Margin = new Thickness(0, 8, 0, 0) };
+        for (var i = 0; i < Presets.Length; i++)
+        {
+            var (name, detail, values) = Presets[i];
+            var content = new StackPanel { Spacing = 2 };
+            content.Children.Add(new TextBlock { Text = T(name), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = T(detail), FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+            var b = new Button { Content = content, Margin = new Thickness(i == 0 ? 0 : 4, 0, i == Presets.Length - 1 ? 0 : 4, 0) };
+            b.Classes.Add("preset");
+            b.Click += (_, _) => ApplyPreset(values);
+            Grid.SetColumn(b, i);
+            grid.Children.Add(b);
+            _presetButtons.Add(b);
+        }
+        _presetNote = new TextBlock { FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        var box = new StackPanel();
+        box.Children.Add(new TextBlock { Text = T("PRESET RÁPIDO"), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2, Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")) });
+        box.Children.Add(grid);
+        box.Children.Add(_presetNote);
+        return new Border { Child = box, Margin = new Thickness(0, 0, 0, 6) };
+    }
+
+    private void ApplyPreset(Dictionary<string, string> values)
+    {
+        _settingsLoading = true;
+        foreach (var (key, value) in values)
+            if (_settingsCombos.TryGetValue(key, out var combo))
+                combo.SelectedIndex = Math.Max(0, Array.FindIndex(((VictoryOption)combo.Tag!).Values, v => v.Value == value));
+        _settingsLoading = false;
+        UpdateSettingsVisibility();
+        SaveSettings(); // grava só o que mudou
+        if (SettingsNote.Foreground == Green) SettingsNote.Text = T("✓ Preset aplicado, vale no JOGAR");
+        HighlightPreset();
+    }
+
+    /// <summary>Acende o preset que bate com as opções atuais (no Series S a resolução do X não conta, e vice-versa).</summary>
+    private void HighlightPreset()
+    {
+        if (_presetButtons.Count == 0) return;
+        var sel = SelectedSettings();
+        var any = false;
+        for (var i = 0; i < Presets.Length; i++)
+        {
+            var match = Presets[i].Values.All(p => sel.GetValueOrDefault(p.Key) == p.Value);
+            _presetButtons[i].Classes.Set("chosen", match);
+            any |= match;
+        }
+        if (_presetNote is not null)
+            _presetNote.Text = any ? T("Muda várias opções de uma vez. Depois dá para ajustar uma por uma aqui embaixo.")
+                                   : T("Personalizado: as opções não batem com nenhum preset.");
+    }
+
+    // ------------------------------------------------------------------ aviso da primeira abertura
+
+    private void ShowNotice() => NoticeOverlay.IsVisible = true;
+
+    private void AcceptNotice()
+    {
+        NoticeOverlay.IsVisible = false;
+        _settings.NoticeSeen = true;
+        _settings.Save();
+        if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
     }
 
     /// <summary>
@@ -2136,6 +2235,12 @@ public partial class MainWindow : Window
                 UpdateBannerText.Text = F("O Victory foi para a {0}. Refaz só o que mudou.", "v2026.11.29.01");
                 UpdateBannerBtn.Content = T("PRÉ-COMPILAR");
                 UpdateBanner.IsVisible = true;
+                break;
+            case "notice":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                ShowNotice();
                 break;
             case "bindings":
                 VersionInstalled.Text = _latest!.Tag;

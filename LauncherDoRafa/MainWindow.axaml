@@ -214,6 +214,26 @@
       <Setter Property="Background" Value="#1FFF2A6D"/>
     </Style>
 
+    <!-- presets rápidos das configurações -->
+    <Style Selector="Button.preset">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.preset:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#26FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+    </Style>
+    <Style Selector="Button.preset.chosen /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#40FF2A6D"/>
+      <Setter Property="BorderBrush" Value="#FF2A6D"/>
+    </Style>
+
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="10"/>
       <Setter Property="FontWeight" Value="Bold"/>
@@ -808,6 +828,60 @@
               </Grid>
             </StackPanel>
           </Panel>
+        </Border>
+      </Border>
+      <!-- ===================== AVISO DA PRIMEIRA ABERTURA (fica por cima de tudo) ===================== -->
+      <Border x:Name="NoticeOverlay" IsVisible="False" Background="#D905010C">
+        <Border Width="560" Background="#F7120724" BorderBrush="#66FF6B9D" BorderThickness="1" CornerRadius="16"
+                HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True" BoxShadow="0 20 60 0 #CC000000">
+          <StackPanel>
+            <!-- faixa colorida no alto -->
+            <Rectangle Height="4">
+              <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                  <GradientStop Offset="0" Color="#FF2A6D"/>
+                  <GradientStop Offset="1" Color="#FFC14D"/>
+                </LinearGradientBrush>
+              </Rectangle.Fill>
+            </Rectangle>
+            <StackPanel Margin="26,20,26,22" Spacing="14">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Background="#33FFC14D" BorderBrush="#99FFC14D" BorderThickness="1" CornerRadius="10" Padding="9,3">
+                  <TextBlock Text="VERSÃO DE TESTE" FontSize="9.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#FFD166"/>
+                </Border>
+                <TextBlock Text="Leia uma vez" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
+              </StackPanel>
+              <TextBlock TextWrapping="Wrap" FontSize="22" FontWeight="Black">
+                <Run Text="PORT EXPERIMENTAL." Foreground="#FFB36B"/>
+                <Run Text="Não é uma versão estável." Foreground="White"/>
+              </TextBlock>
+              <StackPanel Spacing="3">
+                <TextBlock FontSize="13.5" Foreground="White">
+                  <Run Text="ESPERE" FontWeight="Bold" Foreground="#FFC14D"/>
+                  <Run Text="problemas de desempenho."/>
+                </TextBlock>
+                <TextBlock FontSize="13.5" Foreground="White">
+                  <Run Text="ESPERE" FontWeight="Bold" Foreground="#FF8A5C"/>
+                  <Run Text="FPS baixo e bugs."/>
+                </TextBlock>
+                <TextBlock FontSize="13.5" Foreground="White">
+                  <Run Text="ESPERE" FontWeight="Bold" Foreground="#FF4F9A"/>
+                  <Run Text="a gente melhorando a cada versão."/>
+                </TextBlock>
+              </StackPanel>
+              <Rectangle Height="1" Fill="#1FFFFFFF"/>
+              <TextBlock x:Name="NoticeText" FontSize="11.5" LineHeight="18" Foreground="#B3FFFFFF" TextWrapping="Wrap"
+                         Text="Este é um projeto da comunidade: no fim das contas, somos pessoas comuns na internet. O que você roda e o que faz com isso é responsabilidade sua. O launcher e os ports vêm sem nenhuma garantia, e os autores não se responsabilizam por danos ou perdas causados pelo uso. Você precisa da sua própria cópia do jogo, obtida legalmente. Nada do jogo vem junto ou é distribuído aqui."/>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock x:Name="NoticeVersion" Text="Launcher do Rafa" FontSize="11" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
+                <Border Grid.Column="1" CornerRadius="10" BoxShadow="0 8 24 0 #66FF2A6D">
+                  <Button x:Name="NoticeOkBtn" Classes="primary" Height="42" Padding="28,0" HorizontalAlignment="Right">
+                    <TextBlock Text="ENTENDI" FontSize="14" FontWeight="Black" LetterSpacing="1.5"/>
+                  </Button>
+                </Border>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
         </Border>
       </Border>
     </Grid>

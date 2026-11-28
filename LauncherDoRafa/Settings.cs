@@ -52,6 +52,8 @@ public sealed class Settings
     public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
+    /// <summary>Já viu o aviso da primeira abertura (versão de teste, sem garantia, jogo próprio)?</summary>
+    public bool NoticeSeen { get; set; }
     /// <summary>Idioma do launcher: "" = automático (o do Windows), ou pt, en, es, ru.</summary>
     public string Language { get; set; } = "";
     /// <summary>O launcher desligou o mouse e teclado (VICTORY_MNK) porque tinha controle de Xbox: liga de volta sem controle.</summary>
