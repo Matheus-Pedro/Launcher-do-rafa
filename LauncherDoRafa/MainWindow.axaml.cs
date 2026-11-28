@@ -75,6 +75,8 @@ public partial class MainWindow : Window
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         BuildLanguageMenu();
         StartControllerWatch();
+        UpdateBannerBtn.Click += async (_, _) => await ApplyBannerUpdateAsync();
+        UpdateBannerClose.Click += (_, _) => DismissBanner();
         PreloadOpenBtn.Click += (_, _) => OpenPreload();
         PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
         PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
@@ -127,6 +129,7 @@ public partial class MainWindow : Window
         RefreshModsButton();
         await CheckAndUpdateAsync();
         OfferModsIfNew(); // só pergunta; não baixa sozinho
+        StartUpdateWatch(); // daqui em diante: só avisa, não troca nada sozinho
     }
 
     private async Task CheckAndUpdateAsync()
@@ -916,6 +919,105 @@ public partial class MainWindow : Window
         }
     }
 
+    // ------------------------------------------------------------------ aviso de versão nova (launcher aberto)
+
+    private static readonly TimeSpan UpdateEvery = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan UpdateOnFocusAfter = TimeSpan.FromMinutes(5);
+    private Avalonia.Threading.DispatcherTimer? _updTimer;
+    private DateTime _lastUpdCheck;
+    private bool _updChecking;
+    private LauncherRelease? _launcherNew;
+    private ReleaseInfo? _victoryNew;
+    /// <summary>Versão que a pessoa mandou "depois": não avisa de novo dela até aparecer outra.</summary>
+    private string? _updDismissed;
+
+    /// <summary>
+    /// Com o launcher aberto, confere de novo a cada 15 min e quando a janela volta ao foco (passados 5 min).
+    /// Ao abrir ele já atualiza sozinho; aqui só mostra o aviso, e atualiza quando a pessoa clica.
+    /// </summary>
+    private void StartUpdateWatch()
+    {
+        _lastUpdCheck = DateTime.Now;
+        if (_updTimer is not null) return;
+        _updTimer = new Avalonia.Threading.DispatcherTimer(UpdateEvery, Avalonia.Threading.DispatcherPriority.Background,
+            async (_, _) => await CheckUpdatesQuietAsync());
+        _updTimer.Start();
+        Activated += async (_, _) =>
+        {
+            if (DateTime.Now - _lastUpdCheck > UpdateOnFocusAfter) await CheckUpdatesQuietAsync();
+        };
+    }
+
+    /// <summary>Algo rodando (baixando, instalando, pré-compilando): não é hora de conferir nem de trocar.</summary>
+    private bool UpdateBusy => Progress.IsVisible || _preloadRunning || ModsRunning;
+
+    private async Task CheckUpdatesQuietAsync()
+    {
+        if (_updChecking || UpdateBusy) return;
+        _updChecking = true;
+        _lastUpdCheck = DateTime.Now;
+        try
+        {
+            try { _launcherNew = await _selfUpdater.CheckAsync(_cts.Token); } catch { /* sem internet: tenta depois */ }
+            try
+            {
+                var latest = await _updater.GetLatestAsync(_cts.Token);
+                _victoryNew = HasFolder && Installed?.Tag is { Length: > 0 } tag && tag != latest.Tag ? latest : null;
+                if (_victoryNew is not null) { _latest = latest; ShowRelease(latest); }
+            }
+            catch { /* idem */ }
+        }
+        finally { _updChecking = false; }
+        ShowUpdateBanner();
+    }
+
+    private string? BannerKey => _launcherNew is { } l ? "launcher:" + l.Tag : _victoryNew is { } v ? "victory:" + v.Tag : null;
+
+    private void ShowUpdateBanner()
+    {
+        var key = BannerKey;
+        if (key is null || key == _updDismissed) { UpdateBanner.IsVisible = false; return; }
+        if (_launcherNew is { } l)
+        {
+            UpdateBannerTitle.Text = F("Launcher do Rafa v{0} disponível", l.Version.ToString(3));
+            UpdateBannerText.Text = T("Atualiza e reabre em segundos.");
+        }
+        else if (_victoryNew is { } v)
+        {
+            UpdateBannerTitle.Text = F("Victory {0} disponível", v.Tag);
+            UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", Installed?.Tag ?? "—");
+        }
+        UpdateBannerBtn.IsEnabled = true;
+        UpdateBanner.IsVisible = true;
+    }
+
+    private void DismissBanner()
+    {
+        _updDismissed = BannerKey;
+        UpdateBanner.IsVisible = false;
+    }
+
+    private async Task ApplyBannerUpdateAsync()
+    {
+        if (UpdateBusy) return;
+        UpdateBanner.IsVisible = false;
+        if (_launcherNew is not null)
+        {
+            // o mesmo da abertura: baixa, troca o .exe e reabre
+            if (await TrySelfUpdateAsync()) return;
+            _launcherNew = null;
+            await CheckAndUpdateAsync();
+        }
+        else if (_victoryNew is { } v)
+        {
+            _latest = v;
+            ShowRelease(v);
+            _victoryNew = null;
+            await InstallAsync();
+        }
+        ShowUpdateBanner();
+    }
+
     // ------------------------------------------------------------------ controle
 
     private ControllerScan? _pads;
@@ -1651,6 +1753,22 @@ public partial class MainWindow : Window
                 TickPreload();
                 PreloadNote.Foreground = Yellow;
                 PreloadNote.Text = T("Pode demorar. Dá para esconder esta janela; só não dá para jogar até terminar.");
+                break;
+            case "update":
+            case "updatevictory":
+                VersionInstalled.Text = "v2026.11.28.01";
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                if (state == "update")
+                    _launcherNew = new LauncherRelease(new Version(3, 1, 0), "launcher-v3.1.0", new ReleaseAsset("LauncherDoRafa.exe", "", 0));
+                else
+                {
+                    _victoryNew = rel with { Tag = "v2026.11.29.01" };
+                    _settings.SetInstalled(@"D:\Jogos\MeuBuild", new InstallRecord { Tag = "v2026.11.28.01" });
+                }
+                ShowUpdateBanner();
+                if (state == "updatevictory") UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", "v2026.11.28.01");
                 break;
             case "bindings":
                 VersionInstalled.Text = "v2026.11.28.01";

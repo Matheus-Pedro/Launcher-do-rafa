@@ -305,6 +305,14 @@ public static class Tr
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
 
+        // ---- aviso de versão nova
+        ["ATUALIZAR"] = ("UPDATE", "ACTUALIZAR", "ОБНОВИТЬ"),
+        ["Depois"] = ("Later", "Después", "Позже"),
+        ["Launcher do Rafa v{0} disponível"] = ("Launcher do Rafa v{0} is available", "Launcher do Rafa v{0} disponible", "Доступен Launcher do Rafa v{0}"),
+        ["Atualiza e reabre em segundos."] = ("Updates and reopens in seconds.", "Se actualiza y se reabre en segundos.", "Обновится и перезапустится за секунды."),
+        ["Victory {0} disponível"] = ("Victory {0} is available", "Victory {0} disponible", "Доступен Victory {0}"),
+        ["Você está na {0}. Veja as novidades ao lado."] = ("You're on {0}. See what's new on the side.", "Tienes la {0}. Mira las novedades al lado.", "У вас {0}. Что нового — справа."),
+
         // ---- controle
         ["Procurando controle..."] = ("Looking for a controller...", "Buscando mando...", "Поиск геймпада..."),
         ["controle de Xbox"] = ("Xbox controller", "mando de Xbox", "геймпад Xbox"),
