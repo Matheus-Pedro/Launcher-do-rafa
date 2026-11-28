@@ -30,6 +30,7 @@ Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o Victory
 | **Configurações (⚙ ou F1)** | As principais opções do menu F1 do Victory (DLSS, geração de quadros, limite de FPS, perfil Series X/S, resolução, tela cheia...). Cada mudança já fica salva (não tem botão de salvar) e vale ao clicar em JOGAR. Ele grava no mesmo `victory-settings.txt` que o F1 usa, em `%LOCALAPPDATA%\victory` (ou `%VICTORY_HOME%`), e grava só o que você mudou, então as opções avançadas que você mudou no F1 são mantidas. |
 | **Teclas e mouse** | Em ⚙ → **TECLAS E MOUSE**: clique numa tecla e aperte a nova (ou clique com o mouse), adicione mais de uma por botão e ajuste a sensibilidade. Grava o `bindings.ini` do Victory (na mesma pasta das configurações) só com teclas que ele aceita, porque uma linha inválida desliga o mouse e teclado inteiro. |
 | **Tamanho da janela** | Em ⚙: limita a janela do jogo (1280x720 até 3840x2160, ou automático). Não muda a resolução em que o jogo renderiza, que fica nas opções de resolução do Series X/S. |
+| **Idiomas** | Português (Brasil), English, Español e Русский. Abre no idioma do Windows (se não for um desses, em português) e dá para trocar no globo 🌐 lá em cima. |
 
 Dentro do jogo continuam valendo os atalhos do Victory: **F1** abre o menu completo e **F3** o painel de estatísticas.
 

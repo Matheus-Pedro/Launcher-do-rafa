@@ -36,6 +36,8 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
+    /// <summary>Idioma do launcher: "" = automático (o do Windows), ou pt, en, es, ru.</summary>
+    public string Language { get; set; } = "";
     /// <summary>Torrents da pasta Extras: infohash -> onde salvou e o que baixou.</summary>
     public Dictionary<string, TorrentRecord> Torrents { get; set; } = new();
     /// <summary>Torrents que a pessoa marcou "não perguntar de novo" (continua dando para baixar pelo botão lá em cima).</summary>
