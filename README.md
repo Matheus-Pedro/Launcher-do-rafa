@@ -31,6 +31,7 @@ Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o Victory
 | **Teclas e mouse** | Em ⚙ → **TECLAS E MOUSE**: clique numa tecla e aperte a nova (ou clique com o mouse), adicione mais de uma por botão e ajuste a sensibilidade. Grava o `bindings.ini` do Victory (na mesma pasta das configurações) só com teclas que ele aceita, porque uma linha inválida desliga o mouse e teclado inteiro. |
 | **Tamanho da janela** | Em ⚙: limita a janela do jogo (1280x720 até 3840x2160, ou automático). Não muda a resolução em que o jogo renderiza, que fica nas opções de resolução do Series X/S. |
 | **Idiomas** | Português (Brasil), English, Español e Русский. Abre no idioma do Windows (se não for um desses, em português) e dá para trocar no globo 🌐 lá em cima. |
+| **Pré-compilar shaders** | Botão ⚡ **PRÉ-COMPILAR** na tela principal: faz a mesma pré-compilação do "PRELOAD SHADERS" do F1 (traduz os shaders, monta os pipelines das partidas anteriores e guarda na biblioteca), com as configurações do jogo, mostrando cada etapa com contagem, barra e tempo. Dá para esconder ou parar (o que foi feito fica guardado). Mostra se já foi feito com a versão instalada do Victory. |
 
 Dentro do jogo continuam valendo os atalhos do Victory: **F1** abre o menu completo e **F3** o painel de estatísticas.
 
