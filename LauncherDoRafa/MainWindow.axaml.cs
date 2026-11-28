@@ -101,13 +101,18 @@ public partial class MainWindow : Window
             _latest = null;
             ChangelogText.Text = "Não foi possível carregar as novidades.";
             if (HasFolder && ResolveLaunchExe() != null)
+            {
+                if (!await EnsureExtrasAsync()) return;
                 SetReady("Sem conexão com o GitHub. Usando a versão instalada.", warn: true);
+            }
             else
                 SetError("Não foi possível conectar ao GitHub. Verifique sua internet.", CheckAndUpdateAsync);
             return;
         }
 
         if (!HasFolder) { SetNeedFolder(); return; }
+
+        if (!await EnsureExtrasAsync()) return;
 
         if (IsUpToDate(_latest))
         {
@@ -197,9 +202,49 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Copia para a pasta do jogo os arquivos embutidos (pasta Extras) que ainda não estão lá.
+    /// Retorna false se deu erro (a tela já fica mostrando o erro com "tentar novamente").
+    /// </summary>
+    private async Task<bool> EnsureExtrasAsync()
+    {
+        if (!HasFolder) return true;
+        var dir = _settings.GamePath;
+        var missing = ExtraFiles.Missing(dir);
+        if (missing.Count == 0) return true;
+
+        SetBusy(missing.Count == 1 ? $"Copiando {System.IO.Path.GetFileName(missing[0].RelPath)}..."
+                                   : $"Copiando {missing.Count} arquivos extras...", indeterminate: true);
+        try
+        {
+            await Task.Run(() => ExtraFiles.EnsureInstalled(dir), _cts.Token);
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (UnauthorizedAccessException)
+        {
+            if (!Elevation.IsAdmin)
+            {
+                SetBusy("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows...", true);
+                if (Elevation.RelaunchAsAdmin()) { Close(); return false; }
+            }
+            SetError("Sem permissão para gravar na pasta do jogo.", CheckAndUpdateAsync);
+        }
+        catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)
+        {
+            SetError("Um arquivo está em uso. Feche o programa e clique em tentar novamente.", CheckAndUpdateAsync);
+        }
+        catch (Exception ex)
+        {
+            SetError($"Erro ao copiar arquivos extras: {ex.Message}", CheckAndUpdateAsync);
+        }
+        return false;
+    }
+
     private async Task LaunchAsync()
     {
         if (!HasGame) { SetNeedGame(); return; }
+        if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError("Não encontramos o executável instalado.", InstallAsync); return; }
         try
