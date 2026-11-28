@@ -239,25 +239,38 @@
       <Grid RowDefinitions="40,*">
 
         <!-- barra superior (arrastar) -->
-        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
           <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
             <Image Source="/Assets/icon.png" Width="20" Height="20" RenderOptions.BitmapInterpolationMode="HighQuality"/>
             <TextBlock Text="LAUNCHER DO RAFA" FontSize="11" FontWeight="Bold" LetterSpacing="3" Foreground="#B3FFFFFF"/>
             <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
           </StackPanel>
-          <Button x:Name="ShortcutsBtn" Grid.Column="1" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
+          <Button x:Name="ModsBtn" Grid.Column="1" Classes="win" Width="NaN" MinWidth="46" Padding="12,0" IsVisible="False"
+                  ToolTip.Tip="Presente de Natal para baixar">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Grid>
+                <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                      StrokeLineCap="Round" StrokeJoin="Round" Data="M1,6 L15,6 L15,9 L1,9 Z M2.5,9 L2.5,15 L13.5,15 L13.5,9 M8,6 L8,15 M8,6 C6,2 2.5,2.5 4,5 C4.6,5.8 6.5,6 8,6 M8,6 C10,2 13.5,2.5 12,5 C11.4,5.8 9.5,6 8,6"/>
+                <Ellipse x:Name="ModsBadge" Width="7" Height="7" Fill="#FF2A6D" HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="0,-3,-4,0"/>
+              </Grid>
+              <TextBlock x:Name="ModsBtnText" IsVisible="False" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"
+                         Foreground="{Binding $parent[Button].Foreground}"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="ShortcutsBtn" Grid.Column="2" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
             <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5"
                   StrokeLineCap="Round" StrokeJoin="Round"
                   Data="M9,1 L15,1 L15,7 M15,1 L7,9 M12,10 L12,14 C12,14.6 11.6,15 11,15 L2,15 C1.4,15 1,14.6 1,14 L1,5 C1,4.4 1.4,4 2,4 L6,4"/>
           </Button>
-          <Button x:Name="SettingsBtn" Grid.Column="2" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
+          <Button x:Name="SettingsBtn" Grid.Column="3" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
             <Path Width="15" Height="15" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
                   Data="M8,0 L9.4,0.2 L9.8,2.1 C10.4,2.3 10.9,2.6 11.4,3 L13.2,2.3 L14.2,3.3 L13.5,5.1 C13.9,5.6 14.2,6.2 14.4,6.8 L16.3,7.2 L16.3,8.8 L14.4,9.2 C14.2,9.8 13.9,10.4 13.5,10.9 L14.2,12.7 L13.2,13.7 L11.4,13 C10.9,13.4 10.4,13.7 9.8,13.9 L9.4,15.8 L7.8,15.8 L7.4,13.9 C6.8,13.7 6.2,13.4 5.7,13 L3.9,13.7 L2.9,12.7 L3.6,10.9 C3.2,10.4 2.9,9.8 2.7,9.2 L0.8,8.8 L0.8,7.2 L2.7,6.8 C2.9,6.2 3.2,5.6 3.6,5.1 L2.9,3.3 L3.9,2.3 L5.7,3 C6.2,2.6 6.8,2.3 7.4,2.1 L7.8,0.2 Z M8.6,5.2 A2.8,2.8 0 1 0 8.6,10.8 A2.8,2.8 0 1 0 8.6,5.2 Z"/>
           </Button>
-          <Button x:Name="MinBtn" Grid.Column="3" Classes="win" ToolTip.Tip="Minimizar">
+          <Button x:Name="MinBtn" Grid.Column="4" Classes="win" ToolTip.Tip="Minimizar">
             <Rectangle Width="11" Height="1.4" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>
-          <Button x:Name="CloseBtn" Grid.Column="4" Classes="win close" ToolTip.Tip="Fechar">
+          <Button x:Name="CloseBtn" Grid.Column="5" Classes="win close" ToolTip.Tip="Fechar">
             <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
           </Button>
         </Grid>
@@ -454,6 +467,124 @@
                       Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
             </Grid>
           </StackPanel>
+        </Border>
+      </Border>
+      <!-- ===================== MODS E PACOTES (torrents da pasta Extras) ===================== -->
+      <Border x:Name="ModsOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="620" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Panel>
+            <!-- pergunta: baixar ou pular -->
+            <StackPanel x:Name="ModsOfferPanel" Spacing="14">
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="🎁 PRESENTE DE NATAL" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"
+                             VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" x:Name="ModsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                    <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                  </Button>
+                </Grid>
+                <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                           Text="Tem um presente esperando por você! Nada é baixado sem você mandar: escolha a pasta e clique em BAIXAR, ou pule por agora."/>
+              </StackPanel>
+              <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="ModsList" Spacing="6" Margin="0,0,8,0"/>
+              </ScrollViewer>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="label" Text="SALVAR EM"/>
+                <Border Background="#14FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Width="16" Height="13" Stretch="Uniform" Fill="#FFB36B" VerticalAlignment="Center" Margin="0,0,10,0"
+                          Data="M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z"/>
+                    <TextBlock Grid.Column="1" x:Name="ModsPathText" FontSize="12" Foreground="White" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <Button Grid.Column="2" x:Name="ModsPathBtn" Classes="ghost" Content="ALTERAR" Margin="10,0,0,0"/>
+                  </Grid>
+                </Border>
+                <TextBlock x:Name="ModsPathNote" FontSize="11" Foreground="#99FFFFFF" TextWrapping="Wrap"
+                           Text="Os arquivos vão direto para dentro desta pasta."/>
+              </StackPanel>
+              <CheckBox x:Name="ModsDontAsk" Foreground="#CCFFFFFF" FontSize="12"
+                        Content="Não perguntar de novo ao abrir (dá para baixar depois pelo botão do presente lá em cima)"/>
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock x:Name="ModsNote" FontSize="11" Foreground="#FF5C5C" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" x:Name="ModsSkipBtn" Classes="ghost" Margin="0,0,8,0" Padding="16,10">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="PULAR" VerticalAlignment="Center"/>
+                    <Path Width="13" Height="12" Stretch="Uniform" Stroke="White" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                          VerticalAlignment="Center" Data="M1,7 L13,7 M8,2 L13,7 L8,12"/>
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="2" x:Name="ModsDownloadBtn" Classes="ghost" Padding="16,10" Background="#55FF2A6D" BorderBrush="#FF2A6D">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Width="13" Height="11" Stretch="Uniform" Stroke="#3DDC97" StrokeThickness="2.2" StrokeLineCap="Round" StrokeJoin="Round"
+                          VerticalAlignment="Center" Data="M1,6 L5,10 L13,1"/>
+                    <TextBlock Text="BAIXAR" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </StackPanel>
+
+            <!-- download em andamento: todos os detalhes -->
+            <StackPanel x:Name="ModsProgressPanel" Spacing="12" IsVisible="False">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="3">
+                  <TextBlock x:Name="ModsDlTitle" Text="BAIXANDO" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                  <TextBlock x:Name="ModsDlName" FontSize="14" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="ModsDlCloseBtn" Classes="win close" Width="32" Height="28" VerticalAlignment="Top"
+                        ToolTip.Tip="Esconder (o download continua)">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Ellipse x:Name="ModsDlDot" Width="8" Height="8" Fill="#FF2A6D" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="ModsDlState" FontSize="12" Foreground="#D9FFFFFF"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" x:Name="ModsDlPercent" Text="0%" FontSize="26" FontWeight="Black" FontStyle="Italic" Foreground="White"/>
+                <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" x:Name="ModsDlBar" Classes="neon" Minimum="0" Maximum="100" Margin="0,6,0,0"/>
+              </Grid>
+              <Border Background="#14FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="10" Padding="14,10">
+                <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto,10,Auto,Auto">
+                  <TextBlock Classes="label" Text="BAIXADO"/>
+                  <TextBlock Grid.Row="1" x:Name="ModsStatDone" FontSize="13" FontWeight="Bold" Foreground="White" Text="—"/>
+                  <TextBlock Grid.Column="1" Classes="label" Text="VELOCIDADE"/>
+                  <TextBlock Grid.Column="1" Grid.Row="1" x:Name="ModsStatDown" FontSize="13" FontWeight="Bold" Foreground="#3DDC97" Text="—"/>
+                  <TextBlock Grid.Column="2" Classes="label" Text="TEMPO RESTANTE"/>
+                  <TextBlock Grid.Column="2" Grid.Row="1" x:Name="ModsStatEta" FontSize="13" FontWeight="Bold" Foreground="#FFB36B" Text="—"/>
+                  <TextBlock Grid.Column="3" Classes="label" Text="DECORRIDO"/>
+                  <TextBlock Grid.Column="3" Grid.Row="1" x:Name="ModsStatElapsed" FontSize="13" FontWeight="Bold" Foreground="White" Text="—"/>
+                  <TextBlock Grid.Row="3" Classes="label" Text="FONTES"/>
+                  <TextBlock Grid.Row="4" x:Name="ModsStatPeers" FontSize="13" FontWeight="Bold" Foreground="White" Text="—"/>
+                  <TextBlock Grid.Column="1" Grid.Row="3" Classes="label" Text="ENVIANDO"/>
+                  <TextBlock Grid.Column="1" Grid.Row="4" x:Name="ModsStatUp" FontSize="13" FontWeight="Bold" Foreground="White" Text="—"/>
+                  <TextBlock Grid.Column="2" Grid.Row="3" Classes="label" Text="RECEBIDO AGORA"/>
+                  <TextBlock Grid.Column="2" Grid.Row="4" x:Name="ModsStatSession" FontSize="13" FontWeight="Bold" Foreground="White" Text="—"/>
+                  <TextBlock Grid.Column="3" Grid.Row="3" Classes="label" Text="ITEM"/>
+                  <TextBlock Grid.Column="3" Grid.Row="4" x:Name="ModsStatItem" FontSize="13" FontWeight="Bold" Foreground="White" Text="—"/>
+                </Grid>
+              </Border>
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Classes="label" Text="PASTA" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Grid.Column="1" x:Name="ModsDlPath" FontSize="11" Foreground="#CCFFFFFF" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+                <Button Grid.Column="2" x:Name="ModsOpenFolderBtn" Classes="ghost" Content="ABRIR PASTA" Padding="10,5" Margin="10,0,0,0"/>
+              </Grid>
+              <StackPanel Spacing="4">
+                <TextBlock x:Name="ModsFilesTitle" Classes="label" Text="ARQUIVOS"/>
+                <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                  <StackPanel x:Name="ModsFiles" Spacing="2" Margin="0,0,10,0"/>
+                </ScrollViewer>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock x:Name="ModsDlNote" FontSize="11" Foreground="#99FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"
+                           Text="Pode esconder esta janela ou abrir o jogo: o download do presente continua."/>
+                <Button Grid.Column="1" x:Name="ModsHideBtn" Classes="ghost" Content="ESCONDER" Margin="0,0,8,0"/>
+                <Button Grid.Column="2" x:Name="ModsPauseBtn" Classes="ghost" Content="PAUSAR"/>
+              </Grid>
+            </StackPanel>
+          </Panel>
         </Border>
       </Border>
     </Grid>

@@ -18,10 +18,14 @@ public sealed class TorrentFileRecord
     public long Size { get; set; }
 }
 
-/// <summary>Um torrent da pasta Extras que já terminou de baixar numa pasta do jogo.</summary>
+/// <summary>Um torrent da pasta Extras que começou (ou terminou) de baixar.</summary>
 public sealed class TorrentRecord
 {
     public string Name { get; set; } = "";
+    /// <summary>Pasta escolhida para salvar.</summary>
+    public string SavePath { get; set; } = "";
+    public bool Complete { get; set; }
+    /// <summary>Relativos à SavePath (preenchido quando termina).</summary>
     public List<TorrentFileRecord> Files { get; set; } = [];
 }
 
@@ -32,17 +36,15 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
-    /// <summary>Torrents concluídos: pasta do jogo -> (infohash -> arquivos baixados).</summary>
-    public Dictionary<string, Dictionary<string, TorrentRecord>> Torrents { get; set; } = new();
+    /// <summary>Torrents da pasta Extras: infohash -> onde salvou e o que baixou.</summary>
+    public Dictionary<string, TorrentRecord> Torrents { get; set; } = new();
+    /// <summary>Torrents que a pessoa marcou "não perguntar de novo" (continua dando para baixar pelo botão lá em cima).</summary>
+    public HashSet<string> TorrentsDismissed { get; set; } = new();
+    /// <summary>Última pasta escolhida para os downloads.</summary>
+    public string TorrentSavePath { get; set; } = "";
 
-    public TorrentRecord? TorrentFor(string path, string key) =>
-        Torrents.GetValueOrDefault(Key(path))?.GetValueOrDefault(key);
-
-    public void SetTorrent(string path, string key, TorrentRecord rec)
-    {
-        if (!Torrents.TryGetValue(Key(path), out var d)) Torrents[Key(path)] = d = new();
-        d[key] = rec;
-    }
+    public TorrentRecord? TorrentFor(string key) => Torrents.GetValueOrDefault(key);
+    public void SetTorrent(string key, TorrentRecord rec) => Torrents[key] = rec;
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string Dir => Path.Combine(AppData, "LauncherDoRafa");

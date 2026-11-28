@@ -51,7 +51,7 @@ public partial class MainWindow : Window
         CloseBtn.Click += (_, _) => Close();
         ChangeFolderBtn.Click += async (_, _) => await PickFolderAsync();
         PrimaryBtn.Click += async (_, _) => { if (_primaryAction != null) await _primaryAction(); };
-        Closing += (_, _) => _cts.Cancel();
+        Closing += OnClosing;
         SettingsBtn.Click += (_, _) => OpenSettings();
         SettingsHintBtn.Click += (_, _) => OpenSettings();
         SettingsHintIcon.Data = ((Avalonia.Controls.Shapes.Path)SettingsBtn.Content!).Data; // a mesma engrenagem da barra de cima
@@ -63,9 +63,19 @@ public partial class MainWindow : Window
         ShortcutsBtn.Click += (_, _) => OpenShortcuts(firstTime: false);
         ShortcutsCancelBtn.Click += (_, _) => CloseShortcuts();
         ShortcutsSaveBtn.Click += (_, _) => SaveShortcuts();
+        ModsBtn.Click += (_, _) => OpenMods();
+        ModsCloseBtn.Click += (_, _) => ModsOverlay.IsVisible = false;
+        ModsDlCloseBtn.Click += (_, _) => ModsOverlay.IsVisible = false;
+        ModsHideBtn.Click += (_, _) => ModsOverlay.IsVisible = false;
+        ModsSkipBtn.Click += (_, _) => SkipMods();
+        ModsDownloadBtn.Click += (_, _) => StartMods(_modsPath);
+        ModsPathBtn.Click += async (_, _) => await PickModsFolderAsync();
+        ModsPauseBtn.Click += (_, _) => PauseOrResumeMods();
+        ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
+            if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
             else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) SettingsOverlay.IsVisible = false;
             else if (e.Key == Key.F1) OpenSettings();
         };
@@ -94,7 +104,9 @@ public partial class MainWindow : Window
             if (found != null) { _settings.GamePath = found; _settings.Save(); }
         }
         RefreshPath();
+        RefreshModsButton();
         await CheckAndUpdateAsync();
+        OfferModsIfNew(); // só pergunta; não baixa sozinho
     }
 
     private async Task CheckAndUpdateAsync()
@@ -123,7 +135,6 @@ public partial class MainWindow : Window
         if (!HasFolder) { SetNeedFolder(); return; }
 
         if (!await EnsureExtrasAsync()) return;
-        if (!await EnsureTorrentsAsync()) return;
 
         if (IsUpToDate(_latest))
         {
@@ -252,70 +263,6 @@ public partial class MainWindow : Window
         return false;
     }
 
-    private bool _torrentsSkipped;
-
-    /// <summary>
-    /// Baixa para a pasta do jogo os torrents embutidos (Extras/*.torrent, Extras/magnet.txt) que ainda faltam.
-    /// O botão PULAR deixa para depois (continua de onde parou na próxima vez que abrir).
-    /// Retorna false se deu erro (a tela já fica mostrando o erro com "tentar novamente").
-    /// </summary>
-    private async Task<bool> EnsureTorrentsAsync()
-    {
-        if (_torrentsSkipped || !HasGame || TorrentDownloads.Sources.Count == 0) return true;
-        var dir = _settings.GamePath;
-        var pending = TorrentDownloads.Pending(_settings, dir);
-        if (pending.Count == 0) return true;
-
-        using var skip = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-        SetBusy("Conectando para baixar os mods e pacotes...", indeterminate: true);
-        SetPrimary("PULAR", PlayIcon, () => { _torrentsSkipped = true; skip.Cancel(); return Task.CompletedTask; });
-
-        var progress = new Progress<TorrentProgress>(p =>
-        {
-            var name = p.Count > 1 ? $"{p.Name} ({p.Index}/{p.Count})" : p.Name;
-            if (!p.HasMetadata)
-            {
-                Progress.IsIndeterminate = true;
-                StatusText.Text = $"Buscando informações de {name}  ·  {p.Peers} fontes";
-                return;
-            }
-            Progress.IsIndeterminate = false;
-            Progress.Value = p.Percent;
-            var speed = p.BytesPerSecond / 1048576.0;
-            StatusText.Text = p.Peers == 0 && p.BytesPerSecond == 0
-                ? $"Baixando {name}  ·  {p.Percent:0}%  ·  procurando fontes..."
-                : $"Baixando {name}  ·  {p.Percent:0}%  ·  {Gb(p.Done)} de {Gb(p.Total)}  ·  {speed:0.0} MB/s  ·  {p.Peers} fontes";
-        });
-
-        try
-        {
-            await TorrentDownloads.DownloadAsync(_settings, dir, pending, progress, skip.Token);
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            return !_cts.IsCancellationRequested; // PULAR: segue o fluxo; fechando a janela: para
-        }
-        catch (UnauthorizedAccessException)
-        {
-            if (!Elevation.IsAdmin)
-            {
-                SetBusy("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows...", true);
-                if (Elevation.RelaunchAsAdmin()) { Close(); return false; }
-            }
-            SetError("Sem permissão para gravar na pasta do jogo.", CheckAndUpdateAsync);
-        }
-        catch (Exception ex)
-        {
-            SetError($"Erro ao baixar os mods: {ex.Message}", CheckAndUpdateAsync);
-        }
-        return false;
-    }
-
-    private static string Gb(long bytes) => bytes >= 1L << 30
-        ? (bytes / 1073741824.0).ToString("0.00", CultureInfo.InvariantCulture) + " GB"
-        : (bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
-
     private async Task LaunchAsync()
     {
         if (!HasGame) { SetNeedGame(); return; }
@@ -325,6 +272,13 @@ public partial class MainWindow : Window
         try
         {
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
+            if (ModsRunning)
+            {
+                // não fecha: o download dos mods continua aqui
+                SetReady("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
+                WindowState = WindowState.Minimized;
+                return;
+            }
             SetBusy("Iniciando... bom jogo!", true);
             await Task.Delay(1200);
             Close();
@@ -384,6 +338,334 @@ public partial class MainWindow : Window
         RefreshPath();
         await CheckAndUpdateAsync();
     }
+
+    // ------------------------------------------------------------------ mods e pacotes (torrents da pasta Extras)
+
+    private Task? _modsTask;
+    private CancellationTokenSource? _modsCts;
+    private string _modsPath = "";
+    private bool _modsOfferWaiting;
+    private bool _closeAfterMods;
+    private readonly List<(TextBlock Pct, ProgressBar Bar)> _modsFileRows = [];
+    private bool ModsRunning => _modsTask is { IsCompleted: false };
+
+    /// <summary>O botão de download lá em cima só aparece se tiver algo para baixar (ou baixando).</summary>
+    private void RefreshModsButton()
+    {
+        var pending = TorrentDownloads.Pending(_settings);
+        ModsBtn.IsVisible = pending.Count > 0 || ModsRunning;
+        ModsBadge.IsVisible = pending.Count > 0 && !ModsRunning;
+        if (!ModsRunning) ModsBtnText.IsVisible = false;
+        ToolTip.SetTip(ModsBtn, ModsRunning ? "Baixando o Presente de Natal (clique para ver os detalhes)"
+                              : pending.Count > 1 ? $"Presente de Natal: {pending.Count} itens para baixar" : "Presente de Natal para baixar");
+    }
+
+    /// <summary>Ao abrir: se tem algo novo (não marcado "não perguntar de novo"), mostra a pergunta. Não baixa sozinho.</summary>
+    private void OfferModsIfNew()
+    {
+        if (ModsRunning || ModsOverlay.IsVisible) return;
+        if (!TorrentDownloads.Pending(_settings).Any(p => !_settings.TorrentsDismissed.Contains(p.Key))) return;
+        if (ShortcutsOverlay.IsVisible || SettingsOverlay.IsVisible) { _modsOfferWaiting = true; return; }
+        OpenMods();
+    }
+
+    private void OpenMods()
+    {
+        var pending = TorrentDownloads.Pending(_settings);
+        // baixando, ou acabou de baixar/pausar: mostra os detalhes
+        if (ModsRunning || (ModsProgressPanel.IsVisible && ModsPauseBtn.Content as string != "PAUSAR"))
+        {
+            if (ModsRunning || pending.Count > 0 || ModsDlTitle.Text == "CONCLUÍDO")
+            {
+                ShowModsPanel(progress: true);
+                ModsOverlay.IsVisible = true;
+                return;
+            }
+        }
+        if (pending.Count == 0) { ModsBtn.IsVisible = false; return; }
+
+        ModsList.Children.Clear();
+        foreach (var src in pending)
+        {
+            var rec = _settings.TorrentFor(src.Key);
+            var info = src.Size is > 0 ? Size(src.Size.Value) : "tamanho aparece ao começar";
+            if (src.FileCount is > 1) info += $"  ·  {src.FileCount} arquivos";
+            if (rec is { Complete: false }) info += "  ·  começou antes, continua de onde parou";
+            else if (rec is { Complete: true }) info += "  ·  faltam arquivos, baixa só o que falta";
+            ModsList.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#14FFFFFF")),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12, 8),
+                Child = new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock { Text = src.Name, FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White,
+                                        TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = info, FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")) }
+                    }
+                }
+            });
+        }
+
+        // Pasta sugerida: onde já começou, senão a última escolhida, senão a pasta do jogo
+        var resume = pending.Select(p => _settings.TorrentFor(p.Key))
+                            .FirstOrDefault(r => r is { Complete: false } && Directory.Exists(r.SavePath));
+        _modsPath = resume?.SavePath
+                    ?? (Directory.Exists(_settings.TorrentSavePath) ? _settings.TorrentSavePath : HasFolder ? _settings.GamePath : "");
+        RefreshModsPath();
+        ModsDontAsk.IsChecked = pending.All(p => _settings.TorrentsDismissed.Contains(p.Key));
+        ModsNote.Text = "";
+        ShowModsPanel(progress: false);
+        ModsOverlay.IsVisible = true;
+    }
+
+    private void RefreshModsPath()
+    {
+        var ok = !string.IsNullOrWhiteSpace(_modsPath);
+        ModsPathText.Text = ok ? _modsPath : "Escolha uma pasta";
+        ModsPathText.Foreground = ok ? Brushes.White : Yellow;
+        ToolTip.SetTip(ModsPathText, ok ? _modsPath : null);
+        ModsDownloadBtn.IsEnabled = ok;
+        ModsPathNote.Text = !ok ? "Escolha onde salvar para poder baixar."
+            : HasFolder && SamePath(_modsPath, _settings.GamePath) ? "Pasta do jogo. Os arquivos vão direto para dentro dela."
+            : "Os arquivos vão direto para dentro desta pasta.";
+    }
+
+    private static bool SamePath(string a, string b)
+    {
+        try
+        {
+            return string.Equals(System.IO.Path.GetFullPath(a).TrimEnd('\\', '/'), System.IO.Path.GetFullPath(b).TrimEnd('\\', '/'),
+                                 StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    private void ShowModsPanel(bool progress)
+    {
+        ModsOfferPanel.IsVisible = !progress;
+        ModsProgressPanel.IsVisible = progress;
+    }
+
+    private async Task PickModsFolderAsync()
+    {
+        IStorageFolder? start = null;
+        if (Directory.Exists(_modsPath)) start = await StorageProvider.TryGetFolderFromPathAsync(_modsPath);
+        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Onde salvar o Presente de Natal?",
+            AllowMultiple = false,
+            SuggestedStartLocation = start
+        });
+        var path = result.FirstOrDefault()?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        _modsPath = path;
+        ModsNote.Text = "";
+        RefreshModsPath();
+    }
+
+    private void SkipMods()
+    {
+        if (ModsDontAsk.IsChecked == true)
+        {
+            foreach (var p in TorrentDownloads.Pending(_settings)) _settings.TorrentsDismissed.Add(p.Key);
+            _settings.Save();
+        }
+        ModsOverlay.IsVisible = false;
+        RefreshModsButton();
+    }
+
+    private void StartMods(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || ModsRunning) return;
+        var pending = TorrentDownloads.Pending(_settings);
+        if (pending.Count == 0) return;
+
+        _modsPath = path;
+        _settings.TorrentSavePath = path;
+        if (ModsDontAsk.IsChecked == true) foreach (var p in pending) _settings.TorrentsDismissed.Add(p.Key);
+        _settings.Save();
+
+        _modsCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        ModsDlTitle.Text = "BAIXANDO O PRESENTE";
+        ModsDlName.Text = pending[0].Name;
+        ModsDlState.Text = "Conectando...";
+        ModsDlDot.Fill = Pink;
+        ModsDlPath.Text = path;
+        ToolTip.SetTip(ModsDlPath, path);
+        ModsDlBar.IsIndeterminate = true;
+        ModsDlPercent.Text = "0%";
+        ModsStatDone.Text = ModsStatDown.Text = ModsStatUp.Text = ModsStatEta.Text = "—";
+        ModsStatElapsed.Text = ModsStatPeers.Text = ModsStatSession.Text = ModsStatItem.Text = "—";
+        ModsDlNote.Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF"));
+        ModsDlNote.Text = "Pode esconder esta janela ou abrir o jogo: o download do presente continua.";
+        ModsPauseBtn.Content = "PAUSAR";
+        ModsPauseBtn.IsVisible = true;
+        ModsHideBtn.Content = "ESCONDER";
+        _modsFileRows.Clear();
+        ModsFiles.Children.Clear();
+        ModsFilesTitle.Text = "ARQUIVOS";
+        ShowModsPanel(progress: true);
+        ModsOverlay.IsVisible = true;
+
+        _modsTask = RunModsAsync(path, pending, _modsCts.Token);
+        RefreshModsButton();
+    }
+
+    private async Task RunModsAsync(string path, List<TorrentSource> pending, CancellationToken ct)
+    {
+        await Task.Yield(); // deixa o _modsTask ser atribuído antes de qualquer atualização da tela
+        var progress = new Progress<TorrentStatus>(ShowModsStatus);
+        try
+        {
+            await TorrentDownloads.DownloadAsync(_settings, path, pending, progress, ct);
+            ModsDlTitle.Text = "CONCLUÍDO";
+            ModsDlState.Text = pending.Count > 1 ? $"Os {pending.Count} itens foram baixados." : "Download concluído.";
+            ModsDlDot.Fill = Green;
+            ModsDlBar.IsIndeterminate = false;
+            ModsDlBar.Value = 100;
+            ModsDlPercent.Text = "100%";
+            ModsStatDown.Text = ModsStatUp.Text = ModsStatEta.Text = "—";
+            ModsDlNote.Foreground = Green;
+            ModsDlNote.Text = "Presente entregue! Feliz Natal! 🎄";
+            ModsPauseBtn.IsVisible = false;
+            ModsHideBtn.Content = "FECHAR";
+            foreach (var row in _modsFileRows) { row.Pct.Text = "100%"; row.Bar.Value = 100; }
+        }
+        catch (OperationCanceledException)
+        {
+            if (_cts.IsCancellationRequested || _closeAfterMods) return; // fechando o launcher
+            ModsDlTitle.Text = "PAUSADO";
+            ModsDlState.Text = "Pausado. Continua de onde parou quando você mandar (ou na próxima vez que abrir).";
+            ModsDlDot.Fill = Yellow;
+            ModsStatDown.Text = ModsStatUp.Text = ModsStatEta.Text = "—";
+            ModsDlBar.IsIndeterminate = false;
+            ModsPauseBtn.Content = "CONTINUAR";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _modsTask = null;
+            ModsPauseBtn.Content = "CONTINUAR";
+            OpenMods();
+            ModsNote.Text = "Sem permissão para gravar nessa pasta. Escolha outra (ou abra o launcher como administrador).";
+        }
+        catch (Exception ex)
+        {
+            ModsDlTitle.Text = "ERRO";
+            ModsDlState.Text = $"Erro no download: {ex.Message}";
+            ModsDlDot.Fill = Red;
+            ModsDlBar.IsIndeterminate = false;
+            ModsStatDown.Text = ModsStatUp.Text = ModsStatEta.Text = "—";
+            ModsPauseBtn.Content = "TENTAR DE NOVO";
+        }
+        finally
+        {
+            _modsTask = null;
+            RefreshModsButton();
+            if (ModsDlTitle.Text == "CONCLUÍDO") ModsBtn.IsVisible = ModsOverlay.IsVisible || TorrentDownloads.Pending(_settings).Count > 0;
+        }
+    }
+
+    private void PauseOrResumeMods()
+    {
+        if (ModsRunning) { _modsCts?.Cancel(); ModsPauseBtn.Content = "PAUSANDO..."; return; }
+        StartMods(_modsPath);
+    }
+
+    private void ShowModsStatus(TorrentStatus s)
+    {
+        if (!ModsRunning) return;
+        ModsDlName.Text = s.Name;
+        ModsDlState.Text = s.State;
+        ModsDlBar.IsIndeterminate = !s.HasMetadata;
+        ModsDlBar.Value = s.Percent;
+        ModsDlPercent.Text = s.HasMetadata ? $"{s.Percent:0.0}%" : "…";
+        ModsStatDone.Text = s.Total > 0 ? $"{Size(s.Done)} de {Size(s.Total)}" : "—";
+        ModsStatDown.Text = $"{Size(s.DownRate)}/s";
+        ModsStatUp.Text = $"{Size(s.UpRate)}/s";
+        ModsStatEta.Text = s.Remaining is { } r ? Duration(r) : s.Percent >= 100 ? "—" : "calculando...";
+        ModsStatElapsed.Text = Duration(s.Elapsed);
+        ModsStatPeers.Text = $"{s.Seeds} seeds · {s.Leechers} peers";
+        ToolTip.SetTip(ModsStatPeers, $"Conectados: {s.Seeds + s.Leechers}  ·  Encontrados: {s.Available}");
+        ModsStatSession.Text = Size(s.Downloaded);
+        ModsStatItem.Text = $"{s.Index} de {s.Count}";
+
+        ModsBtnText.IsVisible = true;
+        ModsBtnText.Text = s.HasMetadata ? $"{s.Percent:0}%" : "…";
+
+        // lista de arquivos (até 100 na tela)
+        const int max = 100;
+        var files = s.Files;
+        if (files.Count > 0 && _modsFileRows.Count != Math.Min(files.Count, max))
+        {
+            _modsFileRows.Clear();
+            ModsFiles.Children.Clear();
+            foreach (var f in files.Take(max))
+            {
+                var pct = new TextBlock { FontSize = 11, Foreground = Brushes.White, Width = 40, TextAlignment = TextAlignment.Right,
+                                          VerticalAlignment = VerticalAlignment.Center };
+                var bar = new ProgressBar { Minimum = 0, Maximum = 100, Width = 70, VerticalAlignment = VerticalAlignment.Center };
+                bar.Classes.Add("neon");
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
+                row.Children.Add(new TextBlock { Text = f.Path, FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#CCFFFFFF")),
+                                                 TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+                var size = new TextBlock { Text = Size(f.Size), FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")),
+                                           Margin = new Thickness(10, 0), VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(size, 1);
+                Grid.SetColumn(bar, 2);
+                Grid.SetColumn(pct, 3);
+                row.Children.Add(size);
+                row.Children.Add(bar);
+                row.Children.Add(pct);
+                ModsFiles.Children.Add(row);
+                _modsFileRows.Add((pct, bar));
+            }
+            ModsFilesTitle.Text = files.Count > max ? $"ARQUIVOS ({files.Count}, mostrando {max})" : $"ARQUIVOS ({files.Count})";
+        }
+        for (var i = 0; i < _modsFileRows.Count && i < files.Count; i++)
+        {
+            _modsFileRows[i].Pct.Text = $"{files[i].Percent:0}%";
+            _modsFileRows[i].Bar.Value = files[i].Percent;
+        }
+    }
+
+    private static void OpenFolder(string path)
+    {
+        if (!Directory.Exists(path)) return;
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { /* ignora */ }
+    }
+
+    /// <summary>Fechando com download rodando: pausa direito (salva o progresso) antes de fechar.</summary>
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_modsTask is { IsCompleted: false } task && !_closeAfterMods)
+        {
+            e.Cancel = true;
+            _closeAfterMods = true;
+            _modsCts?.Cancel();
+            await Task.WhenAny(task, Task.Delay(6000));
+            Close();
+            return;
+        }
+        _cts.Cancel();
+    }
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1L << 30 => (bytes / 1073741824.0).ToString("0.00", CultureInfo.InvariantCulture) + " GB",
+        >= 1L << 20 => (bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB",
+        >= 1L << 10 => (bytes / 1024.0).ToString("0", CultureInfo.InvariantCulture) + " KB",
+        _ => bytes + " B"
+    };
+
+    private static string Duration(TimeSpan t) =>
+        t.TotalDays >= 1 ? $"{(int)t.TotalDays}d {t.Hours}h"
+        : t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes:00}min"
+        : t.TotalMinutes >= 1 ? $"{t.Minutes}min {t.Seconds:00}s"
+        : $"{t.Seconds}s";
 
     // ------------------------------------------------------------------ UI
 
@@ -566,6 +848,7 @@ public partial class MainWindow : Window
     private void CloseShortcuts()
     {
         ShortcutsOverlay.IsVisible = false;
+        if (_modsOfferWaiting) { _modsOfferWaiting = false; OfferModsIfNew(); }
         if (_settings.ShortcutsAsked) return;
         _settings.ShortcutsAsked = true;
         _settings.Save();
@@ -723,6 +1006,53 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary("JOGAR", PlayIcon, null);
                 OpenShortcuts(firstTime: true);
+                break;
+            case "mods":
+            case "modsdl":
+                VersionInstalled.Text = "v2026.11.28.01";
+                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                Progress.IsVisible = false;
+                SetPrimary("JOGAR", PlayIcon, null);
+                ModsBtn.IsVisible = true;
+                if (state == "mods")
+                {
+                    ModsList.Children.Clear();
+                    foreach (var (n, i) in new[] { ("Presente de Natal 2026", "8.42 GB  ·  214 arquivos") })
+                        ModsList.Children.Add(new Border
+                        {
+                            Background = new SolidColorBrush(Color.Parse("#14FFFFFF")), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8),
+                            Child = new StackPanel { Spacing = 2, Children = {
+                                new TextBlock { Text = n, FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White },
+                                new TextBlock { Text = i, FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")) } } }
+                        });
+                    _modsPath = @"D:\Jogos\MeuBuild";
+                    RefreshModsPath();
+                    ModsPathNote.Text = "Pasta do jogo. Os arquivos vão direto para dentro dela.";
+                    ShowModsPanel(progress: false);
+                }
+                else
+                {
+                    ModsBadge.IsVisible = false;
+                    ModsBtnText.IsVisible = true;
+                    ModsBtnText.Text = "37%";
+                    ModsDlName.Text = "Presente de Natal 2026"; ModsDlTitle.Text = "BAIXANDO O PRESENTE";
+                    ModsDlState.Text = "Baixando";
+                    ModsDlBar.IsIndeterminate = false; ModsDlBar.Value = 37.4; ModsDlPercent.Text = "37.4%";
+                    ModsStatDone.Text = "3.15 GB de 8.42 GB"; ModsStatDown.Text = "12.6 MB/s"; ModsStatEta.Text = "7min 08s";
+                    ModsStatElapsed.Text = "4min 31s"; ModsStatPeers.Text = "23 seeds · 9 peers"; ModsStatUp.Text = "640 KB/s";
+                    ModsStatSession.Text = "3.15 GB"; ModsStatItem.Text = "1 de 2";
+                    ModsDlPath.Text = @"D:\Jogos\MeuBuild";
+                    var fs = new[] { ("textures/vehicles.rpf", 3221225472L, 100.0), ("textures/peds.rpf", 2147483648L, 41.0), ("textures/world.rpf", 2684354560L, 0.0), ("readme.txt", 2048L, 100.0) };
+                    var st = new TorrentStatus { HasMetadata = true, Percent = 37, Name = "Presente de Natal 2026", State = "Baixando",
+                        Files = fs.Select(f => new TorrentFileProgress(f.Item1, f.Item2, f.Item3)).ToList() };
+                    _modsTask = new TaskCompletionSource().Task; ShowModsStatus(st);
+                    ModsDlState.Text = "Baixando"; ModsStatDone.Text = "3.15 GB de 8.42 GB"; ModsStatDown.Text = "12.6 MB/s"; ModsStatUp.Text = "640 KB/s";
+                    ModsStatEta.Text = "7min 08s"; ModsStatElapsed.Text = "4min 31s"; ModsStatPeers.Text = "23 seeds · 9 peers";
+                    ModsStatSession.Text = "3.15 GB"; ModsStatItem.Text = "1 de 1"; ModsDlPercent.Text = "37.4%"; ModsBtnText.Text = "37%";
+                    _modsTask = null;
+                    ShowModsPanel(progress: true);
+                }
+                ModsOverlay.IsVisible = true;
                 break;
             case "folder":
                 PathText.Text = "Nenhuma pasta selecionada";
