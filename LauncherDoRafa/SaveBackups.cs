@@ -1,0 +1,166 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO.Compression;
+
+namespace LauncherDoRafa;
+
+/// <summary>Um backup na pasta de backups.</summary>
+public sealed record SaveBackup(string Path, string Name, DateTime When, long Size, bool Auto);
+
+/// <summary>
+/// Backup dos saves do jogo em zip.
+///
+/// O save fica em &lt;data&gt;\&lt;id do jogo&gt;, nas pastas "saves" e "storage" (crates/victory-gpu/src/save_share.rs):
+/// NVIDIA em %LOCALAPPDATA%\victory\data (ou %VICTORY_HOME%\data), AMD em &lt;pasta do XEN&gt;\data. Nesse caso o zip
+/// leva saves/ e storage/ na raiz, o mesmo formato do EXPORT SAVE do F1 (dá para importar pelo F1 também).
+/// Se a pessoa escolher outra pasta, o zip leva a pasta inteira.
+/// </summary>
+public static class SaveBackups
+{
+    private static readonly string[] Parts = ["saves", "storage"];
+    public const string AutoPrefix = "auto ";
+    public const int KeepAuto = 10;
+
+    /// <summary>Pasta padrão dos backups: Documentos\Launcher do Rafa\Backups de saves.</summary>
+    public static string DefaultBackupDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Launcher do Rafa", "Backups de saves");
+
+    /// <summary>A pasta do save dentro de uma pasta "data": a subpasta (id do jogo) com "saves", a mexida por último.</summary>
+    public static string? FindIn(string? dataDir)
+    {
+        if (string.IsNullOrWhiteSpace(dataDir) || !Directory.Exists(dataDir)) return null;
+        if (Directory.Exists(Path.Combine(dataDir, "saves"))) return dataDir;
+        try
+        {
+            return Directory.GetDirectories(dataDir)
+                .Where(d => Directory.Exists(Path.Combine(d, "saves")))
+                .OrderByDescending(Directory.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+        }
+        catch { return null; }
+    }
+
+    /// <summary>É uma pasta no formato do Victory (com "saves")? Então o zip leva só saves/ e storage/.</summary>
+    public static bool IsVictoryLayout(string dir) => Directory.Exists(Path.Combine(dir, "saves"));
+
+    public static bool HasSomething(string? dir)
+    {
+        if (dir is null || !Directory.Exists(dir)) return false;
+        try { return Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Any(); } catch { return false; }
+    }
+
+    /// <summary>O jogo está aberto? Com ele aberto não se restaura (ele grava o save de novo por cima).</summary>
+    public static bool GameRunning() =>
+        new[] { "game_scarlett_master", "victory", "RAZDA4A_XEN" }.Any(n => Process.GetProcessesByName(n).Length > 0);
+
+    /// <summary>Faz o zip. Escreve com outro nome primeiro: nunca fica um zip pela metade.</summary>
+    public static string Create(string source, string backupDir, bool auto, string? label = null)
+    {
+        Directory.CreateDirectory(backupDir);
+        var stamp = DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
+        var name = (label ?? (auto ? AutoPrefix + "save " : "save ")) + stamp;
+        var to = Path.Combine(backupDir, name + ".zip");
+        for (var n = 2; File.Exists(to); n++) to = Path.Combine(backupDir, $"{name} ({n}).zip");
+        var part = to + ".part";
+        try
+        {
+            using (var zip = ZipFile.Open(part, ZipArchiveMode.Create))
+            {
+                if (IsVictoryLayout(source))
+                {
+                    foreach (var p in Parts)
+                        if (Directory.Exists(Path.Combine(source, p))) AddFolder(zip, Path.Combine(source, p), p);
+                }
+                else AddFolder(zip, source, "");
+            }
+            File.Move(part, to);
+        }
+        finally { try { if (File.Exists(part)) File.Delete(part); } catch { /* ignora */ } }
+        if (auto) Prune(backupDir);
+        return to;
+    }
+
+    private static void AddFolder(ZipArchive zip, string dir, string prefix)
+    {
+        foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(dir, file).Replace('\\', '/');
+            var entry = prefix.Length > 0 ? prefix + "/" + rel : rel;
+            // aberto para leitura compartilhada: o jogo pode estar com o arquivo aberto
+            using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var output = zip.CreateEntry(entry, CompressionLevel.Optimal).Open();
+            input.CopyTo(output);
+        }
+        foreach (var sub in Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories))
+            if (!Directory.EnumerateFileSystemEntries(sub).Any())
+            {
+                var rel = Path.GetRelativePath(dir, sub).Replace('\\', '/');
+                zip.CreateEntry((prefix.Length > 0 ? prefix + "/" : "") + rel + "/");
+            }
+    }
+
+    /// <summary>Os backups da pasta, do mais novo para o mais velho.</summary>
+    public static List<SaveBackup> List(string? backupDir)
+    {
+        if (string.IsNullOrWhiteSpace(backupDir) || !Directory.Exists(backupDir)) return [];
+        try
+        {
+            return Directory.GetFiles(backupDir, "*.zip")
+                .Select(f => new FileInfo(f))
+                .Select(f => new SaveBackup(f.FullName, Path.GetFileNameWithoutExtension(f.Name), f.LastWriteTime, f.Length,
+                    f.Name.StartsWith(AutoPrefix, StringComparison.OrdinalIgnoreCase)))
+                .OrderByDescending(b => b.When)
+                .ToList();
+        }
+        catch { return []; }
+    }
+
+    /// <summary>Automáticos: guarda só os últimos 10. Os feitos na mão nunca são apagados.</summary>
+    private static void Prune(string backupDir)
+    {
+        foreach (var old in List(backupDir).Where(b => b.Auto).Skip(KeepAuto))
+            try { File.Delete(old.Path); } catch { /* fica para a próxima */ }
+    }
+
+    /// <summary>
+    /// Restaura com o jogo fechado: faz antes um backup do save atual ("antes de restaurar ..."), apaga o
+    /// que o zip traz (saves/ e storage/, ou a pasta inteira) e descompacta. Devolve o backup de segurança.
+    /// </summary>
+    public static string? Restore(string zipPath, string source, string backupDir)
+    {
+        if (GameRunning()) throw new InvalidOperationException("game running");
+        string? safety = HasSomething(source) ? Create(source, backupDir, auto: false, label: "antes de restaurar ") : null;
+
+        using var zip = ZipFile.OpenRead(zipPath);
+        var root = Path.GetFullPath(source) + Path.DirectorySeparatorChar;
+        var names = zip.Entries.Select(e => e.FullName.Replace('\\', '/')).ToList();
+        var victory = names.Any(n => n.StartsWith("saves/", StringComparison.OrdinalIgnoreCase));
+        // confere tudo antes de apagar qualquer coisa
+        foreach (var n in names)
+        {
+            var full = Path.GetFullPath(Path.Combine(source, n));
+            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(n);
+            if (victory && !Parts.Any(p => n.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException(n);
+        }
+        Directory.CreateDirectory(source);
+        if (victory)
+        {
+            foreach (var p in Parts)
+                if (names.Any(n => n.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase)) && Directory.Exists(Path.Combine(source, p)))
+                    Directory.Delete(Path.Combine(source, p), recursive: true);
+        }
+        else
+        {
+            foreach (var f in Directory.GetFiles(source)) File.Delete(f);
+            foreach (var d in Directory.GetDirectories(source)) Directory.Delete(d, recursive: true);
+        }
+        foreach (var e in zip.Entries)
+        {
+            var full = Path.GetFullPath(Path.Combine(source, e.FullName));
+            if (e.FullName.EndsWith('/')) { Directory.CreateDirectory(full); continue; }
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            e.ExtractToFile(full, overwrite: true);
+        }
+        return safety;
+    }
+}

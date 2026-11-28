@@ -89,6 +89,20 @@ public partial class MainWindow : Window
         StartControllerWatch();
         NoticeOkBtn.Click += (_, _) => AcceptNotice();
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
+        SavesBtn.Click += (_, _) => OpenSaves();
+        SavesCloseBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
+        SavesDoneBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
+        SavesNowBtn.Click += async (_, _) => await BackupNowAsync();
+        SavesSourceBtn.Click += async (_, _) => await PickSaveFolderAsync(source: true);
+        SavesDestBtn.Click += async (_, _) => await PickSaveFolderAsync(source: false);
+        SavesAutoBtn.Click += (_, _) => { _settings.SaveSourceDir = ""; _settings.Save(); RefreshSaves(); };
+        SavesOpenBtn.Click += (_, _) => { Directory.CreateDirectory(SaveDest); OpenFolder(SaveDest); };
+        SavesAutoCheck.IsCheckedChanged += (_, _) =>
+        {
+            if (!SavesOverlay.IsVisible) return;
+            _settings.AutoSaveBackup = SavesAutoCheck.IsChecked == true;
+            _settings.Save();
+        };
         UpdateBannerBtn.Click += async (_, _) => await ApplyBannerUpdateAsync();
         UpdateBannerClose.Click += (_, _) => DismissBanner();
         PreloadOpenBtn.Click += (_, _) => OpenPreload();
@@ -105,7 +119,8 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
+            if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
@@ -416,6 +431,7 @@ public partial class MainWindow : Window
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
         if (!IsAmd) ApplyControllerMnk();
+        await AutoBackupSavesAsync();
         try
         {
             if (IsAmd) StartXen();
@@ -1697,6 +1713,177 @@ public partial class MainWindow : Window
         }
     }
 
+    // ------------------------------------------------------------------ backup dos saves
+
+    private string? _restoreArmed;
+    private bool _savesBusy;
+
+    /// <summary>A pasta do save: a que a pessoa escolheu ou a que o launcher acha (NVIDIA: pasta do Victory\data; AMD: XEN\data).</summary>
+    private string? SaveSource =>
+        _settings.SaveSourceDir is { Length: > 0 } custom
+            ? custom
+            : SaveBackups.FindIn(IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
+                                       : System.IO.Path.Combine(VictorySettings.Home, "data"));
+
+    private string SaveDest => _settings.SaveBackupDir is { Length: > 0 } d ? d : SaveBackups.DefaultBackupDir;
+
+    private void OpenSaves()
+    {
+        _restoreArmed = null;
+        SavesNote.Text = "";
+        SavesAutoCheck.IsChecked = _settings.AutoSaveBackup;
+        RefreshSaves();
+        SavesOverlay.IsVisible = true;
+    }
+
+    private void RefreshSaves()
+    {
+        var src = SaveSource;
+        var custom = _settings.SaveSourceDir.Length > 0;
+        SavesSourceText.Text = src is not null ? src
+            : custom ? "⚠ " + _settings.SaveSourceDir
+            : T("Ainda não tem save: jogue e salve uma vez");
+        SavesSourceText.Foreground = src is not null && (Directory.Exists(src)) ? Brushes.White : Yellow;
+        ToolTip.SetTip(SavesSourceText, src);
+        SavesAutoBtn.IsVisible = custom;
+        SavesDestText.Text = SaveDest;
+        ToolTip.SetTip(SavesDestText, SaveDest);
+        SavesNowBtn.IsEnabled = !_savesBusy && SaveBackups.HasSomething(src);
+
+        SavesList.Children.Clear();
+        var list = SaveBackups.List(SaveDest);
+        if (list.Count == 0)
+        {
+            SavesList.Children.Add(new TextBlock { Text = T("Nenhum backup ainda."), FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")) });
+            return;
+        }
+        foreach (var b in list.Take(20))
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock
+            {
+                Text = b.When.ToString("g", Tr.Culture) + (b.Auto ? "  ·  " + T("automático") : ""),
+                FontSize = 12.5, Foreground = Brushes.White
+            });
+            text.Children.Add(new TextBlock { Text = $"{b.Name}.zip  ·  {Size(b.Size)}", FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Children.Add(text);
+            var armed = _restoreArmed == b.Path;
+            var restore = new Button { Content = armed ? T("CONFIRMAR") : T("RESTAURAR"), Padding = new Thickness(12, 6), FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center, IsEnabled = !_savesBusy };
+            restore.Classes.Add("ghost");
+            if (armed) { restore.Background = new SolidColorBrush(Color.Parse("#55FF2A6D")); restore.BorderBrush = Pink; }
+            restore.Click += async (_, _) => await RestoreSaveAsync(b);
+            Grid.SetColumn(restore, 1);
+            row.Children.Add(restore);
+            SavesList.Children.Add(new Border
+            {
+                Child = row, Background = new SolidColorBrush(Color.Parse("#0FFFFFFF")), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8)
+            });
+        }
+    }
+
+    private async Task BackupNowAsync()
+    {
+        if (_savesBusy || SaveSource is not { } src) return;
+        _savesBusy = true;
+        RefreshSaves();
+        try
+        {
+            var dest = SaveDest;
+            var zip = await Task.Run(() => SaveBackups.Create(src, dest, auto: false));
+            SavesNote.Foreground = Green;
+            SavesNote.Text = F("✓ Backup feito: {0}", System.IO.Path.GetFileName(zip));
+        }
+        catch (Exception ex)
+        {
+            SavesNote.Foreground = Red;
+            SavesNote.Text = F("Não deu para fazer o backup: {0}", ex.Message);
+        }
+        finally { _savesBusy = false; RefreshSaves(); }
+    }
+
+    /// <summary>Primeiro clique arma (CONFIRMAR), o segundo restaura. Com o jogo aberto, não deixa.</summary>
+    private async Task RestoreSaveAsync(SaveBackup b)
+    {
+        if (_savesBusy) return;
+        var src = SaveSource ?? (IsAmd
+            ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
+            : null);
+        if (src is null)
+        {
+            SavesNote.Foreground = Yellow;
+            SavesNote.Text = T("Não achei a pasta dos saves. Jogue e salve uma vez, ou escolha a pasta em ALTERAR.");
+            return;
+        }
+        if (SaveBackups.GameRunning())
+        {
+            SavesNote.Foreground = Yellow;
+            SavesNote.Text = T("Feche o jogo antes de restaurar: aberto, ele grava o save de novo por cima.");
+            return;
+        }
+        if (_restoreArmed != b.Path)
+        {
+            _restoreArmed = b.Path;
+            SavesNote.Foreground = Yellow;
+            SavesNote.Text = T("Clique em CONFIRMAR para trocar o save atual por este. O atual é guardado antes.");
+            RefreshSaves();
+            return;
+        }
+        _restoreArmed = null;
+        _savesBusy = true;
+        RefreshSaves();
+        try
+        {
+            var dest = SaveDest;
+            var safety = await Task.Run(() => SaveBackups.Restore(b.Path, src, dest));
+            SavesNote.Foreground = Green;
+            SavesNote.Text = safety is null
+                ? T("✓ Save restaurado.")
+                : F("✓ Save restaurado. O anterior ficou em {0}", System.IO.Path.GetFileName(safety));
+        }
+        catch (Exception ex)
+        {
+            SavesNote.Foreground = Red;
+            SavesNote.Text = F("Não deu para restaurar: {0}", ex.Message);
+        }
+        finally { _savesBusy = false; RefreshSaves(); }
+    }
+
+    private async Task PickSaveFolderAsync(bool source)
+    {
+        var start = source ? SaveSource : SaveDest;
+        IStorageFolder? at = start is not null && Directory.Exists(start) ? await StorageProvider.TryGetFolderFromPathAsync(start) : null;
+        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = source ? T("Escolha a pasta dos saves") : T("Escolha onde guardar os backups"),
+            AllowMultiple = false,
+            SuggestedStartLocation = at
+        });
+        var path = result.FirstOrDefault()?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        if (source)
+        {
+            // escolheu a pasta "data" (ou a do Victory)? Usa a subpasta do jogo que tem "saves", se houver.
+            _settings.SaveSourceDir = SaveBackups.FindIn(path) ?? SaveBackups.FindIn(System.IO.Path.Combine(path, "data")) ?? path;
+        }
+        else _settings.SaveBackupDir = path;
+        _settings.Save();
+        _restoreArmed = null;
+        RefreshSaves();
+    }
+
+    /// <summary>No JOGAR: backup automático (se ligado e se já tem save). Nunca impede de jogar.</summary>
+    private async Task AutoBackupSavesAsync()
+    {
+        if (!_settings.AutoSaveBackup || SaveSource is not { } src || !SaveBackups.HasSomething(src)) return;
+        try
+        {
+            var dest = SaveDest;
+            await Task.Run(() => SaveBackups.Create(src, dest, auto: true));
+        }
+        catch { /* sem espaço, sem permissão: joga assim mesmo */ }
+    }
+
     // ------------------------------------------------------------------ idioma
 
     /// <summary>Menu do globo: automático (idioma do Windows) ou um idioma fixo. Trocar reabre a janela no idioma novo.</summary>
@@ -2241,6 +2428,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 ShowNotice();
+                break;
+            case "saves":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenSaves();
                 break;
             case "bindings":
                 VersionInstalled.Text = _latest!.Tag;
