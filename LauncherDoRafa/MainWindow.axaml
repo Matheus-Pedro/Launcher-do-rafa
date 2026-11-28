@@ -278,7 +278,7 @@
                 </TextBlock.Effect>
               </TextBlock>
               <TextBlock Text="NVIDIA EDITION" FontSize="17" FontWeight="ExtraBold" LetterSpacing="9" Foreground="White" Margin="2,0,0,0"/>
-              <TextBlock Text="Victory NVIDIA sempre na última versão. F1 no jogo abre o menu."
+              <TextBlock Text="Sempre na última versão. No jogo, F1 abre o menu." TextWrapping="Wrap"
                          FontSize="13" Foreground="#A6FFFFFF" Margin="2,14,0,0"/>
 
               <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,20,0,0">

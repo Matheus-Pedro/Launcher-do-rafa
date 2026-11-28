@@ -111,9 +111,13 @@ public sealed class Updater(Config cfg)
         catch (OperationCanceledException) { throw; }
         catch (Exception upstreamError)
         {
-            try { return await GetMirrorAsync(ct) ?? throw upstreamError; }
+            ReleaseInfo? mirror = null;
+            try { mirror = await GetMirrorAsync(ct); }
             catch (OperationCanceledException) { throw; }
-            catch { throw upstreamError; }
+            catch { /* backup também falhou: mostra o erro da origem */ }
+            if (mirror is not null) return mirror;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(upstreamError);
+            throw; // não chega aqui
         }
     }
 

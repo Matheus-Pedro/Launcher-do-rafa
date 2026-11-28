@@ -335,8 +335,7 @@ public partial class MainWindow : Window
     /// <summary>O Victory está na pasta, mas falta o jogo (o dump de cada um, que o launcher não fornece).</summary>
     private void SetNeedGame()
     {
-        SetStatus("Victory pronto nesta pasta, mas falta o game_scarlett_master.exe do seu build. " +
-                  "Escolha a pasta onde está o seu dump do jogo.", Yellow);
+        SetStatus("Victory pronto. Falta só apontar a pasta com o seu dump do jogo.", Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
@@ -551,8 +550,7 @@ public partial class MainWindow : Window
             case "nogame":
                 VersionInstalled.Text = "v2026.11.28.01";
                 PathHint.IsVisible = true;
-                SetStatus("Victory pronto nesta pasta, mas falta o game_scarlett_master.exe do seu build. " +
-                          "Escolha a pasta onde está o seu dump do jogo.", Yellow);
+                SetStatus("Victory pronto. Falta só apontar a pasta com o seu dump do jogo.", Yellow);
                 Progress.IsVisible = false;
                 SetPrimary("ESCOLHER PASTA", FolderIcon, null);
                 break;
