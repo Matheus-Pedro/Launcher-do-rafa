@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" alt="Launcher do Rafa" width="720"></p>
+
 # Launcher do Rafa · Victory NVIDIA
 
 Launcher open-source que deixa o [Victory NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA) sempre na última versão.
