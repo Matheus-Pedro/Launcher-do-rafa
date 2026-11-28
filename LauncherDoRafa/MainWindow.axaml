@@ -241,8 +241,8 @@
         <!-- barra superior (arrastar) -->
         <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
           <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
-            <Image Source="/Assets/icon.png" Width="20" Height="20" RenderOptions.BitmapInterpolationMode="HighQuality"/>
-            <TextBlock Text="LAUNCHER DO RAFA" FontSize="11" FontWeight="Bold" LetterSpacing="3" Foreground="#B3FFFFFF"/>
+            <Image Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0"
+                   RenderOptions.BitmapInterpolationMode="HighQuality" ToolTip.Tip="Launcher do Rafa"/>
             <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
           </StackPanel>
           <Button x:Name="ModsBtn" Grid.Column="1" Classes="win" Width="NaN" MinWidth="46" Padding="12,0" IsVisible="False"
