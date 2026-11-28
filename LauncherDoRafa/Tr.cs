@@ -306,6 +306,12 @@ public static class Tr
         ["{0} shaders"] = ("{0} shaders", "{0} shaders", "шейдеров: {0}"),
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
+        ["Victory novo: refazer"] = ("New Victory: redo", "Victory nuevo: rehacer", "Новый Victory: повторить"),
+        ["Driver de vídeo novo: refazer"] = ("New graphics driver: redo", "Driver de video nuevo: rehacer", "Новый драйвер: повторить"),
+        ["Placa ou driver de vídeo novo: pré-compile de novo"] = ("New graphics card or driver: precompile again", "Tarjeta o driver de video nuevo: precompila otra vez", "Новая видеокарта или драйвер: скомпилируйте снова"),
+        ["Vale pré-compilar os shaders de novo"] = ("Worth precompiling the shaders again", "Conviene precompilar los shaders otra vez", "Стоит снова скомпилировать шейдеры"),
+        ["A placa ou o driver de vídeo mudou. Refaz só o que precisa."] = ("The graphics card or driver changed. Only redoes what's needed.", "Cambió la tarjeta o el driver de video. Solo rehace lo necesario.", "Сменилась видеокарта или драйвер. Переделает только нужное."),
+        ["O Victory foi para a {0}. Refaz só o que mudou."] = ("Victory moved to {0}. Only redoes what changed.", "Victory pasó a la {0}. Solo rehace lo que cambió.", "Victory обновлён до {0}. Переделает только изменённое."),
         // ---- cartão de status
         ["VICTORY"] = ("VICTORY", "VICTORY", "VICTORY"),
         ["SHADERS"] = ("SHADERS", "SHADERS", "ШЕЙДЕРЫ"),

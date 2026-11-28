@@ -35,6 +35,8 @@ public sealed class PreloadRecord
     public string Tag { get; set; } = "";
     public DateTimeOffset When { get; set; }
     public long Shaders { get; set; }
+    /// <summary>Placa e driver de vídeo da pré-compilação (GpuInfo.Current). Vazio nas feitas antes deste campo.</summary>
+    public string Gpu { get; set; } = "";
 }
 
 /// <summary>Preferências de cada usuário, salvas em %APPDATA%\LauncherDoRafa\settings.json (migra do VictoryLauncher antigo).</summary>
