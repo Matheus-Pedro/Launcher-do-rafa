@@ -1,0 +1,11 @@
+{
+  // Opcional: renomeie para launcher.json e deixe ao lado do LauncherDoRafa.exe.
+  // Qualquer campo que você não colocar usa o padrão.
+  "Owner": "trustno1-coder",          // repositório oficial do Victory NVIDIA
+  "Repo": "VIctory-NVIDIA",
+  "AssetName": "victory.exe",         // arquivo da release
+  "LauncherOwner": "RParagon",        // repositório do Launcher do Rafa (atualização + backup)
+  "LauncherRepo": "Launcher-do-rafa",
+  "SelfUpdate": true,                 // false = não atualiza o próprio launcher
+  "GameExeNames": ["game_scarlett_master.exe"]
+}

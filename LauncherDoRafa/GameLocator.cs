@@ -1,0 +1,60 @@
+namespace LauncherDoRafa;
+
+/// <summary>
+/// Acha a pasta do build: a que tem o game_scarlett_master.exe (o seu próprio dump do jogo).
+/// O launcher não fornece esse arquivo, só procura por ele.
+/// </summary>
+public static class GameLocator
+{
+    public static bool LooksLikeGameFolder(Config cfg, string path) =>
+        cfg.GameExeNames.Count == 0 || cfg.GameExeNames.Any(n => File.Exists(Path.Combine(path, n)));
+
+    /// <summary>
+    /// Se a pasta escolhida não é a do build, procura até 2 níveis abaixo dela
+    /// (ex.: escolheu "F:\" e o build está em "F:\GTA6.Xbox.v1.0.2.1").
+    /// </summary>
+    public static string? FindBelow(Config cfg, string path, int depth = 2)
+    {
+        if (cfg.GameExeNames.Count == 0) return null;
+        if (LooksLikeGameFolder(cfg, path)) return path;
+        if (depth <= 0) return null;
+        foreach (var dir in SafeDirs(path))
+        {
+            var found = FindBelow(cfg, dir, depth - 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /// <summary>Procura nas raízes dos discos e em pastas comuns de jogos (rápido: só 1-2 níveis).</summary>
+    public static string? Detect(Config cfg)
+    {
+        if (!OperatingSystem.IsWindows() || cfg.GameExeNames.Count == 0) return null;
+
+        foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady))
+        {
+            var root = drive.RootDirectory.FullName;
+            foreach (var dir in SafeDirs(root))
+            {
+                var name = Path.GetFileName(dir);
+                if (name.Equals("Windows", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("$", StringComparison.Ordinal) ||
+                    name.Equals("ProgramData", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("Users", StringComparison.OrdinalIgnoreCase)) continue;
+
+                if (LooksLikeGameFolder(cfg, dir)) return dir;
+                // Games\<build>, Jogos\<build>, XboxGames\<build> ...
+                if (name is "Games" or "Jogos" or "XboxGames" or "Program Files" or "Program Files (x86)")
+                    foreach (var sub in SafeDirs(dir))
+                        if (LooksLikeGameFolder(cfg, sub)) return sub;
+            }
+        }
+        return null;
+    }
+
+    private static IEnumerable<string> SafeDirs(string path)
+    {
+        try { return Directory.GetDirectories(path); }
+        catch { return []; }
+    }
+}

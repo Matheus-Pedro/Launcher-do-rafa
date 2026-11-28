@@ -1,0 +1,58 @@
+# Gera o LauncherDoRafa.exe e publica a release quando você cria uma tag "launcher-vX.Y.Z".
+#   git tag launcher-v3.0.1 && git push origin launcher-v3.0.1
+# Os launchers já instalados veem a release nova ao abrir e se atualizam sozinhos.
+name: Release do launcher
+
+on:
+  push:
+    tags: ['launcher-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão (ex.: 3.0.1)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Versão
+        id: v
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}"; else v="${GITHUB_REF_NAME#launcher-v}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=launcher-v$v" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar (um único .exe, sem precisar instalar .NET)
+        run: >
+          dotnet publish LauncherDoRafa/LauncherDoRafa.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none -p:Version=${{ steps.v.outputs.version }} -o out
+
+      - name: Publicar release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum LauncherDoRafa.exe > LauncherDoRafa.exe.sha256
+          cat > notes.md <<NOTES
+          **Launcher do Rafa v${{ steps.v.outputs.version }}**
+
+          Baixe o \`LauncherDoRafa.exe\`, coloque onde quiser e abra. Quem já tem o launcher recebe esta versão sozinho ao abrir.
+
+          SHA-256: \`$(cut -d' ' -f1 LauncherDoRafa.exe.sha256)\`
+          NOTES
+          gh release create "${{ steps.v.outputs.tag }}" LauncherDoRafa.exe LauncherDoRafa.exe.sha256 \
+            --title "Launcher do Rafa v${{ steps.v.outputs.version }}" --notes-file notes.md --latest \
+            || gh release upload "${{ steps.v.outputs.tag }}" LauncherDoRafa.exe LauncherDoRafa.exe.sha256 --clobber

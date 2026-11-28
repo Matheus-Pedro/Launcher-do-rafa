@@ -1,0 +1,389 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LauncherDoRafa.MainWindow"
+        Width="980" Height="580" CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Icon="/Assets/icon.ico"
+        Title="Launcher do Rafa · Victory NVIDIA"
+        FontFamily="fonts:Inter#Inter">
+
+  <Window.Resources>
+    <!-- silhueta de coqueiro (caixa 230x400) -->
+    <StreamGeometry x:Key="PalmGeometry">M104,400 C110,300 100,200 112,112 L121,112 C114,200 122,300 118,400 Z M116,106 C80,80 40,88 4,132 C40,104 80,100 116,114 Z M116,106 C152,76 196,84 230,126 C192,100 154,100 116,114 Z M116,106 C96,58 60,36 18,40 C60,52 94,74 115,112 Z M116,106 C136,54 172,32 214,36 C172,50 140,74 118,112 Z M115,108 C78,112 50,144 40,196 C66,150 94,128 118,116 Z M117,108 C156,112 182,146 192,200 C166,152 140,130 116,116 Z M116,104 C114,70 120,40 132,10 C124,44 122,74 119,108 Z</StreamGeometry>
+  </Window.Resources>
+
+  <Window.Styles>
+    <!-- Botão principal (JOGAR) -->
+    <Style Selector="Button.primary">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#FF2A6D"/>
+          <GradientStop Offset="1" Color="#FF8F3D"/>
+        </LinearGradientBrush>
+      </Setter>
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.primary:pointerover">
+      <Setter Property="RenderTransform" Value="scale(1.02)"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#FF4F88"/>
+          <GradientStop Offset="1" Color="#FFAA5C"/>
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Button.primary:pressed">
+      <Setter Property="RenderTransform" Value="scale(0.98)"/>
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#E0245F"/>
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#2AFFFFFF"/>
+      <Setter Property="Foreground" Value="#99FFFFFF"/>
+    </Style>
+
+    <!-- Botão secundário (ALTERAR) -->
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#26FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#FF2A6D"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#33FF2A6D"/>
+    </Style>
+
+    <!-- Botões da janela -->
+    <Style Selector="Button.win">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#CCFFFFFF"/>
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.win:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#22FFFFFF"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.win.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E81123"/>
+    </Style>
+
+    <Style Selector="ProgressBar.neon">
+      <Setter Property="Height" Value="6"/>
+      <Setter Property="MinHeight" Value="6"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Background" Value="#22FFFFFF"/>
+      <Setter Property="Foreground">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+          <GradientStop Offset="0" Color="#FF2A6D"/>
+          <GradientStop Offset="1" Color="#FFC14D"/>
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="LetterSpacing" Value="2"/>
+      <Setter Property="Foreground" Value="#99FFFFFF"/>
+    </Style>
+  </Window.Styles>
+
+  <Border CornerRadius="16" ClipToBounds="True" BorderBrush="#40FF6B9D" BorderThickness="1">
+    <Grid>
+
+      <!-- ===================== CENÁRIO (pôr do sol neon) ===================== -->
+      <Canvas Width="980" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <!-- céu -->
+        <Rectangle Width="980" Height="380">
+          <Rectangle.Fill>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Offset="0" Color="#0B0220"/>
+              <GradientStop Offset="0.35" Color="#2B0B4F"/>
+              <GradientStop Offset="0.62" Color="#8A1F7E"/>
+              <GradientStop Offset="0.85" Color="#FF3D6E"/>
+              <GradientStop Offset="1" Color="#FF9A4A"/>
+            </LinearGradientBrush>
+          </Rectangle.Fill>
+        </Rectangle>
+
+        <Canvas x:Name="StarsLayer"/>
+
+        <!-- brilho do sol -->
+        <Ellipse Canvas.Left="420" Canvas.Top="-20" Width="600" Height="600">
+          <Ellipse.Fill>
+            <RadialGradientBrush>
+              <GradientStop Offset="0" Color="#88FF6B9D"/>
+              <GradientStop Offset="0.45" Color="#33FF3D6E"/>
+              <GradientStop Offset="1" Color="#00FF3D6E"/>
+            </RadialGradientBrush>
+          </Ellipse.Fill>
+        </Ellipse>
+
+        <!-- sol com faixas -->
+        <Ellipse Canvas.Left="570" Canvas.Top="120" Width="300" Height="300">
+          <Ellipse.Fill>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Offset="0" Color="#FFF27A"/>
+              <GradientStop Offset="0.45" Color="#FFA24D"/>
+              <GradientStop Offset="1" Color="#FF2A6D"/>
+            </LinearGradientBrush>
+          </Ellipse.Fill>
+          <Ellipse.OpacityMask>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Offset="0" Color="White"/>
+              <GradientStop Offset="0.50" Color="White"/>
+              <GradientStop Offset="0.50" Color="Transparent"/>
+              <GradientStop Offset="0.53" Color="Transparent"/>
+              <GradientStop Offset="0.53" Color="White"/>
+              <GradientStop Offset="0.60" Color="White"/>
+              <GradientStop Offset="0.60" Color="Transparent"/>
+              <GradientStop Offset="0.645" Color="Transparent"/>
+              <GradientStop Offset="0.645" Color="White"/>
+              <GradientStop Offset="0.70" Color="White"/>
+              <GradientStop Offset="0.70" Color="Transparent"/>
+              <GradientStop Offset="0.76" Color="Transparent"/>
+              <GradientStop Offset="0.76" Color="White"/>
+              <GradientStop Offset="0.80" Color="White"/>
+              <GradientStop Offset="0.80" Color="Transparent"/>
+              <GradientStop Offset="1" Color="Transparent"/>
+            </LinearGradientBrush>
+          </Ellipse.OpacityMask>
+        </Ellipse>
+
+        <!-- skyline da cidade -->
+        <Canvas x:Name="CityLights"/>
+
+        <!-- mar -->
+        <Rectangle Canvas.Top="380" Width="980" Height="200">
+          <Rectangle.Fill>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+              <GradientStop Offset="0" Color="#46104F"/>
+              <GradientStop Offset="0.4" Color="#1C0733"/>
+              <GradientStop Offset="1" Color="#07020F"/>
+            </LinearGradientBrush>
+          </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle Canvas.Top="379" Width="980" Height="2" Fill="#FFB36B" Opacity="0.55"/>
+        <Canvas x:Name="ReflectLayer"/>
+
+        <!-- coqueiros -->
+        <Path Canvas.Left="520" Canvas.Top="150" Width="170" Height="296" Stretch="Fill" Fill="#0C0316"
+              RenderTransformOrigin="50%,50%" Data="{StaticResource PalmGeometry}">
+          <Path.RenderTransform><ScaleTransform ScaleX="-1"/></Path.RenderTransform>
+        </Path>
+        <Path Canvas.Left="800" Canvas.Top="40" Width="250" Height="560" Stretch="Fill" Fill="#07010E"
+              Data="{StaticResource PalmGeometry}"/>
+        <Path Canvas.Left="720" Canvas.Top="250" Width="110" Height="190" Stretch="Fill" Fill="#120522"
+              Data="{StaticResource PalmGeometry}"/>
+      </Canvas>
+
+      <!-- escurecimento à esquerda p/ leitura -->
+      <Rectangle IsHitTestVisible="False">
+        <Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Offset="0" Color="#F2080312"/>
+            <GradientStop Offset="0.36" Color="#D9080312"/>
+            <GradientStop Offset="0.58" Color="#00080312"/>
+          </LinearGradientBrush>
+        </Rectangle.Fill>
+      </Rectangle>
+      <Rectangle IsHitTestVisible="False">
+        <Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Offset="0" Color="#66080312"/>
+            <GradientStop Offset="0.15" Color="#00080312"/>
+            <GradientStop Offset="0.8" Color="#00080312"/>
+            <GradientStop Offset="1" Color="#AA080312"/>
+          </LinearGradientBrush>
+        </Rectangle.Fill>
+      </Rectangle>
+
+      <!-- ===================== CONTEÚDO ===================== -->
+      <Grid RowDefinitions="40,*">
+
+        <!-- barra superior (arrastar) -->
+        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto">
+          <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
+            <Ellipse Width="8" Height="8" Fill="#FF2A6D"/>
+            <TextBlock Text="LAUNCHER DO RAFA" FontSize="11" FontWeight="Bold" LetterSpacing="3" Foreground="#B3FFFFFF"/>
+            <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Button x:Name="SettingsBtn" Grid.Column="1" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
+            <Path Width="15" Height="15" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                  Data="M8,0 L9.4,0.2 L9.8,2.1 C10.4,2.3 10.9,2.6 11.4,3 L13.2,2.3 L14.2,3.3 L13.5,5.1 C13.9,5.6 14.2,6.2 14.4,6.8 L16.3,7.2 L16.3,8.8 L14.4,9.2 C14.2,9.8 13.9,10.4 13.5,10.9 L14.2,12.7 L13.2,13.7 L11.4,13 C10.9,13.4 10.4,13.7 9.8,13.9 L9.4,15.8 L7.8,15.8 L7.4,13.9 C6.8,13.7 6.2,13.4 5.7,13 L3.9,13.7 L2.9,12.7 L3.6,10.9 C3.2,10.4 2.9,9.8 2.7,9.2 L0.8,8.8 L0.8,7.2 L2.7,6.8 C2.9,6.2 3.2,5.6 3.6,5.1 L2.9,3.3 L3.9,2.3 L5.7,3 C6.2,2.6 6.8,2.3 7.4,2.1 L7.8,0.2 Z M8.6,5.2 A2.8,2.8 0 1 0 8.6,10.8 A2.8,2.8 0 1 0 8.6,5.2 Z"/>
+          </Button>
+          <Button x:Name="MinBtn" Grid.Column="2" Classes="win" ToolTip.Tip="Minimizar">
+            <Rectangle Width="11" Height="1.4" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
+          <Button x:Name="CloseBtn" Grid.Column="3" Classes="win close" ToolTip.Tip="Fechar">
+            <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+          </Button>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="48,4,36,34" ColumnDefinitions="380,*">
+
+          <!-- coluna esquerda -->
+          <DockPanel>
+            <!-- logo -->
+            <StackPanel DockPanel.Dock="Top" Margin="0,22,0,0">
+              <Border HorizontalAlignment="Left" Background="#26FF2A6D" BorderBrush="#66FF2A6D" BorderThickness="1"
+                      CornerRadius="20" Padding="10,4">
+                <TextBlock Text="LAUNCHER DO RAFA · OPEN SOURCE" FontSize="10" FontWeight="Bold" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+              </Border>
+              <TextBlock Text="VICTORY" FontSize="84" FontWeight="Black" FontStyle="Italic" LetterSpacing="-3"
+                         Margin="-4,6,0,-14">
+                <TextBlock.Foreground>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Offset="0" Color="#FF3D8B"/>
+                    <GradientStop Offset="0.55" Color="#FF8A3D"/>
+                    <GradientStop Offset="1" Color="#FFD45C"/>
+                  </LinearGradientBrush>
+                </TextBlock.Foreground>
+                <TextBlock.Effect>
+                  <DropShadowEffect BlurRadius="40" OffsetX="0" OffsetY="0" Color="#FF2A6D" Opacity="0.55"/>
+                </TextBlock.Effect>
+              </TextBlock>
+              <TextBlock Text="NVIDIA EDITION" FontSize="17" FontWeight="ExtraBold" LetterSpacing="9" Foreground="White" Margin="2,0,0,0"/>
+              <TextBlock Text="Victory NVIDIA sempre na última versão. F1 no jogo abre o menu."
+                         FontSize="13" Foreground="#A6FFFFFF" Margin="2,14,0,0"/>
+
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,20,0,0">
+                <Border Background="#14FFFFFF" CornerRadius="8" Padding="12,7">
+                  <StackPanel Spacing="1">
+                    <TextBlock Classes="label" Text="INSTALADA" FontSize="9"/>
+                    <TextBlock x:Name="VersionInstalled" Text="—" FontSize="14" FontWeight="Bold" Foreground="White"/>
+                  </StackPanel>
+                </Border>
+                <Border Background="#14FFFFFF" CornerRadius="8" Padding="12,7">
+                  <StackPanel Spacing="1">
+                    <TextBlock Classes="label" Text="MAIS RECENTE" FontSize="9"/>
+                    <TextBlock x:Name="VersionLatest" Text="—" FontSize="14" FontWeight="Bold" Foreground="#FFB36B"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- controles -->
+            <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Spacing="14">
+              <!-- pasta do jogo -->
+              <Border Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12">
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                  <Border Grid.RowSpan="2" Width="34" Height="34" CornerRadius="9" Background="#33FF2A6D" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Path Width="16" Height="13" Stretch="Uniform" Fill="#FF7AA2"
+                          Data="M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z"/>
+                  </Border>
+                  <TextBlock Grid.Column="1" Classes="label" Text="PASTA DO JOGO"/>
+                  <TextBlock Grid.Column="1" Grid.Row="1" x:Name="PathText" Text="Nenhuma pasta selecionada"
+                             FontSize="13" Foreground="White" TextTrimming="CharacterEllipsis" Margin="0,3,10,0"/>
+                  <Button Grid.Column="2" Grid.RowSpan="2" x:Name="ChangeFolderBtn" Classes="ghost" Content="ALTERAR" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+              <TextBlock x:Name="PathHint" IsVisible="False" FontSize="11" Foreground="#FFD166" TextWrapping="Wrap" Margin="2,-6,0,0"
+                         Text="⚠ Não achei o game_scarlett_master.exe nesta pasta. Escolha a pasta do seu build."/>
+
+              <!-- status -->
+              <StackPanel Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#FF2A6D" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="StatusText" Text="Iniciando..." FontSize="12" Foreground="#D9FFFFFF" TextWrapping="Wrap" MaxWidth="360"/>
+                </StackPanel>
+                <ProgressBar x:Name="Progress" Classes="neon" Minimum="0" Maximum="100" IsIndeterminate="True"/>
+              </StackPanel>
+
+              <!-- botão principal -->
+              <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D" Margin="0,4,0,0">
+                <Button x:Name="PrimaryBtn" Classes="primary" Height="62">
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Path x:Name="PrimaryIcon" Width="14" Height="16" Stretch="Uniform" Fill="White" Data="M0,0 L14,8 L0,16 Z" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PrimaryText" Text="AGUARDE" FontSize="21" FontWeight="Black" FontStyle="Italic" LetterSpacing="4" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </Border>
+            </StackPanel>
+          </DockPanel>
+
+          <!-- coluna direita: novidades -->
+          <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="330" MaxHeight="210"
+                  Background="#B30A0416" BorderBrush="#33FF6B9D" BorderThickness="1" CornerRadius="14" Padding="18,14">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                <TextBlock x:Name="ChangelogTitle" Text="NOVIDADES" FontSize="11" FontWeight="Bold" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <TextBlock Grid.Column="1" x:Name="ChangelogDate" FontSize="11" Foreground="#80FFFFFF"/>
+              </Grid>
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="ChangelogText" Text="Carregando notas da versão..." FontSize="12" LineHeight="19"
+                           Foreground="#D9FFFFFF" TextWrapping="Wrap"/>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </Grid>
+      </Grid>
+
+      <!-- ===================== CONFIGURAÇÕES (mesmas do F1) ===================== -->
+      <Border x:Name="SettingsOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="560" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="CONFIGURAÇÕES DO VICTORY" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <Button Grid.Column="1" x:Name="SettingsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="São as mesmas opções do menu F1 e valem a partir do próximo início. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas."/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,14,0,0">
+              <Button x:Name="SettingsResetBtn" Classes="ghost" Content="PADRÃO DO VICTORY"
+                      ToolTip.Tip="Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"/>
+              <TextBlock Grid.Column="1" x:Name="SettingsNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center"
+                         Margin="12,0" TextTrimming="CharacterEllipsis"/>
+              <Button Grid.Column="2" x:Name="SettingsCancelBtn" Classes="ghost" Content="CANCELAR" Margin="0,0,8,0"/>
+              <Button Grid.Column="3" x:Name="SettingsSaveBtn" Classes="ghost" Content="SALVAR"
+                      Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="SettingsList" Spacing="10" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+    </Grid>
+  </Border>
+
+</Window>

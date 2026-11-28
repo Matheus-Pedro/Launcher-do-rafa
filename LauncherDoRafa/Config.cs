@@ -1,0 +1,57 @@
+using System.Text.Json;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// Configuração fixa do launcher (de onde baixar, o que abrir).
+/// Os padrões já apontam para o Victory-NVIDIA e para o repositório do Launcher do Rafa.
+/// Um "launcher.json" ao lado do .exe sobrescreve qualquer campo.
+/// </summary>
+public sealed class Config
+{
+    // ---- Victory NVIDIA (origem oficial)
+    public string Owner { get; set; } = "trustno1-coder";
+    public string Repo { get; set; } = "VIctory-NVIDIA";
+
+    /// <summary>Parte do nome do arquivo da release. Vazio = "victory.exe"; se não houver, primeiro .exe/.zip.</summary>
+    public string AssetName { get; set; } = "victory.exe";
+
+    /// <summary>Se a release for .zip: qual .exe de dentro dele é o principal. Vazio = o primeiro.</summary>
+    public string ExeName { get; set; } = "";
+
+    /// <summary>O que o botão JOGAR abre, relativo à pasta do jogo. Vazio = o arquivo baixado.</summary>
+    public string LaunchExe { get; set; } = "";
+
+    // ---- Repositório do Launcher do Rafa (atualização do próprio launcher + backup do Victory)
+    public string LauncherOwner { get; set; } = "RParagon";
+    public string LauncherRepo { get; set; } = "Launcher-do-rafa";
+
+    /// <summary>Prefixo das tags de release do launcher (ex.: launcher-v3.0.1).</summary>
+    public string LauncherTagPrefix { get; set; } = "launcher-v";
+
+    /// <summary>Prefixo das tags de backup do Victory (ex.: victory-v2026.11.28.01).</summary>
+    public string MirrorTagPrefix { get; set; } = "victory-";
+
+    /// <summary>false = não procura nova versão do launcher ao abrir.</summary>
+    public bool SelfUpdate { get; set; } = true;
+
+    // ---- Pasta do jogo
+    /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
+    public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];
+
+    public static Config Load()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "launcher.json");
+        if (!File.Exists(path)) return new Config();
+        try
+        {
+            return JsonSerializer.Deserialize<Config>(File.ReadAllText(path), new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                ReadCommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true
+            }) ?? new Config();
+        }
+        catch { return new Config(); }
+    }
+}
