@@ -16,6 +16,8 @@ public sealed class Settings
 {
     public string GamePath { get; set; } = "";
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
+    /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
+    public bool ShortcutsAsked { get; set; }
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string Dir => Path.Combine(AppData, "LauncherDoRafa");

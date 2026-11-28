@@ -57,9 +57,14 @@ public partial class MainWindow : Window
         SettingsCancelBtn.Click += (_, _) => SettingsOverlay.IsVisible = false;
         SettingsSaveBtn.Click += (_, _) => SaveSettings();
         SettingsResetBtn.Click += (_, _) => ResetSettings();
+        ShortcutsBtn.IsVisible = Shortcuts.Supported;
+        ShortcutsBtn.Click += (_, _) => OpenShortcuts(firstTime: false);
+        ShortcutsCancelBtn.Click += (_, _) => CloseShortcuts();
+        ShortcutsSaveBtn.Click += (_, _) => SaveShortcuts();
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && SettingsOverlay.IsVisible) SettingsOverlay.IsVisible = false;
+            if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
+            else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) SettingsOverlay.IsVisible = false;
             else if (e.Key == Key.F1) OpenSettings();
         };
 
@@ -77,6 +82,9 @@ public partial class MainWindow : Window
     private async Task StartAsync()
     {
         if (await TrySelfUpdateAsync()) return;
+
+        Shortcuts.Refresh();
+        if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
 
         if (!HasFolder)
         {
@@ -475,6 +483,42 @@ public partial class MainWindow : Window
         }
     }
 
+    // ------------------------------------------------------------------ atalhos
+
+    /// <summary>Na primeira vez as duas opções já vêm marcadas; depois mostram o que existe de fato.</summary>
+    private void OpenShortcuts(bool firstTime)
+    {
+        ShortcutDesktopCheck.IsChecked = firstTime || Shortcuts.Exists(ShortcutPlace.Desktop);
+        ShortcutStartCheck.IsChecked = firstTime || Shortcuts.Exists(ShortcutPlace.StartMenu);
+        ShortcutsCancelBtn.Content = firstTime ? "AGORA NÃO" : "FECHAR";
+        ShortcutsNote.Text = "";
+        ShortcutsOverlay.IsVisible = true;
+    }
+
+    /// <summary>Fechar sem salvar também conta como respondido: não pergunta de novo.</summary>
+    private void CloseShortcuts()
+    {
+        ShortcutsOverlay.IsVisible = false;
+        if (_settings.ShortcutsAsked) return;
+        _settings.ShortcutsAsked = true;
+        _settings.Save();
+    }
+
+    private void SaveShortcuts()
+    {
+        try
+        {
+            Shortcuts.Set(ShortcutPlace.Desktop, ShortcutDesktopCheck.IsChecked == true);
+            Shortcuts.Set(ShortcutPlace.StartMenu, ShortcutStartCheck.IsChecked == true);
+            CloseShortcuts();
+        }
+        catch (Exception ex)
+        {
+            ShortcutsNote.Foreground = Red;
+            ShortcutsNote.Text = $"Não deu para criar o atalho: {ex.Message}";
+        }
+    }
+
     private void SetError(string text, Func<Task> retry)
     {
         SetStatus(text, Red);
@@ -605,6 +649,13 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary("JOGAR", PlayIcon, null);
                 OpenSettings();
+                break;
+            case "shortcuts":
+                VersionInstalled.Text = "v2026.11.28.01";
+                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                Progress.IsVisible = false;
+                SetPrimary("JOGAR", PlayIcon, null);
+                OpenShortcuts(firstTime: true);
                 break;
             case "folder":
                 PathText.Text = "Nenhuma pasta selecionada";

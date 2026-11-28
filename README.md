@@ -24,6 +24,7 @@ Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o Victory
 | **Confere o download** | Tamanho e SHA-256, quando o GitHub informa. |
 | **Backup** | Um GitHub Action guarda uma cópia de cada release do Victory aqui, como release `victory-<versão>`. Se o GitHub oficial falhar, o launcher baixa desse backup. |
 | **Atualiza a si mesmo** | Quando sai uma release `launcher-vX.Y.Z` aqui, o launcher se troca sozinho na próxima abertura. |
+| **Atalhos** | Na primeira abertura pergunta se quer atalho na área de trabalho e no Menu Iniciar (só do seu usuário, sem administrador). Dá para mudar depois no botão ↗ lá em cima. Se você mudar o `.exe` de pasta, os atalhos são corrigidos na próxima abertura. |
 | **Configurações (⚙ ou F1)** | As principais opções do menu F1 do Victory (DLSS, geração de quadros, limite de FPS, perfil Series X/S, resolução, tela cheia...). Ele grava no mesmo `victory-settings.txt` que o F1 usa, em `%LOCALAPPDATA%\victory` (ou `%VICTORY_HOME%`), e as opções avançadas que você mudou no F1 são mantidas. |
 
 Dentro do jogo continuam valendo os atalhos do Victory: **F1** abre o menu completo e **F3** o painel de estatísticas.
