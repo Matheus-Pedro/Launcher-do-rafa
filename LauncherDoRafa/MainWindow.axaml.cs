@@ -35,7 +35,9 @@ public partial class MainWindow : Window
 
     public MainWindow(bool autoStart)
     {
+        Tr.Init(_settings.Language);
         InitializeComponent();
+        Tr.Apply(this);
         _updater = new Updater(_cfg);
         _selfUpdater = new SelfUpdater(_cfg);
         SelfUpdater.CleanupOld();
@@ -71,6 +73,7 @@ public partial class MainWindow : Window
         ModsPathBtn.Click += async (_, _) => await PickModsFolderAsync();
         ModsPauseBtn.Click += (_, _) => PauseOrResumeMods();
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
+        BuildLanguageMenu();
         BindingsOpenBtn.Click += (_, _) => OpenBindings();
         BindingsCloseBtn.Click += (_, _) => CloseBindings();
         BindingsDoneBtn.Click += (_, _) => CloseBindings();
@@ -92,6 +95,9 @@ public partial class MainWindow : Window
         RefreshPath();
         if (autoStart) Opened += async (_, _) => await StartAsync();
     }
+
+    private static string T(string pt) => Tr.T(pt);
+    private static string F(string pt, params object?[] args) => Tr.F(pt, args);
 
     // ------------------------------------------------------------------ fluxo
 
@@ -120,7 +126,7 @@ public partial class MainWindow : Window
 
     private async Task CheckAndUpdateAsync()
     {
-        SetBusy("Procurando atualizações...", indeterminate: true);
+        SetBusy(T("Procurando atualizações..."), indeterminate: true);
         try
         {
             _latest = await _updater.GetLatestAsync(_cts.Token);
@@ -130,14 +136,14 @@ public partial class MainWindow : Window
         catch
         {
             _latest = null;
-            ChangelogText.Text = "Não foi possível carregar as novidades.";
+            ChangelogText.Text = T("Não foi possível carregar as novidades.");
             if (HasFolder && ResolveLaunchExe() != null)
             {
                 if (!await EnsureExtrasAsync()) return;
-                SetReady("Sem conexão com o GitHub. Usando a versão instalada.", warn: true);
+                SetReady(T("Sem conexão com o GitHub. Usando a versão instalada."), warn: true);
             }
             else
-                SetError("Não foi possível conectar ao GitHub. Verifique sua internet.", CheckAndUpdateAsync);
+                SetError(T("Não foi possível conectar ao GitHub. Verifique sua internet."), CheckAndUpdateAsync);
             return;
         }
 
@@ -147,7 +153,7 @@ public partial class MainWindow : Window
 
         if (IsUpToDate(_latest))
         {
-            SetReady("Tudo certo! Você já está na versão mais recente.");
+            SetReady(T("Tudo certo! Você já está na versão mais recente."));
             return;
         }
         await InstallAsync();
@@ -156,7 +162,7 @@ public partial class MainWindow : Window
     /// <summary>Atualiza o próprio launcher. true = vai reabrir na versão nova (esta janela fecha).</summary>
     private async Task<bool> TrySelfUpdateAsync()
     {
-        SetBusy("Conferindo se há um Launcher do Rafa mais novo...", indeterminate: true);
+        SetBusy(T("Conferindo se há um Launcher do Rafa mais novo..."), indeterminate: true);
         try
         {
             var rel = await _selfUpdater.CheckAsync(_cts.Token);
@@ -166,10 +172,10 @@ public partial class MainWindow : Window
             {
                 Progress.IsIndeterminate = false;
                 Progress.Value = p.total > 0 ? p.done * 100.0 / p.total : 0;
-                StatusText.Text = $"Atualizando o launcher para v{rel.Version.ToString(3)}  ·  {Mb(p.done)} de {Mb(p.total)} MB";
+                StatusText.Text = F("Atualizando o launcher para v{0}  ·  {1} de {2} MB", rel.Version.ToString(3), Mb(p.done), Mb(p.total));
             });
             await _selfUpdater.ApplyAsync(rel, progress, _cts.Token);
-            SetBusy($"Launcher atualizado para v{rel.Version.ToString(3)}. Reabrindo...", true);
+            SetBusy(F("Launcher atualizado para v{0}. Reabrindo...", rel.Version.ToString(3)), true);
             await Task.Delay(800);
             Close();
             return true;
@@ -186,7 +192,7 @@ public partial class MainWindow : Window
     {
         if (_latest is null) { await CheckAndUpdateAsync(); return; }
         var rel = _latest;
-        SetBusy($"Preparando {rel.Tag}...", indeterminate: true);
+        SetBusy(F("Preparando {0}...", rel.Tag), indeterminate: true);
 
         var sw = Stopwatch.StartNew();
         var progress = new Progress<(long done, long total)>(p =>
@@ -194,7 +200,7 @@ public partial class MainWindow : Window
             Progress.IsIndeterminate = false;
             Progress.Value = p.total > 0 ? p.done * 100.0 / p.total : 0;
             var speed = p.done / Math.Max(sw.Elapsed.TotalSeconds, 0.1) / 1048576.0;
-            StatusText.Text = $"Baixando {rel.Tag}  ·  {Mb(p.done)} de {Mb(p.total)} MB  ·  {speed:0.0} MB/s";
+            StatusText.Text = F("Baixando {0}  ·  {1} de {2} MB  ·  {3} MB/s", rel.Tag, Mb(p.done), Mb(p.total), speed.ToString("0.0", CultureInfo.InvariantCulture));
         });
 
         try
@@ -202,14 +208,14 @@ public partial class MainWindow : Window
             var exe = await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
             _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size });
             _settings.Save();
-            SetReady($"Atualizado para {rel.Tag}! Pronto para jogar.");
+            SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (!rel.FromMirror && IsDownloadFailure(ex))
         {
             // Download da origem falhou: tenta o backup da mesma versão no repositório do launcher.
             var mirror = await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
-            if (mirror is null) { SetError($"Erro ao baixar: {ex.Message}", InstallAsync); return; }
+            if (mirror is null) { SetError(F("Erro ao baixar: {0}", ex.Message), InstallAsync); return; }
             _latest = mirror;
             ShowRelease(mirror);
             await InstallAsync();
@@ -218,18 +224,18 @@ public partial class MainWindow : Window
         {
             if (!Elevation.IsAdmin)
             {
-                SetBusy("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows...", true);
+                SetBusy(T("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows..."), true);
                 if (Elevation.RelaunchAsAdmin()) { Close(); return; }
             }
-            SetError("Sem permissão para gravar na pasta do jogo.", InstallAsync);
+            SetError(T("Sem permissão para gravar na pasta do jogo."), InstallAsync);
         }
         catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)
         {
-            SetError("O programa está aberto. Feche-o e clique em tentar novamente.", InstallAsync);
+            SetError(T("O programa está aberto. Feche-o e clique em tentar novamente."), InstallAsync);
         }
         catch (Exception ex)
         {
-            SetError($"Erro ao atualizar: {ex.Message}", InstallAsync);
+            SetError(F("Erro ao atualizar: {0}", ex.Message), InstallAsync);
         }
     }
 
@@ -244,8 +250,8 @@ public partial class MainWindow : Window
         var missing = ExtraFiles.Missing(dir);
         if (missing.Count == 0) return true;
 
-        SetBusy(missing.Count == 1 ? $"Copiando {System.IO.Path.GetFileName(missing[0].RelPath)}..."
-                                   : $"Copiando {missing.Count} arquivos extras...", indeterminate: true);
+        SetBusy(missing.Count == 1 ? F("Copiando {0}...", System.IO.Path.GetFileName(missing[0].RelPath))
+                                   : F("Copiando {0} arquivos extras...", missing.Count), indeterminate: true);
         try
         {
             await Task.Run(() => ExtraFiles.EnsureInstalled(dir), _cts.Token);
@@ -256,18 +262,18 @@ public partial class MainWindow : Window
         {
             if (!Elevation.IsAdmin)
             {
-                SetBusy("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows...", true);
+                SetBusy(T("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows..."), true);
                 if (Elevation.RelaunchAsAdmin()) { Close(); return false; }
             }
-            SetError("Sem permissão para gravar na pasta do jogo.", CheckAndUpdateAsync);
+            SetError(T("Sem permissão para gravar na pasta do jogo."), CheckAndUpdateAsync);
         }
         catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)
         {
-            SetError("Um arquivo está em uso. Feche o programa e clique em tentar novamente.", CheckAndUpdateAsync);
+            SetError(T("Um arquivo está em uso. Feche o programa e clique em tentar novamente."), CheckAndUpdateAsync);
         }
         catch (Exception ex)
         {
-            SetError($"Erro ao copiar arquivos extras: {ex.Message}", CheckAndUpdateAsync);
+            SetError(F("Erro ao copiar arquivos extras: {0}", ex.Message), CheckAndUpdateAsync);
         }
         return false;
     }
@@ -277,7 +283,7 @@ public partial class MainWindow : Window
         if (!HasGame) { SetNeedGame(); return; }
         if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
-        if (exe is null) { SetError("Não encontramos o executável instalado.", InstallAsync); return; }
+        if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
         try
         {
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
@@ -288,13 +294,13 @@ public partial class MainWindow : Window
                 WindowState = WindowState.Minimized;
                 return;
             }
-            SetBusy("Iniciando... bom jogo!", true);
+            SetBusy(T("Iniciando... bom jogo!"), true);
             await Task.Delay(1200);
             Close();
         }
         catch (Exception ex)
         {
-            SetError($"Não foi possível abrir: {ex.Message}", LaunchAsync);
+            SetError(F("Não foi possível abrir: {0}", ex.Message), LaunchAsync);
         }
     }
 
@@ -331,7 +337,7 @@ public partial class MainWindow : Window
 
         var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Selecione a pasta onde o jogo está instalado",
+            Title = T("Selecione a pasta onde o jogo está instalado"),
             AllowMultiple = false,
             SuggestedStartLocation = start
         });
@@ -680,7 +686,7 @@ public partial class MainWindow : Window
 
     private void RefreshPath()
     {
-        PathText.Text = HasFolder ? _settings.GamePath : "Nenhuma pasta selecionada";
+        PathText.Text = HasFolder ? _settings.GamePath : T("Nenhuma pasta selecionada");
         PathText.Foreground = HasFolder ? Brushes.White : new SolidColorBrush(Color.Parse("#80FFFFFF"));
         ToolTip.SetTip(PathText, HasFolder ? _settings.GamePath : null);
         PathHint.IsVisible = HasFolder && !HasGame;
@@ -690,10 +696,10 @@ public partial class MainWindow : Window
     private void ShowRelease(ReleaseInfo rel)
     {
         VersionLatest.Text = rel.Tag;
-        ChangelogTitle.Text = rel.FromMirror ? $"NOVIDADES  ·  {rel.Tag}  ·  BACKUP" : $"NOVIDADES  ·  {rel.Tag}";
-        ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "";
+        ChangelogTitle.Text = rel.FromMirror ? F("NOVIDADES  ·  {0}  ·  BACKUP", rel.Tag) : F("NOVIDADES  ·  {0}", rel.Tag);
+        ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("d", Tr.Culture) ?? "";
         var notes = CleanMarkdown(rel.Notes);
-        ChangelogText.Text = string.IsNullOrWhiteSpace(notes) ? "Sem notas para esta versão." : notes;
+        ChangelogText.Text = string.IsNullOrWhiteSpace(notes) ? T("Sem notas para esta versão.") : notes;
     }
 
     private void SetPrimary(string text, string icon, Func<Task>? action, bool enabled = true)
@@ -718,7 +724,7 @@ public partial class MainWindow : Window
         Progress.IsIndeterminate = indeterminate;
         Progress.Value = 0;
         ChangeFolderBtn.IsEnabled = false;
-        SetPrimary("AGUARDE", PlayIcon, null, enabled: false);
+        SetPrimary(T("AGUARDE"), PlayIcon, null, enabled: false);
     }
 
     private void SetReady(string text, bool warn = false)
@@ -728,15 +734,15 @@ public partial class MainWindow : Window
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
-        SetPrimary("JOGAR", PlayIcon, LaunchAsync);
+        SetPrimary(T("JOGAR"), PlayIcon, LaunchAsync);
     }
 
     private void SetNeedFolder()
     {
-        SetStatus("Selecione a pasta onde o Victory deve ficar para começar.", Yellow);
+        SetStatus(T("Selecione a pasta onde o Victory deve ficar para começar."), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
-        SetPrimary("ESCOLHER PASTA", FolderIcon, PickFolderAsync);
+        SetPrimary(T("ESCOLHER PASTA"), FolderIcon, PickFolderAsync);
     }
 
     private static bool IsDownloadFailure(Exception ex) =>
@@ -746,11 +752,11 @@ public partial class MainWindow : Window
     /// <summary>O Victory está na pasta, mas falta o jogo (o dump de cada um, que o launcher não fornece).</summary>
     private void SetNeedGame()
     {
-        SetStatus("Victory pronto. Falta só apontar a pasta com o seu dump do jogo.", Yellow);
+        SetStatus(T("Victory pronto. Falta só apontar a pasta com o seu dump do jogo."), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
-        SetPrimary("ESCOLHER PASTA", FolderIcon, PickFolderAsync);
+        SetPrimary(T("ESCOLHER PASTA"), FolderIcon, PickFolderAsync);
     }
 
     // ------------------------------------------------------------------ configurações (as do F1)
@@ -762,7 +768,7 @@ public partial class MainWindow : Window
         {
             var combo = new ComboBox
             {
-                ItemsSource = opt.Values.Select(v => v.Label).ToList(),
+                ItemsSource = opt.Values.Select(v => T(v.Label)).ToList(),
                 Width = 210, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
                 FontSize = 12, Tag = opt
             };
@@ -770,9 +776,9 @@ public partial class MainWindow : Window
             _settingsCombos[opt.Var] = combo;
 
             var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            text.Children.Add(new TextBlock { Text = opt.Label, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White });
+            text.Children.Add(new TextBlock { Text = T(opt.Label), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White });
             if (opt.Help.Length > 0)
-                text.Children.Add(new TextBlock { Text = opt.Help, FontSize = 10.5, Foreground = help, TextWrapping = TextWrapping.Wrap });
+                text.Children.Add(new TextBlock { Text = T(opt.Help), FontSize = 10.5, Foreground = help, TextWrapping = TextWrapping.Wrap });
 
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Tag = opt };
             row.Children.Add(text);
@@ -870,12 +876,12 @@ public partial class MainWindow : Window
             VictorySettings.Save(changed);
             _settingsShown = selected;
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = "✓ Salvo, vale no JOGAR";
+            SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
         }
         catch (Exception ex)
         {
             SettingsNote.Foreground = Red;
-            SettingsNote.Text = $"Não deu para salvar: {ex.Message}";
+            SettingsNote.Text = F("Não deu para salvar: {0}", ex.Message);
         }
     }
 
@@ -886,13 +892,55 @@ public partial class MainWindow : Window
             VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = "Tudo de volta ao padrão do Victory.";
+            SettingsNote.Text = T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
             SettingsNote.Foreground = Red;
-            SettingsNote.Text = $"Não deu para restaurar: {ex.Message}";
+            SettingsNote.Text = F("Não deu para restaurar: {0}", ex.Message);
         }
+    }
+
+    // ------------------------------------------------------------------ idioma
+
+    /// <summary>Menu do globo: automático (idioma do Windows) ou um idioma fixo. Trocar reabre a janela no idioma novo.</summary>
+    private void BuildLanguageMenu()
+    {
+        LanguageText.Text = Tr.Lang.ToUpperInvariant();
+        var menu = new MenuFlyout();
+        void Add(string code, string name)
+        {
+            var item = new MenuItem { Header = (_settings.Language == code ? "✓  " : "     ") + name };
+            item.Click += (_, _) => ChangeLanguage(code);
+            menu.Items.Add(item);
+        }
+        var pcName = Tr.Languages.First(l => l.Code == Tr.Detect()).Name;
+        Add("", $"{T("Automático (idioma do PC)")} · {pcName}");
+        foreach (var (code, name) in Tr.Languages) Add(code, name);
+        LanguageBtn.Flyout = menu;
+    }
+
+    private void ChangeLanguage(string code)
+    {
+        if (_settings.Language == code) return;
+        _settings.Language = code;
+        _settings.Save();
+        // Reabre a janela já no idioma novo (sem procurar atualização de novo).
+        var w = new MainWindow(autoStart: false);
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d)
+            d.MainWindow = w;
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Position = Position;
+        w.Show();
+        _ = w.ResumeAfterLanguageChangeAsync();
+        Close();
+    }
+
+    /// <summary>Janela aberta pela troca de idioma: confere de novo a pasta e a versão, sem a auto-atualização.</summary>
+    private async Task ResumeAfterLanguageChangeAsync()
+    {
+        RefreshPath();
+        await CheckAndUpdateAsync();
     }
 
     // ------------------------------------------------------------------ teclas e mouse (bindings.ini)
@@ -933,7 +981,7 @@ public partial class MainWindow : Window
                 group = action.Group;
                 BindingsList.Children.Add(new TextBlock
                 {
-                    Text = group.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Text = T(group).ToUpper(Tr.Culture), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
                     Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, 8, 0, 2)
                 });
             }
@@ -941,13 +989,13 @@ public partial class MainWindow : Window
             var list = _binds.Keys[action.Name];
             for (var i = 0; i < list.Count; i++) keys.Children.Add(KeyChip(action.Name, i, list[i]));
             if (_capture is { Index: -1 } c && c.Action == action.Name) keys.Children.Add(KeyChip(action.Name, -1, null));
-            else keys.Children.Add(SmallButton("+", "Adicionar mais uma tecla", () => StartCapture(action.Name, -1)));
-            if (list.Count > 0) keys.Children.Add(SmallButton("✕", "Tirar as teclas deste botão", () => ClearKeys(action.Name)));
+            else keys.Children.Add(SmallButton("+", T("Adicionar mais uma tecla"), () => StartCapture(action.Name, -1)));
+            if (list.Count > 0) keys.Children.Add(SmallButton("✕", T("Tirar as teclas deste botão"), () => ClearKeys(action.Name)));
 
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             row.Children.Add(new TextBlock
             {
-                Text = action.Label, FontSize = 13, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center
+                Text = T(action.Label), FontSize = 13, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center
             });
             Grid.SetColumn(keys, 1);
             row.Children.Add(keys);
@@ -961,13 +1009,13 @@ public partial class MainWindow : Window
         var waiting = _capture is { } c && c.Action == action && c.Index == index;
         var b = new Button
         {
-            Content = waiting ? "aperte uma tecla…" : Bindings.Display(key!),
+            Content = waiting ? T("aperte uma tecla…") : Bindings.Display(key!),
             MinWidth = 64, FontSize = 12, Padding = new Thickness(12, 6), Margin = new Thickness(4, 0, 0, 0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
         };
         b.Classes.Add("ghost");
         if (waiting) { b.Background = new SolidColorBrush(Color.Parse("#55FF2A6D")); b.BorderBrush = Pink; }
-        ToolTip.SetTip(b, waiting ? "Aperte uma tecla ou clique com o mouse" : $"{key} · clique para trocar");
+        ToolTip.SetTip(b, waiting ? T("Aperte uma tecla ou clique com o mouse") : F("{0} · clique para trocar", key));
         b.Click += (_, _) => StartCapture(action, index);
         return b;
     }
@@ -985,7 +1033,7 @@ public partial class MainWindow : Window
     {
         _capture = (action, index);
         BindingsNote.Foreground = Yellow;
-        BindingsNote.Text = "Aperte a tecla (ou clique com o mouse) para esse botão.";
+        BindingsNote.Text = T("Aperte a tecla (ou clique com o mouse) para esse botão.");
         BuildBindingsList();
     }
 
@@ -997,7 +1045,7 @@ public partial class MainWindow : Window
         if (name is null)
         {
             BindingsNote.Foreground = Red;
-            BindingsNote.Text = "Essa tecla o Victory não usa. Tente outra.";
+            BindingsNote.Text = T("Essa tecla o Victory não usa. Tente outra.");
             return;
         }
         SetCaptured(name);
@@ -1029,8 +1077,8 @@ public partial class MainWindow : Window
         else if (!list.Contains(key, StringComparer.OrdinalIgnoreCase)) list.Add(key);
         // a mesma tecla em outro botão: avisa (o Victory aceita, os dois botões apertam juntos)
         var others = Bindings.Actions.Where(a => a.Name != action
-            && _binds.Keys[a.Name].Contains(key, StringComparer.OrdinalIgnoreCase)).Select(a => a.Label).ToList();
-        SaveBindings(others.Count > 0 ? $"Salvo. Atenção: {Bindings.Display(key)} também está em {string.Join(", ", others)}." : null);
+            && _binds.Keys[a.Name].Contains(key, StringComparer.OrdinalIgnoreCase)).Select(a => T(a.Label)).ToList();
+        SaveBindings(others.Count > 0 ? F("Salvo. Atenção: {0} também está em {1}.", Bindings.Display(key), string.Join(", ", others)) : null);
         BuildBindingsList();
     }
 
@@ -1057,12 +1105,12 @@ public partial class MainWindow : Window
         {
             Bindings.Save(_binds);
             BindingsNote.Foreground = warning is null ? Green : Yellow;
-            BindingsNote.Text = warning ?? "✓ Salvo. Vale quando você clicar em JOGAR.";
+            BindingsNote.Text = warning ?? T("✓ Salvo. Vale quando você clicar em JOGAR.");
         }
         catch (Exception ex)
         {
             BindingsNote.Foreground = Red;
-            BindingsNote.Text = $"Não deu para salvar: {ex.Message}";
+            BindingsNote.Text = F("Não deu para salvar: {0}", ex.Message);
         }
     }
 
@@ -1073,12 +1121,12 @@ public partial class MainWindow : Window
             Bindings.Reset();
             OpenBindings();
             BindingsNote.Foreground = Green;
-            BindingsNote.Text = "Teclas de volta ao padrão do Victory.";
+            BindingsNote.Text = T("Teclas de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
             BindingsNote.Foreground = Red;
-            BindingsNote.Text = $"Não deu para restaurar: {ex.Message}";
+            BindingsNote.Text = F("Não deu para restaurar: {0}", ex.Message);
         }
     }
 
@@ -1091,13 +1139,13 @@ public partial class MainWindow : Window
             BindingsMnkOff.IsVisible = false;
             if (!File.Exists(Bindings.FilePath)) Bindings.Save(_binds); // já deixa o arquivo com as teclas da tela
             BindingsNote.Foreground = Green;
-            BindingsNote.Text = "✓ Mouse e teclado ligado.";
+            BindingsNote.Text = T("✓ Mouse e teclado ligado.");
             if (SettingsOverlay.IsVisible) OpenSettings(); // a lista de configurações por trás mostra o novo valor
         }
         catch (Exception ex)
         {
             BindingsNote.Foreground = Red;
-            BindingsNote.Text = $"Não deu para ligar: {ex.Message}";
+            BindingsNote.Text = F("Não deu para ligar: {0}", ex.Message);
         }
     }
 
@@ -1108,7 +1156,7 @@ public partial class MainWindow : Window
     {
         ShortcutDesktopCheck.IsChecked = firstTime || Shortcuts.Exists(ShortcutPlace.Desktop);
         ShortcutStartCheck.IsChecked = firstTime || Shortcuts.Exists(ShortcutPlace.StartMenu);
-        ShortcutsCancelBtn.Content = firstTime ? "AGORA NÃO" : "FECHAR";
+        ShortcutsCancelBtn.Content = firstTime ? T("AGORA NÃO") : T("FECHAR");
         ShortcutsNote.Text = "";
         ShortcutsOverlay.IsVisible = true;
     }
@@ -1134,7 +1182,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShortcutsNote.Foreground = Red;
-            ShortcutsNote.Text = $"Não deu para criar o atalho: {ex.Message}";
+            ShortcutsNote.Text = F("Não deu para criar o atalho: {0}", ex.Message);
         }
     }
 
@@ -1144,7 +1192,7 @@ public partial class MainWindow : Window
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
-        SetPrimary("TENTAR NOVAMENTE", RetryIcon, retry);
+        SetPrimary(T("TENTAR NOVAMENTE"), RetryIcon, retry);
     }
 
     private static string Mb(long bytes) => (bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture);
@@ -1258,38 +1306,38 @@ public partial class MainWindow : Window
             case "nogame":
                 VersionInstalled.Text = "v2026.11.28.01";
                 PathHint.IsVisible = true;
-                SetStatus("Victory pronto. Falta só apontar a pasta com o seu dump do jogo.", Yellow);
+                SetStatus(T("Victory pronto. Falta só apontar a pasta com o seu dump do jogo."), Yellow);
                 Progress.IsVisible = false;
-                SetPrimary("ESCOLHER PASTA", FolderIcon, null);
+                SetPrimary(T("ESCOLHER PASTA"), FolderIcon, null);
                 break;
             case "settings":
                 VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSettings();
                 break;
             case "bindings":
                 VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSettings();
                 OpenBindings();
                 break;
             case "shortcuts":
                 VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenShortcuts(firstTime: true);
                 break;
             case "mods":
             case "modsdl":
                 VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 ModsBtn.IsVisible = true;
                 if (state == "mods")
                 {
@@ -1339,9 +1387,9 @@ public partial class MainWindow : Window
                 break;
             default:
                 VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 break;
         }
     }

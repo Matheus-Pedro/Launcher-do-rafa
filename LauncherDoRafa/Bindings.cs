@@ -83,8 +83,8 @@ public static class Bindings
         if (key.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
             && int.TryParse(key[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var code)
             && CodeNames.TryGetValue(code, out var name))
-            return name;
-        return key.ToLowerInvariant() switch
+            return Tr.T(name);
+        return Tr.T(key.ToLowerInvariant() switch
         {
             "mouse1" => "Clique esquerdo",
             "mouse2" => "Clique direito",
@@ -104,7 +104,7 @@ public static class Bindings
             "down" => "↓",
             "tab" => "Tab",
             _ => key.ToUpperInvariant(),
-        };
+        });
     }
 
     public static State Load()

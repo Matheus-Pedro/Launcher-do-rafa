@@ -239,7 +239,7 @@
       <Grid RowDefinitions="40,*">
 
         <!-- barra superior (arrastar) -->
-        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
+        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto">
           <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
             <Image Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0"
                    RenderOptions.BitmapInterpolationMode="HighQuality" ToolTip.Tip="Launcher do Rafa"/>
@@ -258,19 +258,27 @@
                          Foreground="{Binding $parent[Button].Foreground}"/>
             </StackPanel>
           </Button>
-          <Button x:Name="ShortcutsBtn" Grid.Column="2" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
+          <Button x:Name="LanguageBtn" Grid.Column="2" Classes="win" Width="NaN" MinWidth="46" Padding="10,0" ToolTip.Tip="Idioma">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4"
+                    Data="M8,1 A7,7 0 1 0 8,15 A7,7 0 1 0 8,1 Z M1,8 L15,8 M8,1 C5,4 5,12 8,15 M8,1 C11,4 11,12 8,15 M2.2,4.5 L13.8,4.5 M2.2,11.5 L13.8,11.5"/>
+              <TextBlock x:Name="LanguageText" Text="PT" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
+                         Foreground="{Binding $parent[Button].Foreground}"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="ShortcutsBtn" Grid.Column="3" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
             <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5"
                   StrokeLineCap="Round" StrokeJoin="Round"
                   Data="M9,1 L15,1 L15,7 M15,1 L7,9 M12,10 L12,14 C12,14.6 11.6,15 11,15 L2,15 C1.4,15 1,14.6 1,14 L1,5 C1,4.4 1.4,4 2,4 L6,4"/>
           </Button>
-          <Button x:Name="SettingsBtn" Grid.Column="3" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
+          <Button x:Name="SettingsBtn" Grid.Column="4" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
             <Path Width="15" Height="15" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
                   Data="M8,0 L9.4,0.2 L9.8,2.1 C10.4,2.3 10.9,2.6 11.4,3 L13.2,2.3 L14.2,3.3 L13.5,5.1 C13.9,5.6 14.2,6.2 14.4,6.8 L16.3,7.2 L16.3,8.8 L14.4,9.2 C14.2,9.8 13.9,10.4 13.5,10.9 L14.2,12.7 L13.2,13.7 L11.4,13 C10.9,13.4 10.4,13.7 9.8,13.9 L9.4,15.8 L7.8,15.8 L7.4,13.9 C6.8,13.7 6.2,13.4 5.7,13 L3.9,13.7 L2.9,12.7 L3.6,10.9 C3.2,10.4 2.9,9.8 2.7,9.2 L0.8,8.8 L0.8,7.2 L2.7,6.8 C2.9,6.2 3.2,5.6 3.6,5.1 L2.9,3.3 L3.9,2.3 L5.7,3 C6.2,2.6 6.8,2.3 7.4,2.1 L7.8,0.2 Z M8.6,5.2 A2.8,2.8 0 1 0 8.6,10.8 A2.8,2.8 0 1 0 8.6,5.2 Z"/>
           </Button>
-          <Button x:Name="MinBtn" Grid.Column="4" Classes="win" ToolTip.Tip="Minimizar">
+          <Button x:Name="MinBtn" Grid.Column="5" Classes="win" ToolTip.Tip="Minimizar">
             <Rectangle Width="11" Height="1.4" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>
-          <Button x:Name="CloseBtn" Grid.Column="5" Classes="win close" ToolTip.Tip="Fechar">
+          <Button x:Name="CloseBtn" Grid.Column="6" Classes="win close" ToolTip.Tip="Fechar">
             <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
           </Button>
         </Grid>
@@ -374,7 +382,7 @@
                   Background="#B30A0416" BorderBrush="#33FF6B9D" BorderThickness="1" CornerRadius="14" Padding="18,14">
             <DockPanel>
               <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                <TextBlock x:Name="ChangelogTitle" Text="NOVIDADES" FontSize="11" FontWeight="Bold" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <TextBlock x:Name="ChangelogTitle" Text="NOVIDADES" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" FontSize="11" FontWeight="Bold" LetterSpacing="2.5" Foreground="#FF7AA2"/>
                 <TextBlock Grid.Column="1" x:Name="ChangelogDate" FontSize="11" Foreground="#80FFFFFF"/>
               </Grid>
               <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -481,7 +489,7 @@
                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="Sensibilidade do mouse" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
-                    <TextBlock Text="Quanto a câmera gira por movimento do mouse. Padrão: 0,135." FontSize="10.5" Foreground="#8CFFFFFF"/>
+                    <TextBlock Text="Quanto a câmera gira por movimento do mouse. Padrão: 0,135." FontSize="10.5" Foreground="#8CFFFFFF" TextWrapping="Wrap"/>
                   </StackPanel>
                   <Slider Grid.Column="1" x:Name="SensitivitySlider" Width="170" Minimum="0.02" Maximum="0.5"
                           SmallChange="0.005" LargeChange="0.025" VerticalAlignment="Center"/>
