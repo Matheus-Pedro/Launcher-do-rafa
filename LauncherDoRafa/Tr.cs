@@ -68,6 +68,8 @@ public static class Tr
         ["Configurações do Victory (as mesmas do F1)"] = ("Victory settings (the same as F1)", "Ajustes de Victory (los mismos de F1)", "Настройки Victory (те же, что по F1)"),
         ["Idioma"] = ("Language", "Idioma", "Язык"),
         ["Automático (idioma do PC)"] = ("Automatic (PC language)", "Automático (idioma del PC)", "Автоматически (язык ПК)"),
+        ["IDIOMA"] = ("LANGUAGE", "IDIOMA", "ЯЗЫК"),
+        ["agora: {0}"] = ("now: {0}", "ahora: {0}", "сейчас: {0}"),
         ["Minimizar"] = ("Minimize", "Minimizar", "Свернуть"),
         ["Fechar"] = ("Close", "Cerrar", "Закрыть"),
         ["Sempre na última versão."] = ("Always on the latest version.", "Siempre en la última versión.", "Всегда последняя версия."),

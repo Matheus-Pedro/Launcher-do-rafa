@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -1345,17 +1346,69 @@ public partial class MainWindow : Window
     private void BuildLanguageMenu()
     {
         LanguageText.Text = Tr.Lang.ToUpperInvariant();
-        var menu = new MenuFlyout();
-        void Add(string code, string name)
+        var list = new StackPanel { Spacing = 2 };
+        list.Children.Add(new TextBlock
         {
-            var item = new MenuItem { Header = (_settings.Language == code ? "✓  " : "     ") + name };
-            item.Click += (_, _) => ChangeLanguage(code);
-            menu.Items.Add(item);
-        }
+            Text = T("IDIOMA"), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+            Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(10, 4, 10, 6)
+        });
         var pcName = Tr.Languages.First(l => l.Code == Tr.Detect()).Name;
-        Add("", $"{T("Automático (idioma do PC)")} · {pcName}");
-        foreach (var (code, name) in Tr.Languages) Add(code, name);
-        LanguageBtn.Flyout = menu;
+        list.Children.Add(LanguageRow("", T("Automático (idioma do PC)"), pcName, null));
+        list.Children.Add(new Rectangle { Height = 1, Fill = new SolidColorBrush(Color.Parse("#1FFFFFFF")), Margin = new Thickness(8, 4) });
+        foreach (var (code, name) in Tr.Languages) list.Children.Add(LanguageRow(code, name, null, code.ToUpperInvariant()));
+
+        LanguageBtn.Flyout = new Flyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Content = LanguagePanel(list),
+            FlyoutPresenterClasses = { "bare" },
+        };
+    }
+
+    private static Border LanguagePanel(Control list) => new()
+    {
+        Background = new SolidColorBrush(Color.Parse("#F70E0620")),
+        BorderBrush = new SolidColorBrush(Color.Parse("#66FF6B9D")), BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(12), Padding = new Thickness(6, 8), MinWidth = 250,
+        BoxShadow = BoxShadows.Parse("0 12 30 0 #99000000"),
+        Child = list,
+    };
+
+    /// <summary>Uma linha do menu de idioma: marca (✓ no escolhido), nome, e à direita a sigla ou o idioma do PC.</summary>
+    private Button LanguageRow(string code, string name, string? sub, string? tag)
+    {
+        var chosen = _settings.Language == code;
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
+        row.Children.Add(new TextBlock
+        {
+            Text = chosen ? "✓" : "", Foreground = Pink, FontWeight = FontWeight.Bold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center
+        });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = name, FontSize = 13, Foreground = Brushes.White, FontWeight = chosen ? FontWeight.SemiBold : FontWeight.Normal });
+        if (sub is not null)
+            text.Children.Add(new TextBlock { Text = F("agora: {0}", sub), FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")) });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+        if (tag is not null)
+        {
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.Parse(code == Tr.Lang ? "#40FF2A6D" : "#14FFFFFF")), CornerRadius = new CornerRadius(5), // o idioma em uso
+                Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
+                Child = new TextBlock { Text = tag, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#CCFFFFFF")) },
+            };
+            Grid.SetColumn(badge, 2);
+            row.Children.Add(badge);
+        }
+        var b = new Button
+        {
+            Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(10, 7), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        b.Classes.Add("langRow");
+        if (chosen) b.Classes.Add("chosen");
+        b.Click += (_, _) => { LanguageBtn.Flyout?.Hide(); ChangeLanguage(code); };
+        return b;
     }
 
     private void ChangeLanguage(string code)
@@ -1378,7 +1431,9 @@ public partial class MainWindow : Window
     private async Task ResumeAfterLanguageChangeAsync()
     {
         RefreshPath();
+        RefreshModsButton(); // o presente lá em cima, como na abertura
         await CheckAndUpdateAsync();
+        StartUpdateWatch();
     }
 
     // ------------------------------------------------------------------ teclas e mouse (bindings.ini)
@@ -1786,6 +1841,18 @@ public partial class MainWindow : Window
                 }
                 ShowUpdateBanner();
                 if (state == "updatevictory") UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", "v2026.11.28.01");
+                break;
+            case "language":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                if (LanguageBtn.Flyout is Flyout { Content: Border open })
+                {
+                    open.HorizontalAlignment = HorizontalAlignment.Right;
+                    open.VerticalAlignment = VerticalAlignment.Top;
+                    open.Margin = new Thickness(0, 40, 92, 0);
+                    ((Grid)((Border)Content!).Child!).Children.Add(open);
+                }
                 break;
             case "bindings":
                 VersionInstalled.Text = "v2026.11.28.01";
