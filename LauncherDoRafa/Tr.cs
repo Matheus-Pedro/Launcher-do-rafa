@@ -55,7 +55,12 @@ public static class Tr
         if (Lang == "pt") return;
         foreach (var node in new[] { root }.Concat(root.GetLogicalDescendants()))
         {
-            if (node is TextBlock tb && tb.Text is { Length: > 0 } text) tb.Text = T(text);
+            if (node is TextBlock { Inlines.Count: > 0 } withRuns)
+            {
+                foreach (var run in withRuns.Inlines.OfType<Avalonia.Controls.Documents.Run>())
+                    if (run.Text is { Length: > 0 } r) run.Text = T(r);
+            }
+            else if (node is TextBlock tb && tb.Text is { Length: > 0 } text) tb.Text = T(text);
             if (node is ContentControl cc && cc.Content is string content) cc.Content = T(content);
             if (node is Control c && ToolTip.GetTip(c) is string tip) ToolTip.SetTip(c, T(tip));
         }
@@ -308,6 +313,34 @@ public static class Tr
         ["{0} shaders"] = ("{0} shaders", "{0} shaders", "шейдеров: {0}"),
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
+        // ---- aviso da primeira abertura
+        ["VERSÃO DE TESTE"] = ("TEST BUILD", "VERSIÓN DE PRUEBA", "ТЕСТОВАЯ ВЕРСИЯ"),
+        ["Leia uma vez"] = ("Read this once", "Léelo una vez", "Прочитайте один раз"),
+        ["PORT EXPERIMENTAL."] = ("EXPERIMENTAL PORT.", "PORT EXPERIMENTAL.", "ЭКСПЕРИМЕНТАЛЬНЫЙ ПОРТ."),
+        ["Não é uma versão estável."] = ("This is not a stable release.", "No es una versión estable.", "Это не стабильная версия."),
+        ["ESPERE"] = ("EXPECT", "ESPERA", "ОЖИДАЙТЕ"),
+        ["problemas de desempenho."] = ("performance problems.", "problemas de rendimiento.", "проблем с производительностью."),
+        ["FPS baixo e bugs."] = ("low FPS and bugs.", "FPS bajos y errores.", "низкий FPS и баги."),
+        ["a gente melhorando a cada versão."] = ("us to make it better with every release.", "que lo mejoremos en cada versión.", "что с каждой версией будет лучше."),
+        ["Este é um projeto da comunidade: no fim das contas, somos pessoas comuns na internet. O que você roda e o que faz com isso é responsabilidade sua. O launcher e os ports vêm sem nenhuma garantia, e os autores não se responsabilizam por danos ou perdas causados pelo uso. Você precisa da sua própria cópia do jogo, obtida legalmente. Nada do jogo vem junto ou é distribuído aqui."] =
+            ("This is a community project: at the end of the day, we're just people on the internet. What you run and what you do with it is on you. The launcher and the ports come with no warranty of any kind, and the authors aren't liable for any damage or loss from using them. You need your own legally obtained copy of the game. Nothing from the game is included or distributed here.",
+             "Este es un proyecto de la comunidad: al final, somos gente común en internet. Lo que ejecutas y lo que haces con ello es tu responsabilidad. El launcher y los ports no tienen ninguna garantía, y los autores no se hacen responsables de daños o pérdidas por su uso. Necesitas tu propia copia del juego, obtenida legalmente. Nada del juego viene incluido ni se distribuye aquí.",
+             "Это проект сообщества: в конце концов, мы просто люди из интернета. Что вы запускаете и что с этим делаете — ваша ответственность. Лаунчер и порты предоставляются без каких-либо гарантий, и авторы не несут ответственности за ущерб или потери от их использования. Нужна ваша собственная законно полученная копия игры. Ничего из игры здесь не входит и не распространяется."),
+        ["ENTENDI"] = ("I UNDERSTAND", "ENTENDIDO", "ПОНЯТНО"),
+        // ---- presets
+        ["PRESET RÁPIDO"] = ("QUICK PRESET", "AJUSTE RÁPIDO", "БЫСТРЫЙ ПРЕСЕТ"),
+        ["Muda várias opções de uma vez. Depois dá para ajustar uma por uma aqui embaixo."] =
+            ("Changes several options at once. You can still fine-tune each one below.",
+             "Cambia varias opciones a la vez. Después puedes ajustar cada una aquí abajo.",
+             "Меняет сразу несколько настроек. Потом каждую можно подправить ниже."),
+        ["Qualidade"] = ("Quality", "Calidad", "Качество"),
+        ["Equilíbrio"] = ("Balanced", "Equilibrio", "Баланс"),
+        ["Desempenho"] = ("Performance", "Rendimiento", "Производительность"),
+        ["Series X 1440p · DLSS Quality"] = ("Series X 1440p · DLSS Quality", "Series X 1440p · DLSS Quality", "Series X 1440p · DLSS Quality"),
+        ["1080p → 1440p · DLSS Balanced · 2x"] = ("1080p → 1440p · DLSS Balanced · 2x", "1080p → 1440p · DLSS Balanced · 2x", "1080p → 1440p · DLSS Balanced · 2x"),
+        ["Series S · DLSS Performance · 2x"] = ("Series S · DLSS Performance · 2x", "Series S · DLSS Performance · 2x", "Series S · DLSS Performance · 2x"),
+        ["Personalizado: as opções não batem com nenhum preset."] = ("Custom: the options don't match any preset.", "Personalizado: las opciones no coinciden con ningún ajuste.", "Свои настройки: не совпадают ни с одним пресетом."),
+        ["✓ Preset aplicado, vale no JOGAR"] = ("✓ Preset applied, takes effect on PLAY", "✓ Ajuste aplicado, vale al JUGAR", "✓ Пресет применён, при запуске"),
         ["Victory novo: refazer"] = ("New Victory: redo", "Victory nuevo: rehacer", "Новый Victory: повторить"),
         ["Driver de vídeo novo: refazer"] = ("New graphics driver: redo", "Driver de video nuevo: rehacer", "Новый драйвер: повторить"),
         ["Placa ou driver de vídeo novo: pré-compile de novo"] = ("New graphics card or driver: precompile again", "Tarjeta o driver de video nuevo: precompila otra vez", "Новая видеокарта или драйвер: скомпилируйте снова"),
