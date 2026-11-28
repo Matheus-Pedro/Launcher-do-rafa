@@ -304,6 +304,22 @@ public static class Tr
         ["{0} shaders"] = ("{0} shaders", "{0} shaders", "шейдеров: {0}"),
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
+        // ---- cartão de status
+        ["VICTORY"] = ("VICTORY", "VICTORY", "VICTORY"),
+        ["SHADERS"] = ("SHADERS", "SHADERS", "ШЕЙДЕРЫ"),
+        ["CONTROLE"] = ("CONTROLLER", "MANDO", "ГЕЙМПАД"),
+        ["Procurando..."] = ("Looking...", "Buscando...", "Поиск..."),
+        ["Não pré-compilados"] = ("Not precompiled", "Sin precompilar", "Не скомпилированы"),
+        ["Pré-compilados ✓"] = ("Precompiled ✓", "Precompilados ✓", "Скомпилированы ✓"),
+        ["Victory novo: pré-compile de novo"] = ("New Victory: precompile again", "Victory nuevo: precompila otra vez", "Новый Victory: скомпилируйте снова"),
+        ["Pré-compilando · etapa {0} de 3 · {1}%"] = ("Precompiling · step {0} of 3 · {1}%", "Precompilando · paso {0} de 3 · {1}%", "Компиляция · этап {0} из 3 · {1}%"),
+        ["Pré-compilando · etapa {0} de 3"] = ("Precompiling · step {0} of 3", "Precompilando · paso {0} de 3", "Компиляция · этап {0} из 3"),
+        ["{0} ✓"] = ("{0} ✓", "{0} ✓", "{0} ✓"),
+        ["{0} · o Victory não lê"] = ("{0} · Victory can't read it", "{0} · Victory no lo lee", "{0} · Victory не читает"),
+        ["Nenhum · joga no mouse e teclado"] = ("None · playing with mouse and keyboard", "Ninguno · se juega con ratón y teclado", "Нет · игра на мыши и клавиатуре"),
+        ["Nenhum conectado"] = ("None connected", "Ninguno conectado", "Не подключён"),
+        ["→ {0} disponível"] = ("→ {0} available", "→ {0} disponible", "→ доступна {0}"),
+        ["{0} · a mais recente ✓"] = ("{0} · latest ✓", "{0} · la más reciente ✓", "{0} · последняя ✓"),
 
         // ---- aviso de versão nova
         ["ATUALIZAR"] = ("UPDATE", "ACTUALIZAR", "ОБНОВИТЬ"),

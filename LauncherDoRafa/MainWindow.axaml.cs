@@ -697,17 +697,34 @@ public partial class MainWindow : Window
 
     private void RefreshPath()
     {
-        PathText.Text = HasFolder ? _settings.GamePath : T("Nenhuma pasta selecionada");
-        PathText.Foreground = HasFolder ? Brushes.White : new SolidColorBrush(Color.Parse("#80FFFFFF"));
-        ToolTip.SetTip(PathText, HasFolder ? _settings.GamePath : null);
-        PathHint.IsVisible = HasFolder && !HasGame;
+        // Pasta sem o jogo: o caminho fica amarelo com ⚠ e a explicação vai na dica (a linha de status já avisa).
+        var noGame = HasFolder && !HasGame;
+        PathText.Text = !HasFolder ? T("Nenhuma pasta selecionada") : noGame ? "⚠ " + _settings.GamePath : _settings.GamePath;
+        PathText.Foreground = !HasFolder ? new SolidColorBrush(Color.Parse("#80FFFFFF")) : noGame ? Yellow : Brushes.White;
+        ToolTip.SetTip(PathText, !HasFolder ? null
+            : noGame ? _settings.GamePath + Environment.NewLine + T("⚠ Não achei o game_scarlett_master.exe nesta pasta. Escolha a pasta do seu build.")
+            : _settings.GamePath);
+        PathHint.IsVisible = false;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
+        UpdateVersionRow();
         RefreshPreloadStatus();
+    }
+
+    /// <summary>Linha VICTORY do cartão: a instalada e, se houver, "→ nova disponível" em laranja.</summary>
+    private void UpdateVersionRow()
+    {
+        var installed = Installed?.Tag;
+        var latest = _latest?.Tag;
+        var newer = latest is { Length: > 0 } && installed is { Length: > 0 } && latest != installed;
+        VersionLatest.IsVisible = newer;
+        if (newer) VersionLatest.Text = F("→ {0} disponível", latest);
+        if (installed is { Length: > 0 } && latest == installed) VersionInstalled.Text = F("{0} · a mais recente ✓", installed);
     }
 
     private void ShowRelease(ReleaseInfo rel)
     {
         VersionLatest.Text = rel.Tag;
+        UpdateVersionRow();
         ChangelogTitle.Text = rel.FromMirror ? F("NOVIDADES  ·  {0}  ·  BACKUP", rel.Tag) : F("NOVIDADES  ·  {0}", rel.Tag);
         ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("d", Tr.Culture) ?? "";
         var notes = CleanMarkdown(rel.Notes);
@@ -1058,7 +1075,7 @@ public partial class MainWindow : Window
             if (p.Xbox == 1) names.Add(T("controle de Xbox"));
             else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
             names.AddRange(p.PlayStation);
-            text = F("Controle conectado: {0} ✓", string.Join(", ", names));
+            text = F("{0} ✓", string.Join(", ", names));
             color = Green;
             tip = p.Xbox > 0 && mnk
                 ? T("O mouse e teclado está ligado, e com ele o Victory ignora o controle de Xbox. Ao clicar em JOGAR o launcher desliga o mouse e teclado enquanto o controle estiver conectado, e liga de novo quando não estiver.")
@@ -1066,13 +1083,13 @@ public partial class MainWindow : Window
         }
         else if (p.Unsupported.Count > 0)
         {
-            text = F("Controle que o Victory não lê: {0}", string.Join(", ", p.Unsupported));
+            text = F("{0} · o Victory não lê", string.Join(", ", p.Unsupported));
             color = Yellow;
             tip = T("O Victory lê controles de Xbox (XInput) e os de PlayStation 4 e 5. Para os outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows ou o x360ce, para o controle aparecer como um de Xbox.");
         }
         else
         {
-            text = mnk ? T("Nenhum controle: joga no mouse e teclado") : T("Nenhum controle conectado");
+            text = mnk ? T("Nenhum · joga no mouse e teclado") : T("Nenhum conectado");
             color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             tip = T("Pode conectar um controle de Xbox ou de PlayStation 4/5 a qualquer momento.");
         }
@@ -1137,20 +1154,20 @@ public partial class MainWindow : Window
             var st = _preloadLast;
             var step = st is null ? 1 : (int)st.Stage;
             PreloadStatus.Text = st is { Total: > 0 }
-                ? F("Pré-compilando shaders · etapa {0} de 3 · {1}%", step, (int)(st.Count * 100 / st.Total))
-                : F("Pré-compilando shaders · etapa {0} de 3", step);
+                ? F("Pré-compilando · etapa {0} de 3 · {1}%", step, (int)(st.Count * 100 / st.Total))
+                : F("Pré-compilando · etapa {0} de 3", step);
             PreloadStatus.Foreground = Pink;
             PreloadOpenBtn.Content = T("VER");
         }
         else if (rec is not null && rec.Tag == Installed?.Tag)
         {
-            PreloadStatus.Text = T("Shaders pré-compilados ✓");
+            PreloadStatus.Text = T("Pré-compilados ✓");
             PreloadStatus.Foreground = Green;
             PreloadOpenBtn.Content = T("REFAZER");
         }
         else
         {
-            PreloadStatus.Text = rec is not null ? T("Victory novo: vale pré-compilar de novo") : T("Shaders não pré-compilados");
+            PreloadStatus.Text = rec is not null ? T("Victory novo: pré-compile de novo") : T("Não pré-compilados");
             PreloadStatus.Foreground = rec is not null ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
         }
@@ -1726,7 +1743,7 @@ public partial class MainWindow : Window
                 break;
             case "nogame":
                 VersionInstalled.Text = "v2026.11.28.01";
-                PathHint.IsVisible = true;
+                PathText.Text = "⚠ " + PathText.Text; PathText.Foreground = Yellow;
                 SetStatus(T("Victory pronto. Falta só apontar a pasta com o seu dump do jogo."), Yellow);
                 Progress.IsVisible = false;
                 SetPrimary(T("ESCOLHER PASTA"), FolderIcon, null);
