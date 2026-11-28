@@ -989,7 +989,11 @@ public partial class MainWindow : Window
         ShowUpdateBanner();
     }
 
-    private string? BannerKey => _launcherNew is { } l ? "launcher:" + l.Tag : _victoryNew is { } v ? "victory:" + v.Tag : null;
+    private string? BannerKey =>
+        _launcherNew is { } l ? "launcher:" + l.Tag
+        : _victoryNew is { } v ? "victory:" + v.Tag
+        : !_preloadRunning && PreloadStaleReason() is { } why ? $"shaders:{why}:{Installed?.Tag}:{GpuInfo.Current}"
+        : null;
 
     private void ShowUpdateBanner()
     {
@@ -1005,6 +1009,14 @@ public partial class MainWindow : Window
             UpdateBannerTitle.Text = F("Victory {0} disponível", v.Tag);
             UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", Installed?.Tag ?? "—");
         }
+        else
+        {
+            UpdateBannerTitle.Text = T("Vale pré-compilar os shaders de novo");
+            UpdateBannerText.Text = PreloadStaleReason() == "gpu"
+                ? T("A placa ou o driver de vídeo mudou. Refaz só o que precisa.")
+                : F("O Victory foi para a {0}. Refaz só o que mudou.", Installed?.Tag ?? "—");
+        }
+        UpdateBannerBtn.Content = _launcherNew is null && _victoryNew is null ? T("PRÉ-COMPILAR") : T("ATUALIZAR");
         UpdateBannerBtn.IsEnabled = true;
         UpdateBanner.IsVisible = true;
     }
@@ -1032,6 +1044,12 @@ public partial class MainWindow : Window
             ShowRelease(v);
             _victoryNew = null;
             await InstallAsync();
+        }
+        else if (PreloadStaleReason() is not null)
+        {
+            OpenPreload();
+            await StartOrStopPreloadAsync();
+            return;
         }
         ShowUpdateBanner();
     }
@@ -1160,7 +1178,7 @@ public partial class MainWindow : Window
             PreloadStatus.Foreground = Pink;
             PreloadOpenBtn.Content = T("VER");
         }
-        else if (rec is not null && rec.Tag == Installed?.Tag)
+        else if (rec is not null && PreloadStaleReason() is null)
         {
             PreloadStatus.Text = T("Pré-compilados ✓");
             PreloadStatus.Foreground = Green;
@@ -1168,10 +1186,29 @@ public partial class MainWindow : Window
         }
         else
         {
-            PreloadStatus.Text = rec is not null ? T("Victory novo: pré-compile de novo") : T("Não pré-compilados");
+            PreloadStatus.Text = PreloadStaleReason() switch
+            {
+                "victory" => T("Victory novo: refazer"),
+                "gpu" => T("Driver de vídeo novo: refazer"),
+                _ => T("Não pré-compilados"),
+            };
             PreloadStatus.Foreground = rec is not null ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
         }
+        if (!_preloadRunning) ShowUpdateBanner(); // shaders desatualizados também viram aviso
+    }
+
+    /// <summary>
+    /// Já foi pré-compilado, mas com outro Victory ("victory") ou outra placa/driver ("gpu"): vale refazer.
+    /// O Victory refaz só o que mudou (warm.rs marca o feito por versão, programa e placa). null = em dia ou nunca feito.
+    /// </summary>
+    private string? PreloadStaleReason()
+    {
+        var rec = PreloadRec;
+        if (rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null;
+        if (rec.Tag != tag) return "victory";
+        if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && rec.Gpu != GpuInfo.Current) return "gpu";
+        return null;
     }
 
     private void BuildPreloadSteps()
@@ -1264,7 +1301,8 @@ public partial class MainWindow : Window
         {
             _settings.Preloads[PreloadKey(_settings.GamePath)] = new PreloadRecord
             {
-                Tag = Installed?.Tag ?? "", When = DateTimeOffset.Now, Shaders = st.ShadersTotal > 0 ? st.ShadersTotal : PreloadRec?.Shaders ?? 0
+                Tag = Installed?.Tag ?? "", When = DateTimeOffset.Now, Shaders = st.ShadersTotal > 0 ? st.ShadersTotal : PreloadRec?.Shaders ?? 0,
+                Gpu = GpuInfo.Current,
             };
             _settings.Save();
             PreloadNote.Foreground = Green;
@@ -1853,6 +1891,18 @@ public partial class MainWindow : Window
                     open.Margin = new Thickness(0, 40, 92, 0);
                     ((Grid)((Border)Content!).Child!).Children.Add(open);
                 }
+                break;
+            case "shadersstale":
+                VersionInstalled.Text = "v2026.11.29.01";
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                PreloadStatus.Text = T("Victory novo: refazer");
+                PreloadStatus.Foreground = Yellow;
+                UpdateBannerTitle.Text = T("Vale pré-compilar os shaders de novo");
+                UpdateBannerText.Text = F("O Victory foi para a {0}. Refaz só o que mudou.", "v2026.11.29.01");
+                UpdateBannerBtn.Content = T("PRÉ-COMPILAR");
+                UpdateBanner.IsVisible = true;
                 break;
             case "bindings":
                 VersionInstalled.Text = "v2026.11.28.01";
