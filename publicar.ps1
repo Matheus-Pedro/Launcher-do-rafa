@@ -9,7 +9,10 @@
 
 param([string]$Versao = "")
 
-$ErrorActionPreference = "Stop"
+# "Continue" de propósito: no Windows PowerShell 5.1, com "Stop", qualquer texto que o gh/dotnet
+# escreve no stderr (ex.: "release not found", que aqui é o resultado esperado) derruba o script.
+# Cada comando externo abaixo é conferido pelo $LASTEXITCODE.
+$ErrorActionPreference = "Continue"
 $Repo = "RParagon/Launcher-do-rafa"
 $Raiz = $PSScriptRoot
 $Proj = Join-Path $Raiz "LauncherDoRafa\LauncherDoRafa.csproj"
