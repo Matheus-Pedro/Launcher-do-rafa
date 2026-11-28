@@ -54,6 +54,12 @@ public sealed class Settings
     public bool ShortcutsAsked { get; set; }
     /// <summary>Já viu o aviso da primeira abertura (versão de teste, sem garantia, jogo próprio)?</summary>
     public bool NoticeSeen { get; set; }
+    /// <summary>Pasta dos saves escolhida pela pessoa ("" = a que o launcher acha).</summary>
+    public string SaveSourceDir { get; set; } = "";
+    /// <summary>Onde guardar os backups dos saves ("" = Documentos\Launcher do Rafa\Backups de saves).</summary>
+    public string SaveBackupDir { get; set; } = "";
+    /// <summary>Backup automático dos saves ao clicar em JOGAR (guarda os 10 últimos).</summary>
+    public bool AutoSaveBackup { get; set; } = true;
     /// <summary>Idioma do launcher: "" = automático (o do Windows), ou pt, en, es, ru.</summary>
     public string Language { get; set; } = "";
     /// <summary>O launcher desligou o mouse e teclado (VICTORY_MNK) porque tinha controle de Xbox: liga de volta sem controle.</summary>
