@@ -33,6 +33,12 @@ public sealed class Config
     public string ErrorWebhook { get; set; } =
         "https://discord.com/api/webhooks/1576711974933233837/ZGOA1AHrBCtb3PWTV19gZAVfQgnaunfo66U0ssdJB02BmkEj3vKBWGWVTypbNQifLhN1";
 
+    /// <summary>
+    /// O contador de online (servidor-online/online.py na VPS), ex.: "https://online.seudominio.com". Vazio = não conta
+    /// nem mostra. Com ele, o launcher também fica perto do relógio enquanto o jogo roda, para contar quem está jogando.
+    /// </summary>
+    public string OnlineUrl { get; set; } = "";
+
     // ---- Repositório do Launcher do Rafa (atualização do próprio launcher + backup do Victory)
     public string LauncherOwner { get; set; } = "RParagon";
     public string LauncherRepo { get; set; } = "Launcher-do-rafa";
