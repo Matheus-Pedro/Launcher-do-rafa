@@ -42,6 +42,18 @@ $Tag = "launcher-v$Versao"
 gh release view $Tag -R $Repo *> $null
 if ($LASTEXITCODE -eq 0) { Falha "A release $Tag já existe. Escolha outra versão: .\publicar.ps1 X.Y.Z" }
 
+# --- novidades (NOVIDADES.md, seção "Próxima versão"): vão nas notas da release e o launcher mostra ao atualizar
+$NovidadesFile = Join-Path $Raiz "NOVIDADES.md"
+$novidades = @()
+if (Test-Path $NovidadesFile) {
+    $dentro = $false
+    foreach ($l in (Get-Content $NovidadesFile -Encoding UTF8)) {
+        if ($l -match '^##\s+Próxima versão') { $dentro = $true; continue }
+        if ($dentro -and $l -match '^##\s') { break }
+        if ($dentro -and $l -match '^\s*-\s+') { $novidades += $l.Trim() }
+    }
+}
+
 # --- extras
 $arquivos = @()
 if (Test-Path $Extras) { $arquivos = @(Get-ChildItem $Extras -Recurse -File) }
@@ -56,6 +68,14 @@ if ($arquivos.Count -eq 0) {
     Write-Host ("Extras:  {0} arquivo(s), {1:N1} MB" -f $arquivos.Count, ($total / 1MB))
     $arquivos | ForEach-Object { Write-Host ("         - " + $_.FullName.Substring($Extras.Length + 1)) }
     if ($total -ge 1.9GB) { Falha "Os extras passam de ~1,9 GB (limite do .NET para arquivos embutidos)." }
+}
+Write-Host ""
+if ($novidades.Count -eq 0) {
+    Write-Host "Novidades: NENHUMA anotada em NOVIDADES.md (seção ""Próxima versão"")" -ForegroundColor Yellow
+    Write-Host "           O launcher não vai mostrar o que mudou nesta versão." -ForegroundColor Yellow
+} else {
+    Write-Host "Novidades (aparecem no launcher de quem atualizar):"
+    $novidades | ForEach-Object { Write-Host ("         " + $_) }
 }
 $r = Read-Host "Compilar e publicar no GitHub? (s/N)"
 if ($r -notmatch "^[sS]") { exit 1 }
@@ -79,10 +99,12 @@ $hash = (Get-FileHash $Exe -Algorithm SHA256).Hash.ToLower()
 $ShaFile = Join-Path $Out "LauncherDoRafa.exe.sha256"
 [IO.File]::WriteAllText($ShaFile, "$hash  LauncherDoRafa.exe`n")
 $Notes = Join-Path $Out "notes.md"
+$mudou = ""
+if ($novidades.Count -gt 0) { $mudou = "### O que mudou`n`n" + ($novidades -join "`n") + "`n`n" }
 $texto = @"
 **Launcher do Rafa v$Versao**
 
-Baixe o ``LauncherDoRafa.exe``, coloque onde quiser e abra. Quem já tem o launcher recebe esta versão sozinho ao abrir.
+$($mudou)Baixe o ``LauncherDoRafa.exe``, coloque onde quiser e abra. Quem já tem o launcher recebe esta versão sozinho ao abrir.
 
 SHA-256: ``$hash``
 "@
@@ -91,6 +113,25 @@ SHA-256: ``$hash``
 Write-Host ("Enviando para o GitHub ({0:N1} MB)..." -f ($tamanho / 1MB)) -ForegroundColor Cyan
 gh release create $Tag $Exe $ShaFile -R $Repo --title "Launcher do Rafa v$Versao" --notes-file $Notes --latest
 if ($LASTEXITCODE -ne 0) { Falha "Não foi possível criar a release." }
+
+# --- NOVIDADES.md: a "Próxima versão" vira esta versão, e abre uma seção nova vazia para as próximas mudanças
+if ($novidades.Count -gt 0) {
+    $data = Get-Date -Format "dd/MM/yyyy"
+    $conteudo = [IO.File]::ReadAllText($NovidadesFile, [Text.Encoding]::UTF8)
+    $novo = ([regex]'(?m)^## Próxima versão').Replace($conteudo, "## Próxima versão`n`n## v$Versao · $data", 1)
+    [IO.File]::WriteAllText($NovidadesFile, $novo, (New-Object Text.UTF8Encoding $false))
+    $branch = ""
+    if (Get-Command git -ErrorAction SilentlyContinue) { $branch = (git -C $Raiz rev-parse --abbrev-ref HEAD 2>$null) }
+    if ($branch -eq "main") {
+        git -C $Raiz add NOVIDADES.md
+        git -C $Raiz commit -m "Novidades: v$Versao publicada" -q
+        git -C $Raiz push -q origin main
+        if ($LASTEXITCODE -eq 0) { Write-Host "NOVIDADES.md atualizado no GitHub (v$Versao)." }
+        else { Write-Host "Atualizei o NOVIDADES.md, mas não deu para enviar ao GitHub: rode git push." -ForegroundColor Yellow }
+    } else {
+        Write-Host "Atualizei o NOVIDADES.md (v$Versao). Faça commit e push dele no main." -ForegroundColor Yellow
+    }
+}
 
 Write-Host ""
 Write-Host "Pronto! Release $Tag publicada: https://github.com/$Repo/releases/tag/$Tag" -ForegroundColor Green

@@ -66,6 +66,8 @@ No jogo com o Victory (NVIDIA), **F1** abre o menu completo e **F3** o painel de
 
 ### Lançar uma versão nova do launcher
 
+Antes, anote as mudanças em **`NOVIDADES.md`**, na seção "Próxima versão" (uma por linha, em português simples). O launcher mostra isso como **"O QUE MUDOU NA vX.Y.Z"** na primeira vez que o pessoal abre a versão nova (e ao clicar no número da versão, lá em cima). O `publicar.cmd` coloca as mesmas linhas nas notas da release e depois troca "Próxima versão" pelo número publicado, abrindo uma seção nova (e manda isso para o GitHub se você estiver no `main`).
+
 Dê dois cliques no `publicar.cmd` (ou rode `.\publicar.ps1`, ou `.\publicar.ps1 3.1.0` para escolher a versão).
 Ele compila o `LauncherDoRafa.exe` no seu PC (um arquivo só, não precisa instalar .NET) e publica a release `launcher-vX.Y.Z`.
 Os launchers instalados se atualizam na próxima abertura, ou pelo aviso de versão nova se estiverem abertos.
