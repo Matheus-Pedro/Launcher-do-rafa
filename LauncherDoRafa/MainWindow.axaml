@@ -797,11 +797,54 @@
               <Button Grid.Column="1" x:Name="FoldersDoneBtn" Classes="ghost" Content="PRONTO"/>
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <Border Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,2" Margin="0,0,12,0">
-                <StackPanel x:Name="FoldersList"/>
-              </Border>
+              <StackPanel Spacing="12" Margin="0,0,12,0">
+                <!-- espaço usado: o total e cada port, com LIMPAR (gestão do espaço) -->
+                <Border Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12">
+                  <StackPanel x:Name="FoldersSummary" Spacing="8"/>
+                </Border>
+                <TextBlock x:Name="FoldersPortTitle" Text="PORT ESCOLHIDO" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2"/>
+                <Border Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,2">
+                  <StackPanel x:Name="FoldersList"/>
+                </Border>
+              </StackPanel>
             </ScrollViewer>
           </DockPanel>
+        </Border>
+      </Border>
+      <!-- ===================== INSTALAR (onde fica o Launcher do Rafa) ===================== -->
+      <Border x:Name="InstallOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="600" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="26,22" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="4">
+              <TextBlock Text="ONDE INSTALAR O LAUNCHER DO RAFA" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+              <TextBlock FontSize="11.5" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Escolha um disco com espaço. O launcher, os dados dos ports (o cache de shaders passa de 10 GB) e os backups dos saves ficam todos juntos numa pasta só. Dá para mudar depois no botão de pastas, lá em cima."/>
+            </StackPanel>
+            <WrapPanel x:Name="InstallDrives" Orientation="Horizontal"/>
+            <Border Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,10">
+              <Grid ColumnDefinitions="26,*,Auto">
+                <Path Classes="rowIcon" Data="M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Classes="rowLabel" Text="PASTA"/>
+                  <TextBlock x:Name="InstallPathText" Classes="rowValue" TextTrimming="LeadingCharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="2" x:Name="InstallPickBtn" Classes="ghost rowBtn" Content="OUTRA PASTA"/>
+              </Grid>
+            </Border>
+            <StackPanel Spacing="3">
+              <TextBlock Text="VAI PARA LÁ" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2"/>
+              <TextBlock x:Name="InstallWhat" FontSize="11.5" Foreground="#CCFFFFFF" TextWrapping="Wrap"/>
+            </StackPanel>
+            <StackPanel x:Name="InstallProgressPanel" Spacing="6" IsVisible="False">
+              <ProgressBar x:Name="InstallProgress" Classes="neon" Minimum="0" Maximum="100" IsIndeterminate="True"/>
+            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock x:Name="InstallNote" FontSize="11" Foreground="#A6FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <Button Grid.Column="1" x:Name="InstallLaterBtn" Classes="ghost" Content="AGORA NÃO" Margin="0,0,8,0"/>
+              <Button Grid.Column="2" x:Name="InstallBtn" Classes="ghost" Content="INSTALAR AQUI" Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+            </Grid>
+          </StackPanel>
         </Border>
       </Border>
       <!-- ===================== ATALHOS (área de trabalho / Menu Iniciar) ===================== -->

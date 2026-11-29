@@ -74,6 +74,10 @@ public sealed class Settings
     public Dictionary<string, TorrentRecord> Torrents { get; set; } = new();
     /// <summary>Torrents que a pessoa marcou "não perguntar de novo" (continua dando para baixar pelo botão lá em cima).</summary>
     public HashSet<string> TorrentsDismissed { get; set; } = new();
+    /// <summary>Onde o Launcher do Rafa foi instalado (o .exe, os dados dos ports e os backups). "" = não instalado.</summary>
+    public string InstallDir { get; set; } = "";
+    /// <summary>Já mostramos a tela "onde instalar"? Mostra uma vez só (depois, pelo PASTAS).</summary>
+    public bool InstallAsked { get; set; }
     /// <summary>Pasta de dados escolhida para o Victory ("nvidia") e o sixmoon ("sixmoon"); sem valor = %LOCALAPPDATA%.</summary>
     public Dictionary<string, string> PortHomes { get; set; } = new();
     /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
