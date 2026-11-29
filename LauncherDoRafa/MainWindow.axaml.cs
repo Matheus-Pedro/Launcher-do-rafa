@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     public MainWindow(bool autoStart)
     {
         Tr.Init(_settings.Language);
+        PortData.Apply(_settings); // pasta de dados do Victory/sixmoon escolhida em PASTAS (VICTORY_HOME / SIXMOON_HOME)
         InitializeComponent();
         Tr.Apply(this);
         _updater = new Updater(_cfg, PortSource.Victory(_cfg));
@@ -516,7 +517,9 @@ public partial class MainWindow : Window
         Xen.WriteConfig(dir, _settings.GamePath, game);
         Xen.WriteOptionFiles(dir, Xen.Current(_settings));
         var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
-        Process.Start(Xen.BatStartInfo(dir, bat, "--no-gui"));
+        var psi = Xen.BatStartInfo(dir, bat, "--no-gui");
+        psi.Environment.Remove("VICTORY_HOME"); // a pasta do Victory escolhida em PASTAS não é do XEN (ele usa a pasta dele)
+        Process.Start(psi);
     }
 
     // ------------------------------------------------------------------ pastas (tudo do port num lugar só)
@@ -525,7 +528,13 @@ public partial class MainWindow : Window
 
     /// <param name="IsFile">Um arquivo: ABRIR mostra a pasta dele com o arquivo selecionado.</param>
     /// <param name="Measure">Mostrar o tamanho (somado em segundo plano: o cache pode ter milhares de arquivos).</param>
-    private sealed record FolderItem(string Label, string Help, string? Path, bool IsFile = false, bool Measure = true);
+    /// <param name="Actions">Botões além do ABRIR (MUDAR, LIMPAR...).</param>
+    private sealed record FolderItem(string Label, string Help, string? Path, bool IsFile = false, bool Measure = true,
+        (string Text, string Tip, Func<Task> Run)[]? Actions = null);
+
+    private bool _foldersBusy;
+    /// <summary>LIMPAR pede um segundo clique (CONFIRMAR): guarda qual está armado.</summary>
+    private string? _clearArmed;
 
     /// <summary>
     /// As pastas do port escolhido, as mesmas que ele usa (o launcher não move nada), mais as do launcher.
@@ -543,19 +552,30 @@ public partial class MainWindow : Window
             list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? (xen is null ? null : P(xen, "data"))));
             list.Add(new(T("CONFIGURAÇÕES"), T("As escolhas do CONFIGURAR, no formato do launcher do XEN."), xen is null ? null : P(xen, Xen.PrefsFile), IsFile: true, Measure: false));
             list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), xen is null ? null : P(xen, "logs")));
-            list.Add(new(T("CACHE DE SHADERS"), T("Shaders e pipelines já montados. Apagar faz o jogo montar tudo de novo."), xen is null ? null : P(xen, "cache")));
+            list.Add(CacheItem(xen is null ? null : P(xen, "cache")));
             list.Add(new(T("PORT INSTALADO"), "RAZDA4A XEN", xen));
         }
         else
         {
             var six = IsSixmoon;
+            var port = six ? "sixmoon" : "nvidia";
             var home = six ? Sixmoon.Home : VictorySettings.Home;
+            var custom = _settings.PortHomes.ContainsKey(port);
+            var dataActions = new List<(string, string, Func<Task>)>
+            {
+                (T("MUDAR"), T("Leva tudo (saves, configurações e o cache de shaders) para outra pasta, por exemplo em outro disco"), () => PickPortHomeAsync(port)),
+            };
+            if (custom) dataActions.Add((T("PADRÃO"), T("Traz de volta para a pasta padrão, no disco do Windows"), () => MovePortHomeAsync(port, null)));
+            list.Add(new(F("DADOS DO {0}", (six ? "sixmoon" : "Victory").ToUpperInvariant()),
+                custom ? T("Saves, configurações, logs e o cache de shaders, na pasta que você escolheu.")
+                       : T("Saves, configurações, logs e o cache de shaders. O cache passa de 10 GB: dá para mudar para outro disco."),
+                home, Actions: dataActions.ToArray()));
             list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? P(home, "data")));
             list.Add(new(T("CONFIGURAÇÕES"), T("As mesmas opções do F1 (o launcher grava aqui também)."),
                 six ? SixmoonSettings.FilePath : VictorySettings.FilePath, IsFile: true, Measure: false));
             if (!six) list.Add(new(T("TECLAS"), T("As teclas do mouse e teclado (TECLAS E MOUSE, nas configurações)."), Bindings.FilePath, IsFile: true, Measure: false));
             list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), P(home, "logs")));
-            list.Add(new(T("CACHE DE SHADERS"), T("Shaders e pipelines já montados. Apagar faz o jogo montar tudo de novo."), P(home, "cache")));
+            list.Add(CacheItem(P(home, "cache")));
             list.Add(new(T("PORT INSTALADO"), six ? "sixmoon" : "Victory NVIDIA",
                 game is null ? null : six ? P(game, "sixmoon") : ResolveLaunchExe() ?? P(game, "victory.exe"), IsFile: !six, Measure: six));
         }
@@ -563,6 +583,99 @@ public partial class MainWindow : Window
         list.Add(new(T("BACKUPS DOS SAVES"), T("Os zips do botão de backup dos saves."), SaveDest));
         list.Add(new(T("LAUNCHER DO RAFA"), T("As preferências do launcher (pasta do jogo, idioma, o que já foi baixado)."), Settings.Dir));
         return list;
+    }
+
+    private FolderItem CacheItem(string? dir) =>
+        new(T("CACHE DE SHADERS"), T("Shaders e pipelines já montados. Apagar libera o espaço, mas o jogo monta tudo de novo (engasga até lá; pré-compilar resolve)."),
+            dir, Actions: dir is null ? null : [(_clearArmed == dir ? T("CONFIRMAR") : T("LIMPAR"), T("Apaga o cache de shaders deste port"), () => ClearCacheAsync(dir))]);
+
+    /// <summary>Jogo, pré-compilação, instalação ou download do port rodando: não dá para mexer nas pastas dele.</summary>
+    private string? FoldersBlockedReason() =>
+        SaveBackups.GameRunning() ? T("Feche o jogo antes: ele está usando essas pastas.")
+        : _preloadRunning ? T("Espere a pré-compilação terminar.")
+        : _installs > 0 || Progress.IsVisible && !_launching ? T("Espere terminar o que está rodando.")
+        : null;
+
+    private async Task PickPortHomeAsync(string port)
+    {
+        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = T("Escolha onde guardar os dados do port (de preferência outro disco, com espaço)"),
+            AllowMultiple = false,
+        });
+        var path = result.FirstOrDefault()?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        await MovePortHomeAsync(port, PortData.TargetFor(port, path));
+    }
+
+    private async Task MovePortHomeAsync(string port, string? target)
+    {
+        if (_foldersBusy) return;
+        if (FoldersBlockedReason() is { } why) { FoldersNote.Foreground = Yellow; FoldersNote.Text = why; return; }
+        _foldersBusy = true;
+        FoldersList.IsEnabled = false;
+        FoldersNote.Foreground = Yellow;
+        FoldersNote.Text = T("Movendo... não feche o launcher.");
+        var progress = new Progress<(long Done, long Total)>(p =>
+            FoldersNote.Text = F("Movendo... {0} de {1}. Não feche o launcher.", Size(p.Done), Size(p.Total)));
+        try
+        {
+            await PortData.MoveAsync(_settings, port, target, progress, _cts.Token);
+            OpenFolders();
+            FoldersNote.Foreground = Green;
+            FoldersNote.Text = target is null ? T("✓ De volta à pasta padrão.") : F("✓ Pronto. Agora o port usa {0}", target);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            FoldersNote.Foreground = Red;
+            FoldersNote.Text = F("Não deu para mover: {0}", ex.Message);
+        }
+        finally
+        {
+            _foldersBusy = false;
+            FoldersList.IsEnabled = true;
+        }
+    }
+
+    private async Task ClearCacheAsync(string dir)
+    {
+        if (_foldersBusy) return;
+        if (FoldersBlockedReason() is { } why) { FoldersNote.Foreground = Yellow; FoldersNote.Text = why; return; }
+        if (_clearArmed != dir)
+        {
+            _clearArmed = dir;
+            OpenFolders();
+            FoldersNote.Foreground = Yellow;
+            FoldersNote.Text = T("Clique em CONFIRMAR para apagar o cache de shaders. O jogo vai montar tudo de novo.");
+            return;
+        }
+        _clearArmed = null;
+        _foldersBusy = true;
+        FoldersList.IsEnabled = false;
+        FoldersNote.Foreground = Yellow;
+        FoldersNote.Text = T("Apagando...");
+        try
+        {
+            var freed = await PortData.ClearAsync(dir);
+            // sem cache, a pré-compilação feita não vale mais
+            if (HasFolder) _settings.Preloads.Remove(PreloadRecKey);
+            _settings.Save();
+            RefreshPreloadStatus();
+            OpenFolders();
+            FoldersNote.Foreground = Green;
+            FoldersNote.Text = F("✓ {0} liberados.", Size(freed));
+        }
+        catch (Exception ex)
+        {
+            FoldersNote.Foreground = Red;
+            FoldersNote.Text = F("Não deu para apagar: {0}", ex.Message);
+        }
+        finally
+        {
+            _foldersBusy = false;
+            FoldersList.IsEnabled = true;
+        }
     }
 
     private void OpenFolders()
@@ -585,6 +698,8 @@ public partial class MainWindow : Window
 
     private void CloseFolders()
     {
+        if (_foldersBusy) return; // movendo: fechar no meio deixaria a pessoa sem ver o fim
+        _clearArmed = null;
         _foldersCts?.Cancel();
         FoldersOverlay.IsVisible = false;
     }
@@ -613,6 +728,8 @@ public partial class MainWindow : Window
 
         var size = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), VerticalAlignment = VerticalAlignment.Center,
                                    Margin = new Thickness(0, 0, 10, 0), MinWidth = 60, TextAlignment = TextAlignment.Right };
+        // os botões de mudar/limpar: o LIMPAR só com algo para apagar
+        if (!exists && item.Actions is not null) item = item with { Actions = item.Actions.Where(a => a.Text != T("LIMPAR") && a.Text != T("CONFIRMAR")).ToArray() };
         if (exists && item.Measure && !item.IsFile)
         {
             size.Text = "…";
@@ -626,17 +743,27 @@ public partial class MainWindow : Window
         else if (exists && item.Measure && item.IsFile)
             size.Text = Size(new FileInfo(item.Path!).Length);
 
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (label2, tip, run) in item.Actions ?? [])
+        {
+            var b = new Button { Content = label2, Padding = new Thickness(10, 6), FontSize = 10.5 };
+            b.Classes.Add("ghost");
+            ToolTip.SetTip(b, tip);
+            b.Click += async (_, _) => await run();
+            buttons.Children.Add(b);
+        }
         var open = new Button { Content = T("ABRIR"), IsEnabled = exists };
         open.Classes.Add("ghost");
         open.Classes.Add("rowBtn");
         open.Click += (_, _) => RevealPath(item.Path!, item.IsFile);
+        buttons.Children.Add(open);
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 8) };
         row.Children.Add(text);
         Grid.SetColumn(size, 1);
         row.Children.Add(size);
-        Grid.SetColumn(open, 2);
-        row.Children.Add(open);
+        Grid.SetColumn(buttons, 2);
+        row.Children.Add(buttons);
         return row;
     }
 
@@ -1960,6 +2087,7 @@ public partial class MainWindow : Window
                 var game = Xen.GameExe(_cfg, _settings.GamePath) ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
                 Xen.WriteConfig(dir, _settings.GamePath, game);
                 psi = Xen.WarmStartInfo(dir);
+                psi.Environment.Remove("VICTORY_HOME"); // a pasta do Victory escolhida em PASTAS não é do XEN
             }
             else if (IsSixmoon)
             {
