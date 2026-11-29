@@ -688,7 +688,7 @@ public partial class MainWindow : Window
         ModsStatDone.Text = ModsStatDown.Text = ModsStatUp.Text = ModsStatEta.Text = "—";
         ModsStatElapsed.Text = ModsStatPeers.Text = ModsStatSession.Text = ModsStatItem.Text = "—";
         ModsDlNote.Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF"));
-        ModsDlNote.Text = "Pode esconder esta janela ou abrir o jogo: o download do presente continua.";
+        ModsDlNote.Text = "Pode abrir o jogo ou até fechar o launcher: o download continua escondido perto do relógio do Windows.";
         ModsPauseBtn.Content = "PAUSAR";
         ModsPauseBtn.IsVisible = true;
         ModsHideBtn.Content = "ESCONDER";
@@ -753,6 +753,10 @@ public partial class MainWindow : Window
             _modsTask = null;
             RefreshModsButton();
             if (ModsDlTitle.Text == "CONCLUÍDO") ModsBtn.IsVisible = ModsOverlay.IsVisible || TorrentDownloads.Pending(_settings).Count > 0;
+            // Escondido perto do relógio: terminou = segue a regra das outras tarefas (sai se não tem mais nada);
+            // deu erro = mostra a janela para a pessoa ver o que houve.
+            if (_inBackground && !_closeAfterMods && !_cts.IsCancellationRequested && ModsDlTitle.Text != "CONCLUÍDO") BringBack();
+            else AfterLongTask();
         }
     }
 
@@ -782,6 +786,7 @@ public partial class MainWindow : Window
 
         ModsBtnText.IsVisible = true;
         ModsBtnText.Text = s.HasMetadata ? $"{s.Percent:0}%" : "…";
+        UpdateTrayText(); // escondido perto do relógio: o texto do ícone acompanha o download
 
         // lista de arquivos (até 100 na tela)
         const int max = 100;
@@ -2088,8 +2093,8 @@ public partial class MainWindow : Window
     private bool _inBackground;
     private TrayIcon? _tray;
 
-    /// <summary>Tarefas que vale a pena terminar com a janela fechada: instalar/baixar o port e pré-compilar.</summary>
-    private bool LongTaskRunning => _installs > 0 || _preloadRunning;
+    /// <summary>Tarefas que vale a pena terminar com a janela fechada: instalar/baixar o port, pré-compilar e o torrent do presente.</summary>
+    private bool LongTaskRunning => _installs > 0 || _preloadRunning || ModsRunning;
 
     /// <summary>O X da barra (e Alt+F4): com tarefa longa rodando, esconde e continua perto do relógio; senão fecha.</summary>
     private void RequestClose()
@@ -2146,8 +2151,19 @@ public partial class MainWindow : Window
     private void UpdateTrayText()
     {
         if (_tray is null || !_inBackground) return;
-        var what = _preloadRunning ? PreloadStatus.Text : StatusText.Text;
+        var what = _preloadRunning ? PreloadStatus.Text
+            : _installs == 0 && ModsRunning ? ModsTrayText()
+            : StatusText.Text;
         _tray.ToolTipText = "Launcher do Rafa · " + what;
+    }
+
+    /// <summary>Andamento do torrent do presente para o texto do ícone perto do relógio.</summary>
+    private string ModsTrayText()
+    {
+        var pct = ModsDlPercent.Text is { Length: > 0 } p && p != "—" ? " " + p : "";
+        var rate = ModsStatDown.Text is { Length: > 0 } r && r != "—" ? " · " + r : "";
+        var eta = ModsStatEta.Text is { Length: > 0 } t && t != "—" ? " · faltam " + t : "";
+        return "Presente de Natal" + pct + rate + eta;
     }
 
     private void QuitFromBackground()
