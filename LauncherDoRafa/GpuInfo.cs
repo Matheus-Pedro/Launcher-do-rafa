@@ -46,6 +46,7 @@ public static class GpuInfo
         catch { return ""; }
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")] // só chamada depois do OperatingSystem.IsWindows() do Read
     private static List<RegCard> RegistryCards()
     {
         var list = new List<RegCard>();

@@ -46,6 +46,30 @@ public static class SaveBackups
     /// <summary>Id do jogo: a pasta do save é &lt;data&gt;952987A (o SCID ...7952987a do save_share.rs do Victory).</summary>
     public const string TitleId = "7952987A";
 
+    /// <summary>Sem o MicrosoftGame.config ao lado do jogo, os ports usam o id 0 (run.rs: "A missing manifest leaves id 0").</summary>
+    public const string NoManifestFolder = "00000000";
+
+    /// <summary>
+    /// A pasta (dentro de "data") que o port vai usar para ESTE dump: o &lt;TitleId&gt; do MicrosoftGame.config ao lado do
+    /// game_scarlett_master.exe, em 8 dígitos hexadecimais, como o Victory, o sixmoon e o XEN fazem (run.rs:
+    /// data_subdir("{id:08X}/storage"), saves ao lado). Sem o arquivo (vários repacks vêm sem), "00000000": o save
+    /// colocado em 7952987A nunca seria visto pelo jogo.
+    /// </summary>
+    public static string TitleFolderFor(string? gameDir)
+    {
+        if (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)) return TitleId;
+        var manifest = Path.Combine(gameDir, "MicrosoftGame.config");
+        if (!File.Exists(manifest)) return NoManifestFolder;
+        try
+        {
+            var text = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(manifest), "<!--.*?-->", "",
+                System.Text.RegularExpressions.RegexOptions.Singleline);
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"<TitleId>\s*([0-9A-Fa-f]{1,8})\s*</TitleId>");
+            return m.Success ? Convert.ToUInt32(m.Groups[1].Value, 16).ToString("X8") : NoManifestFolder;
+        }
+        catch { return TitleId; }
+    }
+
     /// <summary>Pasta padrão dos backups: Documentos\Launcher do Rafa\Backups de saves.</summary>
     public static string DefaultBackupDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Launcher do Rafa", "Backups de saves");
