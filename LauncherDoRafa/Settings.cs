@@ -62,8 +62,34 @@ public sealed class Settings
     public bool IntroSound { get; set; } = true;
     /// <summary>Já viu o aviso da primeira abertura (versão de teste, sem garantia, jogo próprio)?</summary>
     public bool NoticeSeen { get; set; }
-    /// <summary>Pasta dos saves escolhida pela pessoa ("" = a que o launcher acha).</summary>
+    /// <summary>
+    /// Antigo: a pasta dos saves escolhida à mão valia para todos os ports (trocar de port continuava usando a do
+    /// outro). Ao abrir, vai para SaveSourceDirs, no port a que a pasta pertence, e fica vazio.
+    /// </summary>
     public string SaveSourceDir { get; set; } = "";
+    /// <summary>Pasta dos saves escolhida à mão, por port ("nvidia", "amd", "sixmoon"). Sem valor = a que o launcher acha.</summary>
+    public Dictionary<string, string> SaveSourceDirs { get; set; } = new();
+
+    public string CustomSaveDir(string port) => SaveSourceDirs.GetValueOrDefault(port, "");
+
+    public void SetCustomSaveDir(string port, string dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir)) SaveSourceDirs.Remove(port);
+        else SaveSourceDirs[port] = dir;
+    }
+
+    /// <summary>Passa a escolha antiga (de todos os ports) para o port dono da pasta.</summary>
+    public void MigrateSaveSourceDir(string sixmoonHome)
+    {
+        if (SaveSourceDir.Length == 0) return;
+        var dir = SaveSourceDir;
+        var port = dir.Contains("RAZDA4A-XEN", StringComparison.OrdinalIgnoreCase) ? "amd"
+            : sixmoonHome.Length > 0 && dir.StartsWith(sixmoonHome, StringComparison.OrdinalIgnoreCase) ? "sixmoon"
+            : "nvidia";
+        SaveSourceDirs.TryAdd(port, dir);
+        SaveSourceDir = "";
+        Save();
+    }
     /// <summary>Onde guardar os backups dos saves ("" = Documentos\Launcher do Rafa\Backups de saves).</summary>
     public string SaveBackupDir { get; set; } = "";
     /// <summary>Backup automático dos saves ao clicar em JOGAR (guarda os 10 últimos).</summary>

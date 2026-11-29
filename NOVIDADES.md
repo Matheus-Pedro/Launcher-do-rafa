@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: a pasta dos saves escolhida à mão valia para todos os ports. Agora cada port (Victory, sixmoon, XEN) tem a sua, e o save pronto, o restaurar e o backup do JOGAR mexem só no port escolhido.
 
 ## v3.0.23 · 29/11/2026
 - 🚨 Abertura com sirene e giroflex (vermelho e azul). Tem botão SEM SOM e o NÃO MOSTRAR MAIS de sempre.
