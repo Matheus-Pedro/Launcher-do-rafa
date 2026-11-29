@@ -102,6 +102,9 @@ public partial class MainWindow : Window
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         SavesBtn.Click += (_, _) => OpenSaves();
         FoldersBtn.Click += (_, _) => OpenFolders();
+        InstallPickBtn.Click += async (_, _) => await PickInstallFolderAsync();
+        InstallLaterBtn.Click += (_, _) => CloseInstall();
+        InstallBtn.Click += async (_, _) => await RunInstallAsync();
         FoldersCloseBtn.Click += (_, _) => CloseFolders();
         FoldersDoneBtn.Click += (_, _) => CloseFolders();
         SavesCloseBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
@@ -133,7 +136,8 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
+            if (e.Key == Key.Escape && InstallOverlay.IsVisible) CloseInstall();
+            else if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
             else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
@@ -176,6 +180,7 @@ public partial class MainWindow : Window
 
         Shortcuts.Refresh();
         if (!_settings.NoticeSeen) ShowNotice();
+        else if (!_settings.InstallAsked && Installer.Drives().Count > 0) OpenInstall(firstTime: true); // uma vez, também para quem já usava
         else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
 
         if (!HasFolder)
@@ -552,7 +557,7 @@ public partial class MainWindow : Window
             list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? (xen is null ? null : P(xen, "data"))));
             list.Add(new(T("CONFIGURAÇÕES"), T("As escolhas do CONFIGURAR, no formato do launcher do XEN."), xen is null ? null : P(xen, Xen.PrefsFile), IsFile: true, Measure: false));
             list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), xen is null ? null : P(xen, "logs")));
-            list.Add(CacheItem(xen is null ? null : P(xen, "cache")));
+            list.Add(CacheItem(xen is null ? null : P(xen, "cache"), "amd"));
             list.Add(new(T("PORT INSTALADO"), "RAZDA4A XEN", xen));
         }
         else
@@ -575,19 +580,25 @@ public partial class MainWindow : Window
                 six ? SixmoonSettings.FilePath : VictorySettings.FilePath, IsFile: true, Measure: false));
             if (!six) list.Add(new(T("TECLAS"), T("As teclas do mouse e teclado (TECLAS E MOUSE, nas configurações)."), Bindings.FilePath, IsFile: true, Measure: false));
             list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), P(home, "logs")));
-            list.Add(CacheItem(P(home, "cache")));
+            list.Add(CacheItem(P(home, "cache"), port));
             list.Add(new(T("PORT INSTALADO"), six ? "sixmoon" : "Victory NVIDIA",
                 game is null ? null : six ? P(game, "sixmoon") : ResolveLaunchExe() ?? P(game, "victory.exe"), IsFile: !six, Measure: six));
         }
         list.Add(new(T("PASTA DO JOGO"), T("O seu dump (a pasta com o game_scarlett_master.exe)."), game, Measure: false));
         list.Add(new(T("BACKUPS DOS SAVES"), T("Os zips do botão de backup dos saves."), SaveDest));
-        list.Add(new(T("LAUNCHER DO RAFA"), T("As preferências do launcher (pasta do jogo, idioma, o que já foi baixado)."), Settings.Dir));
+        var installed = _settings.InstallDir is { Length: > 0 } inst && Directory.Exists(inst) ? inst : null;
+        list.Add(new(T("LAUNCHER DO RAFA"),
+            installed is not null ? T("Onde o launcher está instalado, com os dados dos ports e os backups.")
+                                  : T("Onde o launcher está agora. Instale numa pasta com espaço para juntar tudo lá."),
+            installed ?? (Environment.ProcessPath is { } me ? System.IO.Path.GetDirectoryName(me) : null), Measure: false,
+            Actions: [(installed is not null ? T("MUDAR") : T("INSTALAR"), T("Escolher onde fica o Launcher do Rafa"), () => { CloseFolders(); OpenInstall(firstTime: false); return Task.CompletedTask; })]));
+        list.Add(new(T("PREFERÊNCIAS DO LAUNCHER"), T("As preferências do launcher (pasta do jogo, idioma, o que já foi baixado)."), Settings.Dir));
         return list;
     }
 
-    private FolderItem CacheItem(string? dir) =>
+    private FolderItem CacheItem(string? dir, string port) =>
         new(T("CACHE DE SHADERS"), T("Shaders e pipelines já montados. Apagar libera o espaço, mas o jogo monta tudo de novo (engasga até lá; pré-compilar resolve)."),
-            dir, Actions: dir is null ? null : [(_clearArmed == dir ? T("CONFIRMAR") : T("LIMPAR"), T("Apaga o cache de shaders deste port"), () => ClearCacheAsync(dir))]);
+            dir, Actions: dir is null ? null : [(_clearArmed == dir ? T("CONFIRMAR") : T("LIMPAR"), T("Apaga o cache de shaders deste port"), () => ClearCacheAsync(dir, port))]);
 
     /// <summary>Jogo, pré-compilação, instalação ou download do port rodando: não dá para mexer nas pastas dele.</summary>
     private string? FoldersBlockedReason() =>
@@ -634,11 +645,11 @@ public partial class MainWindow : Window
         finally
         {
             _foldersBusy = false;
-            FoldersList.IsEnabled = true;
+            FoldersList.IsEnabled = FoldersSummary.IsEnabled = true;
         }
     }
 
-    private async Task ClearCacheAsync(string dir)
+    private async Task ClearCacheAsync(string dir, string port)
     {
         if (_foldersBusy) return;
         if (FoldersBlockedReason() is { } why) { FoldersNote.Foreground = Yellow; FoldersNote.Text = why; return; }
@@ -652,14 +663,20 @@ public partial class MainWindow : Window
         }
         _clearArmed = null;
         _foldersBusy = true;
-        FoldersList.IsEnabled = false;
+        FoldersList.IsEnabled = FoldersSummary.IsEnabled = false;
         FoldersNote.Foreground = Yellow;
         FoldersNote.Text = T("Apagando...");
         try
         {
             var freed = await PortData.ClearAsync(dir);
-            // sem cache, a pré-compilação feita não vale mais
-            if (HasFolder) _settings.Preloads.Remove(PreloadRecKey);
+            // sem cache, a pré-compilação feita com esse port não vale mais (em qualquer pasta do jogo)
+            foreach (var key in _settings.Preloads.Keys.Where(k => port switch
+                     {
+                         "amd" => k.Contains("|amd", StringComparison.Ordinal),
+                         "sixmoon" => k.EndsWith("|sixmoon", StringComparison.Ordinal),
+                         _ => !k.Contains('|'),
+                     }).ToList())
+                _settings.Preloads.Remove(key);
             _settings.Save();
             RefreshPreloadStatus();
             OpenFolders();
@@ -674,7 +691,7 @@ public partial class MainWindow : Window
         finally
         {
             _foldersBusy = false;
-            FoldersList.IsEnabled = true;
+            FoldersList.IsEnabled = FoldersSummary.IsEnabled = true;
         }
     }
 
@@ -693,7 +710,254 @@ public partial class MainWindow : Window
             first = false;
             FoldersList.Children.Add(FolderRow(item, ct));
         }
+        FoldersPortTitle.Text = F("PORT ESCOLHIDO · {0}", PortDisplayName.ToUpperInvariant());
+        FoldersTitle.Text = T("PASTAS E ESPAÇO");
+        BuildSpaceSummary(ct);
         FoldersOverlay.IsVisible = true;
+    }
+
+    // ------------------------------------------------------------------ instalar (onde fica o Launcher do Rafa)
+
+    private string _installBase = "";
+    private bool _installFirstTime, _installing;
+
+    private void OpenInstall(bool firstTime)
+    {
+        _installFirstTime = firstTime;
+        _installBase = _settings.InstallDir is { Length: > 0 } d ? d : Installer.Suggested();
+        InstallNote.Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+        InstallNote.Text = "";
+        InstallProgressPanel.IsVisible = false;
+        InstallLaterBtn.Content = firstTime ? T("AGORA NÃO") : T("CANCELAR");
+        RefreshInstall();
+        InstallOverlay.IsVisible = true;
+    }
+
+    /// <summary>Os cartões dos discos (o escolhido aceso), a pasta e o que vai para lá.</summary>
+    private void RefreshInstall()
+    {
+        InstallDrives.Children.Clear();
+        var chosenRoot = System.IO.Path.GetPathRoot(_installBase) ?? "";
+        foreach (var d in Installer.Drives())
+        {
+            var used = d.Total > 0 ? (d.Total - d.Free) * 100.0 / d.Total : 0;
+            var label = d.Root.TrimEnd('\\', '/') + (d.Label.Length > 0 ? "  " + d.Label : "") + (d.IsSystem ? "  · Windows" : "");
+            var bar = new ProgressBar { Minimum = 0, Maximum = 100, Value = used, Height = 5, MinHeight = 5, Margin = new Thickness(0, 4, 0, 0) };
+            bar.Classes.Add("neon");
+            var card = new Button
+            {
+                Width = 172, Margin = new Thickness(0, 0, 8, 8), HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = new StackPanel
+                {
+                    Spacing = 1,
+                    Children =
+                    {
+                        new TextBlock { Text = label, FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = F("{0} livres", Size(d.Free)), FontSize = 11.5, Foreground = d.Free < (20L << 30) ? Yellow : Green },
+                        new TextBlock { Text = F("de {0}", Size(d.Total)), FontSize = 10, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")) },
+                        bar,
+                    }
+                }
+            };
+            card.Classes.Add("preset");
+            card.Classes.Set("chosen", d.Root.Equals(chosenRoot, StringComparison.OrdinalIgnoreCase));
+            var root = d.Root;
+            card.Click += (_, _) =>
+            {
+                if (_installing) return;
+                _installBase = System.IO.Path.Combine(root, Installer.FolderName);
+                RefreshInstall();
+            };
+            InstallDrives.Children.Add(card);
+        }
+        InstallPathText.Text = _installBase;
+        ToolTip.SetTip(InstallPathText, _installBase);
+        var here = Installer.RunningFrom(_installBase);
+        InstallWhat.Text = string.Join("\n", new[]
+        {
+            here ? T("• O Launcher do Rafa (já está aqui)") : T("• O Launcher do Rafa (os atalhos passam a abrir daqui)"),
+            T("• Os dados do Victory e do sixmoon: saves, configurações e o cache de shaders"),
+            T("• Os backups dos saves"),
+            T("O RAZDA4A XEN continua na pasta do jogo, como sempre."),
+        });
+        InstallBtn.Content = here && _settings.InstallDir.Length > 0 ? T("PRONTO") : T("INSTALAR AQUI");
+    }
+
+    private async Task PickInstallFolderAsync()
+    {
+        if (_installing) return;
+        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = T("Escolha onde instalar o Launcher do Rafa"),
+            AllowMultiple = false,
+        });
+        var path = result.FirstOrDefault()?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        _installBase = Installer.BaseFor(path);
+        RefreshInstall();
+    }
+
+    private void CloseInstall()
+    {
+        if (_installing) return;
+        InstallOverlay.IsVisible = false;
+        if (!_installFirstTime) return;
+        _settings.InstallAsked = true; // depois dá pelo PASTAS
+        _settings.Save();
+        if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
+    }
+
+    private async Task RunInstallAsync()
+    {
+        if (_installing) return;
+        if (FoldersBlockedReason() is { } why) { InstallNote.Foreground = Yellow; InstallNote.Text = why; return; }
+        _installing = true;
+        InstallBtn.IsEnabled = InstallLaterBtn.IsEnabled = InstallPickBtn.IsEnabled = InstallDrives.IsEnabled = false;
+        InstallProgressPanel.IsVisible = true;
+        InstallProgress.IsIndeterminate = true;
+        InstallNote.Foreground = Yellow;
+        InstallNote.Text = T("Instalando... não feche o launcher.");
+        var step = new Progress<string>(t => { InstallNote.Text = t; InstallProgress.IsIndeterminate = true; });
+        var bytes = new Progress<(long Done, long Total)>(p =>
+        {
+            InstallProgress.IsIndeterminate = false;
+            InstallProgress.Value = p.Total > 0 ? p.Done * 100.0 / p.Total : 0;
+            InstallNote.Text = F("Levando os dados... {0} de {1}", Size(p.Done), Size(p.Total));
+        });
+        try
+        {
+            var exe = await Installer.InstallAsync(_settings, _installBase, step, bytes, _cts.Token);
+            if (exe is not null)
+            {
+                InstallNote.Foreground = Green;
+                InstallNote.Text = T("✓ Instalado! Abrindo o launcher da pasta nova...");
+                await Task.Delay(900);
+                Installer.Relaunch(exe);
+                Close();
+                return;
+            }
+            InstallNote.Foreground = Green;
+            InstallNote.Text = F("✓ Tudo em {0}", _installBase);
+            InstallProgressPanel.IsVisible = false;
+            await Task.Delay(1200);
+            _installing = false;
+            CloseInstall();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            InstallNote.Foreground = Red;
+            InstallNote.Text = T("Sem permissão para gravar nessa pasta. Escolha outra (por exemplo D:\\Launcher do Rafa).");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            InstallNote.Foreground = Red;
+            InstallNote.Text = F("Não deu para instalar: {0}", ex.Message);
+        }
+        finally
+        {
+            _installing = false;
+            InstallBtn.IsEnabled = InstallLaterBtn.IsEnabled = InstallPickBtn.IsEnabled = InstallDrives.IsEnabled = true;
+            if (InstallNote.Foreground != Green) InstallProgressPanel.IsVisible = false;
+        }
+    }
+
+    // ---- espaço usado (gestão): quanto cada port ocupa, com LIMPAR mesmo no port que não está escolhido
+
+    private sealed record SpacePart(string Name, string? Dir, IBrush Color, string? CacheDir, string Port, string[]? Extra = null);
+
+    private List<SpacePart> SpaceParts()
+    {
+        string P(params string[] parts) => System.IO.Path.Combine(parts);
+        var xen = HasFolder ? Xen.Dir(_settings.GamePath) : null;
+        var me = Environment.ProcessPath;
+        return
+        [
+            new("Victory NVIDIA", PortData.Home("nvidia"), Pink, P(PortData.Home("nvidia"), "cache"), "nvidia"),
+            new("sixmoon", PortData.Home("sixmoon"), new SolidColorBrush(Color.Parse("#B07CFF")), P(PortData.Home("sixmoon"), "cache"), "sixmoon"),
+            new("RAZDA4A XEN", xen, new SolidColorBrush(Color.Parse("#FF8A3D")), xen is null ? null : P(xen, "cache"), "amd"),
+            new(T("Backups dos saves"), SaveDest, Green, null, ""),
+            new(T("Launcher do Rafa"), Settings.Dir, Yellow, null, "", me is null ? null : [me]),
+        ];
+    }
+
+    /// <summary>O topo da tela PASTAS: o total em GB, uma barra com a parte de cada um e uma linha por port (LIMPAR o cache).</summary>
+    private void BuildSpaceSummary(CancellationToken ct)
+    {
+        FoldersSummary.Children.Clear();
+        var parts = SpaceParts();
+        var total = new TextBlock { Text = T("Somando o espaço..."), FontSize = 22, FontWeight = FontWeight.Black, Foreground = Brushes.White };
+        var sub = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), TextWrapping = TextWrapping.Wrap };
+        var bar = new Grid { Height = 8, ClipToBounds = true };
+        var barBox = new Border { CornerRadius = new CornerRadius(4), ClipToBounds = true, Background = new SolidColorBrush(Color.Parse("#1FFFFFFF")), Child = bar };
+        FoldersSummary.Children.Add(new TextBlock { Text = T("ESPAÇO USADO"), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                                                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")) });
+        FoldersSummary.Children.Add(total);
+        FoldersSummary.Children.Add(barBox);
+
+        var sizes = new TextBlock[parts.Count];
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var part = parts[i];
+            var exists = part.Dir is not null && Directory.Exists(part.Dir);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(0, 2, 0, 0) };
+            row.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = part.Color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            var name = new TextBlock { Text = part.Name, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+            ToolTip.SetTip(name, part.Dir);
+            Grid.SetColumn(name, 1);
+            row.Children.Add(name);
+            sizes[i] = new TextBlock { Text = exists || part.Extra is not null ? "…" : T("nada"), FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#CCFFFFFF")),
+                                       VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0), MinWidth = 70, TextAlignment = TextAlignment.Right };
+            Grid.SetColumn(sizes[i], 2);
+            row.Children.Add(sizes[i]);
+            if (part.CacheDir is { } cache && Directory.Exists(cache))
+            {
+                var clear = new Button { Content = _clearArmed == cache ? T("CONFIRMAR") : T("LIMPAR CACHE"), Padding = new Thickness(10, 5), FontSize = 10 };
+                clear.Classes.Add("ghost");
+                ToolTip.SetTip(clear, T("Apaga o cache de shaders deste port (o jogo monta de novo)"));
+                clear.Click += async (_, _) => await ClearCacheAsync(cache, part.Port);
+                Grid.SetColumn(clear, 3);
+                row.Children.Add(clear);
+            }
+            FoldersSummary.Children.Add(row);
+        }
+        FoldersSummary.Children.Add(sub);
+
+        _ = Task.Run(() => parts.Select(p =>
+                (p.Dir is not null && Directory.Exists(p.Dir) ? FolderSize(p.Dir, ct) : 0)
+                + (p.Extra ?? []).Where(File.Exists).Sum(f => new FileInfo(f).Length)).ToArray(), ct)
+            .ContinueWith(t =>
+            {
+                if (!t.IsCompletedSuccessfully || ct.IsCancellationRequested) return;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    var values = t.Result;
+                    var sum = values.Sum();
+                    total.Text = F("{0} no total", Size(sum));
+                    bar.ColumnDefinitions.Clear();
+                    bar.Children.Clear();
+                    for (var i = 0; i < values.Length; i++)
+                    {
+                        if (values[i] > 0 || parts[i].Extra is not null) sizes[i].Text = Size(values[i]);
+                        if (values[i] <= 0 || sum <= 0) continue;
+                        bar.ColumnDefinitions.Add(new ColumnDefinition(values[i], GridUnitType.Star));
+                        var seg = new Border { Background = parts[i].Color };
+                        Grid.SetColumn(seg, bar.ColumnDefinitions.Count - 1);
+                        bar.Children.Add(seg);
+                    }
+                    // espaço livre no disco onde está o que mais pesa
+                    var biggest = Array.IndexOf(values, values.Max());
+                    if (parts[biggest].Dir is { } dir && System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(dir)) is { Length: > 0 } root)
+                    {
+                        try
+                        {
+                            var d = new DriveInfo(root);
+                            sub.Text = F("O que mais ocupa é o {0}, no disco {1} ({2} livres).", parts[biggest].Name, root.TrimEnd('\\', '/'), Size(d.AvailableFreeSpace));
+                        }
+                        catch { /* disco que não responde */ }
+                    }
+                });
+            }, TaskScheduler.Default);
     }
 
     private void CloseFolders()
@@ -1575,7 +1839,8 @@ public partial class MainWindow : Window
         NoticeOverlay.IsVisible = false;
         _settings.NoticeSeen = true;
         _settings.Save();
-        if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
+        if (!_settings.InstallAsked && Installer.Drives().Count > 0) OpenInstall(firstTime: true);
+        else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
     }
 
     /// <summary>
@@ -3268,6 +3533,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 ShowNotice();
+                break;
+            case "install":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenInstall(firstTime: true);
                 break;
             case "folders":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
