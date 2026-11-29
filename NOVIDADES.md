@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🦊 COOL FOX: o PRÉ-COMPILAR podia terminar com "✓ Pronto" sem montar nada (quando o jogo fechava antes de salvar a lista do que usou). Agora ele monta tudo o que o jogo já anotou, e enquanto lê os arquivos do jogo avisa que pode levar uns minutos.
 - 🔴 AMD: o RAZDA atualizou o RAZDA4A XEN para a Wave 14 (mais estável, menos memória e portas e carros sem bugs). O launcher baixa sozinho, é só abrir. Agora são dois perfis, Principal (12 GB ou mais) e Modo seguro (8 GB), e a geração de quadros vem desligada (menos atraso; dá para ligar na ⚙). Quem usava Máximo FPS, Pouca memória ou CBV passa para o Principal.
 - 🛠️ Save de 70%: não troca mais as suas configurações do jogo (brilho, HDR, imagem, controles) pelas de quem gravou o save. Com as de outro PC, o jogo podia carregar com a tela preta (só o som). Quem teve tela preta: clique em USAR ESTE SAVE de novo.
 

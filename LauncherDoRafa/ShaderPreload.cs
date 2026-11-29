@@ -211,7 +211,8 @@ public sealed class ShaderPreload
             foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
             return true;
         }
-        else if (line.Contains("no pipelines recorded", StringComparison.OrdinalIgnoreCase))
+        else if (line.Contains("no pipelines recorded", StringComparison.OrdinalIgnoreCase)
+                 || line.Contains("no pipeline an earlier run drew with", StringComparison.OrdinalIgnoreCase))
         {
             // cool_fox: o "warm" ainda não tem o que montar (nenhuma partida anotou os pipelines); os shaders já foram
             st.NothingYet = true;

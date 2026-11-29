@@ -123,12 +123,18 @@ public static class CoolFox
     /// Pré-compilar como o README do cool_fox ensina: "victory.exe shaders" (traduz os shaders da pasta do jogo) e
     /// "victory.exe warm --used" (monta os pipelines das partidas anteriores), com as opções do perfil. Escrevem o
     /// progresso no mesmo formato do Victory (translate.rs, warm.rs), lido pelo ShaderPreload.
+    ///
+    /// "--used" monta só os pipelines da lista early-pipelines.txt, que a partida grava quando salva a biblioteca de
+    /// pipelines. Sem essa lista (o jogo fechou antes de salvar, ou foi derrubado), o "warm --used" monta zero e acaba
+    /// como se estivesse pronto: aí vai sem o --used, com todos os pipelines anotados (warm.rs: "leave out --used").
     /// </summary>
     public static ProcessStartInfo PreloadStartInfo(string installDir, string exe, string gameDir, string script, IReadOnlyDictionary<string, string> options)
     {
+        var warm = HasEarlyList() ? "warm --used" : "warm";
         var psi = new ProcessStartInfo("cmd.exe")
         {
-            Arguments = $"/c \"\"{exe}\" shaders \"{gameDir.TrimEnd('\\', '/')}\" && \"{exe}\" warm --used\"",
+            // "&" e não "&&": se a tradução dos shaders sair com erro, os pipelines anotados ainda dão para montar
+            Arguments = $"/c \"\"{exe}\" shaders \"{gameDir.TrimEnd('\\', '/')}\" & \"{exe}\" {warm}\"",
             WorkingDirectory = installDir,
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -141,6 +147,17 @@ public static class CoolFox
         foreach (var (k, v) in ProfileEnv(installDir, script)) psi.Environment[k] = v;
         PutEnvironment(psi, gameDir, options);
         return psi;
+    }
+
+    /// <summary>A lista dos pipelines que as partidas usaram (warm.rs: &lt;cache&gt;\pipelines\early-pipelines.txt), com algo dentro.</summary>
+    public static bool HasEarlyList()
+    {
+        try
+        {
+            var f = new FileInfo(Path.Combine(CacheDir, "pipelines", "early-pipelines.txt"));
+            return f.Exists && f.Length > 0;
+        }
+        catch { return false; }
     }
 
     /// <summary>O script do perfil, numa janela de console própria (o cool_fox mostra nela o que está fazendo).</summary>
