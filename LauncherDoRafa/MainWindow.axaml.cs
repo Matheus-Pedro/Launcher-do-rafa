@@ -87,6 +87,11 @@ public partial class MainWindow : Window
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         BuildLanguageMenu();
         StartControllerWatch();
+        BuildStars();
+        IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button) EndIntro(); };
+        IntroSkipAlways.Click += (_, _) => { _settings.IntroEnabled = false; _settings.Save(); EndIntro(); };
+        AddHandler(KeyDownEvent, (_, e) => { if (IntroOverlay.IsVisible) { EndIntro(); e.Handled = true; } },
+            Avalonia.Interactivity.RoutingStrategies.Tunnel);
         NoticeOkBtn.Click += (_, _) => AcceptNotice();
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         SavesBtn.Click += (_, _) => OpenSaves();
@@ -129,7 +134,7 @@ public partial class MainWindow : Window
         };
 
         RefreshPath();
-        if (autoStart) Opened += async (_, _) => await StartAsync();
+        if (autoStart) Opened += async (_, _) => { PlayIntro(); await StartAsync(); };
     }
 
     private static string T(string pt) => Tr.T(pt);
@@ -1912,6 +1917,160 @@ public partial class MainWindow : Window
         catch { /* sem espaço, sem permissão: joga assim mesmo */ }
     }
 
+    // ------------------------------------------------------------------ estrelas no GitHub (6 estrelas de "procurado")
+
+    private const string StarGeometry = "M8,0 L10.4,5.2 L16,5.8 L11.8,9.6 L13,15.2 L8,12.3 L3,15.2 L4.2,9.6 L0,5.8 L5.6,5.2 Z";
+    private readonly List<Avalonia.Controls.Shapes.Path> _stars = new();
+    private Avalonia.Threading.DispatcherTimer? _starTimer;
+    private DateTime _starCycleStart = DateTime.Now;
+    private bool _starHover;
+    private static readonly Color StarOn = Color.Parse("#FFD166");
+    private static readonly Color StarFlash = Color.Parse("#FFFFFF");
+
+    private string RepoUrl => $"https://github.com/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}";
+
+    /// <summary>
+    /// Seis estrelas que acendem uma por uma e piscam, como um nível de procurado no máximo. Clicar abre o
+    /// repositório no navegador para a pessoa dar a estrela lá (só o próprio GitHub pode dar estrela).
+    /// </summary>
+    private void BuildStars()
+    {
+        StarsPanel.Children.Clear();
+        _stars.Clear();
+        for (var i = 0; i < 6; i++)
+        {
+            var star = new Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse(StarGeometry), Width = 11, Height = 11, Stretch = Stretch.Uniform,
+                Stroke = new SolidColorBrush(Color.Parse("#99FFFFFF")), StrokeThickness = 1,
+                Fill = new SolidColorBrush(Colors.Transparent),
+                RenderTransformOrigin = RelativePoint.Center, RenderTransform = new ScaleTransform(1, 1),
+            };
+            _stars.Add(star);
+            StarsPanel.Children.Add(star);
+        }
+        StarsBtn.PointerEntered += (_, _) => { _starHover = true; _starCycleStart = DateTime.Now; };
+        StarsBtn.PointerExited += (_, _) => _starHover = false;
+        StarsBtn.Click += (_, _) => OpenUrl(RepoUrl);
+        ToolTip.SetTip(StarsBtn, T("Curtiu? Dê uma estrela no GitHub"));
+        _starTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(40), Avalonia.Threading.DispatcherPriority.Background, (_, _) => AnimateStars());
+        _starTimer.Start();
+        _ = LoadStarCountAsync();
+    }
+
+    /// <summary>
+    /// Parado: a cada 7 s as estrelas acendem uma a uma, piscam duas vezes e apagam devagar.
+    /// Com o mouse em cima: acendem rápido e ficam piscando, chamando o clique.
+    /// </summary>
+    private void AnimateStars() => SetStarsAt((DateTime.Now - _starCycleStart).TotalSeconds, _starHover);
+
+    private void SetStarsAt(double t, bool hover)
+    {
+        if (_stars.Count == 0) return;
+        double cycle = hover ? 1.6 : 7.0, step = hover ? 0.06 : 0.12;
+        var c = t % cycle;
+        for (var i = 0; i < _stars.Count; i++)
+        {
+            var on = c - i * step;                         // quando esta estrela acende
+            double lit, scale = 1;
+            if (on < 0) lit = 0;
+            else if (on < 0.18) { lit = on / 0.18; scale = 1 + 0.45 * Math.Sin(Math.PI * on / 0.18); } // acende com um "pulo"
+            else if (hover || c < 6 * step + 1.4) lit = 1;
+            else lit = Math.Max(0, 1 - (c - (6 * step + 1.4)) / 0.8); // apaga devagar
+            // piscadas: duas no ciclo parado, contínuas com o mouse em cima
+            var blinkPhase = c - 6 * step - 0.2;
+            var flash = blinkPhase > 0 && (hover || blinkPhase < 1.0) && ((int)(blinkPhase / 0.25) % 2 == 0);
+            var color = flash && lit > 0.9 ? StarFlash : StarOn;
+            _stars[i].Fill = new SolidColorBrush(color, lit);
+            _stars[i].Stroke = new SolidColorBrush(lit > 0.1 ? color : Color.Parse("#99FFFFFF"));
+            ((ScaleTransform)_stars[i].RenderTransform!).ScaleX = scale;
+            ((ScaleTransform)_stars[i].RenderTransform!).ScaleY = scale;
+        }
+    }
+
+    private async Task LoadStarCountAsync()
+    {
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}", _cts.Token);
+            if (doc.RootElement.TryGetProperty("stargazers_count", out var n))
+            {
+                StarsCount.Text = n.GetInt32().ToString("N0", Tr.Culture);
+                StarsCount.IsVisible = true;
+            }
+        }
+        catch { /* sem internet: fica só com as estrelas */ }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { /* sem navegador padrão */ }
+    }
+
+    // ------------------------------------------------------------------ introdução ao abrir
+
+    private Avalonia.Threading.DispatcherTimer? _introTimer;
+    private DateTime _introStart;
+    private const double IntroLength = 2.6;
+
+    /// <summary>A abertura: brilho, a logo LR surgindo, o nome entrando com um traço de luz, e some. Clique ou tecla pula.</summary>
+    private void PlayIntro()
+    {
+        if (!_settings.IntroEnabled) return;
+        IntroOverlay.IsVisible = true;
+        SetIntroAt(0);
+        _introStart = DateTime.Now;
+        _introTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(16), Avalonia.Threading.DispatcherPriority.Render, (_, _) =>
+        {
+            var t = (DateTime.Now - _introStart).TotalSeconds;
+            if (t >= IntroLength) { EndIntro(); return; }
+            SetIntroAt(t);
+        });
+        _introTimer.Start();
+    }
+
+    private void EndIntro()
+    {
+        _introTimer?.Stop();
+        _introTimer = null;
+        IntroOverlay.IsVisible = false;
+    }
+
+    private static double Clamp01(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
+    private static double EaseOut(double v) => 1 - Math.Pow(1 - Clamp01(v), 3);
+    /// <summary>Passa um pouco do fim e volta (o "pulo" da logo).</summary>
+    private static double EaseBack(double v)
+    {
+        v = Clamp01(v);
+        const double s = 1.70158;
+        return 1 + (s + 1) * Math.Pow(v - 1, 3) + s * Math.Pow(v - 1, 2);
+    }
+
+    /// <summary>Monta o quadro da abertura no tempo t (segundos). Separado do relógio para a prévia poder congelar um instante.</summary>
+    private void SetIntroAt(double t)
+    {
+        // fundo e brilho
+        IntroGlow.Opacity = 0.9 * EaseOut(t / 0.6) * (1 - Clamp01((t - 1.9) / 0.6));
+        // logo LR: aparece grande e assenta com um pulo
+        var logo = EaseBack((t - 0.25) / 0.6);
+        IntroMark.Opacity = Clamp01((t - 0.25) / 0.3);
+        var sc = 0.55 + 0.45 * logo;
+        var markScale = (ScaleTransform)IntroMark.RenderTransform!;
+        markScale.ScaleX = markScale.ScaleY = sc;
+        // traço de luz atravessando
+        var sweep = Clamp01((t - 0.75) / 0.55);
+        IntroSweep.Opacity = sweep > 0 && sweep < 1 ? Math.Sin(Math.PI * sweep) : 0;
+        ((TranslateTransform)((TransformGroup)IntroSweep.RenderTransform!).Children[1]).X = -260 + 520 * sweep;
+        // nome entrando de baixo
+        var word = EaseOut((t - 0.85) / 0.5);
+        IntroWord.Opacity = word;
+        ((TranslateTransform)IntroWord.RenderTransform!).Y = 18 * (1 - word);
+        // barra embaixo do nome
+        IntroBar.Width = 260 * EaseOut((t - 1.05) / 0.5);
+        // tudo some no fim
+        IntroOverlay.Opacity = 1 - Clamp01((t - 2.05) / 0.55);
+    }
+
     // ------------------------------------------------------------------ idioma
 
     /// <summary>Menu do globo: automático (idioma do Windows) ou um idioma fixo. Trocar reabre a janela no idioma novo.</summary>
@@ -2524,6 +2683,21 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenBindings();
+                break;
+            case "intro":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                IntroOverlay.IsVisible = true;
+                SetIntroAt(1.6); // um instante do meio: logo assentada, nome entrando, barra crescendo
+                break;
+            case "stars":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _starTimer?.Stop();
+                SetStarsAt(1.4, hover: false); // as 6 acesas
+                StarsCount.Text = "73"; StarsCount.IsVisible = true;
                 break;
             case "bindings":
                 VersionInstalled.Text = _latest!.Tag;
