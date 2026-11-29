@@ -3020,9 +3020,11 @@ public partial class MainWindow : Window
         {
             var dest = SaveDest;
             var path = zipPath ?? (tmp = await Task.Run(() => ready!.ExtractToTemp()));
-            var safety = await Task.Run(() => SaveBackups.Restore(path, src, dest));
+            var safety = await Task.Run(() => SaveBackups.Restore(path, src, dest, keepGameSettings: ready is not null));
             SavesNote.Foreground = Green;
-            var done = ready is not null ? F("✓ Pronto: \"{0}\" no lugar do seu save. No jogo, carregue o último save.", T(ready.Title)) : T("✓ Save restaurado.");
+            var done = ready is not null
+                ? F("✓ Pronto: \"{0}\" em {1} (suas configurações do jogo ficaram). No jogo, carregue o último save. Na primeira vez num lugar novo a tela pode ficar preta alguns minutos montando shaders: pré-compilar antes ajuda.", T(ready.Title), src)
+                : T("✓ Save restaurado.");
             SavesNote.Text = safety is null ? done : done + " " + F("O anterior ficou em {0}", System.IO.Path.GetFileName(safety));
         }
         catch (Exception ex)

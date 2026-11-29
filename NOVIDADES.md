@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Save de 70%: não troca mais as suas configurações do jogo (brilho, HDR, imagem, controles) pelas de quem gravou o save. Com as de outro PC, o jogo podia carregar com a tela preta (só o som). Quem teve tela preta: clique em USAR ESTE SAVE de novo.
 
 ## v3.0.28 · 29/11/2026
 - 🛠️ Corrigido: no sixmoon com a pasta mudada (instalar onde quiser ou PASTAS), o jogo gravava e procurava os saves na pasta padrão, então o save de 70% e o restaurar não apareciam. Agora tudo vai para a pasta escolhida, e os saves que tinham ficado na padrão são trazidos sozinhos (o que estava na escolhida vira backup).

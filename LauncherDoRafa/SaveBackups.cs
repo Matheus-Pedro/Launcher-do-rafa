@@ -175,7 +175,12 @@ public static class SaveBackups
     /// Restaura com o jogo fechado: faz antes um backup do save atual ("antes de restaurar ..."), apaga o
     /// que o zip traz (saves/ e storage/, ou a pasta inteira) e descompacta. Devolve o backup de segurança.
     /// </summary>
-    public static string? Restore(string zipPath, string source, string backupDir)
+    /// <param name="keepGameSettings">
+    /// Save pronto (de outra pessoa): mantém o perfil de configurações do jogo de quem está restaurando (a pasta
+    /// SettingsProfileSettings~ dos saves: brilho, HDR, imagem, áudio, controles). Com o de outro PC o jogo podia
+    /// carregar o save com a tela preta (som rodando, imagem não). Nos backups da própria pessoa: false (volta tudo).
+    /// </param>
+    public static string? Restore(string zipPath, string source, string backupDir, bool keepGameSettings = false)
     {
         if (GameRunning()) throw new InvalidOperationException("game running");
         string? safety = HasSomething(source) ? Create(source, backupDir, auto: false, label: "antes de restaurar ") : null;
@@ -192,6 +197,18 @@ public static class SaveBackups
             if (victory && !Parts.Any(p => n.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException(n);
         }
         Directory.CreateDirectory(source);
+        // guarda o perfil de configurações do jogo da pessoa antes de trocar os saves (volta depois, se o zip não trouxer um)
+        var kept = new List<(string Rel, string Temp)>();
+        var savesDir = Path.Combine(source, "saves");
+        if (victory && keepGameSettings && Directory.Exists(savesDir))
+        {
+            foreach (var d in Directory.GetDirectories(savesDir, "SettingsProfileSettings~*", SearchOption.AllDirectories))
+            {
+                var temp = Path.Combine(Path.GetTempPath(), $"rafa_settings_{Guid.NewGuid():N}");
+                CopyDir(d, temp);
+                kept.Add((Path.GetRelativePath(source, d), temp));
+            }
+        }
         if (victory)
         {
             foreach (var p in Parts)
@@ -210,6 +227,21 @@ public static class SaveBackups
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             e.ExtractToFile(full, overwrite: true);
         }
+        foreach (var (rel, temp) in kept)
+        {
+            var back = Path.Combine(source, rel);
+            if (!Directory.Exists(back)) CopyDir(temp, back);
+            try { Directory.Delete(temp, recursive: true); } catch { /* temporário */ }
+        }
         return safety;
+    }
+
+    private static void CopyDir(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var d in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, d)));
+        foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(f, Path.Combine(to, Path.GetRelativePath(from, f)), overwrite: true);
     }
 }
