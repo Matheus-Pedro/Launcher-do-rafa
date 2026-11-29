@@ -466,7 +466,7 @@
                            VerticalAlignment="Center" Margin="6,0,0,0"/>
               </StackPanel>
               <TextBlock x:Name="GpuHint" FontSize="11" Foreground="#80FFFFFF" Margin="2,4,0,0" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Text="Sempre na última versão." TextWrapping="Wrap"
+              <TextBlock x:Name="HeroTagline" Text="Sempre na última versão." TextWrapping="Wrap"
                          FontSize="13" Foreground="#A6FFFFFF" Margin="2,6,0,0"/>
               <!-- dica: o menu F1 do jogo também dá para configurar aqui, antes de abrir -->
               <!-- mesma largura do cartão de baixo: o CONFIGURAR fica alinhado com a borda direita dele (e o texto quebra se precisar) -->
@@ -506,6 +506,8 @@
                         <TextBlock x:Name="VersionLatest" Classes="rowValue" Text="" Foreground="#FFB36B" IsVisible="False"/>
                       </StackPanel>
                     </StackPanel>
+                    <Button Grid.Column="2" x:Name="VersionsBtn" Classes="ghost rowBtn" Content="VERSÕES"
+                            ToolTip.Tip="Escolher outra versão (por exemplo, voltar para uma que funcionava)"/>
                   </Grid>
                   <Rectangle x:Name="PreloadRowLine" Classes="rowLine"/>
                   <Grid x:Name="PreloadRow" Classes="statusRow" ColumnDefinitions="26,*,Auto">
@@ -1097,6 +1099,27 @@
               </Grid>
             </StackPanel>
           </StackPanel>
+        </Border>
+      </Border>
+      <!-- ===================== VERSÕES (escolher e fixar uma versão do port) ===================== -->
+      <Border x:Name="VersionsOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="580" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="26,22" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <TextBlock x:Name="VersionsTitle" Text="VERSÕES" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+              <TextBlock x:Name="VersionsSub" FontSize="11.5" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+              <TextBlock x:Name="VersionsNote" FontSize="10.5" Foreground="#80FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <Button Grid.Column="1" x:Name="VersionsLatestBtn" Classes="ghost" Content="VOLTAR PARA A MAIS RECENTE" Margin="0,0,8,0"
+                      ToolTip.Tip="Tira a versão fixada: o launcher volta a instalar sempre a mais nova"/>
+              <Button Grid.Column="2" x:Name="VersionsCloseBtn" Classes="ghost" Content="FECHAR"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="330">
+              <StackPanel x:Name="VersionsList" Spacing="6" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
         </Border>
       </Border>
       <!-- ===================== O QUE MUDOU (versão nova do launcher) ===================== -->

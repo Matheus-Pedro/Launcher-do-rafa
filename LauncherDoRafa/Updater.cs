@@ -13,6 +13,9 @@ public sealed record ReleaseAsset(string Name, string Url, long Size, string? Sh
 public sealed record ReleaseInfo(string Tag, string Title, string Notes, DateTimeOffset? Published,
     ReleaseAsset Asset, bool FromMirror = false);
 
+/// <summary>Uma versão para a tela VERSÕES: na origem oficial, no backup do Launcher do Rafa, ou nos dois.</summary>
+public sealed record VersionChoice(string Tag, DateTimeOffset? Published, bool Official, bool Backup);
+
 /// <summary>Conversa com a API de releases do GitHub.</summary>
 public static class GitHub
 {
@@ -117,10 +120,13 @@ public static class GitHub
     {
         // A lista de releases da página (sem cota) diz qual é a mais nova; se a guardada já tem ela, nem pergunta à API.
         var newest = (await ReleaseTagsAsync(owner, repo, ct)).FirstOrDefault(t => t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
-        using var doc = await GetJsonAsync($"https://api.github.com/repos/{owner}/{repo}/releases?per_page=50", ct,
+        using var doc = await GetJsonAsync(ReleasesUrl(owner, repo), ct,
             newest is null ? null : list => BestWithPrefix(list, prefix) is { } b && Str(b, "tag_name") == newest);
         return BestWithPrefix(doc.RootElement, prefix);
     }
+
+    /// <summary>A lista de releases de um repositório (as 100 mais novas). O mesmo endereço em todo lugar: um cache só.</summary>
+    public static string ReleasesUrl(string owner, string repo) => $"https://api.github.com/repos/{owner}/{repo}/releases?per_page=100";
 
     private static JsonElement? BestWithPrefix(JsonElement list, string prefix)
     {
@@ -349,6 +355,71 @@ public sealed class Updater(Config cfg, PortSource src)
         var asset = new ReleaseAsset(file,
             $"https://github.com/{src.Owner}/{src.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(file)}", 0);
         return new ReleaseInfo(tag, tag, "", null, asset);
+    }
+
+    /// <summary>
+    /// As versões que dá para escolher na tela VERSÕES: as releases da origem e os backups do Launcher do Rafa, da
+    /// mais nova para a mais velha. Uma versão que a origem apagou continua na lista se tiver backup.
+    /// </summary>
+    public async Task<List<VersionChoice>> ListVersionsAsync(CancellationToken ct)
+    {
+        var all = new Dictionary<string, VersionChoice>(StringComparer.OrdinalIgnoreCase);
+        void Add(string tag, DateTimeOffset? date, bool official, bool backup)
+        {
+            if (tag.Length == 0) return;
+            all[tag] = all.TryGetValue(tag, out var had)
+                ? had with { Published = had.Published ?? date, Official = had.Official || official, Backup = had.Backup || backup }
+                : new VersionChoice(tag, date, official, backup);
+        }
+        static IEnumerable<(string Tag, DateTimeOffset? Date)> Releases(JsonElement list) =>
+            list.EnumerateArray()
+                .Where(r => !(r.TryGetProperty("draft", out var d) && d.GetBoolean()))
+                .Select(r => (GitHub.Str(r, "tag_name"),
+                              DateTimeOffset.TryParse(GitHub.Str(r, "published_at"), out var p) ? (DateTimeOffset?)p : null));
+
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(src.Owner, src.Repo), ct, maxAge: TimeSpan.FromMinutes(10));
+            foreach (var (tag, date) in Releases(doc.RootElement)) Add(tag, date, true, false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch
+        {
+            // API no limite e nada guardado: as tags da página (sem data)
+            foreach (var tag in await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct)) Add(tag, null, true, false);
+        }
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(cfg.LauncherOwner, cfg.LauncherRepo), ct, maxAge: TimeSpan.FromMinutes(10));
+            foreach (var (tag, date) in Releases(doc.RootElement))
+                if (tag.StartsWith(src.MirrorPrefix, StringComparison.OrdinalIgnoreCase))
+                    Add(tag[src.MirrorPrefix.Length..], date, false, true); // a data da origem, se já veio, fica
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* sem a lista dos backups: só as da origem */ }
+        if (all.Count == 0) throw new HttpRequestException("GitHub sem resposta");
+        return all.Values.OrderByDescending(v => v.Published ?? DateTimeOffset.MinValue).ThenByDescending(v => v.Tag, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Uma versão escolhida na tela VERSÕES: da origem; se ela não tiver mais (ou não responder), do backup.</summary>
+    public async Task<ReleaseInfo> GetVersionAsync(string tag, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync(
+                $"https://api.github.com/repos/{src.Owner}/{src.Repo}/releases/tags/{Uri.EscapeDataString(tag)}", ct, maxAge: TimeSpan.FromHours(6));
+            return FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception upstreamError)
+        {
+            if (await GetMirrorOfAsync(tag, ct) is { } mirror) return mirror;
+            // sem API e sem backup: o arquivo da origem tem endereço fixo (sem as notas)
+            var file = src.AssetFileFor(tag);
+            if (string.IsNullOrWhiteSpace(file)) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(upstreamError);
+            return new ReleaseInfo(tag, tag, "", null, new ReleaseAsset(file,
+                $"https://github.com/{src.Owner}/{src.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(file)}", 0));
+        }
     }
 
     /// <summary>Último backup do port publicado no repositório do Launcher do Rafa.</summary>

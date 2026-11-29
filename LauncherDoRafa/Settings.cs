@@ -56,6 +56,11 @@ public sealed class Settings
     public string CoolFoxProfile { get; set; } = "auto";
     /// <summary>Opções do cool_fox escolhidas na ⚙ (VICTORY_*; vazio = a do perfil).</summary>
     public Dictionary<string, string> CoolFoxOptions { get; set; } = new();
+    /// <summary>
+    /// Versão fixada na tela VERSÕES, por port ("nvidia", "sixmoon", "coolfox"): o launcher instala essa e não troca
+    /// sozinho pela mais nova. Sem entrada = sempre a mais recente.
+    /// </summary>
+    public Dictionary<string, string> PinnedVersion { get; set; } = new();
     /// <summary>Escolhas do CONFIGURAR do AMD (XEN_* e VICTORY_*). Ficam aqui e são escritas na pasta do XEN.</summary>
     public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>

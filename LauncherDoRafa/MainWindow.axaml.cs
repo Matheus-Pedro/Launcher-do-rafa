@@ -118,6 +118,9 @@ public partial class MainWindow : Window
         FoldersBtn.Click += (_, _) => OpenFolders();
         SetupEasterEgg();
         WhatsNewOkBtn.Click += (_, _) => WhatsNewOverlay.IsVisible = false;
+        VersionsBtn.Click += async (_, _) => await OpenVersionsAsync();
+        VersionsCloseBtn.Click += (_, _) => VersionsOverlay.IsVisible = false;
+        VersionsLatestBtn.Click += async (_, _) => await ChooseVersionAsync(null);
         LauncherVersion.PointerPressed += (_, e) => { e.Handled = true; OpenWhatsNew(Changelog.All().Take(6).ToList(), updated: false); };
         ReadySaveTipUseBtn.Click += async (_, _) => await UseReadySaveFromTipAsync();
         ReadySaveTipHideBtn.Click += (_, _) => HideReadySaveTip();
@@ -156,6 +159,7 @@ public partial class MainWindow : Window
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && WhatsNewOverlay.IsVisible) WhatsNewOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && VersionsOverlay.IsVisible) VersionsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && InstallOverlay.IsVisible) CloseInstall();
             else if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
             else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
@@ -190,9 +194,20 @@ public partial class MainWindow : Window
     private string PortVendor => IsAmd ? "amd" : IsCoolFox ? SuggestedGpu() ?? "nvidia" : "nvidia"; // o cool_fox serve para as duas
     private string? XenDir => HasFolder ? Xen.Dir(_settings.GamePath) : null;
 
-    /// <summary>A versão mais nova do que está escolhido (Victory: release; XEN: commit do main).</summary>
+    /// <summary>
+    /// A versão que o port escolhido deve ter: a fixada na tela VERSÕES, se houver; senão a mais nova
+    /// (Victory, sixmoon e cool_fox: release; XEN: commit do main).
+    /// </summary>
     private Task<ReleaseInfo> LatestAsync(CancellationToken ct) =>
-        IsAmd ? _xen.GetLatestAsync(ct) : IsSixmoon ? _sixmoon.GetLatestAsync(ct) : IsCoolFox ? _coolfox.GetLatestAsync(ct) : _updater.GetLatestAsync(ct);
+        IsAmd ? _xen.GetLatestAsync(ct)
+        : PinnedTag is { } pinned ? PortUpdater!.GetVersionAsync(pinned, ct)
+        : PortUpdater!.GetLatestAsync(ct);
+
+    /// <summary>O atualizador do port escolhido (null no XEN, que não sai em releases).</summary>
+    private Updater? PortUpdater => IsAmd ? null : IsSixmoon ? _sixmoon : IsCoolFox ? _coolfox : _updater;
+
+    /// <summary>A versão fixada do port escolhido (tela VERSÕES). null = sempre a mais recente.</summary>
+    private string? PinnedTag => IsAmd ? null : _settings.PinnedVersion.GetValueOrDefault(_settings.Gpu) is { Length: > 0 } t ? t : null;
 
     private bool HasGame => HasFolder && GameLocator.LooksLikeGameFolder(_cfg, _settings.GamePath);
 
@@ -257,7 +272,8 @@ public partial class MainWindow : Window
 
         if (IsUpToDate(_latest))
         {
-            SetReady(T("Tudo certo! Você já está na versão mais recente."));
+            SetReady(PinnedTag is { } pin ? F("Tudo certo! Fixado na {0} (para voltar à mais recente: VERSÕES).", pin)
+                                          : T("Tudo certo! Você já está na versão mais recente."));
             return;
         }
         await InstallAsync();
@@ -424,6 +440,7 @@ public partial class MainWindow : Window
         HeroSub.Text = amd ? "XEN" : "";
         HeroSub.IsVisible = amd;
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : fox ? "COOL FOX" : "VICTORY";
+        VersionsBtn.IsVisible = !amd; // o XEN não tem releases: a versão é o commit do main
         SettingsHintText.Text = amd ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
         ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : T("Configurações do Victory (as mesmas do F1)"));
@@ -433,7 +450,7 @@ public partial class MainWindow : Window
             : fox ? T("O cool_fox não tem menu F1: cada perfil liga as opções que ele recomenda para um tipo de placa. Vale quando você clicar em JOGAR.")
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
         SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : fox ? T("PADRÃO DO COOL FOX") : T("PADRÃO DO VICTORY");
-        ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)")
+        ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Principal)")
             : fox ? T("Volta para o perfil automático (pela placa) e tira as opções escolhidas aqui")
             : six ? T("Apaga o sixmoon-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
             : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
@@ -1716,7 +1733,96 @@ public partial class MainWindow : Window
         var newer = latest is { Length: > 0 } && installed is { Length: > 0 } && latest != installed;
         VersionLatest.IsVisible = newer;
         if (newer) VersionLatest.Text = F("→ {0} disponível", latest);
-        if (installed is { Length: > 0 } && latest == installed) VersionInstalled.Text = F("{0} · a mais recente ✓", installed);
+        HeroTagline.Text = PinnedTag is { } pin ? F("Fixado na {0} (VERSÕES).", pin) : T("Sempre na última versão.");
+        if (installed is { Length: > 0 } && latest == installed)
+            VersionInstalled.Text = PinnedTag == installed ? F("{0} · fixada 📌", installed) : F("{0} · a mais recente ✓", installed);
+    }
+
+    // ------------------------------------------------------------------ VERSÕES (escolher e fixar uma versão)
+
+    /// <summary>
+    /// Lista as versões do port (as da origem e os backups do launcher). Escolher uma fixa: o launcher instala essa
+    /// e não troca sozinho pela mais nova, até VOLTAR PARA A MAIS RECENTE. Para quando uma versão nova não abre o jogo.
+    /// </summary>
+    private async Task OpenVersionsAsync()
+    {
+        if (PortUpdater is not { } up) return;
+        VersionsTitle.Text = F("VERSÕES DO {0}", EngineName.ToUpperInvariant());
+        VersionsSub.Text = T("Uma versão nova não abriu o jogo? Escolha uma anterior: o launcher instala essa e não troca sozinho até você voltar para a mais recente.");
+        VersionsLatestBtn.IsVisible = PinnedTag is not null;
+        VersionsNote.Text = PinnedTag is { } p ? F("Fixada na {0}.", p) : T("Agora: sempre a mais recente.");
+        VersionsList.Children.Clear();
+        VersionsList.Children.Add(new TextBlock { Text = T("Carregando as versões..."), FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")) });
+        VersionsOverlay.IsVisible = true;
+
+        List<VersionChoice> list;
+        try { list = await up.ListVersionsAsync(_cts.Token); }
+        catch (OperationCanceledException) { return; }
+        catch
+        {
+            VersionsList.Children.Clear();
+            VersionsList.Children.Add(new TextBlock { Text = T("Não deu para carregar as versões. Confira a internet e tente de novo."),
+                                                      FontSize = 12, Foreground = Yellow, TextWrapping = TextWrapping.Wrap });
+            return;
+        }
+        ShowVersionList(list);
+    }
+
+    private void ShowVersionList(List<VersionChoice> list)
+    {
+        VersionsList.Children.Clear();
+        var installed = Installed?.Tag;
+        var newest = list.FirstOrDefault(v => v.Official)?.Tag ?? list.FirstOrDefault()?.Tag;
+        foreach (var v in list.Take(40))
+        {
+            var tags = new List<string>();
+            if (v.Tag == newest) tags.Add(T("a mais recente"));
+            if (!v.Official) tags.Add(T("só no backup (a origem apagou)"));
+            else if (v.Backup) tags.Add(T("com backup"));
+            var mine = v.Tag == installed;
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock
+            {
+                Text = v.Tag + (PinnedTag == v.Tag ? "  📌" : ""), FontSize = 13, FontWeight = FontWeight.Bold,
+                Foreground = mine ? Green : Brushes.White,
+            });
+            var date = v.Published?.ToLocalTime().ToString("g", Tr.Culture);
+            text.Children.Add(new TextBlock
+            {
+                Text = string.Join("  ·  ", new[] { date }.Concat(tags).Where(x => !string.IsNullOrEmpty(x))),
+                FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF")), TextWrapping = TextWrapping.Wrap,
+            });
+            row.Children.Add(text);
+            var btn = new Button
+            {
+                Content = mine ? T("INSTALADA") : T("USAR ESTA"), IsEnabled = !mine, Classes = { "ghost" },
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
+            };
+            var tag = v.Tag;
+            btn.Click += async (_, _) => await ChooseVersionAsync(tag == newest ? null : tag);
+            Grid.SetColumn(btn, 1);
+            row.Children.Add(btn);
+            VersionsList.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse(mine ? "#1A3DDC97" : "#0FFFFFFF")), CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 8), Child = row,
+            });
+        }
+    }
+
+    /// <summary>Fixa a versão (null = volta para a mais recente) e já instala.</summary>
+    private async Task ChooseVersionAsync(string? tag)
+    {
+        if (UpdateBusy) { SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow); return; }
+        if (SaveBackups.GameRunning()) { SetStatus(T("Feche o jogo antes de trocar de versão."), Yellow); return; }
+        if (tag is null) _settings.PinnedVersion.Remove(_settings.Gpu);
+        else _settings.PinnedVersion[_settings.Gpu] = tag;
+        _settings.Save();
+        VersionsOverlay.IsVisible = false;
+        _victoryNew = null;
+        ShowUpdateBanner();
+        await CheckAndUpdateAsync(); // pega a fixada (ou a mais nova) e instala se for outra
     }
 
     private void ShowRelease(ReleaseInfo rel)
@@ -2903,7 +3009,7 @@ public partial class MainWindow : Window
         if (_eggBitmap is null || _eggTimer is not null) return;
         // não atrapalha: nem com uma tela aberta por cima, nem durante a introdução
         if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible
-            || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible) return;
+            || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible || VersionsOverlay.IsVisible) return;
         EasterEggBox.IsVisible = true;
         _eggStart = DateTime.Now;
         SetEasterEggAt(0);
@@ -3991,6 +4097,27 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 if (_eggBitmap is not null) { EasterEggBox.IsVisible = true; SetEasterEggAt(2.25); }
+                break;
+            case "versions":
+                VersionInstalled.Text = F("{0} · fixada 📌", "v2026.11.29.01");
+                SetStatus(F("Tudo certo! Fixado na {0} (para voltar à mais recente: VERSÕES).", "v2026.11.29.01"), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _settings.PinnedVersion[_settings.Gpu] = "v2026.11.29.01";
+                if (HasFolder) _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = "v2026.11.29.01" }, _settings.Gpu);
+                VersionsTitle.Text = F("VERSÕES DO {0}", EngineName.ToUpperInvariant());
+                VersionsSub.Text = T("Uma versão nova não abriu o jogo? Escolha uma anterior: o launcher instala essa e não troca sozinho até você voltar para a mais recente.");
+                VersionsLatestBtn.IsVisible = true;
+                VersionsNote.Text = F("Fixada na {0}.", "v2026.11.29.01");
+                ShowVersionList([
+                    new("v2026.11.29.04", DateTimeOffset.Now.AddHours(-1), true, false),
+                    new("v2026.11.29.03", DateTimeOffset.Now.AddHours(-3), true, true),
+                    new("v2026.11.29.02", DateTimeOffset.Now.AddHours(-5), true, true),
+                    new("v2026.11.29.01", DateTimeOffset.Now.AddHours(-9), true, true),
+                    new("v2026.11.28.03", DateTimeOffset.Now.AddHours(-30), false, true),
+                    new("v2026.11.28.01", DateTimeOffset.Now.AddHours(-40), true, true),
+                ]);
+                VersionsOverlay.IsVisible = true;
                 break;
             case "whatsnew":
                 VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
