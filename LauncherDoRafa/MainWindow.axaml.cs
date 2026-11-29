@@ -1928,13 +1928,13 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// AMD (RAZDA4A XEN): o perfil e a geração de quadros (FSR). O XEN não tem opção de resolução: o perfil
-    /// já decide. Desempenho usa o "Máximo FPS" do XEN, que pede os shaders pré-compilados.
+    /// já decide. São os presets do próprio XEN na Wave 14: nativo sem atraso, FSR 2x suave e o modo seguro.
     /// </summary>
     private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] XenPresets =
     [
-        ("Qualidade", "Equilibrado · sem geração de quadros", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "0" }),
-        ("Equilíbrio", "Equilibrado · FSR 2x", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "1" }),
-        ("Desempenho", "Máximo FPS · FSR 2x", new() { ["XEN_PROFILE"] = "wave13_fps", ["XEN_FRAMEGEN"] = "1" }),
+        ("Qualidade", "Principal · sem geração de quadros", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "0" }),
+        ("Equilíbrio", "Principal · FSR 2x", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "1" }),
+        ("Modo seguro", "Placas de 8 a 12 GB", new() { ["XEN_PROFILE"] = "safe", ["XEN_FRAMEGEN"] = "0" }),
     ];
 
     /// <summary>Três combinações prontas das opções principais do Victory. As outras opções ficam como estão.</summary>
@@ -2090,9 +2090,7 @@ public partial class MainWindow : Window
                 Xen.Save(_settings, XenDir, changed);
                 _settingsShown = selected;
                 SettingsNote.Foreground = Green;
-                SettingsNote.Text = changed.ContainsKey("XEN_PROFILE") && selected["XEN_PROFILE"] == "wave13_fps"
-                    ? T("✓ Salvo. Pré-compile os shaders antes de jogar com este perfil.")
-                    : T("✓ Salvo, vale no JOGAR");
+                SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
                 return;
             }
             if (IsCoolFox)
