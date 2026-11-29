@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text.Json;
 
 namespace LauncherDoRafa;
 
@@ -36,15 +37,41 @@ public sealed class SelfUpdater(Config cfg)
         if (ExePath is not { } exe || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             || Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return null;
 
-        var r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, cfg.LauncherTagPrefix, ct);
-        if (r is null) return null;
+        JsonElement? r = null;
+        try { r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, cfg.LauncherTagPrefix, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* API no limite e nada guardado: tenta pela página abaixo */ }
 
-        var tag = GitHub.Str(r.Value, "tag_name");
-        if (!Version.TryParse(tag[cfg.LauncherTagPrefix.Length..], out var v)) return null;
-        if (Normalize(v) <= Normalize(AppInfo.Version)) return null;
+        if (r is { } rel)
+        {
+            var tag = GitHub.Str(rel, "tag_name");
+            if (Version.TryParse(tag[cfg.LauncherTagPrefix.Length..], out var v) && Normalize(v) > Normalize(AppInfo.Version)
+                && GitHub.Assets(rel).FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) is { } asset)
+                return new LauncherRelease(v, tag, asset);
+        }
+        return await FromPageAsync(ct);
+    }
 
-        var asset = GitHub.Assets(r.Value).FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
-        return asset is null ? null : new LauncherRelease(v, tag, asset);
+    /// <summary>
+    /// Sem a API (limite de 60 por hora): a lista de releases da página diz a versão mais nova, e o .exe e o
+    /// .sha256 dela têm endereço fixo. O SHA-256 vem do .sha256 publicado junto; sem ele, não atualiza.
+    /// </summary>
+    private async Task<LauncherRelease?> FromPageAsync(CancellationToken ct)
+    {
+        var tag = (await GitHub.ReleaseTagsAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct))
+            .FirstOrDefault(t => t.StartsWith(cfg.LauncherTagPrefix, StringComparison.OrdinalIgnoreCase));
+        if (tag is null || !Version.TryParse(tag[cfg.LauncherTagPrefix.Length..], out var v) || Normalize(v) <= Normalize(AppInfo.Version))
+            return null;
+        var baseUrl = $"https://github.com/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/download/{Uri.EscapeDataString(tag)}/";
+        try
+        {
+            var line = await GitHub.Http.GetStringAsync(baseUrl + "LauncherDoRafa.exe.sha256", ct);
+            var sha = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToLowerInvariant() ?? "";
+            if (sha.Length != 64 || !sha.All(Uri.IsHexDigit)) return null;
+            return new LauncherRelease(v, tag, new ReleaseAsset("LauncherDoRafa.exe", baseUrl + "LauncherDoRafa.exe", 0, sha));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return null; }
     }
 
     /// <summary>Baixa, troca o .exe e abre a versão nova. Depois disso o chamador deve fechar.</summary>

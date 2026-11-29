@@ -324,13 +324,20 @@ public sealed class XenUpdater(Config cfg)
 
     private async Task<ReleaseInfo> GetUpstreamAsync(CancellationToken ct)
     {
-        // o commit mais recente do branch: é ele que vai ser baixado (zip daquele commit, não "o main de agora")
-        using var commit = await GitHub.GetJsonAsync($"https://api.github.com/repos/{Repo}/commits/{cfg.AmdBranch}", ct);
-        var sha = GitHub.Str(commit.RootElement, "sha");
-        if (sha.Length < 7) throw new InvalidOperationException("Não achei a versão do RAZDA4A XEN.");
+        // o commit mais recente do branch: é ele que vai ser baixado (zip daquele commit, não "o main de agora").
+        // Pelo commits/main.atom do github.com, que não entra nas 60 consultas por hora da API; a API só se ele falhar.
+        string sha;
         DateTimeOffset? date = null;
-        if (commit.RootElement.TryGetProperty("commit", out var c) && c.TryGetProperty("committer", out var who)
-            && DateTimeOffset.TryParse(GitHub.Str(who, "date"), out var d)) date = d;
+        if (await GitHub.LatestCommitAsync(Repo, cfg.AmdBranch, ct) is { } last)
+            (sha, date) = last;
+        else
+        {
+            using var commit = await GitHub.GetJsonAsync($"https://api.github.com/repos/{Repo}/commits/{cfg.AmdBranch}", ct);
+            sha = GitHub.Str(commit.RootElement, "sha");
+            if (commit.RootElement.TryGetProperty("commit", out var c) && c.TryGetProperty("committer", out var who)
+                && DateTimeOffset.TryParse(GitHub.Str(who, "date"), out var d)) date = d;
+        }
+        if (sha.Length < 7) throw new InvalidOperationException("Não achei a versão do RAZDA4A XEN.");
 
         var wave = "";
         var notes = "";
