@@ -74,6 +74,8 @@ public sealed class Settings
     public Dictionary<string, TorrentRecord> Torrents { get; set; } = new();
     /// <summary>Torrents que a pessoa marcou "não perguntar de novo" (continua dando para baixar pelo botão lá em cima).</summary>
     public HashSet<string> TorrentsDismissed { get; set; } = new();
+    /// <summary>Pasta de dados escolhida para o Victory ("nvidia") e o sixmoon ("sixmoon"); sem valor = %LOCALAPPDATA%.</summary>
+    public Dictionary<string, string> PortHomes { get; set; } = new();
     /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
     public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
