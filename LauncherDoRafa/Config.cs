@@ -22,6 +22,17 @@ public sealed class Config
     /// <summary>O que o botão JOGAR abre, relativo à pasta do jogo. Vazio = o arquivo baixado.</summary>
     public string LaunchExe { get; set; } = "";
 
+    // ---- Comunidade
+    /// <summary>Convite do Discord da comunidade (botão na barra de cima e nos erros).</summary>
+    public string DiscordInvite { get; set; } = "https://discord.gg/XYz2nQbBRT";
+
+    /// <summary>
+    /// Webhook do canal de erros no Discord (ErrorReports). Vazio = não manda nada. Se alguém abusar dele, apague o
+    /// webhook no Discord, crie outro e troque aqui: a próxima versão do launcher já usa o novo.
+    /// </summary>
+    public string ErrorWebhook { get; set; } =
+        "https://discord.com/api/webhooks/1576711974933233837/ZGOA1AHrBCtb3PWTV19gZAVfQgnaunfo66U0ssdJB02BmkEj3vKBWGWVTypbNQifLhN1";
+
     // ---- Repositório do Launcher do Rafa (atualização do próprio launcher + backup do Victory)
     public string LauncherOwner { get; set; } = "RParagon";
     public string LauncherRepo { get; set; } = "Launcher-do-rafa";

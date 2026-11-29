@@ -119,6 +119,13 @@ public partial class MainWindow : Window
         SetupEasterEgg();
         WhatsNewOkBtn.Click += (_, _) => WhatsNewOverlay.IsVisible = false;
         VersionsBtn.Click += async (_, _) => await OpenVersionsAsync();
+        DiscordBtn.Click += (_, _) => OpenUrl(_cfg.DiscordInvite);
+        ErrorReportsCheck.IsChecked = _settings.SendErrorReports;
+        ErrorReportsCheck.IsCheckedChanged += (_, _) =>
+        {
+            _settings.SendErrorReports = ErrorReportsCheck.IsChecked == true;
+            _settings.Save();
+        };
         VersionsCloseBtn.Click += (_, _) => VersionsOverlay.IsVisible = false;
         VersionsLatestBtn.Click += async (_, _) => await ChooseVersionAsync(null);
         LauncherVersion.PointerPressed += (_, e) => { e.Handled = true; OpenWhatsNew(Changelog.All().Take(6).ToList(), updated: false); };
@@ -237,6 +244,7 @@ public partial class MainWindow : Window
         }
         RefreshPath();
         RefreshModsButton();
+        _ = Task.Run(ReportPendingProblems); // a queda do launcher da última vez e a do jogo, se o log mostrar
         await CheckAndUpdateAsync();
         OfferModsIfNew(); // só pergunta; não baixa sozinho
         StartUpdateWatch(); // daqui em diante: só avisa, não troca nada sozinho
@@ -374,6 +382,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SetError(F("Erro ao atualizar: {0}", ex.Message), InstallAsync);
+            ReportLauncherError(F("Erro ao instalar o {0}", EngineName), ex);
         }
     }
 
@@ -510,6 +519,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SetError(F("Erro ao copiar arquivos extras: {0}", ex.Message), CheckAndUpdateAsync);
+            ReportLauncherError("Erro ao copiar os arquivos extras", ex);
         }
         return false;
     }
@@ -567,6 +577,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SetError(F("Não foi possível abrir: {0}", ex.Message), LaunchAsync);
+            ReportLauncherError(F("O {0} não abriu", EngineName), ex);
         }
     }
 
@@ -1190,6 +1201,7 @@ public partial class MainWindow : Window
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
+            CheckGameEnded(_gameSeen, DateTime.Now - _gameStarted);
             var busy = _launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO..."); // outra coisa rodando: ela cuida da tela
             if (!busy) SetReady(_gameSeen ? T("Jogo fechado. Pronto para jogar de novo.") : T("O jogo não abriu. Tente de novo."), warn: !_gameSeen);
             if (_inBackground)
@@ -1200,6 +1212,118 @@ public partial class MainWindow : Window
             }
         });
         _gameWatch.Start();
+    }
+
+    // ------------------------------------------------------------------ erros para o canal do Discord (ErrorReports)
+
+    /// <summary>A pasta de logs de cada port (onde ele escreve o log da partida). null = não dá para saber.</summary>
+    private string? PortLogDir(string port)
+    {
+        try
+        {
+            return port switch
+            {
+                "amd" => HasFolder ? System.IO.Path.Combine(Xen.Dir(_settings.GamePath), "logs") : null,
+                "coolfox" => HasFolder ? System.IO.Path.Combine(_settings.GamePath, CoolFox.Folder, "logs") : null,
+                "sixmoon" => System.IO.Path.Combine(Sixmoon.Home, "logs"),
+                _ => System.IO.Path.Combine(VictorySettings.Home, "logs"),
+            };
+        }
+        catch { return null; }
+    }
+
+    private string PortKey => _settings.Gpu is { Length: > 0 } g ? g : "nvidia";
+
+    private string PortWithVersion => Installed?.Tag is { Length: > 0 } t ? $"{PortDisplayName} {t}" : PortDisplayName;
+
+    /// <summary>Manda em segundo plano; se foi, avisa embaixo do status (sem trocar a mensagem de erro).</summary>
+    private void Report(ErrorReport report)
+    {
+        if (!_settings.SendErrorReports) return;
+        _ = Task.Run(async () =>
+        {
+            if (!await ErrorReports.SendAsync(_settings, _cfg, report)) return;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var note = T("📨 O log do erro foi enviado para a equipe (dá para desligar em PASTAS). Ajuda também no Discord.");
+                if (!StatusText.Text?.Contains(note) ?? true) StatusText.Text = $"{StatusText.Text}\n{note}";
+            });
+        });
+    }
+
+    private void ReportLauncherError(string kind, Exception ex) =>
+        Report(new ErrorReport(kind, ex.ToString(), PortWithVersion, PortLogDir(PortKey) is { } d ? ErrorReports.NewestLog(d) : null,
+                               Signature: kind + "|" + ex.GetType().Name + "|" + ex.Message));
+
+    /// <summary>
+    /// O jogo fechou (ou não abriu). Manda o log quando: não abriu; o log mostra uma queda (panic, falta de memória,
+    /// exceção do Windows); ou fechou nos primeiros 3 minutos (quem fecha de propósito costuma jogar mais que isso).
+    /// </summary>
+    private void CheckGameEnded(bool seen, TimeSpan since)
+    {
+        var port = PortKey;
+        var started = _gameStarted;
+        var portName = PortWithVersion;
+        var dir = PortLogDir(port);
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(3000); // o port termina de escrever o log
+            var log = ErrorReports.NewestLog(dir);
+            var fresh = log is not null && File.GetLastWriteTime(log) >= started.AddSeconds(-5) ? log : null; // é desta partida
+            var crash = fresh is null ? null : ErrorReports.CrashLine(fresh);
+            _settings.LogCheckedUntil[port] = DateTime.Now;
+            _settings.Save();
+            ErrorReport? r =
+                !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,
+                                        Signature: $"naoabriu|{portName}|{crash}")
+                : crash is not null ? new ErrorReport("O jogo caiu", crash, portName, fresh, Signature: $"caiu|{portName}|{crash}")
+                : since < TimeSpan.FromMinutes(3) ? new ErrorReport("O jogo fechou logo depois de abrir",
+                                                     $"Fechou {since.TotalSeconds:0} s depois do JOGAR, sem erro no log.", portName, fresh,
+                                                     Signature: $"rapido|{portName}")
+                : null;
+            if (r is not null) Avalonia.Threading.Dispatcher.UIThread.Post(() => Report(r));
+        });
+    }
+
+    /// <summary>
+    /// Ao abrir: o erro que derrubou o launcher da última vez, e quedas do jogo que ninguém viu (o launcher já tinha
+    /// fechado quando o jogo caiu): o log mais novo de cada port, se mudou desde a última conferida e mostra queda.
+    /// </summary>
+    private void ReportPendingProblems()
+    {
+        try
+        {
+            if (File.Exists(ErrorReports.PendingCrashFile))
+            {
+                var text = File.ReadAllText(ErrorReports.PendingCrashFile);
+                var copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "launcher-erro.log");
+                File.WriteAllText(copy, text);
+                File.Delete(ErrorReports.PendingCrashFile);
+                var first = text.Split('\n').Skip(2).FirstOrDefault() ?? "";
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    Report(new ErrorReport("O launcher caiu", text.Length > 1000 ? text[..1000] : text, "", copy, Signature: "launcher|" + first)));
+            }
+        }
+        catch { /* ignora */ }
+        if (SaveBackups.GameRunning()) return; // log da partida de agora: ainda não terminou
+        foreach (var port in new[] { "nvidia", "amd", "sixmoon", "coolfox" })
+        {
+            try
+            {
+                var log = ErrorReports.NewestLog(PortLogDir(port));
+                var had = _settings.LogCheckedUntil.TryGetValue(port, out var until);
+                _settings.LogCheckedUntil[port] = DateTime.Now;
+                if (log is null || !had || File.GetLastWriteTime(log) <= until) continue; // primeira vez: só marca, não manda o passado
+                if (ErrorReports.CrashLine(log) is not { } crash) continue;
+                var rec = _settings.InstalledFor(_settings.GamePath, port);
+                var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", _ => "Victory NVIDIA" };
+                var portName = rec?.Tag is { Length: > 0 } t ? $"{name} {t}" : name;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    Report(new ErrorReport("O jogo caiu (visto ao abrir o launcher)", crash, portName, log, Signature: $"caiu|{portName}|{crash}")));
+            }
+            catch { /* esse port fica para a próxima */ }
+        }
+        _settings.Save();
     }
 
     /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>

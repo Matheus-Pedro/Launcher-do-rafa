@@ -31,8 +31,22 @@ internal static class Program
             while (show.WaitOne()) Avalonia.Threading.Dispatcher.UIThread.Post(() => BringBack?.Invoke());
         }) { IsBackground = true, Name = "mostrar" };
         listener.Start();
+        // Se o launcher cair, guarda o erro: na próxima vez que abrir, ele vai para o canal de erros (ErrorReports)
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => SaveCrash(e.ExceptionObject as Exception);
         try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
+        catch (Exception ex) { SaveCrash(ex); throw; }
         finally { try { mutex.ReleaseMutex(); } catch { /* já liberado */ } }
+    }
+
+    private static void SaveCrash(Exception? ex)
+    {
+        if (ex is null) return;
+        try
+        {
+            Directory.CreateDirectory(Settings.Dir);
+            File.WriteAllText(ErrorReports.PendingCrashFile, $"{DateTimeOffset.Now:O}\nLauncher v{AppInfo.Version.ToString(3)}\n{ex}");
+        }
+        catch { /* sem como guardar */ }
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
