@@ -100,6 +100,9 @@ public partial class MainWindow : Window
         NoticeOkBtn.Click += (_, _) => AcceptNotice();
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         SavesBtn.Click += (_, _) => OpenSaves();
+        FoldersBtn.Click += (_, _) => OpenFolders();
+        FoldersCloseBtn.Click += (_, _) => CloseFolders();
+        FoldersDoneBtn.Click += (_, _) => CloseFolders();
         SavesCloseBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
         SavesDoneBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
         SavesNowBtn.Click += async (_, _) => await BackupNowAsync();
@@ -129,7 +132,8 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
+            if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
+            else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
@@ -513,6 +517,164 @@ public partial class MainWindow : Window
         Xen.WriteOptionFiles(dir, Xen.Current(_settings));
         var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
         Process.Start(Xen.BatStartInfo(dir, bat, "--no-gui"));
+    }
+
+    // ------------------------------------------------------------------ pastas (tudo do port num lugar só)
+
+    private CancellationTokenSource? _foldersCts;
+
+    /// <param name="IsFile">Um arquivo: ABRIR mostra a pasta dele com o arquivo selecionado.</param>
+    /// <param name="Measure">Mostrar o tamanho (somado em segundo plano: o cache pode ter milhares de arquivos).</param>
+    private sealed record FolderItem(string Label, string Help, string? Path, bool IsFile = false, bool Measure = true);
+
+    /// <summary>
+    /// As pastas do port escolhido, as mesmas que ele usa (o launcher não move nada), mais as do launcher.
+    /// Victory e sixmoon: %LOCALAPPDATA%\victory ou \sixmoon (ou %VICTORY_HOME% / %SIXMOON_HOME%);
+    /// XEN: tudo dentro da pasta dele, na pasta do jogo.
+    /// </summary>
+    private List<FolderItem> FolderItems()
+    {
+        string P(params string[] parts) => System.IO.Path.Combine(parts);
+        var game = HasFolder ? _settings.GamePath : null;
+        var list = new List<FolderItem>();
+        if (IsAmd)
+        {
+            var xen = XenDir;
+            list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? (xen is null ? null : P(xen, "data"))));
+            list.Add(new(T("CONFIGURAÇÕES"), T("As escolhas do CONFIGURAR, no formato do launcher do XEN."), xen is null ? null : P(xen, Xen.PrefsFile), IsFile: true, Measure: false));
+            list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), xen is null ? null : P(xen, "logs")));
+            list.Add(new(T("CACHE DE SHADERS"), T("Shaders e pipelines já montados. Apagar faz o jogo montar tudo de novo."), xen is null ? null : P(xen, "cache")));
+            list.Add(new(T("PORT INSTALADO"), "RAZDA4A XEN", xen));
+        }
+        else
+        {
+            var six = IsSixmoon;
+            var home = six ? Sixmoon.Home : VictorySettings.Home;
+            list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? P(home, "data")));
+            list.Add(new(T("CONFIGURAÇÕES"), T("As mesmas opções do F1 (o launcher grava aqui também)."),
+                six ? SixmoonSettings.FilePath : VictorySettings.FilePath, IsFile: true, Measure: false));
+            if (!six) list.Add(new(T("TECLAS"), T("As teclas do mouse e teclado (TECLAS E MOUSE, nas configurações)."), Bindings.FilePath, IsFile: true, Measure: false));
+            list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), P(home, "logs")));
+            list.Add(new(T("CACHE DE SHADERS"), T("Shaders e pipelines já montados. Apagar faz o jogo montar tudo de novo."), P(home, "cache")));
+            list.Add(new(T("PORT INSTALADO"), six ? "sixmoon" : "Victory NVIDIA",
+                game is null ? null : six ? P(game, "sixmoon") : ResolveLaunchExe() ?? P(game, "victory.exe"), IsFile: !six, Measure: six));
+        }
+        list.Add(new(T("PASTA DO JOGO"), T("O seu dump (a pasta com o game_scarlett_master.exe)."), game, Measure: false));
+        list.Add(new(T("BACKUPS DOS SAVES"), T("Os zips do botão de backup dos saves."), SaveDest));
+        list.Add(new(T("LAUNCHER DO RAFA"), T("As preferências do launcher (pasta do jogo, idioma, o que já foi baixado)."), Settings.Dir));
+        return list;
+    }
+
+    private void OpenFolders()
+    {
+        FoldersTitle.Text = F("PASTAS · {0}", PortDisplayName.ToUpperInvariant());
+        FoldersNote.Text = "";
+        FoldersList.Children.Clear();
+        _foldersCts?.Cancel();
+        _foldersCts = new CancellationTokenSource();
+        var ct = _foldersCts.Token;
+        var first = true;
+        foreach (var item in FolderItems())
+        {
+            if (!first) FoldersList.Children.Add(new Rectangle { Classes = { "rowLine" } });
+            first = false;
+            FoldersList.Children.Add(FolderRow(item, ct));
+        }
+        FoldersOverlay.IsVisible = true;
+    }
+
+    private void CloseFolders()
+    {
+        _foldersCts?.Cancel();
+        FoldersOverlay.IsVisible = false;
+    }
+
+    private Control FolderRow(FolderItem item, CancellationToken ct)
+    {
+        var exists = item.Path is { Length: > 0 } p && (item.IsFile ? File.Exists(p) : Directory.Exists(p));
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1, Margin = new Thickness(0, 0, 10, 0) };
+        var label = new TextBlock { Text = item.Label };
+        label.Classes.Add("rowLabel");
+        var path = new TextBlock
+        {
+            Text = item.Path ?? T("Escolha a pasta do jogo primeiro"),
+            FontSize = 11.5, TextTrimming = TextTrimming.LeadingCharacterEllipsis,
+            Foreground = exists ? Brushes.White : Yellow,
+        };
+        ToolTip.SetTip(path, item.Path);
+        var help = new TextBlock
+        {
+            Text = exists || item.Path is null ? item.Help : item.Help + "  ·  " + T("ainda não existe (aparece depois de jogar)"),
+            FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")), TextWrapping = TextWrapping.Wrap,
+        };
+        text.Children.Add(label);
+        text.Children.Add(path);
+        text.Children.Add(help);
+
+        var size = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), VerticalAlignment = VerticalAlignment.Center,
+                                   Margin = new Thickness(0, 0, 10, 0), MinWidth = 60, TextAlignment = TextAlignment.Right };
+        if (exists && item.Measure && !item.IsFile)
+        {
+            size.Text = "…";
+            var dir = item.Path!;
+            _ = Task.Run(() => FolderSize(dir, ct), ct).ContinueWith(t =>
+            {
+                if (t.IsCompletedSuccessfully && !ct.IsCancellationRequested)
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => size.Text = Size(t.Result));
+            }, TaskScheduler.Default);
+        }
+        else if (exists && item.Measure && item.IsFile)
+            size.Text = Size(new FileInfo(item.Path!).Length);
+
+        var open = new Button { Content = T("ABRIR"), IsEnabled = exists };
+        open.Classes.Add("ghost");
+        open.Classes.Add("rowBtn");
+        open.Click += (_, _) => RevealPath(item.Path!, item.IsFile);
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(0, 8) };
+        row.Children.Add(text);
+        Grid.SetColumn(size, 1);
+        row.Children.Add(size);
+        Grid.SetColumn(open, 2);
+        row.Children.Add(open);
+        return row;
+    }
+
+    /// <summary>Soma o tamanho dos arquivos (para no meio se a tela fechar).</summary>
+    private static long FolderSize(string dir, CancellationToken ct)
+    {
+        long total = 0;
+        try
+        {
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+            {
+                ct.ThrowIfCancellationRequested();
+                total += f.Length;
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { /* sem acesso a alguma: fica o que deu para somar */ }
+        return total;
+    }
+
+    /// <summary>Abre a pasta no Explorer; para um arquivo, a pasta dele com o arquivo selecionado.</summary>
+    private void RevealPath(string path, bool isFile)
+    {
+        try
+        {
+            if (isFile && OperatingSystem.IsWindows())
+            {
+                var psi = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+                psi.ArgumentList.Add($"/select,{path}");
+                Process.Start(psi);
+            }
+            else OpenFolder(isFile ? System.IO.Path.GetDirectoryName(path)! : path);
+        }
+        catch (Exception ex)
+        {
+            FoldersNote.Foreground = Red;
+            FoldersNote.Text = F("Não deu para abrir: {0}", ex.Message);
+        }
     }
 
     // ------------------------------------------------------------------ jogo aberto (sem JOGAR duas vezes)
@@ -2978,6 +3140,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 ShowNotice();
+                break;
+            case "folders":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenFolders();
                 break;
             case "saves":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

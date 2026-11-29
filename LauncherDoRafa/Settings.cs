@@ -83,7 +83,8 @@ public sealed class Settings
     public void SetTorrent(string key, TorrentRecord rec) => Torrents[key] = rec;
 
     private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-    private static string Dir => Path.Combine(AppData, "LauncherDoRafa");
+    /// <summary>Pasta das preferências do launcher: %APPDATA%\LauncherDoRafa.</summary>
+    public static string Dir => Path.Combine(AppData, "LauncherDoRafa");
     private static string OldFilePath => Path.Combine(AppData, "VictoryLauncher", "settings.json");
     private static string FilePath => Path.Combine(Dir, "settings.json");
 
