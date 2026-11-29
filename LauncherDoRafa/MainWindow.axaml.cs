@@ -2697,7 +2697,9 @@ public partial class MainWindow : Window
                 else
                 {
                     bar.IsIndeterminate = true;
-                    info.Text = st.Count > 0 ? F("{0} shaders", st.Count.ToString("N0", Tr.Culture)) : T("começando...");
+                    // o cool_fox lê a pasta do jogo inteira antes do primeiro número (só avisa a cada 1000 shaders)
+                    info.Text = st.Count > 0 ? F("{0} shaders", st.Count.ToString("N0", Tr.Culture))
+                        : IsCoolFox && stage == PreloadStage.Shaders ? T("lendo os arquivos do jogo (pode levar uns minutos)...") : T("começando...");
                 }
             }
             else
