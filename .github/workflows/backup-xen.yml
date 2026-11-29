@@ -1,6 +1,8 @@
-# Backup do RAZDA4A XEN (versão AMD): a cada 3 horas confere o branch main do repositório oficial
-# (o XEN não tem releases: a versão pronta é o próprio main) e, se mudou, guarda uma cópia aqui
-# como release "xen-<commit>" (não vira a "latest"). O launcher usa esta cópia se o GitHub de lá falhar.
+# Backup do RAZDA4A XEN (versão AMD): a cada hora confere o branch main do repositório oficial
+# (o XEN não tem releases: a versão pronta é o próprio main, e cada "wave" é uma versão) e guarda aqui
+# a última versão de cada wave (da 4 em diante; a 3 não abre sem a janela dele), como release "xen-<commit>"
+# (não vira a "latest"). O launcher usa estas cópias no botão VERSÕES e se o GitHub de lá falhar.
+# Limpeza: rode à mão com "manter" = quantas waves guardar (as mais novas); o resto é apagado.
 # O RAZDA4A XEN é GPL-3.0: cada backup leva o código-fonte daquela versão (branch dev) e o link da origem.
 # O backup contém só o que o repositório oficial publica. Nenhum arquivo do jogo.
 name: Backup do RAZDA4A XEN
@@ -10,11 +12,14 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '47 */3 * * *'
+    - cron: '47 * * * *'
   workflow_dispatch:
     inputs:
       commit:
-        description: 'Commit específico do main (vazio = o mais recente)'
+        description: 'Commit específico do main (vazio = a última versão de cada wave)'
+        required: false
+      manter:
+        description: 'Limpeza: quantos backups do XEN manter (os mais novos). Vazio = não apaga nada'
         required: false
 
 permissions:
@@ -35,45 +40,111 @@ jobs:
       - name: Conferir e copiar
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT_IN: ${{ inputs.commit }}
+          KEEP: ${{ inputs.manter }}
+          MIN_WAVE: '4'
         run: |
           set -euo pipefail
-          sha="${{ inputs.commit }}"
-          if [ -z "$sha" ]; then sha=$(gh api "repos/$UPSTREAM/commits/main" -q .sha); fi
-          sha=$(gh api "repos/$UPSTREAM/commits/$sha" -q .sha)
-          short="${sha:0:7}"
-          mine="xen-$short"
-          echo "RAZDA4A XEN no main: $sha"
 
-          if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Backup $mine já existe. Nada a fazer."; exit 0
+          # O histórico do main sem os arquivos (só baixa o WAVE.json de cada commit, quando lê)
+          git clone -q --filter=blob:none --no-checkout --single-branch -b main "https://github.com/$UPSTREAM" up
+
+          # A wave de cada commit: o WAVE.json (da 13 em diante) ou o assunto do commit "release...Wave N" (antes).
+          # Um commit sem nada disso fica na wave do anterior. Saída: "wave sha", do mais velho para o mais novo.
+          waves_of_commits() {
+            local wave="" c w s
+            for c in $(git -C up rev-list --reverse HEAD); do
+              w=$(git -C up show "$c:WAVE.json" 2>/dev/null | jq -r '.wave // empty' 2>/dev/null || true)
+              if [ -z "$w" ]; then
+                s=$(git -C up log -1 --format=%s "$c")
+                if [[ "$s" =~ ^release.*[Ww]ave[[:space:]]?([0-9]+) ]]; then w="${BASH_REMATCH[1]}"; fi
+              fi
+              if [ -n "$w" ]; then wave="$w"; fi
+              if [ -n "$wave" ]; then echo "$wave $c"; fi
+            done
+          }
+
+          # Um backup: o commit vira a release "xen-<commit>" aqui (se ainda não existir).
+          backup_one() {
+            sha="$1"; wave="${2:-}"
+            short="${sha:0:7}"
+            mine="xen-$short"
+            work=$(mktemp -d) && cd "$work"
+            if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Backup $mine (Wave ${wave:-?}) já existe. Nada a fazer."; return 0
+            fi
+
+            wave_json=$(gh api "repos/$UPSTREAM/contents/WAVE.json?ref=$sha" -q .content 2>/dev/null | base64 -d 2>/dev/null || echo '{}')
+            [ -n "$wave_json" ] || wave_json='{}'
+            w=$(echo "$wave_json" | jq -r '.wave // empty' 2>/dev/null || true)
+            if [ -n "$w" ]; then wave="$w"; fi
+            src=$(echo "$wave_json" | jq -r '.commit // empty' 2>/dev/null || true)
+            when=$(gh api "repos/$UPSTREAM/commits/$sha" -q .commit.committer.date)
+
+            mkdir dl
+            gh api "repos/$UPSTREAM/zipball/$sha" > "dl/RAZDA4A-XEN-$short.zip"
+            # código-fonte: o commit do dev que o WAVE.json aponta; senão o dev daquela data; senão o dev de agora
+            if [ -z "$src" ] || ! gh api "repos/$UPSTREAM/zipball/$src" > "dl/RAZDA4A-XEN-$short-source.zip"; then
+              src=$(gh api "repos/$UPSTREAM/commits?sha=dev&until=$when&per_page=1" -q '.[0].sha // empty' || true)
+              if [ -z "$src" ]; then src=$(gh api "repos/$UPSTREAM/commits/dev" -q .sha); fi
+              gh api "repos/$UPSTREAM/zipball/$src" > "dl/RAZDA4A-XEN-$short-source.zip"
+            fi
+            (cd dl && sha256sum * > SHA256SUMS.txt)
+
+            label="$short"
+            if [ -n "$wave" ]; then label="Wave $wave · $short"; fi
+            notes=$(echo "$wave_json" | jq -r '.notes // empty' 2>/dev/null || true)
+            if [ -z "$notes" ]; then notes=$(gh api "repos/$UPSTREAM/commits/$sha" -q .commit.message); fi
+            {
+              echo "> **Backup automático** do [RAZDA4A XEN](https://github.com/$UPSTREAM/tree/$sha) (branch main, commit \`$short\`),"
+              echo "> feito pelo Launcher do Rafa."
+              echo "> O RAZDA4A XEN é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$sha/LICENSE);"
+              echo "> o código-fonte desta versão está anexado (\`RAZDA4A-XEN-$short-source.zip\`, commit \`${src:0:7}\` do branch dev)."
+              echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+              echo
+              echo "---"
+              echo
+              echo "$notes"
+            } > notes.md
+
+            gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "RAZDA4A XEN $label (backup)" --notes-file notes.md --latest=false
+          }
+          export -f backup_one
+
+          if [ -n "$COMMIT_IN" ]; then
+            sha=$(gh api "repos/$UPSTREAM/commits/$COMMIT_IN" -q .sha)
+            list="$(waves_of_commits | awk -v s="$sha" '$2 == s { print $1, $2 }')"
+            [ -n "$list" ] || list=" $sha"
+          else
+            # a última versão de cada wave (a do main de agora é a última da wave atual), da mais nova para a mais velha
+            list="$(waves_of_commits | awk -v min="$MIN_WAVE" '
+              ($1 + 0) >= min { if (!($1 in last)) order[++n] = $1; last[$1] = $2 }
+              END { for (i = n; i >= 1; i--) print order[i], last[order[i]] }')"
           fi
+          echo "Waves para guardar:"; echo "$list"
 
-          wave_json=$(gh api "repos/$UPSTREAM/contents/WAVE.json?ref=$sha" -q .content | base64 -d || echo '{}')
-          wave=$(echo "$wave_json" | jq -r '.wave // empty')
-          src=$(echo "$wave_json" | jq -r '.commit // empty')
+          failed=0 first=1
+          while read -r wave sha; do
+            [ -n "${sha:-}" ] || { sha="$wave"; wave=""; }
+            [ -n "$sha" ] || continue
+            # cada um no seu bash (com set -e valendo): um que falha não impede os outros.
+            # Só a mais nova falhar deixa o workflow vermelho; uma antiga quebrada fica só no aviso.
+            bash -euo pipefail -c 'backup_one "$1" "$2"' _ "$sha" "$wave" || { echo "::warning::Backup da wave $wave ($sha) falhou"; [ "$first" = 1 ] && failed=1; }
+            first=0
+          done <<< "$list"
 
-          mkdir dl
-          gh api "repos/$UPSTREAM/zipball/$sha" > "dl/RAZDA4A-XEN-$short.zip"
-          # código-fonte: o commit do dev que o WAVE.json aponta; se não der, o dev de agora
-          if [ -z "$src" ] || ! gh api "repos/$UPSTREAM/zipball/$src" > "dl/RAZDA4A-XEN-$short-source.zip"; then
-            src=$(gh api "repos/$UPSTREAM/commits/dev" -q .sha)
-            gh api "repos/$UPSTREAM/zipball/$src" > "dl/RAZDA4A-XEN-$short-source.zip"
+          # Limpeza à mão: guarda os KEEP backups mais novos do XEN e apaga o resto
+          if [ -n "$KEEP" ]; then
+            case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+            if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 backups."; exit 1; fi
+            # pela wave (o título "RAZDA4A XEN Wave N · ..."), não pela data: a cópia de uma wave antiga pode ser recente
+            gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName,name,publishedAt \
+              -q '.[] | select(.tagName | startswith("xen-")) | "\((.name | capture("Wave (?<w>[0-9]+)").w) // "0") \(.publishedAt) \(.tagName)"' |
+            sort -k1,1nr -k2,2r | tail -n +$((KEEP + 1)) | awk '{ print $3 }' |
+            while read -r old; do
+              echo "Apagando o backup $old"
+              gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+            done
           fi
-          (cd dl && sha256sum * > SHA256SUMS.txt)
-
-          label="$short"
-          if [ -n "$wave" ]; then label="Wave $wave · $short"; fi
-          {
-            echo "> **Backup automático** do [RAZDA4A XEN](https://github.com/$UPSTREAM/tree/$sha) (branch main, commit \`$short\`),"
-            echo "> feito pelo Launcher do Rafa."
-            echo "> O RAZDA4A XEN é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$sha/LICENSE);"
-            echo "> o código-fonte desta versão está anexado (\`RAZDA4A-XEN-$short-source.zip\`, commit \`${src:0:7}\` do branch dev)."
-            echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
-            echo
-            echo "---"
-            echo
-            echo "$wave_json" | jq -r '.notes // empty'
-          } > notes.md
-
-          gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "RAZDA4A XEN $label (backup)" --notes-file notes.md --latest=false
+          exit $failed

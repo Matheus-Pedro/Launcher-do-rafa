@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 💬 Botão do Discord da comunidade na barra de cima.
+- 📨 Quando o jogo não abre, cai, ou o launcher dá erro, o fim do log vai sozinho para a equipe no Discord (sem o seu nome de usuário). Dá para desligar em PASTAS.
+- 🔴 AMD também no VERSÕES: dá para escolher a wave do RAZDA4A XEN (15, 14, 13, 11, 7...) e fixar uma anterior se a nova não abrir o jogo. O launcher guarda um backup da última versão de cada wave.
 
 ## v3.0.31 · 29/11/2026
 - 📌 Botão VERSÕES (Victory, sixmoon e cool_fox): uma versão nova não abre o jogo? Escolha uma anterior que funcionava. O launcher instala essa e não troca sozinho até você clicar em VOLTAR PARA A MAIS RECENTE. Mostra também as versões guardadas no backup do launcher, mesmo as que o autor apagou.

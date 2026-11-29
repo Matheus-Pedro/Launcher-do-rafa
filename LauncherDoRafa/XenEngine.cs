@@ -283,6 +283,66 @@ public sealed class XenUpdater(Config cfg)
         }
     }
 
+    /// <summary>
+    /// As versões da tela VERSÕES: uma por wave (a última de cada uma), dos backups do launcher, e a do main de agora.
+    /// O workflow backup-xen guarda a última versão de cada wave (da 4 em diante).
+    /// </summary>
+    public async Task<List<VersionChoice>> ListVersionsAsync(CancellationToken ct)
+    {
+        var byWave = new Dictionary<string, VersionChoice>(StringComparer.OrdinalIgnoreCase);
+        static string WaveOf(string tag) => Regex.Match(tag, @"^Wave (\S+) ·") is { Success: true } m ? m.Groups[1].Value : tag;
+        void Add(VersionChoice v)
+        {
+            var key = WaveOf(v.Tag);
+            if (!byWave.TryGetValue(key, out var had)) { byWave[key] = v; return; }
+            if (had.Tag.Equals(v.Tag, StringComparison.OrdinalIgnoreCase))
+                byWave[key] = had with { Official = had.Official || v.Official, Backup = had.Backup || v.Backup, Published = had.Published ?? v.Published };
+            else if (v.Official || (!had.Official && (v.Published ?? DateTimeOffset.MinValue) > (had.Published ?? DateTimeOffset.MinValue)))
+                byWave[key] = v; // a mais nova da wave (a do main de agora sempre ganha)
+        }
+
+        ReleaseInfo? current = null;
+        try { current = await GetUpstreamAsync(ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* sem a origem: só os backups */ }
+        if (current is not null) Add(new VersionChoice(current.Tag, current.Published, true, false));
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(cfg.LauncherOwner, cfg.LauncherRepo), ct, maxAge: TimeSpan.FromMinutes(10));
+            foreach (var r in doc.RootElement.EnumerateArray())
+            {
+                if (r.TryGetProperty("draft", out var d) && d.GetBoolean()) continue;
+                if (FromMirror(r) is not { } m) continue;
+                var isCurrent = current is not null && m.Tag.Equals(current.Tag, StringComparison.OrdinalIgnoreCase);
+                Add(new VersionChoice(m.Tag, m.Published, isCurrent, true));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* sem a lista dos backups: só a de agora */ }
+        if (byWave.Count == 0) throw new HttpRequestException("GitHub sem resposta");
+        static double Num(string w) => double.TryParse(w, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : -1;
+        return byWave.OrderByDescending(p => p.Value.Official).ThenByDescending(p => Num(p.Key))
+                     .ThenByDescending(p => p.Value.Published ?? DateTimeOffset.MinValue).Select(p => p.Value).ToList();
+    }
+
+    /// <summary>
+    /// Uma versão escolhida na tela VERSÕES ("Wave 14 · f4d804c"): a do main de agora vem da origem; as outras do
+    /// backup; sem backup, o zip daquele commit direto da origem.
+    /// </summary>
+    public async Task<ReleaseInfo> GetVersionAsync(string tag, CancellationToken ct)
+    {
+        var commit = tag.Split(' ').Last();
+        if (await GetMirrorOfAsync(tag, ct) is { } mirror) return mirror;
+        try
+        {
+            var up = await GetUpstreamAsync(ct);
+            if (up.Tag.Split(' ').Last().Equals(commit, StringComparison.OrdinalIgnoreCase)) return up;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* segue para o zip do commit */ }
+        return new ReleaseInfo(tag, "RAZDA4A XEN", "", null, new ReleaseAsset("RAZDA4A-XEN.zip", $"https://codeload.github.com/{Repo}/zip/{commit}", 0));
+    }
+
     /// <summary>O backup mais recente do XEN (release "xen-&lt;commit&gt;" do repositório do launcher).</summary>
     public async Task<ReleaseInfo?> GetMirrorAsync(CancellationToken ct)
     {

@@ -125,6 +125,12 @@ public sealed class Settings
     public bool ReturnAfterGame { get; set; } = true;
     /// <summary>A pessoa fechou o atalho do save pronto perto do JOGAR (o save continua no Backup dos saves).</summary>
     public bool ReadySaveTipHidden { get; set; }
+    /// <summary>Mandar os erros e quedas (com o fim do log) para o canal de erros no Discord (ErrorReports). Desliga em PASTAS.</summary>
+    public bool SendErrorReports { get; set; } = true;
+    /// <summary>Erros já mandados nas últimas 24 h (assinatura → quando): o mesmo erro vai uma vez por dia.</summary>
+    public Dictionary<string, DateTimeOffset> ErrorReportsSent { get; set; } = new();
+    /// <summary>Até quando o log de cada port já foi conferido atrás de queda (para não mandar a mesma queda de novo).</summary>
+    public Dictionary<string, DateTime> LogCheckedUntil { get; set; } = new();
     /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
     public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
@@ -163,13 +169,20 @@ public sealed class Settings
         return new Settings();
     }
 
+    private static readonly object SaveLock = new();
+
+    /// <summary>Grava (um por vez: os relatórios de erro também salvam, de outra thread) por um arquivo temporário.</summary>
     public void Save()
     {
-        try
+        lock (SaveLock)
         {
-            Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                File.WriteAllText(FilePath + ".tmp", JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(FilePath + ".tmp", FilePath, overwrite: true);
+            }
+            catch { /* não é fatal */ }
         }
-        catch { /* não é fatal */ }
     }
 }
