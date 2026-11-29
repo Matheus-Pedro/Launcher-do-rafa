@@ -479,6 +479,8 @@
                            VerticalAlignment="Center" Margin="6,0,0,0"/>
               </StackPanel>
               <TextBlock x:Name="GpuHint" FontSize="11" Foreground="#80FFFFFF" Margin="2,4,0,0" TextTrimming="CharacterEllipsis"/>
+              <!-- quantos PCs com essa placa já jogaram o port escolhido, e o FPS médio (conta do servidor) -->
+              <TextBlock x:Name="CompatHint" IsVisible="False" FontSize="10.5" Margin="2,1,0,0" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="HeroTagline" Text="Sempre na última versão." TextWrapping="Wrap"
                          FontSize="13" Foreground="#A6FFFFFF" Margin="2,6,0,0"/>
               <!-- dica: o menu F1 do jogo também dá para configurar aqui, antes de abrir -->

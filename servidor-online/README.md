@@ -19,6 +19,37 @@ sai sozinho quando o jogo fecha.
 O servidor é um arquivo só (`online.py`), só com o Python 3, sem banco de dados: tudo fica na memória. Reiniciou,
 em segundos a conta volta sozinha (os launchers reconectam).
 
+## Relatórios: erros e compatibilidade (painel)
+
+O mesmo servidor guarda, num SQLite:
+
+- **os erros**, agrupados por tipo (os iguais viram uma linha, com a conta, os ports, as placas e as versões, e até
+  5 logs de exemplo). Os erros que o launcher já reconhece (falta de memória, placa sem mesh shaders, driver que
+  travou, arquivo faltando) chegam sem log, só para a conta;
+- **as partidas**: funcionou, caiu no meio ou não abriu, com placa, processador, RAM, port, versão, minutos
+  jogados, **FPS médio** e **FPS mínimo** (os 10% piores; o launcher lê o FPS que o port escreve no título da janela).
+
+E mostra:
+
+- **`/painel?key=SUA_SENHA`**: compatibilidade por placa e port (quantos PCs rodaram, quantos não abriram, FPS) e os
+  erros mais comuns primeiro, com filtro de 1, 7, 30 ou 120 dias;
+- **`/api/resumo?key=SUA_SENHA`**: o mesmo em JSON (para analisar);
+- **`/compat?gpu=...`** (público, só números juntos): o launcher mostra embaixo de "Sua placa".
+
+Alerta no Discord só quando aparece um **tipo de erro novo** (os repetidos só somam no painel).
+
+### Configurar no Easypanel (uma vez)
+
+No app `online`:
+
+1. **Environment** (variáveis):
+   - `ADMIN_KEY` = uma senha comprida, só sua (é a do painel). Sem ela, o painel fica desligado.
+   - `DISCORD_WEBHOOK` = o webhook do canal de erros. **Crie um novo** no Discord (Configurações do canal →
+     Integrações → Webhooks) e apague o antigo: o antigo ficou no código público do launcher. Este fica só aqui.
+   - (opcional) `GITHUB_TOKEN` = um token sem nenhuma permissão, para as estrelas nunca baterem no limite do GitHub.
+2. **Mounts** → **Add Volume**: nome `dados`, **Mount Path `/data`**. Sem isso, o banco some a cada deploy.
+3. **Deploy**.
+
 ## Publicar no Easypanel (uns 5 minutos)
 
 1. No Easypanel, abra um projeto (ou crie um, por exemplo `launcher`) e clique em **+ Service → App**.
