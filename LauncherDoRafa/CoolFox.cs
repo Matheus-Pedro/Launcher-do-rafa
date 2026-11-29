@@ -83,8 +83,41 @@ public static class CoolFox
         psi.Environment["VICTORY_PIPELINE_BOOK"] = "1";
         psi.Environment.Remove("VICTORY_HOME"); // é do Victory NVIDIA
         foreach (var (k, v) in options)
-            if (k.StartsWith("VICTORY_", StringComparison.Ordinal) && v.Length > 0) psi.Environment[k] = v;
+        {
+            if (v.Length == 0) continue; // vazio = o que o perfil liga
+            if (k.StartsWith("VICTORY_", StringComparison.Ordinal)) psi.Environment[k] = v;
+            else if (CoolFoxSettings.Groups.TryGetValue((k, v), out var group))
+                foreach (var (gk, gv) in group) psi.Environment[gk] = gv;
+        }
     }
+
+    /// <summary>
+    /// As teclas do cool_fox: fixas no código dele (crates/victory-hle/src/modules/gameinput.rs, FALLBACK_BUTTONS e os
+    /// analógicos). O teclado vira um controle de Xbox; o mouse ele não lê (a função do mouse é "nothing"). Sem arquivo
+    /// de teclas: a tela só mostra.
+    /// </summary>
+    public static readonly (string Group, string Label, string Hint, string[] Keys)[] Keys =
+    [
+        ("Movimento (analógico esquerdo)", "Andar", "", ["W", "A", "S", "D"]),
+        ("Movimento (analógico esquerdo)", "Câmera (analógico direito)", "O cool_fox não lê o mouse: a câmera é no teclado ou no controle", ["I", "J", "K", "L"]),
+        ("Gatilhos e ombros", "Gatilho direito (RT)", "", ["C"]),
+        ("Gatilhos e ombros", "Gatilho esquerdo (LT)", "", ["Z"]),
+        ("Gatilhos e ombros", "Ombro direito (RB)", "", ["E"]),
+        ("Gatilhos e ombros", "Ombro esquerdo (LB)", "", ["Q"]),
+        ("Botões", "Botão A", "", ["Enter"]),
+        ("Botões", "Botão B", "", ["Backspace"]),
+        ("Botões", "Botão X", "", ["X"]),
+        ("Botões", "Botão Y", "", ["Y"]),
+        ("Botões", "Apertar analógico esquerdo (LS)", "", ["F"]),
+        ("Botões", "Apertar analógico direito (RS)", "", ["H"]),
+        ("Botões", "Menu (☰)", "", ["Esc"]),
+        ("Botões", "View (⧉)", "", ["Tab"]),
+        ("Direcional", "Direcional para cima", "", ["Up"]),
+        ("Direcional", "Direcional para baixo", "", ["Down"]),
+        ("Direcional", "Direcional para a esquerda", "", ["Left"]),
+        ("Direcional", "Direcional para a direita", "", ["Right"]),
+        ("Sistema", "Painel de estatísticas", "Mostra e esconde os números (FPS, memória) no canto", ["F3"]),
+    ];
 
     /// <summary>
     /// Pré-compilar como o README do cool_fox ensina: "victory.exe shaders" (traduz os shaders da pasta do jogo) e
@@ -132,6 +165,21 @@ public static class CoolFoxSettings
 {
     public const string ProfileVar = "COOLFOX_PROFILE";
 
+    /// <summary>Opções que ligam várias variáveis de uma vez (os -Safe e afins do scripts\play.ps1 do cool_fox).</summary>
+    public static readonly Dictionary<(string Key, string Value), (string, string)[]> Groups = new()
+    {
+        // -Safe: "sem os jeitos mais novos e rápidos (a primeira coisa a tentar quando algo dá errado)"
+        [("COOLFOX_SAFE", "1")] = [("VICTORY_UNDER_WIDE", "0"), ("VICTORY_LAND_ECHO", "0"), ("VICTORY_PORT_GUARD", "0"),
+                                   ("VICTORY_PORT_JOURNAL", "0"), ("VICTORY_THIN", "0"), ("VICTORY_JOIN_PARTS", "0")],
+        // portas 1 e 5 (README: ~6 ms e ~4,7 ms; opcionais por estabilidade em NVIDIA de 8 GB; o perfil AMD já liga)
+        [("COOLFOX_EXTRA_PORTS", "1")] = [("VICTORY_PORT_CONSTANTS", "1"), ("VICTORY_PORT_CBV", "1")],
+        [("COOLFOX_EXTRA_PORTS", "0")] = [("VICTORY_PORT_CONSTANTS", "0"), ("VICTORY_PORT_CBV", "0")],
+        // ray tracing do jogo, com a porta que tira as travadas dele (README: VICTORY_PORT_RT, 15 a 61 ms a menos)
+        [("COOLFOX_RAY_TRACING", "1")] = [("VICTORY_BVH_BUILDER", "1"), ("VICTORY_PORT_RT", "1")],
+    };
+
+    private static readonly (string, string)[] ProfileOff = [("", "Padrão do perfil"), ("1", "Ligado"), ("0", "Desligado")];
+
     public static readonly VictoryOption[] Options =
     [
         new(ProfileVar, "Perfil", "Automático escolhe pela sua placa. Cada perfil liga as opções que o cool_fox recomenda para ela.",
@@ -143,6 +191,24 @@ public static class CoolFoxSettings
             [("", "Padrão do perfil"), ("1920x1080", "1920x1080"), ("2560x1440", "2560x1440")]),
         new("VICTORY_RENDER_SCALE", "Escala de renderização", "Renderiza menor e amplia: menos peso na placa, imagem um pouco mais mole.",
             [("", "100%"), ("0.85", "85%"), ("0.75", "75%"), ("0.667", "67% (mais leve)")]),
+        new("VICTORY_WINDOW_MAX", "Tamanho da janela", "Limite da janela do jogo. Não muda a resolução em que ele renderiza.",
+            [("", "Automático (cabe na tela)"), ("1280x720", "1280x720"), ("1600x900", "1600x900"), ("1920x1080", "1920x1080"), ("2560x1440", "2560x1440")]),
+        new("VICTORY_TEXTURE_DROP_MIPS", "Qualidade das texturas", "Tira os níveis mais detalhados das texturas grandes: bem menos memória de vídeo, texturas um pouco mais moles de perto.",
+            [("", "Padrão do perfil"), ("0", "Máxima"), ("1", "Alta (menos memória)"), ("2", "Média (bem menos memória)")]),
+        new("VICTORY_AMBIENT", "Luz indireta estimada", "O jogo calcula a luz indireta por ray tracing; sem ele, isto estima essa luz. Mais forte = ambientes mais claros.",
+            [("", "Padrão do perfil"), ("constant:0.6", "Mais escura"), ("constant:1.0", "Mais clara")], Section: "LUZ"),
+        new("VICTORY_AMBIENT_AIR", "Limite da neblina", "Sem ray tracing a neblina dos ambientes fica clara demais. Isto limita quanto o ar espalha de luz.",
+            [("", "Padrão do perfil"), ("1", "1 (menos neblina)"), ("2", "2 (mais neblina)")]),
+        new("COOLFOX_RAY_TRACING", "Ray tracing do jogo", "A luz indireta do próprio jogo: interiores iluminados de verdade, mas cerca de um terço mais lento.",
+            [("", "Desligado"), ("1", "Ligado (mais lento)")]),
+        new("COOLFOX_EXTRA_PORTS", "Otimizações extras", "Duas otimizações a mais (uns 10 ms por quadro). Em NVIDIA de 8 GB podem sumir ruas ou o jogo pode cair; o perfil AMD já liga.",
+            ProfileOff, Section: "DESEMPENHO"),
+        new("COOLFOX_SAFE", "Modo seguro", "Sem os jeitos mais novos e rápidos. É a primeira coisa a tentar quando o jogo cai ou a imagem quebra.",
+            [("", "Desligado"), ("1", "Ligado")]),
+        new("VICTORY_ONE_PAD", "Um controle só", "O jogo vê um controle só, alimentado pelo teclado e por todos os controles (evita a tela de controle desconectado).",
+            [("", "Ligado"), ("0", "Desligado (cada controle separado)")], Section: "CONTROLES"),
+        new("VICTORY_PANEL", "Painel de estatísticas (F3)", "Números (FPS, memória) no canto da tela desde o começo. F3 também mostra e esconde.",
+            [("", "Desligado"), ("1", "Ligado")], Section: "SISTEMA"),
     ];
 
     /// <summary>Os valores atuais (o perfil e as opções guardadas no launcher; o primeiro de cada é o padrão).</summary>

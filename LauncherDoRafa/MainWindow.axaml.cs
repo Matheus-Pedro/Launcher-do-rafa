@@ -434,7 +434,7 @@ public partial class MainWindow : Window
             : six ? T("Apaga o sixmoon-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
             : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
         // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN; sixmoon: as teclas ficam no F1 dele (CONTROLES)
-        BindingsOpenBtn.IsVisible = !six && !fox;
+        BindingsOpenBtn.IsVisible = !six; // cool_fox: mostra as teclas fixas dele (como as do XEN)
         PreloadIntro.Text = amd
             ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
             : fox ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, com as opções do perfil escolhido, para o jogo não parar para fazer isso enquanto você joga. Os pipelines só aparecem depois de jogar um pouco pelo launcher. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do cool_fox, outro perfil ou um driver novo podem pedir de novo.")
@@ -1880,7 +1880,8 @@ public partial class MainWindow : Window
         if (IsCoolFox)
         {
             SettingsNote.Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
-            SettingsNote.Text = F("Com a sua placa ({0}), vai usar: {1}", GpuName() is { Length: > 0 } g ? g : "?", CoolFox.ScriptFor(CoolFoxProfileNow));
+            SettingsNote.Text = F("Perfil agora: {0}", CoolFox.ScriptFor(CoolFoxProfileNow));
+            ToolTip.SetTip(SettingsNote, F("Com a sua placa ({0}), vai usar: {1}", GpuName() is { Length: > 0 } g ? g : "?", CoolFox.ScriptFor(CoolFoxProfileNow)));
         }
         UpdateSettingsVisibility();
         HighlightPreset();
@@ -3469,17 +3470,19 @@ public partial class MainWindow : Window
     private void OpenBindings()
     {
         var amd = IsAmd;
-        SensitivityRow.IsVisible = !amd;
-        BindingsResetBtn.IsVisible = !amd;
+        var fixedKeys = amd || IsCoolFox; // XEN e cool_fox: teclas fixas, só para ver
+        SensitivityRow.IsVisible = !fixedKeys;
+        BindingsResetBtn.IsVisible = !fixedKeys;
         BindingsIntro.Text = amd
             ? T("No RAZDA4A XEN as teclas são fixas (ele não tem arquivo de teclas). A sensibilidade do mouse e o eixo Y ficam em CONFIGURAR. O controle funciona junto com o teclado.")
+            : IsCoolFox ? T("No cool_fox as teclas são fixas e o teclado vira um controle de Xbox. Ele não lê o mouse: a câmera fica nas teclas I, J, K e L (ou no controle). O controle funciona junto com o teclado.")
             : T("Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR.");
-        if (amd)
+        if (fixedKeys)
         {
             _capture = null;
             BindingsNote.Text = "";
             BindingsMnkOff.IsVisible = false;
-            BuildXenKeysList();
+            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : Xen.Keys);
             BindingsOverlay.IsVisible = true;
             return;
         }
@@ -3496,12 +3499,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>As teclas fixas do XEN, só para ver (sem trocar).</summary>
-    private void BuildXenKeysList()
+    private void BuildXenKeysList((string Group, string Label, string Hint, string[] Keys)[] list)
     {
         BindingsList.Children.Clear();
         string? group = null;
         var hintBrush = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
-        foreach (var (g, label, hint, keys) in Xen.Keys)
+        foreach (var (g, label, hint, keys) in list)
         {
             if (g != group)
             {
