@@ -80,6 +80,8 @@ public sealed class Settings
     public bool InstallAsked { get; set; }
     /// <summary>Pasta de dados escolhida para o Victory ("nvidia") e o sixmoon ("sixmoon"); sem valor = %LOCALAPPDATA%.</summary>
     public Dictionary<string, string> PortHomes { get; set; } = new();
+    /// <summary>Depois do JOGAR: o launcher fica perto do relógio e volta quando o jogo fecha (false = fecha de vez).</summary>
+    public bool ReturnAfterGame { get; set; } = true;
     /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
     public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
