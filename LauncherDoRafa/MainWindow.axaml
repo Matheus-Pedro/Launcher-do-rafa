@@ -546,8 +546,25 @@
             </StackPanel>
           </DockPanel>
 
-          <!-- coluna direita: novidades -->
-          <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="330" MaxHeight="210"
+          <!-- coluna direita: atalho do save pronto + novidades -->
+          <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="330" Spacing="10">
+            <!-- atalho do save pronto (70% da história): USAR abre o 💾 com ele pronto para confirmar; × não mostra mais -->
+            <Border x:Name="ReadySaveTip" IsVisible="False" Background="#F00B0517" BorderBrush="#66FF2A6D" BorderThickness="1"
+                    CornerRadius="10" Padding="12,6,6,6">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel VerticalAlignment="Center" Spacing="0">
+                  <TextBlock x:Name="ReadySaveTipTitle" Text="Começar com 70% da história?" FontSize="12" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="Save pronto. O seu fica guardado antes." FontSize="10" Foreground="#A6FFFFFF" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="ReadySaveTipUseBtn" Classes="ghost" Content="USAR" Padding="12,5" FontSize="10.5" Margin="8,0,4,0"
+                        ToolTip.Tip="Abre o Backup dos saves com esse save pronto para confirmar"/>
+                <Button Grid.Column="2" x:Name="ReadySaveTipHideBtn" Classes="win close" Width="28" Height="26"
+                        ToolTip.Tip="Não mostrar mais (o save continua no 💾 Backup dos saves, em SAVES PRONTOS)">
+                  <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
+                </Button>
+              </Grid>
+            </Border>
+          <Border MaxHeight="210"
                   Background="#F00B0517" BorderBrush="#33FF6B9D" BorderThickness="1" CornerRadius="14" Padding="18,14">
             <DockPanel>
               <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -560,6 +577,7 @@
               </ScrollViewer>
             </DockPanel>
           </Border>
+          </StackPanel>
         </Grid>
       </Grid>
 
@@ -770,6 +788,8 @@
                 </Border>
                 <CheckBox x:Name="SavesAutoCheck" Foreground="White" FontSize="12.5"
                           Content="Backup automático ao clicar em JOGAR (guarda os 10 últimos)"/>
+                <TextBlock Text="SAVES PRONTOS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
+                <StackPanel x:Name="ReadySavesList" Spacing="6"/>
                 <TextBlock Text="BACKUPS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
                 <StackPanel x:Name="SavesList" Spacing="6"/>
               </StackPanel>

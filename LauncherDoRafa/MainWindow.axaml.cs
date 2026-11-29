@@ -102,6 +102,8 @@ public partial class MainWindow : Window
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         SavesBtn.Click += (_, _) => OpenSaves();
         FoldersBtn.Click += (_, _) => OpenFolders();
+        ReadySaveTipUseBtn.Click += async (_, _) => await UseReadySaveFromTipAsync();
+        ReadySaveTipHideBtn.Click += (_, _) => HideReadySaveTip();
         InstallPickBtn.Click += async (_, _) => await PickInstallFolderAsync();
         InstallLaterBtn.Click += (_, _) => CloseInstall();
         InstallBtn.Click += async (_, _) => await RunInstallAsync();
@@ -183,6 +185,12 @@ public partial class MainWindow : Window
         else if (!_settings.InstallAsked && Installer.Drives().Count > 0) OpenInstall(firstTime: true); // uma vez, também para quem já usava
         else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
 
+        // pasta salva é a do XEN (escolha errada de antes): passa para a do jogo, logo acima dela
+        if (HasFolder && GameLocator.FixPortFolder(_cfg, _settings.GamePath) is var fixedPath && fixedPath != _settings.GamePath)
+        {
+            _settings.GamePath = fixedPath;
+            _settings.Save();
+        }
         if (!HasFolder)
         {
             var found = await Task.Run(() => GameLocator.Detect(_cfg));
@@ -1198,6 +1206,8 @@ public partial class MainWindow : Window
         var path = result.FirstOrDefault()?.TryGetLocalPath();
         if (string.IsNullOrWhiteSpace(path)) return;
 
+        // Escolheu a pasta do XEN (dentro da pasta do jogo)? A do jogo é a de cima.
+        path = GameLocator.FixPortFolder(_cfg, path);
         // Escolheu a pasta de cima (ex.: F:\)? Procura o build logo abaixo.
         var below = await Task.Run(() => GameLocator.FindBelow(_cfg, path));
         if (below != null) path = below;
@@ -1564,6 +1574,7 @@ public partial class MainWindow : Window
             : _settings.GamePath);
         PathHint.IsVisible = false;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
+        RefreshReadySaveTip();
         UpdateVersionRow();
         RefreshPreloadStatus();
     }
@@ -1641,6 +1652,8 @@ public partial class MainWindow : Window
         if (!HasGame) return null;
         var missing = GameLocator.MissingFiles(_cfg, _settings.GamePath);
         if (missing.Count == 0) return null;
+        if (GameLocator.IsPortFolder(_settings.GamePath))
+            return T("⚠ Esta é a pasta do RAZDA4A XEN, não a do jogo. Escolha a pasta do seu dump (a de cima, com o game_scarlett_master.exe e as DLLs dele) em ALTERAR, e apague a cópia do game_scarlett_master.exe que está aqui.");
         if (GameLocator.LooksLikeSourceCode(_settings.GamePath))
             return T("⚠ Esta pasta é o código do port baixado do GitHub, não o jogo. Escolha a pasta do seu dump inteiro (a do game_scarlett_master.exe com todos os arquivos dele) em ALTERAR.");
         return F("⚠ A pasta do jogo está incompleta: faltam {0}. Copie o dump inteiro para ela, não só o game_scarlett_master.exe (ou escolha a pasta certa em ALTERAR).",
@@ -2564,6 +2577,30 @@ public partial class MainWindow : Window
         ToolTip.SetTip(SavesDestText, SaveDest);
         SavesNowBtn.IsEnabled = !_savesBusy && SaveBackups.HasSomething(src);
 
+        ReadySavesList.Children.Clear();
+        foreach (var r in ReadySave.All.Where(r => r.Available))
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
+            text.Children.Add(new TextBlock { Text = T(r.Title), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White });
+            text.Children.Add(new TextBlock { Text = T(r.Detail) + " " + T("O seu save atual é guardado antes (aparece em BACKUPS)."),
+                                              FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")), TextWrapping = TextWrapping.Wrap });
+            row.Children.Add(text);
+            var armed = _restoreArmed == r.Resource;
+            var use = new Button { Content = armed ? T("CONFIRMAR") : T("USAR ESTE SAVE"), Padding = new Thickness(12, 6), FontSize = 10.5,
+                                   VerticalAlignment = VerticalAlignment.Center, IsEnabled = !_savesBusy, Margin = new Thickness(10, 0, 0, 0) };
+            use.Classes.Add("ghost");
+            if (armed) { use.Background = new SolidColorBrush(Color.Parse("#55FF2A6D")); use.BorderBrush = Pink; }
+            use.Click += async (_, _) => await UseReadySaveAsync(r);
+            Grid.SetColumn(use, 1);
+            row.Children.Add(use);
+            ReadySavesList.Children.Add(new Border
+            {
+                Child = row, Background = new SolidColorBrush(Color.Parse("#14FF2A6D")), BorderBrush = new SolidColorBrush(Color.Parse("#33FF2A6D")),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8)
+            });
+        }
+
         SavesList.Children.Clear();
         var list = SaveBackups.List(SaveDest);
         if (list.Count == 0)
@@ -2617,13 +2654,47 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Primeiro clique arma (CONFIRMAR), o segundo restaura. Com o jogo aberto, não deixa.</summary>
-    private async Task RestoreSaveAsync(SaveBackup b)
+    private Task RestoreSaveAsync(SaveBackup b) => RestoreZipAsync(b.Path, b.Path, null);
+
+    /// <summary>O atalho perto do JOGAR: com o jogo na pasta, um save pronto no launcher e a pessoa sem ter fechado ele.</summary>
+    private void RefreshReadySaveTip()
+    {
+        var r = ReadySave.All.FirstOrDefault(x => x.Available);
+        ReadySaveTip.IsVisible = r is not null && !_settings.ReadySaveTipHidden && HasGame;
+        if (r is not null) ReadySaveTipTitle.Text = F("Começar com {0}?", T(r.Title));
+    }
+
+    /// <summary>USAR: abre o Backup dos saves (onde isso fica) já com o save pronto esperando o CONFIRMAR.</summary>
+    private async Task UseReadySaveFromTipAsync()
+    {
+        if (ReadySave.All.FirstOrDefault(x => x.Available) is not { } r) return;
+        OpenSaves();
+        await UseReadySaveAsync(r); // primeiro clique: arma o CONFIRMAR e explica
+    }
+
+    /// <summary>×: não mostra mais, e diz onde o save continua.</summary>
+    private void HideReadySaveTip()
+    {
+        _settings.ReadySaveTipHidden = true;
+        _settings.Save();
+        ReadySaveTip.IsVisible = false;
+        SetStatus(T("Ok! O save pronto continua no 💾 Backup dos saves (lá em cima), em SAVES PRONTOS."), Green);
+    }
+
+    /// <summary>Usa um save pronto (de dentro do launcher): igual a restaurar um backup, guardando antes o atual.</summary>
+    private Task UseReadySaveAsync(ReadySave r) => RestoreZipAsync(null, r.Resource, r);
+
+    /// <summary>
+    /// Restaura um zip (backup ou save pronto) com o jogo fechado. Primeiro clique arma (CONFIRMAR), o segundo
+    /// restaura; o save atual vira um backup "antes de restaurar" antes de qualquer troca.
+    /// </summary>
+    private async Task RestoreZipAsync(string? zipPath, string armKey, ReadySave? ready)
     {
         if (_savesBusy) return;
         // Ainda sem save (PC novo, nunca jogou): restaura direto na pasta onde o jogo vai procurar.
         var src = SaveSource ?? (IsAmd
-            ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
-            : System.IO.Path.Combine(VictorySettings.Home, "data", SaveBackups.TitleId));
+            ? (XenDir is { } x ? System.IO.Path.Combine(x, "data", SaveBackups.TitleId) : null)
+            : System.IO.Path.Combine(IsSixmoon ? Sixmoon.Home : VictorySettings.Home, "data", SaveBackups.TitleId));
         if (src is null)
         {
             SavesNote.Foreground = Yellow;
@@ -2636,9 +2707,9 @@ public partial class MainWindow : Window
             SavesNote.Text = T("Feche o jogo antes de restaurar: aberto, ele grava o save de novo por cima.");
             return;
         }
-        if (_restoreArmed != b.Path)
+        if (_restoreArmed != armKey)
         {
-            _restoreArmed = b.Path;
+            _restoreArmed = armKey;
             SavesNote.Foreground = Yellow;
             SavesNote.Text = T("Clique em CONFIRMAR para trocar o save atual por este. O atual é guardado antes.");
             RefreshSaves();
@@ -2647,21 +2718,27 @@ public partial class MainWindow : Window
         _restoreArmed = null;
         _savesBusy = true;
         RefreshSaves();
+        string? tmp = null;
         try
         {
             var dest = SaveDest;
-            var safety = await Task.Run(() => SaveBackups.Restore(b.Path, src, dest));
+            var path = zipPath ?? (tmp = await Task.Run(() => ready!.ExtractToTemp()));
+            var safety = await Task.Run(() => SaveBackups.Restore(path, src, dest));
             SavesNote.Foreground = Green;
-            SavesNote.Text = safety is null
-                ? T("✓ Save restaurado.")
-                : F("✓ Save restaurado. O anterior ficou em {0}", System.IO.Path.GetFileName(safety));
+            var done = ready is not null ? F("✓ Pronto: \"{0}\" no lugar do seu save. No jogo, carregue o último save.", T(ready.Title)) : T("✓ Save restaurado.");
+            SavesNote.Text = safety is null ? done : done + " " + F("O anterior ficou em {0}", System.IO.Path.GetFileName(safety));
         }
         catch (Exception ex)
         {
             SavesNote.Foreground = Red;
             SavesNote.Text = F("Não deu para restaurar: {0}", ex.Message);
         }
-        finally { _savesBusy = false; RefreshSaves(); }
+        finally
+        {
+            if (tmp is not null) try { File.Delete(tmp); } catch { /* temporário */ }
+            _savesBusy = false;
+            RefreshSaves();
+        }
     }
 
     private async Task PickSaveFolderAsync(bool source)
@@ -3583,6 +3660,13 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 ShowNotice();
+                break;
+            case "readytip":
+                VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                ReadySaveTip.IsVisible = true;
                 break;
             case "install":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
