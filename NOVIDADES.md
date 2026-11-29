@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.23 · 29/11/2026
 - 🚨 Abertura com sirene e giroflex (vermelho e azul). Tem botão SEM SOM e o NÃO MOSTRAR MAIS de sempre.
 - 📰 Esta tela: o que mudou em cada versão nova. Para ver de novo, clique no número da versão lá em cima.
 - 🎁 Download do presente mais rápido: o launcher não lota mais a sua internet enviando, usa sempre a mesma porta e continua de onde parou sem conferir tudo de novo.
