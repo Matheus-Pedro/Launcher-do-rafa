@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.32 · 29/11/2026
 - 🟢 Lá em cima, ao lado das estrelas: quantos estão com o launcher aberto e quantos estão jogando agora (passe o mouse para ver em cada port). Para contar quem está jogando, o launcher fica perto do relógio enquanto o jogo roda e sai sozinho quando ele fecha.
 - 💬 Botão do Discord da comunidade na barra de cima.
 - 📨 Quando o jogo não abre, cai, ou o launcher dá erro, o fim do log vai sozinho para a equipe no Discord (sem o seu nome de usuário). Dá para desligar em PASTAS.
