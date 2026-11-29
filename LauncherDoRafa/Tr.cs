@@ -313,6 +313,9 @@ public static class Tr
         ["{0} shaders"] = ("{0} shaders", "{0} shaders", "шейдеров: {0}"),
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
+        // ---- segundo plano
+        ["Abrir o launcher"] = ("Open the launcher", "Abrir el launcher", "Открыть лаунчер"),
+        ["Parar e sair"] = ("Stop and quit", "Detener y salir", "Остановить и выйти"),
         // ---- estrelas e introdução
         ["Curtiu? Dê uma estrela no GitHub"] = ("Like it? Give it a star on GitHub", "¿Te gusta? Dale una estrella en GitHub", "Нравится? Поставьте звезду на GitHub"),
         ["NÃO MOSTRAR MAIS"] = ("DON'T SHOW AGAIN", "NO MOSTRAR MÁS", "БОЛЬШЕ НЕ ПОКАЗЫВАТЬ"),
