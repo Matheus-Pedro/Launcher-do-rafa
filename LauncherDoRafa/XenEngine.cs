@@ -62,13 +62,13 @@ public static class Xen
     /// </summary>
     public static readonly VictoryOption[] Options =
     [
-        new("XEN_PROFILE", "Perfil", "Equilibrado serve para quase todo mundo. Modo seguro: placas de 8 a 12 GB. Pouca memória: 16 GB de RAM com SSD NVMe. Máximo FPS: pré-compile os shaders antes.",
-            [("balanced", "Equilibrado (padrão)"), ("wave13_fps", "Máximo FPS (experimental)"),
-             ("safe", "Modo seguro (8 a 12 GB)"), ("low_commit", "Pouca memória (16 GB)"),
-             ("cbv_exp", "Experimental CBV")],
+        // Wave 14: o XEN só tem dois perfis, o Principal ("balanced") e o Modo seguro. Os antigos (wave13_fps,
+        // low_commit, cbv_exp) viram o Principal, aqui (Current) e no próprio .bat dele.
+        new("XEN_PROFILE", "Perfil", "Principal: placas de 12 a 16 GB ou mais (recomendado). Modo seguro: placas de 8 GB, ou se o jogo fechar sozinho.",
+            [("balanced", "Principal (recomendado)"), ("safe", "Modo seguro (8 a 12 GB)")],
             Section: "GERAL"),
         new("XEN_FRAMEGEN", "Geração de quadros (FSR)", "Coloca um quadro extra entre cada quadro de verdade: dobra o FPS mostrado. Usa uns 300 a 400 MB de vídeo e adiciona um pouco de atraso.",
-            [("1", "Ligada (2x)"), ("0", "Desligada (menos atraso)")]),
+            [("0", "Desligada (padrão)"), ("1", "Ligada (2x)")]),
         new("XEN_SKIP_INTRO", "Pular vídeos de abertura", "Pula os vídeos do início sem mexer nos arquivos do jogo. Os vídeos durante o jogo continuam.",
             [("0", "Não"), ("1", "Pular")]),
 
@@ -109,7 +109,7 @@ public static class Xen
         new("VICTORY_PORT_DESCRIPTORS", "Atalho de descritores", "Economiza bastante processador na cidade cheia. Desligue só para investigar problema.",
             Def(("1", "Ligado"), ("0", "Desligado"))),
 
-        new("VICTORY_HEAP_RECHECK", "Reconferir descritores", "Desligado economiza processador (faz parte do Máximo FPS).",
+        new("VICTORY_HEAP_RECHECK", "Reconferir descritores", "Desligado economiza processador.",
             Def(("1", "Ligado"), ("0", "Desligado")), Section: "EXPERIMENTAL"),
         new("VICTORY_PIPELINE_WAIT_MS", "Espera por shader a cada quadro", "Quanto o quadro espera um shader que ainda não ficou pronto antes de pular o desenho. Com 16 ou 24 ms, pré-compile antes.",
             Def(("16", "16 ms"), ("24", "24 ms"), ("100", "100 ms"))),
