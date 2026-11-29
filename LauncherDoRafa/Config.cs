@@ -37,7 +37,7 @@ public sealed class Config
     /// O contador de online (servidor-online/online.py na VPS), ex.: "https://online.seudominio.com". Vazio = não conta
     /// nem mostra. Com ele, o launcher também fica perto do relógio enquanto o jogo roda, para contar quem está jogando.
     /// </summary>
-    public string OnlineUrl { get; set; } = "";
+    public string OnlineUrl { get; set; } = "https://automate-online.hr91bv.easypanel.host";
 
     // ---- Repositório do Launcher do Rafa (atualização do próprio launcher + backup do Victory)
     public string LauncherOwner { get; set; } = "RParagon";
