@@ -421,6 +421,7 @@ public partial class MainWindow : Window
         }
         _settings.Gpu = gpu;
         _settings.Save();
+        OnlineStateChanged();
         _latest = null;
         _victoryNew = null;
         ChangelogText.Text = "";
@@ -1196,6 +1197,7 @@ public partial class MainWindow : Window
             _gameSeen |= running;
             if (running)
             {
+                if (!wasSeen) OnlineStateChanged(); // abriu: conta como "jogando" na hora
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
                 return;
             }
@@ -1204,6 +1206,7 @@ public partial class MainWindow : Window
             _gameWatch?.Stop();
             _gameWatch = null;
             CheckGameEnded(_gameSeen, DateTime.Now - _gameStarted);
+            OnlineStateChanged(); // fechou: sai de "jogando" na hora
             var busy = _launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO..."); // outra coisa rodando: ela cuida da tela
             if (!busy) SetReady(_gameSeen ? T("Jogo fechado. Pronto para jogar de novo.") : T("O jogo não abriu. Tente de novo."), warn: !_gameSeen);
             if (_inBackground)
@@ -1220,6 +1223,7 @@ public partial class MainWindow : Window
 
     private Avalonia.Threading.DispatcherTimer? _onlineTimer;
     private bool _onlinePinging;
+    private bool _onlineStreamAlive;
 
     /// <summary>Começa a mandar o "estou aqui" a cada minuto (e já na hora) e a mostrar as contas na barra de cima.</summary>
     private void StartOnline()
@@ -1233,6 +1237,17 @@ public partial class MainWindow : Window
         _onlineTimer = new Avalonia.Threading.DispatcherTimer(Online.Every, Avalonia.Threading.DispatcherPriority.Background,
             async (_, _) => await PingOnlineAsync());
         _onlineTimer.Start();
+        _ = PingOnlineAsync();
+        // tempo real: as contas chegam na hora; cada (re)conexão manda o "estou aqui" de novo
+        _ = Task.Run(() => Online.ListenAsync(_cfg, _settings.InstallId,
+            c => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowOnline(c)),
+            () => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(PingOnlineAsync), _cts.Token));
+    }
+
+    /// <summary>O jogo abriu ou fechou, ou trocou de port: avisa na hora (a conta de todo mundo muda junto).</summary>
+    private void OnlineStateChanged()
+    {
+        if (_onlineTimer is null) return;
         _ = PingOnlineAsync();
     }
 
@@ -1250,7 +1265,13 @@ public partial class MainWindow : Window
 
     private void ShowOnline(OnlineCounts? c)
     {
-        if (c is null) { OnlineBox.IsVisible = false; return; } // servidor fora: some, sem aviso
+        if (c is null) { if (!_onlineStreamAlive) OnlineBox.IsVisible = false; return; } // servidor fora: some, sem aviso
+        _onlineStreamAlive = true;
+        if (c.Stars is { } stars) // as estrelas que o servidor acompanha: iguais para todo mundo e sempre em dia
+        {
+            StarsCount.Text = stars.ToString("N0", Tr.Culture);
+            StarsCount.IsVisible = true;
+        }
         OnlineText.Text = c.Playing > 0 ? F("{0} online · {1} jogando", c.Online.ToString("N0", Tr.Culture), c.Playing.ToString("N0", Tr.Culture))
                                         : F("{0} online", c.Online.ToString("N0", Tr.Culture));
         string Name(string p) => p switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", _ => "Victory NVIDIA" };

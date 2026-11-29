@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⚡ O número de online e jogando agora atualiza na hora (antes, a cada minuto): entrou, saiu, abriu ou fechou o jogo, todo mundo vê em seguida.
+- ⭐ As estrelas do GitHub agora atualizam na hora, iguais para todo mundo.
 
 ## v3.0.32 · 29/11/2026
 - 🟢 Lá em cima, ao lado das estrelas: quantos estão com o launcher aberto e quantos estão jogando agora (passe o mouse para ver em cada port). Para contar quem está jogando, o launcher fica perto do relógio enquanto o jogo roda e sai sozinho quando ele fecha.

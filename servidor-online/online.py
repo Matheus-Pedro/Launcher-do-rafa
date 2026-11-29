@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
 """
-Contador de online do Launcher do Rafa: quantos estão com o launcher aberto e quantos estão jogando agora.
+Contador de online do Launcher do Rafa: quantos estão com o launcher aberto e quantos estão jogando agora,
+em tempo real.
 
-Cada launcher aberto manda, a cada 60 segundos, um "estou aqui" com um código anônimo (gerado ao acaso na
-instalação, sem nome, PC ou nada da pessoa), o port escolhido e se o jogo está aberto. Quem não mandar nada por
-2 minutos e meio sai da conta. Ao fechar, o launcher avisa e sai na hora.
+Cada launcher aberto:
+  - manda um "estou aqui" (POST /ping) com um código anônimo (sorteado na instalação, sem nome, PC ou nada da
+    pessoa), o port escolhido e se o jogo está aberto: ao abrir, quando o jogo abre ou fecha, e a cada 25 s;
+  - fica com uma conexão aberta em GET /stream (Server-Sent Events): o servidor manda a conta nova na hora em que
+    alguém entra, sai, abre ou fecha o jogo. Se essa conexão cai (fechou o launcher, o PC desligou, a internet
+    caiu), aquele código sai da conta na hora.
+Quem não mandar nada por 75 s também sai (versões antigas do launcher só mandam o ping, a cada 60 s).
 
-Só a biblioteca padrão do Python 3 (nenhum pip install). Tudo fica na memória: reiniciou, em um minuto a conta
-volta sozinha. Nenhum IP é guardado em disco (só na memória, para limitar quantos códigos cada IP pode mandar).
+Também as estrelas do repositório no GitHub: o servidor pergunta a cada 2 minutos (uma consulta para todo mundo,
+em vez de cada launcher gastar as 60 por hora que o GitHub deixa) e manda junto, no campo "stars".
 
-    POST /ping   {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|coolfox", "playing": true|false}
-    POST /bye    {"id": "<32 hex>"}
-    GET  /online
-      → {"online": 248, "playing": 97, "ports": {"nvidia": {"online": 120, "playing": 50}, ...}, "peak": 310}
+Só a biblioteca padrão do Python 3 (nenhum pip install). Tudo fica na memória: reiniciou, em segundos a conta
+volta sozinha (os launchers reconectam). Nenhum IP é guardado em disco (só na memória, para limitar quantos
+códigos cada IP pode mandar).
+
+    POST /ping    {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|coolfox", "playing": true|false}
+    POST /bye     {"id": "<32 hex>"}
+    GET  /online  → {"online": 248, "playing": 97, "ports": {"nvidia": {"online": 120, "playing": 50}, ...}, "peak": 310,
+                     "stars": 163}
+    GET  /stream?id=<32 hex>  → text/event-stream: "data: <o mesmo JSON do /online>" a cada mudança
 
 Uso:  python3 online.py [--host 0.0.0.0] [--port 8787]
 """
@@ -21,26 +31,50 @@ import argparse
 import json
 import os
 import re
+import select
+import socket
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
-WINDOW = 150            # segundos sem "estou aqui" até sair da conta (o launcher manda a cada 60)
+WINDOW = 75             # segundos sem "estou aqui" até sair da conta (o launcher novo manda a cada 25, o antigo a cada 60)
+KEEPALIVE = 15          # o /stream manda um comentário vazio a cada 15 s: o proxy não fecha e uma conexão morta aparece
 MAX_IDS = 200_000       # teto de códigos na memória (proteção)
 MAX_IDS_PER_IP = 8      # uma casa com vários PCs passa; alguém inventando códigos para inflar a conta, não
+MAX_STREAMS = 5_000     # teto de conexões abertas no /stream (cada uma é uma thread)
 MAX_BODY = 1024
 PORTS = {"nvidia", "amd", "sixmoon", "coolfox"}
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 TRUST_PROXY = os.environ.get("TRUST_PROXY") == "1"
+GITHUB_REPO = os.environ.get("GITHUB_REPO", "RParagon/Launcher-do-rafa")  # de onde vêm as estrelas
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")  # opcional: com ele, 5000 consultas por hora em vez de 60
+STARS_EVERY = 120
 
 lock = threading.Lock()
+changed = threading.Condition(lock)  # avisa os /stream que a conta mudou
 seen = {}               # id -> (quando, port, jogando, ip)
+streams = {}            # id -> quantas conexões /stream abertas com esse código
+open_streams = [0]
 peak = {"online": 0, "playing": 0}
+version = [0]           # sobe a cada mudança na conta
+stars = [None]          # estrelas do repositório (None = ainda não deu para saber)
+
+
+def bump():
+    """A conta (pode ter) mudado: acorda os /stream. Chamar com o lock na mão."""
+    version[0] += 1
+    changed.notify_all()
 
 
 def prune(now):
-    for k in [k for k, v in seen.items() if now - v[0] > WINDOW]:
+    """Tira quem sumiu (sem ping há WINDOW s e sem /stream aberto). Chamar com o lock na mão."""
+    gone = [k for k, v in seen.items() if now - v[0] > WINDOW and not streams.get(k)]
+    for k in gone:
         del seen[k]
+    if gone:
+        bump()
 
 
 def counts():
@@ -54,13 +88,43 @@ def counts():
             ports[port]["playing"] += 1
     peak["online"] = max(peak["online"], online)
     peak["playing"] = max(peak["playing"], playing)
-    return {"online": online, "playing": playing, "ports": ports, "peak": peak["online"]}
+    out = {"online": online, "playing": playing, "ports": ports, "peak": peak["online"]}
+    if stars[0] is not None:
+        out["stars"] = stars[0]
+    return out
+
+
+def stars_loop():
+    """A cada 2 minutos, as estrelas do repositório no GitHub. Mudou: os /stream mandam na hora."""
+    while True:
+        try:
+            req = urllib.request.Request(f"https://api.github.com/repos/{GITHUB_REPO}",
+                                         headers={"Accept": "application/vnd.github+json", "User-Agent": "LauncherDoRafaOnline"})
+            if GITHUB_TOKEN:
+                req.add_header("Authorization", f"Bearer {GITHUB_TOKEN}")
+            with urllib.request.urlopen(req, timeout=15) as r:
+                n = int(json.load(r)["stargazers_count"])
+            with lock:
+                if stars[0] != n:
+                    stars[0] = n
+                    bump()
+        except Exception:
+            pass  # GitHub fora ou no limite: fica com o último número
+        time.sleep(STARS_EVERY)
+
+
+def pruner():
+    """A cada 5 s tira quem sumiu (sem isso, só sairia da conta quando chegasse algum pedido)."""
+    while True:
+        time.sleep(5)
+        with lock:
+            prune(time.time())
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "LauncherDoRafaOnline/1"
+    server_version = "LauncherDoRafaOnline/2"
     protocol_version = "HTTP/1.1"
-    timeout = 10  # conexão parada (pedido pela metade) é derrubada: não prende uma thread para sempre
+    timeout = 20  # conexão parada (pedido pela metade, ou um /stream que não recebe nada) é derrubada
 
     def log_message(self, *_):
         pass  # sem log de cada pedido (nem de IP)
@@ -97,16 +161,78 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def do_GET(self):
-        if self.path.split("?")[0] in ("/online", "/"):
+        url = urlparse(self.path)
+        if url.path in ("/online", "/"):
             with lock:
-                now = time.time()
-                prune(now)
+                prune(time.time())
                 self.reply(200, counts())
+        elif url.path == "/stream":
+            self.stream(parse_qs(url.query).get("id", [""])[0])
         else:
             self.reply(404, {"erro": "não existe"})
 
+    def stream(self, uid):
+        """Server-Sent Events: a conta agora e a cada mudança. Fechou, o código dela sai da conta na hora."""
+        uid = uid if ID_RE.match(uid) else ""
+        with lock:
+            if open_streams[0] >= MAX_STREAMS:
+                self.reply(503, {"erro": "cheio"})
+                return
+            open_streams[0] += 1
+            if uid:
+                streams[uid] = streams.get(uid, 0) + 1
+        self.close_connection = True
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")  # nginx: não segura os eventos
+            self.send_header("Connection", "close")
+            self.end_headers()
+            last = None
+            last_write = 0.0
+            while not self.peer_closed():
+                with lock:
+                    data = json.dumps(counts(), separators=(",", ":"))
+                    if data == last:
+                        changed.wait(timeout=1.0)  # acorda na mudança, ou a cada 1 s para ver se a conexão caiu
+                        data = json.dumps(counts(), separators=(",", ":"))
+                now = time.time()
+                if data != last:
+                    time.sleep(0.3)  # junta as mudanças que chegam juntas (várias pessoas abrindo ao mesmo tempo)
+                    with lock:
+                        data = json.dumps(counts(), separators=(",", ":"))
+                    self.wfile.write(f"data: {data}\n\n".encode())
+                    self.wfile.flush()
+                    last, last_write = data, now
+                elif now - last_write >= KEEPALIVE:
+                    self.wfile.write(b": ka\n\n")  # mantém viva no proxy
+                    self.wfile.flush()
+                    last_write = now
+        except (OSError, ValueError):
+            pass  # a conexão caiu
+        finally:
+            with lock:
+                open_streams[0] -= 1
+                if uid:
+                    left = streams.get(uid, 1) - 1
+                    if left > 0:
+                        streams[uid] = left
+                    else:
+                        streams.pop(uid, None)
+                        if seen.pop(uid, None) is not None:  # fechou o launcher (ou caiu): sai da conta já
+                            bump()
+
+    def peer_closed(self):
+        """O launcher fechou a conexão? (o socket fica "legível" com 0 bytes). Sem esperar."""
+        try:
+            ready, _, _ = select.select([self.connection], [], [], 0)
+            return bool(ready) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
+
     def do_POST(self):
-        path = self.path.split("?")[0]
+        path = urlparse(self.path).path
         data = self.read_json()
         if data is None or not ID_RE.match(str(data.get("id", ""))):
             self.reply(400, {"erro": "pedido inválido"})
@@ -117,7 +243,8 @@ class Handler(BaseHTTPRequestHandler):
             now = time.time()
             prune(now)
             if path == "/bye":
-                seen.pop(uid, None)
+                if seen.pop(uid, None) is not None:
+                    bump()
                 self.reply(200, counts())
                 return
             if path != "/ping":
@@ -125,11 +252,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             port = data.get("port") if data.get("port") in PORTS else "nvidia"
             playing = data.get("playing") is True
-            if uid not in seen:
+            old = seen.get(uid)
+            if old is None:
                 if len(seen) >= MAX_IDS or sum(1 for v in seen.values() if v[3] == ip) >= MAX_IDS_PER_IP:
                     self.reply(429, counts())
                     return
             seen[uid] = (now, port, playing, ip)
+            if old is None or old[1] != port or old[2] != playing:
+                bump()  # entrou, trocou de port ou abriu/fechou o jogo: os /stream mandam na hora
             self.reply(200, counts())
 
 
@@ -138,6 +268,8 @@ def main():
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8787")))
     a = ap.parse_args()
+    threading.Thread(target=pruner, daemon=True, name="pruner").start()
+    threading.Thread(target=stars_loop, daemon=True, name="stars").start()
     httpd = ThreadingHTTPServer((a.host, a.port), Handler)
     httpd.daemon_threads = True
     print(f"Contador de online ouvindo em {a.host}:{a.port}", flush=True)
