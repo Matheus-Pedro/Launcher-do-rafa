@@ -385,6 +385,14 @@
                 <TextBlock x:Name="StarsCount" IsVisible="False" FontSize="10.5" FontWeight="Bold" Foreground="#FFD166" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
+            <!-- quantos estão com o launcher aberto e jogando agora (contador de online, na VPS) -->
+            <Border x:Name="OnlineBox" IsVisible="False" Margin="6,0,0,0" VerticalAlignment="Center" Background="#26FFFFFF"
+                    CornerRadius="10" Padding="9,3">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="7" Height="7" Fill="#3DDC97" VerticalAlignment="Center"/>
+                <TextBlock x:Name="OnlineText" FontSize="10.5" FontWeight="Bold" Foreground="#E6FFFFFF" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
           <!-- Discord da comunidade -->
           <Button x:Name="DiscordBtn" Grid.Column="1" Classes="win" ToolTip.Tip="Discord da comunidade: ajuda, novidades e a galera">

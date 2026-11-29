@@ -120,6 +120,8 @@ public partial class MainWindow : Window
         WhatsNewOkBtn.Click += (_, _) => WhatsNewOverlay.IsVisible = false;
         VersionsBtn.Click += async (_, _) => await OpenVersionsAsync();
         DiscordBtn.Click += (_, _) => OpenUrl(_cfg.DiscordInvite);
+        StartOnline();
+        Closed += (_, _) => { if (Online.Enabled(_cfg) && _settings.InstallId.Length > 0) Online.Bye(_cfg, _settings.InstallId); };
         ErrorReportsCheck.IsChecked = _settings.SendErrorReports;
         ErrorReportsCheck.IsCheckedChanged += (_, _) =>
         {
@@ -551,7 +553,7 @@ public partial class MainWindow : Window
             else if (IsCoolFox) StartCoolFox();
             else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
             WatchGame();
-            if (ModsRunning || _settings.ReturnAfterGame)
+            if (ModsRunning || _settings.ReturnAfterGame || Online.Enabled(_cfg)) // com o contador: fica para contar "jogando"
             {
                 // não fecha: fica perto do relógio (o download do presente continua) e volta quando o jogo fechar
                 SetBusy(T("Iniciando... bom jogo!"), true);
@@ -1212,6 +1214,50 @@ public partial class MainWindow : Window
             }
         });
         _gameWatch.Start();
+    }
+
+    // ------------------------------------------------------------------ online agora (servidor-online, na VPS)
+
+    private Avalonia.Threading.DispatcherTimer? _onlineTimer;
+    private bool _onlinePinging;
+
+    /// <summary>Começa a mandar o "estou aqui" a cada minuto (e já na hora) e a mostrar as contas na barra de cima.</summary>
+    private void StartOnline()
+    {
+        if (!Online.Enabled(_cfg) || _onlineTimer is not null) return;
+        if (_settings.InstallId.Length != 32)
+        {
+            _settings.InstallId = Guid.NewGuid().ToString("N");
+            _settings.Save();
+        }
+        _onlineTimer = new Avalonia.Threading.DispatcherTimer(Online.Every, Avalonia.Threading.DispatcherPriority.Background,
+            async (_, _) => await PingOnlineAsync());
+        _onlineTimer.Start();
+        _ = PingOnlineAsync();
+    }
+
+    private async Task PingOnlineAsync()
+    {
+        if (_onlinePinging) return;
+        _onlinePinging = true;
+        try
+        {
+            var counts = await Online.PingAsync(_cfg, _settings.InstallId, PortKey, SaveBackups.GameRunning(), _cts.Token);
+            ShowOnline(counts);
+        }
+        finally { _onlinePinging = false; }
+    }
+
+    private void ShowOnline(OnlineCounts? c)
+    {
+        if (c is null) { OnlineBox.IsVisible = false; return; } // servidor fora: some, sem aviso
+        OnlineText.Text = c.Playing > 0 ? F("{0} online · {1} jogando", c.Online.ToString("N0", Tr.Culture), c.Playing.ToString("N0", Tr.Culture))
+                                        : F("{0} online", c.Online.ToString("N0", Tr.Culture));
+        string Name(string p) => p switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", _ => "Victory NVIDIA" };
+        var lines = c.Ports.Where(p => p.Value.Online > 0).OrderByDescending(p => p.Value.Online)
+                     .Select(p => F("{0}: {1} online, {2} jogando", Name(p.Key), p.Value.Online, p.Value.Playing));
+        ToolTip.SetTip(OnlineBox, string.Join("\n", new[] { T("Com o Launcher do Rafa aberto agora") }.Concat(lines)));
+        OnlineBox.IsVisible = true;
     }
 
     // ------------------------------------------------------------------ erros para o canal do Discord (ErrorReports)
@@ -4130,6 +4176,7 @@ public partial class MainWindow : Window
         PathHint.IsVisible = false;
         PathText.Foreground = Brushes.White;
         PathText.Text = @"D:\Jogos\MeuBuild";
+        ShowOnline(new OnlineCounts(248, 97, new() { ["nvidia"] = (120, 50), ["amd"] = (80, 31), ["coolfox"] = (30, 10), ["sixmoon"] = (18, 6) }));
         switch (state)
         {
             case "download":
