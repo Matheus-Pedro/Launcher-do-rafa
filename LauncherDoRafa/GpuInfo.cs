@@ -19,6 +19,11 @@ public static class GpuInfo
     /// <summary>Ex.: "NVIDIA GeForce RTX 4070 32.0.15.6094". Vazio se não deu para ler.</summary>
     public static string Current => Cached.Value;
 
+    private static ulong _vram;
+
+    /// <summary>A maior memória de vídeo dedicada entre as placas (bytes; 0 = não deu para saber).</summary>
+    public static ulong VideoMemory { get { _ = Cached.Value; return _vram; } }
+
     private sealed record RegCard(string Desc, string Version, string Matching);
 
     private static string Read()
@@ -31,6 +36,7 @@ public static class GpuInfo
             List<string> cards;
             if (present is { Count: > 0 })
             {
+                _vram = present.Max(a => a.Vram);
                 cards = present.Select(a =>
                 {
                     // ven_10de&dev_2882 no MatchingDeviceId do registro = a mesma placa: de lá vem a versão do driver
@@ -64,7 +70,7 @@ public static class GpuInfo
 
     // ------------------------------------------------------------------ DXGI: as placas que existem agora
 
-    private readonly record struct Adapter(string Name, uint Vendor, uint Device);
+    private readonly record struct Adapter(string Name, uint Vendor, uint Device, ulong Vram);
 
     /// <summary>As placas físicas que o DXGI enumera (sem o "Microsoft Basic Render", que é software). null = não deu.</summary>
     private static List<Adapter>? PresentAdapters()
@@ -83,7 +89,7 @@ public static class GpuInfo
                 {
                     if (Method<GetDesc1Fn>(adapter, 10)(adapter, out var desc) < 0) continue;
                     if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0) continue;
-                    list.Add(new Adapter(desc.Description.Trim(), desc.VendorId, desc.DeviceId));
+                    list.Add(new Adapter(desc.Description.Trim(), desc.VendorId, desc.DeviceId, desc.DedicatedVideoMemory.ToUInt64()));
                 }
                 finally { Release(adapter); }
             }

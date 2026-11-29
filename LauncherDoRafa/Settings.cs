@@ -50,6 +50,12 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledAmd { get; set; } = new();
     /// <summary>sixmoon instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\sixmoon).</summary>
     public Dictionary<string, InstallRecord> InstalledSixmoon { get; set; } = new();
+    /// <summary>cool_fox instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\cool_fox).</summary>
+    public Dictionary<string, InstallRecord> InstalledCoolFox { get; set; } = new();
+    /// <summary>Perfil do cool_fox: "auto" (pela placa), "default", "amd", "4gb" ou "rtx5070ti".</summary>
+    public string CoolFoxProfile { get; set; } = "auto";
+    /// <summary>Opções do cool_fox escolhidas na ⚙ (VICTORY_*; vazio = a do perfil).</summary>
+    public Dictionary<string, string> CoolFoxOptions { get; set; } = new();
     /// <summary>Escolhas do CONFIGURAR do AMD (XEN_* e VICTORY_*). Ficam aqui e são escritas na pasta do XEN.</summary>
     public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
@@ -133,7 +139,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));

@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly Settings _settings = Settings.Load();
     private readonly Updater _updater;
     private readonly Updater _sixmoon;
+    private readonly Updater _coolfox;
     private readonly XenUpdater _xen;
     private readonly SelfUpdater _selfUpdater;
     private readonly Dictionary<string, ComboBox> _settingsCombos = new();
@@ -45,8 +46,9 @@ public partial class MainWindow : Window
         Tr.Apply(this);
         _updater = new Updater(_cfg, PortSource.Victory(_cfg));
         _sixmoon = new Updater(_cfg, PortSource.Sixmoon(_cfg));
+        _coolfox = new Updater(_cfg, PortSource.CoolFox(_cfg));
         _xen = new XenUpdater(_cfg);
-        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon"))
+        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon" or "coolfox"))
         {
             // primeira vez: sugere pela placa (dá para trocar no seletor NVIDIA | AMD)
             _settings.Gpu = SuggestedGpu() ?? "nvidia";
@@ -60,6 +62,7 @@ public partial class MainWindow : Window
         VendorNvidiaBtn.Click += async (_, _) => await SwitchVendorAsync("nvidia");
         VendorAmdBtn.Click += async (_, _) => await SwitchVendorAsync("amd");
         VendorSixmoonBtn.Click += async (_, _) => await SwitchVendorAsync("sixmoon");
+        VendorCoolFoxBtn.Click += async (_, _) => await SwitchVendorAsync("coolfox");
         ApplyVendorUi();
 
         TopBar.PointerPressed += (_, e) =>
@@ -179,15 +182,17 @@ public partial class MainWindow : Window
     /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre); SIXMOON = sixmoon (placas NVIDIA).</summary>
     private bool IsAmd => _settings.Gpu == "amd";
     private bool IsSixmoon => _settings.Gpu == "sixmoon";
-    private bool IsVictory => !IsAmd && !IsSixmoon;
-    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : "Victory";
+    /// <summary>cool_fox: NVIDIA e AMD, com perfis por placa (os scripts Play-VIctory*.cmd dele).</summary>
+    private bool IsCoolFox => _settings.Gpu == "coolfox";
+    private bool IsVictory => !IsAmd && !IsSixmoon && !IsCoolFox;
+    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsCoolFox ? "cool_fox" : "Victory";
     /// <summary>A marca de placa do port escolhido (o sixmoon é para NVIDIA, como o Victory).</summary>
-    private string PortVendor => IsAmd ? "amd" : "nvidia";
+    private string PortVendor => IsAmd ? "amd" : IsCoolFox ? SuggestedGpu() ?? "nvidia" : "nvidia"; // o cool_fox serve para as duas
     private string? XenDir => HasFolder ? Xen.Dir(_settings.GamePath) : null;
 
     /// <summary>A versão mais nova do que está escolhido (Victory: release; XEN: commit do main).</summary>
     private Task<ReleaseInfo> LatestAsync(CancellationToken ct) =>
-        IsAmd ? _xen.GetLatestAsync(ct) : IsSixmoon ? _sixmoon.GetLatestAsync(ct) : _updater.GetLatestAsync(ct);
+        IsAmd ? _xen.GetLatestAsync(ct) : IsSixmoon ? _sixmoon.GetLatestAsync(ct) : IsCoolFox ? _coolfox.GetLatestAsync(ct) : _updater.GetLatestAsync(ct);
 
     private bool HasGame => HasFolder && GameLocator.LooksLikeGameFolder(_cfg, _settings.GamePath);
 
@@ -314,6 +319,7 @@ public partial class MainWindow : Window
             var amd = IsAmd;
             var exe = amd ? await _xen.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsSixmoon ? await _sixmoon.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : IsCoolFox ? await _coolfox.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
             if (amd) Xen.WriteOptionFiles(Xen.Dir(_settings.GamePath), Xen.Current(_settings)); // as escolhas do CONFIGURAR
             _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size }, port);
@@ -326,6 +332,7 @@ public partial class MainWindow : Window
             // Download da origem falhou: tenta o backup da mesma versão no repositório do launcher.
             var mirror = IsAmd ? await _xen.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsSixmoon ? await _sixmoon.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : IsCoolFox ? await _coolfox.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
             if (mirror is null) { SetError(F("Erro ao baixar: {0}", ex.Message), InstallAsync); return; }
             _latest = mirror;
@@ -402,30 +409,35 @@ public partial class MainWindow : Window
     {
         var amd = IsAmd;
         var six = IsSixmoon;
-        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon" : "Launcher do Rafa · Victory NVIDIA";
+        var fox = IsCoolFox;
+        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon" : fox ? "Launcher do Rafa · cool_fox" : "Launcher do Rafa · Victory NVIDIA";
         VendorNvidiaBtn.Classes.Set("selected", IsVictory);
         VendorAmdBtn.Classes.Set("selected", amd);
         VendorSixmoonBtn.Classes.Set("selected", six);
-        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : "VICTORY";
-        HeroTitle.FontSize = amd ? 70 : 84;
+        VendorCoolFoxBtn.Classes.Set("selected", fox);
+        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : fox ? "COOL FOX" : "VICTORY";
+        HeroTitle.FontSize = amd || fox ? 70 : 84;
         HeroSub.Text = amd ? "XEN" : "";
         HeroSub.IsVisible = amd;
-        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : "VICTORY";
-        SettingsHintText.Text = amd ? T("F2 ou ~ liga o mouse. Ou configure:") : T("F1 no jogo, ou configure já aqui:");
+        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : fox ? "COOL FOX" : "VICTORY";
+        SettingsHintText.Text = amd ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
-        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : T("Configurações do Victory (as mesmas do F1)"));
-        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : T("CONFIGURAÇÕES DO VICTORY");
+        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : T("Configurações do Victory (as mesmas do F1)"));
+        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : fox ? T("CONFIGURAÇÕES DO COOL FOX") : T("CONFIGURAÇÕES DO VICTORY");
         SettingsSub.Text = amd
             ? T("As mesmas opções do launcher do XEN. Cada mudança já fica salva e vale quando você clicar em JOGAR. \"Padrão do perfil\" deixa valer o que o perfil escolhido define. No jogo: F2 ou ~ liga o mouse na câmera, F3 mostra o painel.")
+            : fox ? T("O cool_fox não tem menu F1: cada perfil liga as opções que ele recomenda para um tipo de placa. Vale quando você clicar em JOGAR.")
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
-        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : T("PADRÃO DO VICTORY");
+        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : fox ? T("PADRÃO DO COOL FOX") : T("PADRÃO DO VICTORY");
         ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)")
+            : fox ? T("Volta para o perfil automático (pela placa) e tira as opções escolhidas aqui")
             : six ? T("Apaga o sixmoon-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
             : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
         // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN; sixmoon: as teclas ficam no F1 dele (CONTROLES)
-        BindingsOpenBtn.IsVisible = !six;
+        BindingsOpenBtn.IsVisible = !six && !fox;
         PreloadIntro.Text = amd
             ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
+            : fox ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, com as opções do perfil escolhido, para o jogo não parar para fazer isso enquanto você joga. Os pipelines só aparecem depois de jogar um pouco pelo launcher. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do cool_fox, outro perfil ou um driver novo podem pedir de novo.")
             : six ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores (a mesma do PRÉ-TRADUZIR do F1 do sixmoon), para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do sixmoon ou do driver de vídeo pode pedir de novo.")
             : T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo.");
 
@@ -441,6 +453,7 @@ public partial class MainWindow : Window
         ToolTip.SetTip(VendorNvidiaBtn, T("Victory NVIDIA: para placas GeForce RTX e GTX 16"));
         ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
         ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon: outro port para placas NVIDIA RTX, com menu F1 próprio"));
+        ToolTip.SetTip(VendorCoolFoxBtn, T("cool_fox: outro port da família do Victory, para NVIDIA e AMD, com perfis para placas de 4 GB, 8 GB e AMD"));
     }
 
     /// <summary>
@@ -506,6 +519,7 @@ public partial class MainWindow : Window
         {
             if (IsAmd) StartXen();
             else if (IsSixmoon) StartSixmoon(exe);
+            else if (IsCoolFox) StartCoolFox();
             else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
             WatchGame();
             if (ModsRunning || _settings.ReturnAfterGame)
@@ -586,6 +600,22 @@ public partial class MainWindow : Window
             list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), xen is null ? null : P(xen, "logs")));
             list.Add(CacheItem(xen is null ? null : P(xen, "cache"), "amd"));
             list.Add(new(T("PORT INSTALADO"), "RAZDA4A XEN", xen));
+        }
+        else if (IsCoolFox)
+        {
+            var home = CoolFox.Home;
+            var custom = _settings.PortHomes.ContainsKey("coolfox");
+            var dataActions = new List<(string, string, Func<Task>)>
+            {
+                (T("MUDAR"), T("Leva tudo (saves e o cache de shaders) para outra pasta, por exemplo em outro disco"), () => PickPortHomeAsync("coolfox")),
+            };
+            if (custom) dataActions.Add((T("PADRÃO"), T("Traz de volta para a pasta padrão, no disco do Windows"), () => MovePortHomeAsync("coolfox", null)));
+            list.Add(new(F("DADOS DO {0}", "COOL FOX"), T("Saves e o cache de shaders do cool_fox (separados dos do Victory NVIDIA)."), home, Actions: dataActions.ToArray()));
+            list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? P(home, "data")));
+            var foxDir = game is null ? null : P(game, CoolFox.Folder);
+            list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), foxDir is null ? null : P(foxDir, "logs")));
+            list.Add(CacheItem(CoolFox.CacheDir, "coolfox"));
+            list.Add(new(T("PORT INSTALADO"), "cool_fox", foxDir));
         }
         else
         {
@@ -902,6 +932,7 @@ public partial class MainWindow : Window
         [
             new("Victory NVIDIA", PortData.Home("nvidia"), Pink, P(PortData.Home("nvidia"), "cache"), "nvidia"),
             new("sixmoon", PortData.Home("sixmoon"), new SolidColorBrush(Color.Parse("#B07CFF")), P(PortData.Home("sixmoon"), "cache"), "sixmoon"),
+            new("cool_fox", CoolFox.Home, new SolidColorBrush(Color.Parse("#3DB5FF")), CoolFox.CacheDir, "coolfox"),
             new("RAZDA4A XEN", xen, new SolidColorBrush(Color.Parse("#FF8A3D")), xen is null ? null : P(xen, "cache"), "amd"),
             new(T("Backups dos saves"), SaveDest, Green, null, ""),
             new(T("Launcher do Rafa"), Settings.Dir, Yellow, null, "", me is null ? null : [me]),
@@ -1153,7 +1184,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>
-    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : "Victory NVIDIA";
+    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsCoolFox ? "cool_fox" : "Victory NVIDIA";
 
     /// <summary>Espera a janela do jogo e mostra "LRafa" no canto dela por alguns segundos.</summary>
     private async Task ShowGameSplashAsync()
@@ -1168,6 +1199,18 @@ public partial class MainWindow : Window
             await GameSplash.ShowAsync(subtitle, game.Value);
         }
         catch { /* o aviso nunca atrapalha o jogo */ }
+    }
+
+    /// <summary>O perfil do cool_fox que vai valer agora (o escolhido, ou pela placa no Automático).</summary>
+    private string CoolFoxProfileNow => CoolFox.Resolve(_settings.CoolFoxProfile, GpuName(), GpuInfo.VideoMemory);
+
+    /// <summary>Abre o jogo pelo cool_fox: o script do perfil, com a pasta do jogo e a pasta de dados dele.</summary>
+    private void StartCoolFox()
+    {
+        var dir = System.IO.Path.Combine(_settings.GamePath, CoolFox.Folder);
+        var script = CoolFox.ScriptFor(CoolFoxProfileNow);
+        if (!File.Exists(System.IO.Path.Combine(dir, script))) throw new InvalidOperationException(F("Não achei o {0} do cool_fox. Clique em tentar de novo para baixar outra vez.", script));
+        Process.Start(CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings)));
     }
 
     /// <summary>Abre o jogo pelo sixmoon: "sixmoon.exe play &lt;game_scarlett_master.exe&gt;" (sem perguntar onde está o jogo).</summary>
@@ -1746,6 +1789,7 @@ public partial class MainWindow : Window
     {
         SetStatus(IsAmd ? T("Selecione a pasta do jogo: o RAZDA4A XEN fica numa pasta dentro dela.")
             : IsSixmoon ? T("Selecione a pasta do jogo: o sixmoon fica numa pasta dentro dela.")
+            : IsCoolFox ? T("Selecione a pasta do jogo: o cool_fox fica numa pasta dentro dela.")
             : T("Selecione a pasta onde o Victory deve ficar para começar."), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
@@ -1769,7 +1813,8 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ configurações (as do F1)
 
     /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
-    private VictoryOption[] CurrentOptions => IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : VictorySettings.Options;
+    private VictoryOption[] CurrentOptions =>
+        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsCoolFox ? CoolFoxSettings.Options : VictorySettings.Options;
 
     private void BuildSettingsPanel()
     {
@@ -1819,7 +1864,9 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current() : VictorySettings.Current();
+        var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
+            : IsCoolFox ? CoolFoxSettings.Current(_settings)
+            : VictorySettings.Current();
         if (IsVictory && _settings.MnkSuspended) current["VICTORY_MNK"] = "1";
         _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
@@ -1830,6 +1877,11 @@ public partial class MainWindow : Window
         _settingsLoading = false;
         _settingsShown = SelectedSettings();
         SettingsNote.Text = "";
+        if (IsCoolFox)
+        {
+            SettingsNote.Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            SettingsNote.Text = F("Com a sua placa ({0}), vai usar: {1}", GpuName() is { Length: > 0 } g ? g : "?", CoolFox.ScriptFor(CoolFoxProfileNow));
+        }
         UpdateSettingsVisibility();
         HighlightPreset();
         SettingsOverlay.IsVisible = true;
@@ -1847,7 +1899,7 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ presets (NVIDIA)
 
     private (string Name, string Detail, Dictionary<string, string> Values)[] Presets =>
-        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : VictoryPresets;
+        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsCoolFox ? [] : VictoryPresets;
 
     /// <summary>Os mesmos três do Victory, com as opções do sixmoon (no Series S ele não tem resolução à parte).</summary>
     private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] SixmoonPresets =
@@ -1906,6 +1958,7 @@ public partial class MainWindow : Window
 
     private Border BuildPresetsRow()
     {
+        if (Presets.Length == 0) return new Border(); // cool_fox: o perfil já é o "preset"
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Margin = new Thickness(0, 8, 0, 0) };
         for (var i = 0; i < Presets.Length; i++)
         {
@@ -2037,6 +2090,20 @@ public partial class MainWindow : Window
                     : T("✓ Salvo, vale no JOGAR");
                 return;
             }
+            if (IsCoolFox)
+            {
+                _settings.CoolFoxProfile = selected[CoolFoxSettings.ProfileVar];
+                foreach (var (k, v) in selected.Where(p => p.Key != CoolFoxSettings.ProfileVar))
+                {
+                    if (v.Length == 0) _settings.CoolFoxOptions.Remove(k);
+                    else _settings.CoolFoxOptions[k] = v;
+                }
+                _settings.Save();
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = F("✓ Salvo. Vai usar o perfil: {0}", CoolFox.ScriptFor(CoolFoxProfileNow));
+                return;
+            }
             if (IsSixmoon)
             {
                 SixmoonSettings.Save(changed);
@@ -2068,10 +2135,11 @@ public partial class MainWindow : Window
         {
             if (IsAmd) Xen.Reset(_settings, XenDir);
             else if (IsSixmoon) SixmoonSettings.Reset();
+            else if (IsCoolFox) { _settings.CoolFoxProfile = "auto"; _settings.CoolFoxOptions.Clear(); _settings.Save(); }
             else VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : T("Tudo de volta ao padrão do Victory.");
+            SettingsNote.Text = IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : IsCoolFox ? T("De volta ao perfil automático e às opções do perfil.") : T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
@@ -2256,6 +2324,16 @@ public partial class MainWindow : Window
             color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             tip = T("No jogo, F2 ou ~ liga o mouse na câmera (Esc solta o cursor). Pode conectar um controle de Xbox a qualquer momento.");
         }
+        else if (IsCoolFox)
+        {
+            var names = new List<string>();
+            if (p.Xbox == 1) names.Add(T("controle de Xbox"));
+            else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
+            names.AddRange(p.PlayStation);
+            text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names)) : p.Unsupported.Count > 0 ? F("{0} · pode não funcionar", string.Join(", ", p.Unsupported)) : T("Nenhum · joga no mouse e teclado");
+            color = names.Count > 0 ? Green : p.Unsupported.Count > 0 ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("O cool_fox lê controles de Xbox. Para os outros, use o Steam Input ou o DS4Windows.");
+        }
         else if (IsSixmoon && (p.Any || p.Unsupported.Count > 0))
         {
             var names = new List<string>();
@@ -2355,7 +2433,7 @@ public partial class MainWindow : Window
 
     /// <summary>Cada marca tem a sua pré-compilação (pastas e programas diferentes).</summary>
     private string PreloadKey(string path) =>
-        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : "");
+        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : IsCoolFox ? "|coolfox" : "");
 
     /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
     private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
@@ -2481,6 +2559,13 @@ public partial class MainWindow : Window
                 Xen.WriteConfig(dir, _settings.GamePath, game);
                 psi = Xen.WarmStartInfo(dir);
                 psi.Environment.Remove("VICTORY_HOME"); // a pasta do Victory escolhida em PASTAS não é do XEN
+            }
+            else if (IsCoolFox)
+            {
+                // com as mesmas opções do perfil da partida (algumas fazem parte da chave do cache de shaders)
+                if (SaveBackups.GameRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
+                var dir = System.IO.Path.Combine(_settings.GamePath, CoolFox.Folder);
+                psi = CoolFox.PreloadStartInfo(dir, exe, _settings.GamePath, CoolFox.ScriptFor(CoolFoxProfileNow), CoolFoxSettings.Current(_settings));
             }
             else if (IsSixmoon)
             {
@@ -2637,6 +2722,7 @@ public partial class MainWindow : Window
     private string? PortDataRoot =>
         IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
         : IsSixmoon ? Sixmoon.DataDir
+        : IsCoolFox ? CoolFox.DataDir
         : System.IO.Path.Combine(VictorySettings.Home, "data");
 
     /// <summary>
@@ -3776,7 +3862,9 @@ public partial class MainWindow : Window
         // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
         var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon escolhido
-        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : "nvidia";
+        var fox = state.StartsWith("coolfox", StringComparison.Ordinal); // "coolfox": a tela com o cool_fox escolhido
+        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : fox ? "coolfox" : "nvidia";
+        if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";
         BuildSettingsPanel();
@@ -3784,7 +3872,11 @@ public partial class MainWindow : Window
         ApplyVendorUi();
         GpuHint.IsVisible = true;
         GpuHint.Text = amd ? F("Sua placa: {0}", "AMD Radeon RX 7600") : F("Sua placa: {0}", "NVIDIA GeForce RTX 4070");
-        var rel = six
+        var rel = fox
+            ? new ReleaseInfo("v2026.11.29.02", "cool_fox",
+                "- Correções dos forks do VIctory\n- Texturas sem o maior nível em placas de 8 GB\n- Sem PowerShell nos scripts (falso positivo do Defender)",
+                DateTimeOffset.Now, new ReleaseAsset("cool_fox-windows-x64.zip", "", 0))
+            : six
             ? new ReleaseInfo("v0.1.7", "sixmoon",
                 "- Geração de quadros dinâmica nas RTX 50\n- DLSS Ultra desempenho\n- Explicação dos modelos de DLSS no F1",
                 DateTimeOffset.Now, new ReleaseAsset("sixmoon-0.1.7-windows.zip", "", 0))
