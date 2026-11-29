@@ -954,7 +954,7 @@ public partial class MainWindow : Window
         SettingsList.Children.Clear();
         _settingsCombos.Clear();
         _presetButtons.Clear();
-        if (!IsAmd) SettingsList.Children.Add(BuildPresetsRow());
+        SettingsList.Children.Add(BuildPresetsRow()); // NVIDIA e AMD, cada um com os seus
         var first = true;
         foreach (var opt in CurrentOptions)
         {
@@ -1023,8 +1023,21 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ presets (NVIDIA)
 
+    private (string Name, string Detail, Dictionary<string, string> Values)[] Presets => IsAmd ? XenPresets : VictoryPresets;
+
+    /// <summary>
+    /// AMD (RAZDA4A XEN): o perfil e a geração de quadros (FSR). O XEN não tem opção de resolução: o perfil
+    /// já decide. Desempenho usa o "Máximo FPS" do XEN, que pede os shaders pré-compilados.
+    /// </summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] XenPresets =
+    [
+        ("Qualidade", "Equilibrado · sem geração de quadros", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "0" }),
+        ("Equilíbrio", "Equilibrado · FSR 2x", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "1" }),
+        ("Desempenho", "Máximo FPS · FSR 2x", new() { ["XEN_PROFILE"] = "wave13_fps", ["XEN_FRAMEGEN"] = "1" }),
+    ];
+
     /// <summary>Três combinações prontas das opções principais do Victory. As outras opções ficam como estão.</summary>
-    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] Presets =
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] VictoryPresets =
     [
         ("Qualidade", "Series X 1440p · DLSS Quality", new()
         {
@@ -1630,7 +1643,7 @@ public partial class MainWindow : Window
         TickPreload();
         ShowPreloadState(st);
 
-        if (st.Finished)
+        if (st.Finished && !st.NothingYet) // sem nada montado não conta como feito
         {
             _settings.Preloads[PreloadKey(_settings.GamePath)] = new PreloadRecord
             {
@@ -1642,6 +1655,11 @@ public partial class MainWindow : Window
             PreloadNote.Text = IsAmd && st.Done.GetValueOrDefault(PreloadStage.Pipelines) == "0"
                 ? T("✓ Nada novo para montar. Jogue um pouco (o jogo aprende quais são), feche e pré-compile de novo.")
                 : F("✓ Pronto em {0} min. Agora é só jogar.", (st.Minutes ?? (DateTime.Now - _preloadStarted).TotalMinutes).ToString("0.0", Tr.Culture));
+        }
+        else if (st.NothingYet)
+        {
+            PreloadNote.Foreground = Yellow;
+            PreloadNote.Text = F("Ainda não tem o que pré-compilar: jogue um pouco pelo launcher (o {0} anota os shaders que o jogo usa), feche o jogo e pré-compile.", EngineName);
         }
         else if (st.Stopped)
         {

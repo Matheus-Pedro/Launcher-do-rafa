@@ -313,6 +313,13 @@ public static class Tr
         ["{0} shaders"] = ("{0} shaders", "{0} shaders", "шейдеров: {0}"),
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
+        ["Ainda não tem o que pré-compilar: jogue um pouco pelo launcher (o {0} anota os shaders que o jogo usa), feche o jogo e pré-compile."] =
+            ("Nothing to precompile yet: play a bit through the launcher ({0} notes down the shaders the game uses), close the game and precompile.",
+             "Aún no hay nada que precompilar: juega un poco desde el launcher ({0} anota los shaders que usa el juego), cierra el juego y precompila.",
+             "Пока нечего компилировать: поиграйте немного через лаунчер ({0} запоминает шейдеры игры), закройте игру и запустите компиляцию."),
+        ["Equilibrado · sem geração de quadros"] = ("Balanced · no frame generation", "Equilibrado · sin generación de fotogramas", "Баланс · без генерации кадров"),
+        ["Equilibrado · FSR 2x"] = ("Balanced · FSR 2x", "Equilibrado · FSR 2x", "Баланс · FSR 2x"),
+        ["Máximo FPS · FSR 2x"] = ("Max FPS · FSR 2x", "Máximo FPS · FSR 2x", "Макс. FPS · FSR 2x"),
         // ---- aviso da primeira abertura
         ["VERSÃO DE TESTE"] = ("TEST BUILD", "VERSIÓN DE PRUEBA", "ТЕСТОВАЯ ВЕРСИЯ"),
         ["Leia uma vez"] = ("Read this once", "Léelo una vez", "Прочитайте один раз"),
