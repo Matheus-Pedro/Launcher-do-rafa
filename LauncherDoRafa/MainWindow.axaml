@@ -628,7 +628,7 @@
                   <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
                 </Button>
               </Grid>
-              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+              <TextBlock x:Name="BindingsIntro" FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                          Text="Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR."/>
               <Border x:Name="BindingsMnkOff" IsVisible="False" Background="#26FFD166" BorderBrush="#66FFD166" BorderThickness="1"
                       CornerRadius="8" Padding="10,6" Margin="0,6,0,0">
@@ -649,7 +649,7 @@
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel Spacing="6" Margin="0,0,12,0">
-                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+                <Grid x:Name="SensitivityRow" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="Sensibilidade do mouse" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
                     <TextBlock Text="Quanto a câmera gira por movimento do mouse. Padrão: 0,135." FontSize="10.5" Foreground="#8CFFFFFF" TextWrapping="Wrap"/>

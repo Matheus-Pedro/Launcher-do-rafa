@@ -366,7 +366,7 @@ public partial class MainWindow : Window
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
         SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : T("PADRÃO DO VICTORY");
         ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)") : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
-        BindingsOpenBtn.IsVisible = !amd; // teclas e mouse: bindings.ini do Victory (o XEN não tem)
+        BindingsOpenBtn.IsVisible = true; // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN
         PreloadIntro.Text = amd
             ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
             : T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo.");
@@ -1487,7 +1487,10 @@ public partial class MainWindow : Window
     private string PreloadKey(string path) =>
         System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : "");
 
-    private PreloadRecord? PreloadRec => HasFolder ? _settings.Preloads.GetValueOrDefault(PreloadKey(_settings.GamePath)) : null;
+    /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
+    private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
+
+    private PreloadRecord? PreloadRec => HasFolder ? _settings.Preloads.GetValueOrDefault(PreloadRecKey) : null;
 
     /// <summary>A linha da tela principal: feito (com esta versão do Victory), por fazer, ou rodando.</summary>
     private void RefreshPreloadStatus()
@@ -1645,7 +1648,7 @@ public partial class MainWindow : Window
 
         if (st.Finished && !st.NothingYet) // sem nada montado não conta como feito
         {
-            _settings.Preloads[PreloadKey(_settings.GamePath)] = new PreloadRecord
+            _settings.Preloads[PreloadRecKey] = new PreloadRecord
             {
                 Tag = Installed?.Tag ?? "", When = DateTimeOffset.Now, Shaders = st.ShadersTotal > 0 ? st.ShadersTotal : PreloadRec?.Shaders ?? 0,
                 Gpu = GpuInfo.Current,
@@ -1696,6 +1699,13 @@ public partial class MainWindow : Window
             if (st is null)
             {
                 bar.IsIndeterminate = false; bar.Value = 0; info.Text = "";
+            }
+            else if (st.NothingYet && !st.Finished && !_preloadRunning)
+            {
+                // o port não tinha nada anotado: nenhuma etapa foi feita de verdade
+                bar.IsIndeterminate = false; bar.Value = 0;
+                info.Text = T("nada anotado ainda");
+                info.Foreground = Yellow;
             }
             else if (st.Done.TryGetValue(stage, out var summary))
             {
@@ -2007,6 +2017,21 @@ public partial class MainWindow : Window
 
     private void OpenBindings()
     {
+        var amd = IsAmd;
+        SensitivityRow.IsVisible = !amd;
+        BindingsResetBtn.IsVisible = !amd;
+        BindingsIntro.Text = amd
+            ? T("No RAZDA4A XEN as teclas são fixas (ele não tem arquivo de teclas). A sensibilidade do mouse e o eixo Y ficam em CONFIGURAR. O controle funciona junto com o teclado.")
+            : T("Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR.");
+        if (amd)
+        {
+            _capture = null;
+            BindingsNote.Text = "";
+            BindingsMnkOff.IsVisible = false;
+            BuildXenKeysList();
+            BindingsOverlay.IsVisible = true;
+            return;
+        }
         _binds = Bindings.Load();
         _capture = null;
         _bindsLoading = true;
@@ -2017,6 +2042,47 @@ public partial class MainWindow : Window
         BindingsMnkOff.IsVisible = !MnkWanted;
         BuildBindingsList();
         BindingsOverlay.IsVisible = true;
+    }
+
+    /// <summary>As teclas fixas do XEN, só para ver (sem trocar).</summary>
+    private void BuildXenKeysList()
+    {
+        BindingsList.Children.Clear();
+        string? group = null;
+        var hintBrush = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
+        foreach (var (g, label, hint, keys) in Xen.Keys)
+        {
+            if (g != group)
+            {
+                group = g;
+                BindingsList.Children.Add(new TextBlock
+                {
+                    Text = T(group).ToUpper(Tr.Culture), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, 8, 0, 2)
+                });
+            }
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = T(label), FontSize = 13, Foreground = Brushes.White });
+            if (hint.Length > 0) text.Children.Add(new TextBlock { Text = T(hint), FontSize = 10.5, Foreground = hintBrush });
+            var chips = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var k in keys)
+                chips.Children.Add(new Border
+                {
+                    Background = new SolidColorBrush(Color.Parse("#14FFFFFF")), BorderBrush = new SolidColorBrush(Color.Parse("#33FFFFFF")),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5),
+                    Margin = new Thickness(4, 0, 0, 0), MinWidth = 40,
+                    Child = new TextBlock
+                    {
+                        Text = k == "Mouse" ? T("Mouse") : Bindings.Display(k), FontSize = 12, FontWeight = FontWeight.Bold,
+                        Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center
+                    },
+                });
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            row.Children.Add(text);
+            Grid.SetColumn(chips, 1);
+            row.Children.Add(chips);
+            BindingsList.Children.Add(row);
+        }
     }
 
     private void CloseBindings()
@@ -2452,6 +2518,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSaves();
+                break;
+            case "keys": // "amdkeys": as teclas fixas do XEN
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenBindings();
                 break;
             case "bindings":
                 VersionInstalled.Text = _latest!.Tag;

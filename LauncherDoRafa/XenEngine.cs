@@ -90,6 +90,9 @@ public static class Xen
                 ("bottom-left", "Embaixo à esquerda"))),
         new("VICTORY_MOUSE_INVERT_Y", "Inverter o mouse (eixo Y)", "Para cima olha para baixo. No jogo, F2 ou ~ liga e desliga o mouse na câmera.",
             [("", "Não"), ("1", "Sim")]),
+        // VICTORY_MOUSE_SENS: multiplicador da câmera no mouse (gameinput.rs do XEN, padrão 1.0)
+        new("VICTORY_MOUSE_SENS", "Sensibilidade do mouse", "Quanto a câmera gira com o mouse. 1,0 é o padrão do XEN.",
+            [("", "Padrão (1,0)"), ("0.5", "0,5"), ("0.75", "0,75"), ("1.25", "1,25"), ("1.5", "1,5"), ("2", "2,0")]),
 
         new("VICTORY_FILE_PHYSICAL", "Memória do console em arquivo", "Ligado gasta bem menos memória do Windows em PCs com 16 GB de RAM. Evite em SSD SATA lento ou HD.",
             Def(("auto", "Automático"), ("1", "Ligado"), ("0", "Desligado")), Section: "AVANÇADO (DESEMPENHO)"),
@@ -223,6 +226,33 @@ public static class Xen
         StandardOutputEncoding = System.Text.Encoding.UTF8,
         StandardErrorEncoding = System.Text.Encoding.UTF8,
     };
+
+    /// <summary>
+    /// As teclas do XEN: fixas no código dele (crates/victory-hle/src/modules/gameinput.rs, PC_BUTTONS, com
+    /// VICTORY_KBM_PC=1 que o "RAZDA4A XEN.bat" liga). O XEN não lê arquivo de teclas, então a tela só mostra.
+    /// Nomes no formato do Bindings.Display (Mouse1 = clique esquerdo, 0x14 = Caps Lock...).
+    /// </summary>
+    public static readonly (string Group, string Label, string Hint, string[] Keys)[] Keys =
+    [
+        ("Movimento (analógico esquerdo)", "Andar", "", ["W", "A", "S", "D"]),
+        ("Movimento (analógico esquerdo)", "Câmera (analógico direito)", "F2 ou ~ liga e desliga o mouse na câmera", ["Mouse", "I", "J", "K", "L"]),
+        ("Gatilhos e ombros", "Gatilho direito (RT)", "", ["Mouse1"]),
+        ("Gatilhos e ombros", "Gatilho esquerdo (LT)", "", ["Mouse2"]),
+        ("Gatilhos e ombros", "Ombro direito (RB)", "Cobertura / freio de mão", ["Q"]),
+        ("Gatilhos e ombros", "Ombro esquerdo (LB)", "Roda de armas", ["Tab"]),
+        ("Botões", "Botão A", "Correr / confirmar", ["Shift", "Enter"]),
+        ("Botões", "Botão B", "Recarregar / voltar", ["R", "Backspace"]),
+        ("Botões", "Botão X", "Pular / escalar", ["Space", "X"]),
+        ("Botões", "Botão Y", "Entrar e sair do veículo", ["F"]),
+        ("Botões", "Apertar analógico esquerdo (LS)", "Agachar / buzina", ["Ctrl"]),
+        ("Botões", "Apertar analógico direito (RS)", "Olhar para trás", ["C", "0x14", "H"]),
+        ("Botões", "Menu (☰)", "Pausa / mapa", ["Esc", "P"]),
+        ("Botões", "View (⧉)", "Câmera", ["V"]),
+        ("Direcional", "Direcional para cima", "Celular", ["Up", "M"]),
+        ("Direcional", "Direcional para baixo", "Minimapa", ["Down", "Z"]),
+        ("Direcional", "Direcional para a esquerda", "", ["Left", "G"]),
+        ("Direcional", "Direcional para a direita", "Interagir", ["Right", "E"]),
+    ];
 
     public static bool RuntimeRunning() =>
         Process.GetProcessesByName(Path.GetFileNameWithoutExtension(RuntimeExe)).Length > 0;
