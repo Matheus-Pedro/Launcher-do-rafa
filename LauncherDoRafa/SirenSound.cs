@@ -3,9 +3,8 @@ using System.Runtime.InteropServices;
 namespace LauncherDoRafa;
 
 /// <summary>
-/// A sirene da abertura, feita aqui mesmo (nenhum som de terceiros): duas sirenes de polícia "wail" (o tom sobe e
-/// desce devagar), uma um pouco atrás da outra, como duas viaturas chegando, com o volume subindo no começo e
-/// sumindo no fim junto com a introdução. Toca pelo próprio Windows (PlaySound, da memória, sem esperar).
+/// A sirene da abertura: Assets/sirene.wav (2,6 s, o tempo da introdução, com o volume subindo no começo e sumindo no
+/// fim). Sem o arquivo, uma sirene feita aqui mesmo (Build). Toca pelo próprio Windows (PlaySound, da memória, sem esperar).
 /// </summary>
 public static class SirenSound
 {
@@ -54,11 +53,26 @@ public static class SirenSound
         try
         {
             Stop();
-            _wav = Build(seconds);
+            _wav = FromAssets() ?? Build(seconds);
             _pinned = GCHandle.Alloc(_wav, GCHandleType.Pinned); // o Windows lê da memória enquanto toca
             PlaySound(_pinned.AddrOfPinnedObject(), IntPtr.Zero, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
         }
         catch { /* sem som: a introdução segue igual */ }
+    }
+
+    /// <summary>O som da abertura que vai dentro do launcher (Assets/sirene.wav), se tiver.</summary>
+    private static byte[]? FromAssets()
+    {
+        try
+        {
+            var uri = new Uri("avares://LauncherDoRafa/Assets/sirene.wav");
+            if (!Avalonia.Platform.AssetLoader.Exists(uri)) return null;
+            using var s = Avalonia.Platform.AssetLoader.Open(uri);
+            using var ms = new MemoryStream();
+            s.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch { return null; }
     }
 
     public static void Stop()
