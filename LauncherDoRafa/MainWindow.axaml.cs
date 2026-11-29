@@ -484,11 +484,14 @@ public partial class MainWindow : Window
             else if (IsSixmoon) StartSixmoon(exe);
             else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
             WatchGame();
-            if (ModsRunning)
+            if (ModsRunning || _settings.ReturnAfterGame)
             {
-                // não fecha: o download dos mods continua aqui
-                SetGameRunning("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
-                WindowState = WindowState.Minimized;
+                // não fecha: fica perto do relógio (o download do presente continua) e volta quando o jogo fechar
+                SetBusy(T("Iniciando... bom jogo!"), true);
+                SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
+                await Task.Delay(1200);
+                SetGameRunning(ModsRunning ? "Jogo aberto. O download do Presente de Natal continua aqui perto do relógio." : null);
+                GoToBackground();
                 _ = ShowGameSplashAsync();
                 return;
             }
@@ -1113,8 +1116,14 @@ public partial class MainWindow : Window
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
-            if (_launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO...")) return; // outra coisa rodando: ela cuida da tela
-            SetReady(_gameSeen ? T("Jogo fechado. Pronto para jogar de novo.") : T("O jogo não abriu. Tente de novo."), warn: !_gameSeen);
+            var busy = _launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO..."); // outra coisa rodando: ela cuida da tela
+            if (!busy) SetReady(_gameSeen ? T("Jogo fechado. Pronto para jogar de novo.") : T("O jogo não abriu. Tente de novo."), warn: !_gameSeen);
+            if (_inBackground)
+            {
+                // estava perto do relógio esperando o jogo: volta a janela (ou, se a pessoa desligou isso, sai)
+                if (_settings.ReturnAfterGame) BringBack();
+                else AfterLongTask();
+            }
         });
         _gameWatch.Start();
     }
@@ -2828,7 +2837,10 @@ public partial class MainWindow : Window
     private TrayIcon? _tray;
 
     /// <summary>Tarefas que vale a pena terminar com a janela fechada: instalar/baixar o port, pré-compilar e o torrent do presente.</summary>
-    private bool LongTaskRunning => _installs > 0 || _preloadRunning || ModsRunning;
+    private bool LongTaskRunning => _installs > 0 || _preloadRunning || ModsRunning || GameOpenWaiting;
+
+    /// <summary>O jogo está aberto e o launcher espera ele fechar para voltar (ReturnAfterGame).</summary>
+    private bool GameOpenWaiting => _gameWatch is not null && _settings.ReturnAfterGame;
 
     /// <summary>O X da barra (e Alt+F4): com tarefa longa rodando, esconde e continua perto do relógio; senão fecha.</summary>
     private void RequestClose()
@@ -2864,10 +2876,22 @@ public partial class MainWindow : Window
             open.Click += (_, _) => BringBack();
             var quit = new NativeMenuItem(T("Parar e sair"));
             quit.Click += (_, _) => QuitFromBackground();
+            var back = new NativeMenuItem(T("Voltar ao launcher quando o jogo fechar"))
+            {
+                ToggleType = NativeMenuItemToggleType.CheckBox,
+                IsChecked = _settings.ReturnAfterGame,
+            };
+            back.Click += (_, _) =>
+            {
+                _settings.ReturnAfterGame = !_settings.ReturnAfterGame;
+                _settings.Save();
+                back.IsChecked = _settings.ReturnAfterGame;
+                UpdateTrayText();
+            };
             _tray = new TrayIcon
             {
                 Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/icon.ico"))),
-                Menu = new NativeMenu { Items = { open, quit } },
+                Menu = new NativeMenu { Items = { open, back, new NativeMenuItemSeparator(), quit } },
             };
             _tray.Clicked += (_, _) => BringBack();
             if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
@@ -2887,6 +2911,8 @@ public partial class MainWindow : Window
         if (_tray is null || !_inBackground) return;
         var what = _preloadRunning ? PreloadStatus.Text
             : _installs == 0 && ModsRunning ? ModsTrayText()
+            : _gameWatch is not null && _installs == 0
+                ? (_settings.ReturnAfterGame ? T("jogo aberto · volto quando ele fechar") : T("jogo aberto"))
             : StatusText.Text;
         _tray.ToolTipText = "Launcher do Rafa · " + what;
     }
