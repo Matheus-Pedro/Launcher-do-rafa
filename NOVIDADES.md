@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.33 · 29/11/2026
 - ⚡ O número de online e jogando agora atualiza na hora (antes, a cada minuto): entrou, saiu, abriu ou fechou o jogo, todo mundo vê em seguida.
 - ⭐ As estrelas do GitHub agora atualizam na hora, iguais para todo mundo.
 
