@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: o save de 70% (e o restaurar) não aparecia no jogo em quem tem um dump sem o MicrosoftGame.config (vários repacks). Agora o save vai para a mesma pasta que o jogo usa com o seu dump. Quem já tinha usado, é só clicar em USAR ESTE SAVE de novo.
 
 ## v3.0.25 · 29/11/2026
 - 🛠️ Corrigido: "Sua placa" podia mostrar uma placa que já foi tirada do PC (ex.: GTX 1060 no lugar da RTX 4060). Agora mostra só as placas que estão no PC.

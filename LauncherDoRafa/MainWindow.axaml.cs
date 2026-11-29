@@ -2630,9 +2630,21 @@ public partial class MainWindow : Window
     private string? SaveSource =>
         _settings.CustomSaveDir(_settings.Gpu) is { Length: > 0 } custom // cada port com a sua (a do Victory não vale para o sixmoon)
             ? custom
-            : SaveBackups.FindIn(IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
-                                 : IsSixmoon ? Sixmoon.DataDir
-                                 : System.IO.Path.Combine(VictorySettings.Home, "data"));
+            : GameSaveFolder is { } g && Directory.Exists(System.IO.Path.Combine(g, "saves")) ? g
+            : SaveBackups.FindIn(PortDataRoot);
+
+    /// <summary>A pasta "data" do port escolhido (Victory/sixmoon: na pasta deles; XEN: dentro da pasta dele).</summary>
+    private string? PortDataRoot =>
+        IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
+        : IsSixmoon ? Sixmoon.DataDir
+        : System.IO.Path.Combine(VictorySettings.Home, "data");
+
+    /// <summary>
+    /// A pasta exata que o jogo vai usar com este dump: data\&lt;TitleId do MicrosoftGame.config&gt; (sem o arquivo,
+    /// data\00000000). É para lá que o save pronto e o restaurar vão.
+    /// </summary>
+    private string? GameSaveFolder =>
+        PortDataRoot is { } root && HasFolder ? System.IO.Path.Combine(root, SaveBackups.TitleFolderFor(_settings.GamePath)) : null;
 
     private string SaveDest => _settings.SaveBackupDir is { Length: > 0 } d ? d : SaveBackups.DefaultBackupDir;
 
@@ -2884,10 +2896,11 @@ public partial class MainWindow : Window
     private async Task RestoreZipAsync(string? zipPath, string armKey, ReadySave? ready)
     {
         if (_savesBusy) return;
-        // Ainda sem save (PC novo, nunca jogou): restaura direto na pasta onde o jogo vai procurar.
-        var src = SaveSource ?? (IsAmd
-            ? (XenDir is { } x ? System.IO.Path.Combine(x, "data", SaveBackups.TitleId) : null)
-            : System.IO.Path.Combine(IsSixmoon ? Sixmoon.Home : VictorySettings.Home, "data", SaveBackups.TitleId));
+        // Sempre na pasta que o jogo vai procurar com ESTE dump (a do TitleId do MicrosoftGame.config, ou 00000000 sem
+        // ele), mesmo que outra pasta de save tenha sido mexida por último. A escolhida à mão continua valendo.
+        var src = _settings.CustomSaveDir(_settings.Gpu) is { Length: > 0 } custom ? custom
+            : GameSaveFolder ?? SaveSource
+              ?? (PortDataRoot is { } root ? System.IO.Path.Combine(root, SaveBackups.TitleId) : null);
         if (src is null)
         {
             SavesNote.Foreground = Yellow;
