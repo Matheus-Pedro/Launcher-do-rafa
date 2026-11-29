@@ -295,6 +295,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public string AssetFileFor(string tag) =>
         AssetFile.Length > 0 ? AssetFile.Replace("{version}", tag.TrimStart('v', 'V')) : AssetName;
 
+    /// <summary>O cool_fox fica em &lt;pasta do jogo&gt;\cool_fox (o victory.exe dele não pode sobrescrever o do Victory NVIDIA).</summary>
+    public static PortSource CoolFox(Config c) =>
+        new(c.CoolFoxOwner, c.CoolFoxRepo, c.CoolFoxAssetName, "victory.exe", c.CoolFoxMirrorTagPrefix, LauncherDoRafa.CoolFox.Folder);
+
     public static PortSource Victory(Config c) => new(c.Owner, c.Repo, c.AssetName, c.ExeName, c.MirrorTagPrefix);
 
     /// <summary>O sixmoon fica em &lt;pasta do jogo&gt;\sixmoon: o que ele baixa ao lado dele (D3D12, FSR) não se mistura com o jogo.</summary>

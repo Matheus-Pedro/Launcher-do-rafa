@@ -211,6 +211,13 @@ public sealed class ShaderPreload
             foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
             return true;
         }
+        else if (line.Contains("no pipelines recorded", StringComparison.OrdinalIgnoreCase))
+        {
+            // cool_fox: o "warm" ainda não tem o que montar (nenhuma partida anotou os pipelines); os shaders já foram
+            st.NothingYet = true;
+            st.Done.TryAdd(PreloadStage.Shaders, "");
+            return true;
+        }
         else if (line.StartsWith("[ERROR]", StringComparison.Ordinal))
         {
             st.Error = line["[ERROR]".Length..].Trim(); // mensagens dos .bat do XEN

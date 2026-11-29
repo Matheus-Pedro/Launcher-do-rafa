@@ -12,21 +12,28 @@ namespace LauncherDoRafa;
 /// </summary>
 public static class PortData
 {
-    /// <summary>"nvidia" (Victory) ou "sixmoon".</summary>
-    public static string Variable(string port) => port == "sixmoon" ? "SIXMOON_HOME" : "VICTORY_HOME";
+    /// <summary>
+    /// "nvidia" (Victory), "sixmoon" ou "coolfox". O cool_fox não tem variável própria (VICTORY_DATA_DIR também valeria
+    /// para o Victory e o XEN): a pasta dele fica só no launcher, que passa ao abrir (CoolFox.StartInfo).
+    /// </summary>
+    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", "coolfox" => null, _ => "VICTORY_HOME" };
 
-    private static string FolderName(string port) => port == "sixmoon" ? "sixmoon" : "victory";
+    private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", "coolfox" => CoolFox.Folder, _ => "victory" };
 
     public static string DefaultHome(string port) =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName(port));
 
-    public static string Home(string port) => port == "sixmoon" ? Sixmoon.Home : VictorySettings.Home;
+    public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, "coolfox" => CoolFox.Home, _ => VictorySettings.Home };
 
     /// <summary>Ao abrir o launcher: a pasta escolhida antes vale para este processo (e o que ele abrir).</summary>
     public static void Apply(Settings settings)
     {
         foreach (var (port, dir) in settings.PortHomes)
-            if (!string.IsNullOrWhiteSpace(dir)) Environment.SetEnvironmentVariable(Variable(port), dir);
+        {
+            if (string.IsNullOrWhiteSpace(dir)) continue;
+            if (port == "coolfox") CoolFox.HomeOverride = dir;
+            else if (Variable(port) is { } v) Environment.SetEnvironmentVariable(v, dir);
+        }
     }
 
     /// <summary>
@@ -68,13 +75,14 @@ public static class PortData
         if (isDefault) settings.PortHomes.Remove(port);
         else settings.PortHomes[port] = to;
         settings.Save();
-        Environment.SetEnvironmentVariable(Variable(port), isDefault ? null : to);
+        if (port == "coolfox") { CoolFox.HomeOverride = isDefault ? null : to; return; } // só no launcher
+        Environment.SetEnvironmentVariable(Variable(port)!, isDefault ? null : to);
         if (OperatingSystem.IsWindows())
         {
             // a variável de usuário avisa todas as janelas do Windows: pode demorar uns segundos
             await Task.Run(() =>
             {
-                try { Environment.SetEnvironmentVariable(Variable(port), isDefault ? null : to, EnvironmentVariableTarget.User); }
+                try { Environment.SetEnvironmentVariable(Variable(port)!, isDefault ? null : to, EnvironmentVariableTarget.User); }
                 catch { /* sem ela: pelo launcher funciona igual */ }
             }, CancellationToken.None);
         }

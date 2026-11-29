@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🦊 Novo port: COOL FOX, para NVIDIA e AMD. Escolhe sozinho o perfil da sua placa (4 GB, 8 GB, AMD 16 GB+, RTX 5070 Ti), e na ⚙ dá para mudar o perfil, o limite de FPS (30, 60 ou 120), a resolução e a escala. Tem PRÉ-COMPILAR e guarda os saves separados dos do Victory NVIDIA.
+- 🎛️ Os botões NVIDIA, AMD, SIXMOON e COOL FOX agora têm o mesmo tamanho.
 
 ## v3.0.26 · 29/11/2026
 - 🛠️ Corrigido: o save de 70% (e o restaurar) não aparecia no jogo em quem tem um dump sem o MicrosoftGame.config (vários repacks). Agora o save vai para a mesma pasta que o jogo usa com o seu dump. Quem já tinha usado, é só clicar em USAR ESTE SAVE de novo.

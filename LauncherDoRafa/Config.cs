@@ -50,6 +50,13 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do sixmoon no repositório do launcher (ex.: sixmoon-v0.1.7).</summary>
     public string SixmoonMirrorTagPrefix { get; set; } = "sixmoon-";
 
+    // ---- cool_fox: releases do repositório oficial, um zip com o victory.exe e os scripts dos perfis
+    public string CoolFoxOwner { get; set; } = "DoubleGhosty";
+    public string CoolFoxRepo { get; set; } = "cool_fox";
+    public string CoolFoxAssetName { get; set; } = "cool_fox-windows-x64.zip";
+    /// <summary>Prefixo das tags de backup do cool_fox no repositório do launcher (ex.: coolfox-v2026.11.29.02).</summary>
+    public string CoolFoxMirrorTagPrefix { get; set; } = "coolfox-";
+
     // ---- Pasta do jogo
     /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
     public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];
