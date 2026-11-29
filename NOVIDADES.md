@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.26 · 29/11/2026
 - 🛠️ Corrigido: o save de 70% (e o restaurar) não aparecia no jogo em quem tem um dump sem o MicrosoftGame.config (vários repacks). Agora o save vai para a mesma pasta que o jogo usa com o seu dump. Quem já tinha usado, é só clicar em USAR ESTE SAVE de novo.
 
 ## v3.0.25 · 29/11/2026
