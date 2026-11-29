@@ -135,7 +135,7 @@ public partial class MainWindow : Window
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
             else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) CloseSettings();
-            else if (e.Key == Key.F1 && !IsSixmoon) OpenSettings();
+            else if (e.Key == Key.F1) OpenSettings();
         };
 
         RefreshPath();
@@ -150,7 +150,7 @@ public partial class MainWindow : Window
     private bool HasFolder => !string.IsNullOrWhiteSpace(_settings.GamePath) && Directory.Exists(_settings.GamePath);
     private InstallRecord? Installed => HasFolder ? _settings.InstalledFor(_settings.GamePath, _settings.Gpu) : null;
 
-    /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre); SIXMOON = sixmoon (em teste, placas NVIDIA).</summary>
+    /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre); SIXMOON = sixmoon (placas NVIDIA).</summary>
     private bool IsAmd => _settings.Gpu == "amd";
     private bool IsSixmoon => _settings.Gpu == "sixmoon";
     private bool IsVictory => !IsAmd && !IsSixmoon;
@@ -368,33 +368,31 @@ public partial class MainWindow : Window
     {
         var amd = IsAmd;
         var six = IsSixmoon;
-        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon (teste)" : "Launcher do Rafa · Victory NVIDIA";
+        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon" : "Launcher do Rafa · Victory NVIDIA";
         VendorNvidiaBtn.Classes.Set("selected", IsVictory);
         VendorAmdBtn.Classes.Set("selected", amd);
         VendorSixmoonBtn.Classes.Set("selected", six);
         HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : "VICTORY";
-        HeroTitle.FontSize = amd || six ? 70 : 84;
-        HeroSub.Text = amd ? "XEN" : six ? T("TESTE") : "";
-        HeroSub.IsVisible = amd || six;
+        HeroTitle.FontSize = amd ? 70 : 84;
+        HeroSub.Text = amd ? "XEN" : "";
+        HeroSub.IsVisible = amd;
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : "VICTORY";
-        // sixmoon: as configurações, as teclas e a pré-tradução dos shaders ficam no menu F1 dele, dentro do jogo
-        SettingsBtn.IsVisible = !six;
-        SettingsHintBtn.IsVisible = !six;
-        PreloadRow.IsVisible = PreloadRowLine.IsVisible = !six;
-        SettingsHintText.Text = amd ? T("No jogo, F2 ou ~ liga o mouse. Ou configure aqui:")
-            : six ? T("Em teste. No jogo, F1 abre o menu do sixmoon: configurações, teclas e shaders.")
-            : T("No jogo, F1 abre o menu. Ou configure já aqui:");
+        SettingsHintText.Text = amd ? T("No jogo, F2 ou ~ liga o mouse. Ou configure aqui:") : T("No jogo, F1 abre o menu. Ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
-        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : T("Configurações do Victory (as mesmas do F1)"));
-        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : T("CONFIGURAÇÕES DO VICTORY");
+        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : T("Configurações do Victory (as mesmas do F1)"));
+        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : T("CONFIGURAÇÕES DO VICTORY");
         SettingsSub.Text = amd
             ? T("As mesmas opções do launcher do XEN. Cada mudança já fica salva e vale quando você clicar em JOGAR. \"Padrão do perfil\" deixa valer o que o perfil escolhido define. No jogo: F2 ou ~ liga o mouse na câmera, F3 mostra o painel.")
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
-        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : T("PADRÃO DO VICTORY");
-        ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)") : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
-        BindingsOpenBtn.IsVisible = true; // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN
+        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : T("PADRÃO DO VICTORY");
+        ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)")
+            : six ? T("Apaga o sixmoon-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
+            : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
+        // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN; sixmoon: as teclas ficam no F1 dele (CONTROLES)
+        BindingsOpenBtn.IsVisible = !six;
         PreloadIntro.Text = amd
             ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
+            : six ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores (a mesma do PRÉ-TRADUZIR do F1 do sixmoon), para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do sixmoon ou do driver de vídeo pode pedir de novo.")
             : T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo.");
 
         // a placa do PC: avisa se parece ser da outra marca
@@ -408,7 +406,7 @@ public partial class MainWindow : Window
         GpuHint.IsVisible = name.Length > 0;
         ToolTip.SetTip(VendorNvidiaBtn, T("Victory NVIDIA: para placas GeForce RTX e GTX 16"));
         ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
-        ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon (em teste): outro port para placas NVIDIA RTX, com menu F1 próprio. Pode ter problemas."));
+        ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon: outro port para placas NVIDIA RTX, com menu F1 próprio"));
     }
 
     /// <summary>
@@ -569,7 +567,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>
-    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? T("sixmoon (teste)") : "Victory NVIDIA";
+    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : "Victory NVIDIA";
 
     /// <summary>Espera a janela do jogo e mostra "LRafa" no canto dela por alguns segundos.</summary>
     private async Task ShowGameSplashAsync()
@@ -1090,7 +1088,7 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ configurações (as do F1)
 
     /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
-    private VictoryOption[] CurrentOptions => IsAmd ? Xen.Options : VictorySettings.Options;
+    private VictoryOption[] CurrentOptions => IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : VictorySettings.Options;
 
     private void BuildSettingsPanel()
     {
@@ -1140,8 +1138,8 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        var current = IsAmd ? Xen.Current(_settings) : VictorySettings.Current();
-        if (!IsAmd && _settings.MnkSuspended) current["VICTORY_MNK"] = "1";
+        var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current() : VictorySettings.Current();
+        if (IsVictory && _settings.MnkSuspended) current["VICTORY_MNK"] = "1";
         _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
         {
@@ -1160,14 +1158,35 @@ public partial class MainWindow : Window
     {
         UpdateSettingsVisibility();
         if (_settingsLoading) return;
-        if (!IsAmd) MatchSeriesS(var);
+        if (IsVictory) MatchSeriesS(var);
         SaveSettings();
         HighlightPreset();
     }
 
     // ------------------------------------------------------------------ presets (NVIDIA)
 
-    private (string Name, string Detail, Dictionary<string, string> Values)[] Presets => IsAmd ? XenPresets : VictoryPresets;
+    private (string Name, string Detail, Dictionary<string, string> Values)[] Presets =>
+        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : VictoryPresets;
+
+    /// <summary>Os mesmos três do Victory, com as opções do sixmoon (no Series S ele não tem resolução à parte).</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] SixmoonPresets =
+    [
+        ("Qualidade", "Series X 1440p · DLSS Quality", new()
+        {
+            ["SIXMOON_MENU_CONSOLE"] = "series-x", ["SIXMOON_MENU_RES"] = "1440", ["SIXMOON_MENU_DLSS"] = "quality",
+            ["SIXMOON_MENU_FRAMEGEN"] = "0", ["SIXMOON_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Equilíbrio", "1080p → 1440p · DLSS Balanced · 2x", new()
+        {
+            ["SIXMOON_MENU_CONSOLE"] = "series-x", ["SIXMOON_MENU_RES"] = "1080to1440", ["SIXMOON_MENU_DLSS"] = "balanced",
+            ["SIXMOON_MENU_FRAMEGEN"] = "2", ["SIXMOON_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Desempenho", "Series S · DLSS Performance · 2x", new()
+        {
+            ["SIXMOON_MENU_CONSOLE"] = "series-s", ["SIXMOON_MENU_DLSS"] = "performance",
+            ["SIXMOON_MENU_FRAMEGEN"] = "2", ["SIXMOON_MENU_FG_TYPE"] = "auto",
+        }),
+    ];
 
     /// <summary>
     /// AMD (RAZDA4A XEN): o perfil e a geração de quadros (FSR). O XEN não tem opção de resolução: o perfil
@@ -1336,6 +1355,14 @@ public partial class MainWindow : Window
                     : T("✓ Salvo, vale no JOGAR");
                 return;
             }
+            if (IsSixmoon)
+            {
+                SixmoonSettings.Save(changed);
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
+                return;
+            }
             if (changed.ContainsKey("VICTORY_MNK") && _settings.MnkSuspended)
             {
                 _settings.MnkSuspended = false; // a pessoa escolheu de novo: vale a escolha dela
@@ -1358,10 +1385,11 @@ public partial class MainWindow : Window
         try
         {
             if (IsAmd) Xen.Reset(_settings, XenDir);
+            else if (IsSixmoon) SixmoonSettings.Reset();
             else VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = IsAmd ? T("Tudo de volta ao padrão do XEN.") : T("Tudo de volta ao padrão do Victory.");
+            SettingsNote.Text = IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
@@ -1645,7 +1673,7 @@ public partial class MainWindow : Window
 
     /// <summary>Cada marca tem a sua pré-compilação (pastas e programas diferentes).</summary>
     private string PreloadKey(string path) =>
-        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : "");
+        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : "");
 
     /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
     private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
@@ -1677,7 +1705,7 @@ public partial class MainWindow : Window
         {
             PreloadStatus.Text = PreloadStaleReason() switch
             {
-                "victory" => F("{0} novo: refazer", IsAmd ? "XEN" : "Victory"),
+                "victory" => F("{0} novo: refazer", IsAmd ? "XEN" : EngineName),
                 "gpu" => T("Driver de vídeo novo: refazer"),
                 _ => T("Não pré-compilados"),
             };
@@ -1694,7 +1722,7 @@ public partial class MainWindow : Window
     private string? PreloadStaleReason()
     {
         var rec = PreloadRec;
-        if (IsSixmoon || rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null; // o sixmoon pré-traduz pelo F1
+        if (rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null;
         if (rec.Tag != tag) return "victory";
         if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && rec.Gpu != GpuInfo.Current) return "gpu";
         return null;
@@ -1770,6 +1798,13 @@ public partial class MainWindow : Window
                 var game = Xen.GameExe(_cfg, _settings.GamePath) ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
                 Xen.WriteConfig(dir, _settings.GamePath, game);
                 psi = Xen.WarmStartInfo(dir);
+            }
+            else if (IsSixmoon)
+            {
+                if (SaveBackups.GameRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
+                var game = _cfg.GameExeNames.Select(n => System.IO.Path.Combine(_settings.GamePath, n)).FirstOrDefault(File.Exists)
+                           ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+                psi = ShaderPreload.SixmoonStartInfo(exe, game);
             }
             else psi = ShaderPreload.VictoryStartInfo(exe);
         }
@@ -2835,7 +2870,7 @@ public partial class MainWindow : Window
         _settings.GamePath = "";
         // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
-        var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon (teste) escolhido
+        var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon escolhido
         _settings.Gpu = amd ? "amd" : six ? "sixmoon" : "nvidia";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";

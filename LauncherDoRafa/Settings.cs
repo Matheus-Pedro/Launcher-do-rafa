@@ -44,11 +44,11 @@ public sealed class Settings
 {
     public string GamePath { get; set; } = "";
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
-    /// <summary>"nvidia" (Victory NVIDIA), "amd" (RAZDA4A XEN) ou "sixmoon" (em teste). Vazio = ainda não escolheu (o launcher sugere pela placa).</summary>
+    /// <summary>"nvidia" (Victory NVIDIA), "amd" (RAZDA4A XEN) ou "sixmoon". Vazio = ainda não escolheu (o launcher sugere pela placa).</summary>
     public string Gpu { get; set; } = "";
     /// <summary>RAZDA4A XEN instalado em cada pasta do jogo (separado do Victory: os dois podem estar na mesma pasta).</summary>
     public Dictionary<string, InstallRecord> InstalledAmd { get; set; } = new();
-    /// <summary>sixmoon (em teste) instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\sixmoon).</summary>
+    /// <summary>sixmoon instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\sixmoon).</summary>
     public Dictionary<string, InstallRecord> InstalledSixmoon { get; set; } = new();
     /// <summary>Escolhas do CONFIGURAR do AMD (XEN_* e VICTORY_*). Ficam aqui e são escritas na pasta do XEN.</summary>
     public Dictionary<string, string> XenOptions { get; set; } = new();

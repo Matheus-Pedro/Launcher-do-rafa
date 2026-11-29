@@ -66,26 +66,10 @@ public static class VictorySettings
 
     public static string FilePath => Path.Combine(Home, "victory-settings.txt");
 
+    private static readonly SettingsFile File = new(() => FilePath, "VICTORY_");
+
     /// <summary>Todos os pares CHAVE=valor do arquivo, na ordem em que estão.</summary>
-    public static List<KeyValuePair<string, string>> Read()
-    {
-        var list = new List<KeyValuePair<string, string>>();
-        try
-        {
-            if (!File.Exists(FilePath)) return list;
-            foreach (var line in File.ReadAllLines(FilePath))
-            {
-                var i = line.IndexOf('=');
-                if (i <= 0) continue;
-                var k = line[..i].Trim();
-                if (!k.StartsWith("VICTORY_", StringComparison.Ordinal)) continue;
-                list.RemoveAll(p => p.Key == k);
-                list.Add(new(k, line[(i + 1)..].Trim()));
-            }
-        }
-        catch { /* sem acesso: trata como vazio */ }
-        return list;
-    }
+    public static List<KeyValuePair<string, string>> Read() => File.Read();
 
     /// <summary>Resolução do Series S de cada modo do DLSS (S_SIZES em apps/victory/src/play.rs).</summary>
     public static readonly (string Height, string Dlss)[] SeriesSSizes =
@@ -109,7 +93,42 @@ public static class VictorySettings
     /// Grava só as opções que mudaram (como o F1 faz), por cima do arquivo, mantendo tudo o que
     /// já estava lá: as opções avançadas do F1 e valores que o launcher não conhece.
     /// </summary>
-    public static void Save(IReadOnlyDictionary<string, string> changed)
+    public static void Save(IReadOnlyDictionary<string, string> changed) => File.Save(changed);
+
+    /// <summary>Volta tudo ao padrão do Victory (apaga o arquivo, como diz o README dele).</summary>
+    public static void Reset() => File.Reset();
+}
+
+/// <summary>
+/// O arquivo de configurações que o menu F1 grava (Victory: victory-settings.txt; sixmoon: sixmoon-settings.txt).
+/// Os dois vêm da mesma base e usam o mesmo formato: uma linha CHAVE=valor por opção (vazio = padrão do build).
+/// </summary>
+public sealed class SettingsFile(Func<string> path, string prefix)
+{
+    /// <summary>Todos os pares CHAVE=valor do arquivo com o prefixo do port, na ordem em que estão.</summary>
+    public List<KeyValuePair<string, string>> Read()
+    {
+        var list = new List<KeyValuePair<string, string>>();
+        try
+        {
+            var file = path();
+            if (!System.IO.File.Exists(file)) return list;
+            foreach (var line in System.IO.File.ReadAllLines(file))
+            {
+                var i = line.IndexOf('=');
+                if (i <= 0) continue;
+                var k = line[..i].Trim();
+                if (!k.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                list.RemoveAll(p => p.Key == k);
+                list.Add(new(k, line[(i + 1)..].Trim()));
+            }
+        }
+        catch { /* sem acesso: trata como vazio */ }
+        return list;
+    }
+
+    /// <summary>Grava só o que mudou, por cima do arquivo, mantendo o resto (opções avançadas do F1 etc.).</summary>
+    public void Save(IReadOnlyDictionary<string, string> changed)
     {
         if (changed.Count == 0) return;
         var kept = Read();
@@ -121,13 +140,15 @@ public static class VictorySettings
 
         var sb = new StringBuilder("# Saved by the F1 menu; applied over the play settings at every start (an empty value: unset).\r\n");
         foreach (var (k, v) in kept) sb.Append(k).Append('=').Append(v).Append("\r\n");
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        File.WriteAllText(FilePath, sb.ToString());
+        var file = path();
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        System.IO.File.WriteAllText(file, sb.ToString());
     }
 
-    /// <summary>Volta tudo ao padrão do Victory (apaga o arquivo, como diz o README dele).</summary>
-    public static void Reset()
+    /// <summary>Volta tudo ao padrão do build (apaga o arquivo).</summary>
+    public void Reset()
     {
-        if (File.Exists(FilePath)) File.Delete(FilePath);
+        var file = path();
+        if (System.IO.File.Exists(file)) System.IO.File.Delete(file);
     }
 }

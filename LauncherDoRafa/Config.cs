@@ -42,7 +42,7 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do XEN no repositório do launcher (ex.: xen-30db75c).</summary>
     public string XenMirrorTagPrefix { get; set; } = "xen-";
 
-    // ---- sixmoon (em teste): releases do repositório oficial, um zip com o sixmoon.exe
+    // ---- sixmoon: releases do repositório oficial, um zip com o sixmoon.exe
     public string SixmoonOwner { get; set; } = "srmooon";
     public string SixmoonRepo { get; set; } = "sixmoon";
     /// <summary>Parte do nome do zip da release (ex.: sixmoon-0.1.7-windows.zip).</summary>
