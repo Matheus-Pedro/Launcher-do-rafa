@@ -89,6 +89,8 @@ public partial class MainWindow : Window
         ModsSkipBtn.Click += (_, _) => SkipMods();
         ModsDownloadBtn.Click += (_, _) => StartMods(_modsPath);
         ModsPathBtn.Click += async (_, _) => await PickModsFolderAsync();
+        ModsExternalBtn.Click += async (_, _) => await OpenModsExternalAsync();
+        ModsVerifyBtn.Click += async (_, _) => await VerifyModsExternalAsync();
         ModsPauseBtn.Click += (_, _) => PauseOrResumeMods();
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         BuildLanguageMenu();
@@ -1449,6 +1451,72 @@ public partial class MainWindow : Window
             // deu erro = mostra a janela para a pessoa ver o que houve.
             if (_inBackground && !_closeAfterMods && !_cts.IsCancellationRequested && ModsDlTitle.Text != "CONCLUÍDO") BringBack();
             else AfterLongTask();
+        }
+    }
+
+    // ---- baixar no programa de torrent da pessoa (uTorrent, qBittorrent...) e conferir depois
+
+    private bool _modsVerifying;
+
+    private async Task OpenModsExternalAsync()
+    {
+        if (ModsRunning || _modsVerifying) return;
+        var pending = TorrentDownloads.Pending(_settings);
+        if (pending.Count == 0) return;
+        if (string.IsNullOrWhiteSpace(_modsPath)) { ModsNote.Foreground = Yellow; ModsNote.Text = T("Escolha antes a pasta em SALVAR EM."); return; }
+        try { if (Clipboard is { } clip) await clip.SetTextAsync(_modsPath); } catch { /* sem área de transferência: tudo bem */ }
+        if (!pending.All(TorrentDownloads.OpenInExternalClient))
+        {
+            ModsNote.Foreground = Red;
+            ModsNote.Text = T("Não tem programa de torrent no PC. Instale o qBittorrent (gratuito) ou use o BAIXAR daqui mesmo.");
+            return;
+        }
+        ModsNote.Foreground = Green;
+        ModsNote.Text = F("Abrimos no seu programa de torrent. Salve em {0} (já copiamos, é só colar). Quando terminar, clique em JÁ BAIXEI.", _modsPath);
+    }
+
+    private async Task VerifyModsExternalAsync()
+    {
+        if (ModsRunning || _modsVerifying) return;
+        var pending = TorrentDownloads.Pending(_settings);
+        if (pending.Count == 0) { ModsNote.Foreground = Green; ModsNote.Text = T("✓ Já está tudo baixado."); return; }
+        if (string.IsNullOrWhiteSpace(_modsPath) || !Directory.Exists(_modsPath))
+        {
+            ModsNote.Foreground = Yellow;
+            ModsNote.Text = T("Escolha em SALVAR EM a pasta onde o seu programa de torrent salvou.");
+            return;
+        }
+        _modsVerifying = true;
+        ModsExternalBtn.IsEnabled = ModsVerifyBtn.IsEnabled = ModsDownloadBtn.IsEnabled = ModsPathBtn.IsEnabled = false;
+        var lines = new List<string>();
+        var allDone = true;
+        try
+        {
+            foreach (var src in pending)
+            {
+                ModsNote.Foreground = Yellow;
+                ModsNote.Text = F("Conferindo {0}... (arquivos grandes demoram um pouco)", src.Name);
+                var r = await TorrentDownloads.VerifyAsync(_settings, src, _modsPath, _cts.Token);
+                allDone &= r.Complete;
+                lines.Add(r.Complete ? F("✓ {0}: completo", src.Name)
+                    : r.Found ? F("{0}: {1}% conferido. Deixe o seu programa terminar e clique de novo.", src.Name, ((int)r.Percent).ToString(CultureInfo.InvariantCulture))
+                    : F("{0}: não achei nesta pasta. Escolha em ALTERAR a pasta onde o seu programa salvou.", src.Name));
+            }
+            ModsNote.Foreground = allDone ? Green : Yellow;
+            ModsNote.Text = allDone ? T("✓ Tudo conferido! O presente está na pasta. Pode fechar.") : string.Join("\n", lines);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            ModsNote.Foreground = Red;
+            ModsNote.Text = F("Não deu para conferir: {0}", ex.Message);
+        }
+        finally
+        {
+            _modsVerifying = false;
+            ModsExternalBtn.IsEnabled = ModsVerifyBtn.IsEnabled = ModsDownloadBtn.IsEnabled = ModsPathBtn.IsEnabled = true;
+            RefreshModsButton();
+            if (allDone && TorrentDownloads.Pending(_settings).Count == 0) ModsDownloadBtn.IsEnabled = false;
         }
     }
 
