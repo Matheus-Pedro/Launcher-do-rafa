@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     {
         Tr.Init(_settings.Language);
         PortData.Apply(_settings); // pasta de dados do Victory/sixmoon escolhida em PASTAS (VICTORY_HOME / SIXMOON_HOME)
+        _settings.MigrateSaveSourceDir(Sixmoon.Home); // pasta dos saves escolhida à mão: agora uma por port
         InitializeComponent();
         Tr.Apply(this);
         _updater = new Updater(_cfg, PortSource.Victory(_cfg));
@@ -127,7 +128,7 @@ public partial class MainWindow : Window
         SavesNowBtn.Click += async (_, _) => await BackupNowAsync();
         SavesSourceBtn.Click += async (_, _) => await PickSaveFolderAsync(source: true);
         SavesDestBtn.Click += async (_, _) => await PickSaveFolderAsync(source: false);
-        SavesAutoBtn.Click += (_, _) => { _settings.SaveSourceDir = ""; _settings.Save(); RefreshSaves(); };
+        SavesAutoBtn.Click += (_, _) => { _settings.SetCustomSaveDir(_settings.Gpu, ""); _settings.Save(); RefreshSaves(); };
         SavesOpenBtn.Click += (_, _) => { Directory.CreateDirectory(SaveDest); OpenFolder(SaveDest); };
         SavesAutoCheck.IsCheckedChanged += (_, _) =>
         {
@@ -2627,7 +2628,7 @@ public partial class MainWindow : Window
 
     /// <summary>A pasta do save: a que a pessoa escolheu ou a que o launcher acha (NVIDIA: pasta do Victory\data; AMD: XEN\data).</summary>
     private string? SaveSource =>
-        _settings.SaveSourceDir is { Length: > 0 } custom
+        _settings.CustomSaveDir(_settings.Gpu) is { Length: > 0 } custom // cada port com a sua (a do Victory não vale para o sixmoon)
             ? custom
             : SaveBackups.FindIn(IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
                                  : IsSixmoon ? Sixmoon.DataDir
@@ -2647,9 +2648,9 @@ public partial class MainWindow : Window
     private void RefreshSaves()
     {
         var src = SaveSource;
-        var custom = _settings.SaveSourceDir.Length > 0;
+        var custom = _settings.CustomSaveDir(_settings.Gpu).Length > 0;
         SavesSourceText.Text = src is not null ? src
-            : custom ? "⚠ " + _settings.SaveSourceDir
+            : custom ? "⚠ " + _settings.CustomSaveDir(_settings.Gpu)
             : T("Ainda não tem save: jogue e salve uma vez");
         SavesSourceText.Foreground = src is not null && (Directory.Exists(src)) ? Brushes.White : Yellow;
         ToolTip.SetTip(SavesSourceText, src);
@@ -2948,7 +2949,7 @@ public partial class MainWindow : Window
         if (source)
         {
             // escolheu a pasta "data" (ou a do Victory)? Usa a subpasta do jogo que tem "saves", se houver.
-            _settings.SaveSourceDir = SaveBackups.FindIn(path) ?? SaveBackups.FindIn(System.IO.Path.Combine(path, "data")) ?? path;
+            _settings.SetCustomSaveDir(_settings.Gpu, SaveBackups.FindIn(path) ?? SaveBackups.FindIn(System.IO.Path.Combine(path, "data")) ?? path);
         }
         else _settings.SaveBackupDir = path;
         _settings.Save();

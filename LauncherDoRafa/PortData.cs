@@ -61,8 +61,8 @@ public static class PortData
         Directory.CreateDirectory(to);
 
         // a escolha da pasta dos saves apontava para dentro da pasta antiga? acompanha
-        if (settings.SaveSourceDir.Length > 0 && Inside(settings.SaveSourceDir, from))
-            settings.SaveSourceDir = to + settings.SaveSourceDir[from.Length..];
+        foreach (var (p, d) in settings.SaveSourceDirs.ToList())
+            if (d.Length > 0 && Inside(d, from)) settings.SaveSourceDirs[p] = to + d[from.Length..];
 
         var isDefault = target is null;
         if (isDefault) settings.PortHomes.Remove(port);
