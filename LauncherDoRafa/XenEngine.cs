@@ -196,8 +196,20 @@ public static class Xen
         UseShellExecute = false,
     };
 
-    /// <summary>A pré-compilação (warm_shaders.bat) sem janela, com a saída lida pelo launcher.</summary>
-    public static ProcessStartInfo WarmStartInfo(string xenDir) => new("cmd.exe")
+    /// <summary>
+    /// A pré-compilação (warm_shaders.bat) sem janela, com a saída lida pelo launcher.
+    /// O "warm" do XEN grava a lista do que fez em cache\pipelines sem criar a pasta antes (o do Victory cria):
+    /// num PC em que o jogo ainda não rodou pelo XEN, ela não existe e ele parava com "os error 3"
+    /// (o sistema não pode encontrar o caminho). Aqui ela é criada antes; vazia, não muda nada para o XEN.
+    /// </summary>
+    public static ProcessStartInfo WarmStartInfo(string xenDir)
+    {
+        Directory.CreateDirectory(Path.Combine(xenDir, "cache", "pipelines"));
+        Directory.CreateDirectory(Path.Combine(xenDir, "cache", "shaders"));
+        return WarmProcess(xenDir);
+    }
+
+    private static ProcessStartInfo WarmProcess(string xenDir) => new("cmd.exe")
     {
         Arguments = $"/c \"\"{Path.Combine(xenDir, WarmBat)}\"\"",
         WorkingDirectory = xenDir,
@@ -207,6 +219,9 @@ public static class Xen
         RedirectStandardInput = true,
         RedirectStandardOutput = true,
         RedirectStandardError = true,
+        // o .bat faz "chcp 65001" e o XEN escreve em UTF-8: sem isso "não" aparecia como "nÃ£o"
+        StandardOutputEncoding = System.Text.Encoding.UTF8,
+        StandardErrorEncoding = System.Text.Encoding.UTF8,
     };
 
     public static bool RuntimeRunning() =>

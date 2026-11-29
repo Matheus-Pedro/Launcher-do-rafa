@@ -19,6 +19,8 @@ public sealed class PreloadState
     public string? Error;
     public double? Minutes;
     public long ShadersTotal;
+    /// <summary>O port ainda não anotou nenhum pipeline (o jogo não rodou por ele): não tem o que montar.</summary>
+    public bool NothingYet;
     public readonly List<string> LastLines = new();
 }
 
@@ -48,6 +50,9 @@ public sealed class ShaderPreload
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // o Victory escreve em UTF-8 (Rust); sem isso os acentos das mensagens do Windows vêm quebrados
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
         psi.Environment["VICTORY_PRELOAD"] = "1";
         return psi;
@@ -81,6 +86,7 @@ public sealed class ShaderPreload
         lock (gate)
         {
             if (_stopping && !st.Finished) st.Stopped = true;
+            else if (!st.Finished && st.Error is null && st.NothingYet) { /* acabou sem nada para montar: não é erro */ }
             else if (!st.Finished && st.Error is null)
                 st.Error = st.LastLines.LastOrDefault(l => l.Length > 0 && !l.StartsWith("Press any key", StringComparison.OrdinalIgnoreCase)
                                                              && !l.StartsWith("Pressione qualquer", StringComparison.OrdinalIgnoreCase))
@@ -135,6 +141,7 @@ public sealed class ShaderPreload
         else if ((m = PipesStart.Match(line)).Success)
         {
             st.Done.TryAdd(PreloadStage.Shaders, "");
+            st.NothingYet = m.Groups[1].Value == "0"; // nenhum pipeline anotado pelas partidas
             Next(st, PreloadStage.Pipelines, long.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture));
         }
         else if ((m = LibAt.Match(line)).Success)
