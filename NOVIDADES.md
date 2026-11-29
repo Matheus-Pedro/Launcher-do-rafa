@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.28 · 29/11/2026
 - 🛠️ Corrigido: no sixmoon com a pasta mudada (instalar onde quiser ou PASTAS), o jogo gravava e procurava os saves na pasta padrão, então o save de 70% e o restaurar não apareciam. Agora tudo vai para a pasta escolhida, e os saves que tinham ficado na padrão são trazidos sozinhos (o que estava na escolhida vira backup).
 - 🦊 COOL FOX com todas as opções na ⚙: tamanho da janela, qualidade das texturas (menos memória de vídeo), luz indireta, neblina, ray tracing do jogo, otimizações extras, modo seguro (para quando o jogo cai), um controle só e painel de estatísticas. E TECLAS E MOUSE mostra as teclas dele (fixas; ele não lê o mouse).
 
