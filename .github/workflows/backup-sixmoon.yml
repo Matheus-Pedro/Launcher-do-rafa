@@ -1,0 +1,59 @@
+# Backup do sixmoon (em teste no launcher): a cada 3 horas confere a última release do repositório oficial
+# e, se for nova, guarda uma cópia aqui como release "sixmoon-<tag>" (não vira a "latest").
+# O sixmoon é GPL-3.0-or-later: cada backup leva o código-fonte daquela versão e o link da origem.
+# O backup contém só o que a release oficial publica. Nenhum arquivo do jogo.
+name: Backup do sixmoon
+
+on:
+  schedule:
+    - cron: '47 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag específica do sixmoon (vazio = a mais recente)'
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: srmooon/sixmoon
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir e copiar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then tag=$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name); fi
+          mine="sixmoon-$tag"
+          echo "sixmoon mais recente: $tag"
+
+          if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Backup $mine já existe. Nada a fazer."; exit 0
+          fi
+
+          mkdir dl
+          gh release download "$tag" -R "$UPSTREAM" -D dl
+          gh api "repos/$UPSTREAM/zipball/$tag" > "dl/sixmoon-$tag-source.zip"
+          (cd dl && sha256sum * > SHA256SUMS.txt)
+
+          gh api "repos/$UPSTREAM/releases/tags/$tag" -q .body > upstream-notes.md || true
+          {
+            echo "> **Backup automático** da release [$tag](https://github.com/$UPSTREAM/releases/tag/$tag) do"
+            echo "> [sixmoon](https://github.com/$UPSTREAM), feito pelo Launcher do Rafa."
+            echo "> O sixmoon é software livre sob a [GPL-3.0-or-later](https://github.com/$UPSTREAM/blob/$tag/LICENSE);"
+            echo "> o código-fonte desta versão está anexado (\`sixmoon-$tag-source.zip\`)."
+            echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+            echo
+            echo "---"
+            echo
+            cat upstream-notes.md
+          } > notes.md
+
+          gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" \
+            --title "sixmoon $tag (backup)" --notes-file notes.md --latest=false

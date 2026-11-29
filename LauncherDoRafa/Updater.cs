@@ -277,8 +277,34 @@ public static class GitHub
     }
 }
 
-/// <summary>Busca a última versão do Victory NVIDIA e instala na pasta do build.</summary>
-public sealed class Updater(Config cfg)
+/// <summary>
+/// De onde vem um port que sai em releases do GitHub (Victory NVIDIA, sixmoon) e onde ele fica.
+/// </summary>
+/// <param name="AssetName">Parte do nome do arquivo da release (.exe ou .zip).</param>
+/// <param name="ExeName">Se for .zip: qual .exe de dentro é o principal. Vazio = o primeiro.</param>
+/// <param name="MirrorPrefix">Prefixo das tags de backup no repositório do Launcher do Rafa.</param>
+/// <param name="SubDir">Pasta dentro da pasta do jogo onde o zip é extraído. Vazio = a própria pasta do jogo.</param>
+public sealed record PortSource(string Owner, string Repo, string AssetName, string ExeName, string MirrorPrefix, string SubDir = "")
+{
+    /// <summary>
+    /// Nome exato do arquivo numa tag, para baixar pelo endereço fixo quando a API do GitHub está no limite.
+    /// "{version}" vira a tag sem o "v". Vazio = o próprio AssetName.
+    /// </summary>
+    public string AssetFile { get; init; } = "";
+
+    public string AssetFileFor(string tag) =>
+        AssetFile.Length > 0 ? AssetFile.Replace("{version}", tag.TrimStart('v', 'V')) : AssetName;
+
+    public static PortSource Victory(Config c) => new(c.Owner, c.Repo, c.AssetName, c.ExeName, c.MirrorTagPrefix);
+
+    /// <summary>O sixmoon fica em &lt;pasta do jogo&gt;\sixmoon: o que ele baixa ao lado dele (D3D12, FSR) não se mistura com o jogo.</summary>
+    public static PortSource Sixmoon(Config c) =>
+        new(c.SixmoonOwner, c.SixmoonRepo, c.SixmoonAssetName, "sixmoon.exe", c.SixmoonMirrorTagPrefix, "sixmoon")
+        { AssetFile = "sixmoon-{version}-windows.zip" };
+}
+
+/// <summary>Busca a última versão de um port (Victory NVIDIA ou sixmoon) e instala na pasta do build.</summary>
+public sealed class Updater(Config cfg, PortSource src)
 {
     internal static string SafeName(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' ? '_' : c));
 
@@ -302,10 +328,10 @@ public sealed class Updater(Config cfg)
     private async Task<ReleaseInfo> GetUpstreamAsync(CancellationToken ct)
     {
         // A página do GitHub (sem cota) diz a tag da última release; a API (60 por hora) só se mudou.
-        var tag = await GitHub.LatestReleaseTagAsync(cfg.Owner, cfg.Repo, ct);
+        var tag = await GitHub.LatestReleaseTagAsync(src.Owner, src.Repo, ct);
         try
         {
-            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{cfg.Owner}/{cfg.Repo}/releases/latest", ct,
+            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{src.Owner}/{src.Repo}/releases/latest", ct,
                 tag is null ? null : r => GitHub.Str(r, "tag_name") == tag);
             var info = FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
             if (tag is null || info.Tag == tag) return info;
@@ -314,17 +340,18 @@ public sealed class Updater(Config cfg)
         catch (Exception e) when (tag is not null && e is HttpRequestException or TaskCanceledException)
         { /* API no limite e sem nada guardado: monta pela tag abaixo */ }
         // Versão nova e a API no limite: o arquivo tem endereço fixo, então dá para baixar sem ela (sem as notas).
-        if (tag is null || string.IsNullOrWhiteSpace(cfg.AssetName)) throw new HttpRequestException("GitHub sem resposta");
-        var asset = new ReleaseAsset(cfg.AssetName,
-            $"https://github.com/{cfg.Owner}/{cfg.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(cfg.AssetName)}", 0);
+        var file = tag is null ? null : src.AssetFileFor(tag);
+        if (tag is null || string.IsNullOrWhiteSpace(file)) throw new HttpRequestException("GitHub sem resposta");
+        var asset = new ReleaseAsset(file,
+            $"https://github.com/{src.Owner}/{src.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(file)}", 0);
         return new ReleaseInfo(tag, tag, "", null, asset);
     }
 
-    /// <summary>Último backup do Victory publicado no repositório do Launcher do Rafa.</summary>
+    /// <summary>Último backup do port publicado no repositório do Launcher do Rafa.</summary>
     public async Task<ReleaseInfo?> GetMirrorAsync(CancellationToken ct)
     {
-        var r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, cfg.MirrorTagPrefix, ct);
-        return r is null ? null : FromRelease(r.Value, cfg.MirrorTagPrefix, fromMirror: true);
+        var r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, src.MirrorPrefix, ct);
+        return r is null ? null : FromRelease(r.Value, src.MirrorPrefix, fromMirror: true);
     }
 
     /// <summary>O backup da mesma versão (para quando o download da origem falha).</summary>
@@ -333,8 +360,8 @@ public sealed class Updater(Config cfg)
         try
         {
             using var doc = await GitHub.GetJsonAsync(
-                $"https://api.github.com/repos/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/tags/{cfg.MirrorTagPrefix}{tag}", ct);
-            return FromRelease(doc.RootElement, cfg.MirrorTagPrefix, fromMirror: true);
+                $"https://api.github.com/repos/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/tags/{src.MirrorPrefix}{tag}", ct);
+            return FromRelease(doc.RootElement, src.MirrorPrefix, fromMirror: true);
         }
         catch (OperationCanceledException) { throw; }
         catch { return null; }
@@ -343,9 +370,9 @@ public sealed class Updater(Config cfg)
     private ReleaseInfo FromRelease(JsonElement root, string tagPrefix, bool fromMirror)
     {
         var assets = GitHub.Assets(root);
-        var chosen = (!string.IsNullOrWhiteSpace(cfg.AssetName)
-                         ? assets.FirstOrDefault(a => a.Name.Equals(cfg.AssetName, StringComparison.OrdinalIgnoreCase))
-                           ?? assets.FirstOrDefault(a => a.Name.Contains(cfg.AssetName, StringComparison.OrdinalIgnoreCase))
+        var chosen = (!string.IsNullOrWhiteSpace(src.AssetName)
+                         ? assets.FirstOrDefault(a => a.Name.Equals(src.AssetName, StringComparison.OrdinalIgnoreCase))
+                           ?? assets.FirstOrDefault(a => a.Name.Contains(src.AssetName, StringComparison.OrdinalIgnoreCase))
                          : null)
                      ?? assets.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                      ?? assets.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
@@ -370,7 +397,7 @@ public sealed class Updater(Config cfg)
         File.Delete(probe);
 
         // mesmo nome para a mesma versão: um download parado continua (GitHub.DownloadAsync)
-        var tmp = Path.Combine(GitHub.PartialDir, $"victory_{SafeName(rel.Tag)}_{rel.Asset.Name}");
+        var tmp = Path.Combine(GitHub.PartialDir, $"{(src.SubDir.Length > 0 ? src.SubDir : "victory")}_{SafeName(rel.Tag)}_{rel.Asset.Name}");
         try
         {
             await GitHub.DownloadAsync(rel.Asset, tmp, progress, ct);
@@ -381,12 +408,14 @@ public sealed class Updater(Config cfg)
                 using (var zip = ZipFile.OpenRead(tmp))
                 {
                     var exes = zip.Entries.Where(e => e.FullName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
-                    mainExe = (!string.IsNullOrWhiteSpace(cfg.ExeName)
-                                  ? exes.FirstOrDefault(e => e.Name.Equals(cfg.ExeName, StringComparison.OrdinalIgnoreCase))
+                    mainExe = (!string.IsNullOrWhiteSpace(src.ExeName)
+                                  ? exes.FirstOrDefault(e => e.Name.Equals(src.ExeName, StringComparison.OrdinalIgnoreCase))
                                   : exes.FirstOrDefault())?.FullName;
                 }
-                ZipFile.ExtractToDirectory(tmp, gameDir, overwriteFiles: true);
-                return mainExe ?? "";
+                var into = src.SubDir.Length > 0 ? Path.Combine(gameDir, src.SubDir) : gameDir;
+                Directory.CreateDirectory(into);
+                ZipFile.ExtractToDirectory(tmp, into, overwriteFiles: true);
+                return mainExe is null ? "" : src.SubDir.Length > 0 ? Path.Combine(src.SubDir, mainExe) : mainExe;
             }
 
             var target = Path.Combine(gameDir, rel.Asset.Name);

@@ -1,0 +1,183 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// "LRafa" por alguns segundos no canto do jogo, quando a janela dele aparece (qualquer port).
+/// É uma janelinha à parte, por cima do jogo: não mexe no port, não pega o foco e o clique passa por ela.
+/// Aparece com o jogo em janela ou em tela cheia sem borda; em tela cheia exclusiva o Windows pode não mostrar.
+/// Cores do próprio jogo (o roxo e o rosa dos menus dele).
+/// </summary>
+public static class GameSplash
+{
+    /// <summary>Os programas que abrem a janela do jogo: Victory, sixmoon, XEN, ou o próprio jogo.</summary>
+    private static readonly string[] GameProcesses = ["victory", "sixmoon", "RAZDA4A_XEN", "game_scarlett_master"];
+
+    /// <summary>Janela menor que isso é outra coisa (console, pergunta, barra de progresso), não o jogo.</summary>
+    private const int MinWidth = 960, MinHeight = 540;
+
+    private static readonly Color Panel = Color.FromArgb(236, 42, 26, 60);   // roxo dos menus do jogo
+    private static readonly Color Pink = Color.FromRgb(243, 93, 170);        // rosa de destaque
+    private static readonly Color Lilac = Color.FromRgb(214, 200, 228);      // texto secundário
+
+    /// <summary>
+    /// Espera a janela do jogo aparecer (até <paramref name="timeout"/>). null = não apareceu: o jogo fechou,
+    /// nem chegou a abrir, ou passou do tempo (a primeira pré-tradução de shaders pode demorar).
+    /// </summary>
+    public static async Task<PixelRect?> WaitForGameWindowAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var clock = Stopwatch.StartNew();
+        var seenProcess = false;
+        PixelRect? last = null;
+        while (clock.Elapsed < timeout)
+        {
+            await Task.Delay(1000, ct);
+            var pids = GameProcesses.SelectMany(SafeProcesses).Select(p => (uint)p.Id).ToHashSet();
+            if (pids.Count == 0)
+            {
+                // nunca abriu (20 s) ou abriu e já fechou: desiste
+                if (seenProcess || clock.Elapsed > TimeSpan.FromSeconds(20)) return null;
+                continue;
+            }
+            seenProcess = true;
+            var rect = FindWindow(pids);
+            // a mesma janela grande em duas olhadas seguidas: é o jogo, não algo que piscou
+            if (rect is { } r && last is { } l && r == l) return r;
+            last = rect;
+        }
+        return null;
+    }
+
+    /// <summary>Mostra o "LRafa" no canto de cima do jogo por alguns segundos, aparecendo e sumindo devagar.</summary>
+    public static async Task ShowAsync(string subtitle, PixelRect game)
+    {
+        var window = new Window
+        {
+            SystemDecorations = SystemDecorations.None,
+            Background = Brushes.Transparent,
+            TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
+            Topmost = true,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            CanResize = false,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Position = new PixelPoint(game.X + 32, game.Y + 32),
+            Opacity = 0,
+            Title = "LRafa",
+            Content = BuildContent(subtitle)
+        };
+        window.Opened += (_, _) => MakeClickThrough(window);
+        window.Show();
+
+        await Fade(window, 0, 1, TimeSpan.FromMilliseconds(350));
+        await Task.Delay(TimeSpan.FromSeconds(6));
+        await Fade(window, 1, 0, TimeSpan.FromMilliseconds(600));
+        window.Close();
+    }
+
+    /// <summary>O cartão "LRafa" (público para a prévia em PNG).</summary>
+    public static Control BuildContent(string subtitle) => new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Background = new SolidColorBrush(Panel),
+            BorderBrush = new SolidColorBrush(Pink),
+            BorderThickness = new Thickness(4, 0, 0, 0),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(18, 10, 22, 12),
+            Child = new StackPanel
+            {
+                Spacing = 1,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "LRafa", FontSize = 34, FontWeight = FontWeight.Black, FontStyle = FontStyle.Italic,
+                        Foreground = new SolidColorBrush(Pink),
+                    },
+                    new TextBlock { Text = subtitle, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = Brushes.White },
+                    new TextBlock
+                    {
+                        Text = Tr.T("Launcher do Rafa · bom jogo!"), FontSize = 12, Foreground = new SolidColorBrush(Lilac),
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                    },
+                }
+            }
+        };
+
+    private static async Task Fade(Window w, double from, double to, TimeSpan time)
+    {
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < time)
+        {
+            w.Opacity = from + (to - from) * (clock.Elapsed.TotalMilliseconds / time.TotalMilliseconds);
+            await Task.Delay(16);
+        }
+        w.Opacity = to;
+    }
+
+    private static Process[] SafeProcesses(string name)
+    {
+        try { return Process.GetProcessesByName(name); }
+        catch { return []; }
+    }
+
+    // ------------------------------------------------------------------ Windows
+
+    /// <summary>A maior janela visível (fora console) dos programas do jogo, se for do tamanho de um jogo.</summary>
+    private static PixelRect? FindWindow(HashSet<uint> pids)
+    {
+        PixelRect? best = null;
+        var cls = new StringBuilder(256);
+        EnumWindows((hwnd, _) =>
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (!pids.Contains(pid) || !IsWindowVisible(hwnd)) return true;
+            cls.Clear();
+            GetClassName(hwnd, cls, cls.Capacity);
+            if (cls.ToString() is "ConsoleWindowClass" or "PseudoConsoleWindow") return true;
+            if (!GetWindowRect(hwnd, out var r)) return true;
+            int w = r.Right - r.Left, h = r.Bottom - r.Top;
+            if (w < MinWidth || h < MinHeight) return true;
+            if (best is null || w * h > best.Value.Width * best.Value.Height) best = new PixelRect(r.Left, r.Top, w, h);
+            return true;
+        }, IntPtr.Zero);
+        return best;
+    }
+
+    /// <summary>Não pega o foco do jogo, não aparece no Alt+Tab e o clique passa para o jogo.</summary>
+    private static void MakeClickThrough(Window w)
+    {
+        if (!OperatingSystem.IsWindows() || w.TryGetPlatformHandle()?.Handle is not { } hwnd || hwnd == IntPtr.Zero) return;
+        try
+        {
+            const int GWL_EXSTYLE = -20;
+            const long WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+            var style = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+            SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(style | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE));
+        }
+        catch { /* sem isso continua aparecendo; só não deixa o clique passar */ }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
+}

@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly Config _cfg = Config.Load();
     private readonly Settings _settings = Settings.Load();
     private readonly Updater _updater;
+    private readonly Updater _sixmoon;
     private readonly XenUpdater _xen;
     private readonly SelfUpdater _selfUpdater;
     private readonly Dictionary<string, ComboBox> _settingsCombos = new();
@@ -40,9 +41,10 @@ public partial class MainWindow : Window
         Tr.Init(_settings.Language);
         InitializeComponent();
         Tr.Apply(this);
-        _updater = new Updater(_cfg);
+        _updater = new Updater(_cfg, PortSource.Victory(_cfg));
+        _sixmoon = new Updater(_cfg, PortSource.Sixmoon(_cfg));
         _xen = new XenUpdater(_cfg);
-        if (_settings.Gpu is not ("nvidia" or "amd"))
+        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon"))
         {
             // primeira vez: sugere pela placa (dá para trocar no seletor NVIDIA | AMD)
             _settings.Gpu = SuggestedGpu() ?? "nvidia";
@@ -55,6 +57,7 @@ public partial class MainWindow : Window
         BuildSettingsPanel();
         VendorNvidiaBtn.Click += async (_, _) => await SwitchVendorAsync("nvidia");
         VendorAmdBtn.Click += async (_, _) => await SwitchVendorAsync("amd");
+        VendorSixmoonBtn.Click += async (_, _) => await SwitchVendorAsync("sixmoon");
         ApplyVendorUi();
 
         TopBar.PointerPressed += (_, e) =>
@@ -132,7 +135,7 @@ public partial class MainWindow : Window
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
             else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) CloseSettings();
-            else if (e.Key == Key.F1) OpenSettings();
+            else if (e.Key == Key.F1 && !IsSixmoon) OpenSettings();
         };
 
         RefreshPath();
@@ -145,15 +148,20 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ fluxo
 
     private bool HasFolder => !string.IsNullOrWhiteSpace(_settings.GamePath) && Directory.Exists(_settings.GamePath);
-    private InstallRecord? Installed => HasFolder ? _settings.InstalledFor(_settings.GamePath, IsAmd) : null;
+    private InstallRecord? Installed => HasFolder ? _settings.InstalledFor(_settings.GamePath, _settings.Gpu) : null;
 
-    /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre).</summary>
+    /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre); SIXMOON = sixmoon (em teste, placas NVIDIA).</summary>
     private bool IsAmd => _settings.Gpu == "amd";
-    private string EngineName => IsAmd ? "RAZDA4A XEN" : "Victory";
+    private bool IsSixmoon => _settings.Gpu == "sixmoon";
+    private bool IsVictory => !IsAmd && !IsSixmoon;
+    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : "Victory";
+    /// <summary>A marca de placa do port escolhido (o sixmoon é para NVIDIA, como o Victory).</summary>
+    private string PortVendor => IsAmd ? "amd" : "nvidia";
     private string? XenDir => HasFolder ? Xen.Dir(_settings.GamePath) : null;
 
     /// <summary>A versão mais nova do que está escolhido (Victory: release; XEN: commit do main).</summary>
-    private Task<ReleaseInfo> LatestAsync(CancellationToken ct) => IsAmd ? _xen.GetLatestAsync(ct) : _updater.GetLatestAsync(ct);
+    private Task<ReleaseInfo> LatestAsync(CancellationToken ct) =>
+        IsAmd ? _xen.GetLatestAsync(ct) : IsSixmoon ? _sixmoon.GetLatestAsync(ct) : _updater.GetLatestAsync(ct);
 
     private bool HasGame => HasFolder && GameLocator.LooksLikeGameFolder(_cfg, _settings.GamePath);
 
@@ -268,12 +276,13 @@ public partial class MainWindow : Window
 
         try
         {
+            var port = _settings.Gpu;
             var amd = IsAmd;
-            var exe = amd
-                ? await _xen.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+            var exe = amd ? await _xen.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : IsSixmoon ? await _sixmoon.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
             if (amd) Xen.WriteOptionFiles(Xen.Dir(_settings.GamePath), Xen.Current(_settings)); // as escolhas do CONFIGURAR
-            _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size }, amd);
+            _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size }, port);
             _settings.Save();
             SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
         }
@@ -281,7 +290,9 @@ public partial class MainWindow : Window
         catch (Exception ex) when (!rel.FromMirror && IsDownloadFailure(ex))
         {
             // Download da origem falhou: tenta o backup da mesma versão no repositório do launcher.
-            var mirror = IsAmd ? await _xen.GetMirrorOfAsync(rel.Tag, _cts.Token) : await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
+            var mirror = IsAmd ? await _xen.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : IsSixmoon ? await _sixmoon.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
             if (mirror is null) { SetError(F("Erro ao baixar: {0}", ex.Message), InstallAsync); return; }
             _latest = mirror;
             ShowRelease(mirror);
@@ -328,7 +339,7 @@ public partial class MainWindow : Window
         return cards.FirstOrDefault(c => mine.Any(k => c.Contains(k, StringComparison.OrdinalIgnoreCase))) ?? cards[0];
     }
 
-    /// <summary>Troca entre NVIDIA e AMD: cada um tem a sua versão, as suas configurações e a sua pré-compilação.</summary>
+    /// <summary>Troca entre NVIDIA, AMD e sixmoon: cada um tem a sua versão, as suas configurações e a sua pré-compilação.</summary>
     private async Task SwitchVendorAsync(string gpu)
     {
         if (_settings.Gpu == gpu) return;
@@ -356,15 +367,23 @@ public partial class MainWindow : Window
     private void ApplyVendorUi()
     {
         var amd = IsAmd;
-        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : "Launcher do Rafa · Victory NVIDIA";
-        VendorNvidiaBtn.Classes.Set("selected", !amd);
+        var six = IsSixmoon;
+        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon (teste)" : "Launcher do Rafa · Victory NVIDIA";
+        VendorNvidiaBtn.Classes.Set("selected", IsVictory);
         VendorAmdBtn.Classes.Set("selected", amd);
-        HeroTitle.Text = amd ? "RAZDA4A" : "VICTORY";
-        HeroTitle.FontSize = amd ? 70 : 84;
-        HeroSub.Text = amd ? "XEN" : "";
-        HeroSub.IsVisible = amd;
-        VersionLabel.Text = amd ? "RAZDA4A XEN" : "VICTORY";
-        SettingsHintText.Text = amd ? T("No jogo, F2 ou ~ liga o mouse. Ou configure aqui:") : T("No jogo, F1 abre o menu. Ou configure já aqui:");
+        VendorSixmoonBtn.Classes.Set("selected", six);
+        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : "VICTORY";
+        HeroTitle.FontSize = amd || six ? 70 : 84;
+        HeroSub.Text = amd ? "XEN" : six ? T("TESTE") : "";
+        HeroSub.IsVisible = amd || six;
+        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : "VICTORY";
+        // sixmoon: as configurações, as teclas e a pré-tradução dos shaders ficam no menu F1 dele, dentro do jogo
+        SettingsBtn.IsVisible = !six;
+        SettingsHintBtn.IsVisible = !six;
+        PreloadRow.IsVisible = PreloadRowLine.IsVisible = !six;
+        SettingsHintText.Text = amd ? T("No jogo, F2 ou ~ liga o mouse. Ou configure aqui:")
+            : six ? T("Em teste. No jogo, F1 abre o menu do sixmoon: configurações, teclas e shaders.")
+            : T("No jogo, F1 abre o menu. Ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
         ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : T("Configurações do Victory (as mesmas do F1)"));
         SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : T("CONFIGURAÇÕES DO VICTORY");
@@ -381,7 +400,7 @@ public partial class MainWindow : Window
         // a placa do PC: avisa se parece ser da outra marca
         var name = GpuName();
         var suggested = SuggestedGpu();
-        var mismatch = suggested is not null && suggested != _settings.Gpu;
+        var mismatch = suggested is not null && suggested != PortVendor;
         GpuHint.Text = name.Length == 0 ? ""
             : mismatch ? (amd ? F("⚠ Sua placa: {0}. Para NVIDIA, escolha NVIDIA.", name) : F("⚠ Sua placa: {0}. Para AMD, escolha AMD.", name))
             : F("Sua placa: {0}", name);
@@ -389,6 +408,7 @@ public partial class MainWindow : Window
         GpuHint.IsVisible = name.Length > 0;
         ToolTip.SetTip(VendorNvidiaBtn, T("Victory NVIDIA: para placas GeForce RTX e GTX 16"));
         ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
+        ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon (em teste): outro port para placas NVIDIA RTX, com menu F1 próprio. Pode ter problemas."));
     }
 
     /// <summary>
@@ -432,26 +452,48 @@ public partial class MainWindow : Window
 
     private async Task LaunchAsync()
     {
+        if (_launching) return; // já está abrindo: o segundo clique não abre outro jogo
         if (!HasGame) { SetNeedGame(); return; }
         if (_preloadRunning) { OpenPreload(); return; } // os dois juntos disputariam os mesmos arquivos
+        if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
+        _launching = true;
+        try { await LaunchCoreAsync(); }
+        finally { _launching = false; }
+    }
+
+    private async Task LaunchCoreAsync()
+    {
+        SetBusy(T("Abrindo o jogo..."), true);
+        SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
         if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
-        if (!IsAmd) ApplyControllerMnk();
+        if (IsVictory) ApplyControllerMnk();
         await AutoBackupSavesAsync();
         try
         {
             if (IsAmd) StartXen();
+            else if (IsSixmoon) StartSixmoon(exe);
             else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
+            WatchGame();
             if (ModsRunning)
             {
                 // não fecha: o download dos mods continua aqui
-                SetReady("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
+                SetGameRunning("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
                 WindowState = WindowState.Minimized;
+                _ = ShowGameSplashAsync();
                 return;
             }
             SetBusy(T("Iniciando... bom jogo!"), true);
+            SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
             await Task.Delay(1200);
+            if (_settings.GameSplash && OperatingSystem.IsWindows())
+            {
+                // o launcher some e fica esperando a janela do jogo para mostrar o "LRafa"; depois fecha
+                Hide();
+                await ShowGameSplashAsync();
+                if (IsVisible) { SetReady(T("Tudo certo! Você já está na versão mais recente.")); return; } // abriram o launcher de novo nesse meio tempo
+            }
             Close();
         }
         catch (Exception ex)
@@ -475,6 +517,86 @@ public partial class MainWindow : Window
         Process.Start(Xen.BatStartInfo(dir, bat, "--no-gui"));
     }
 
+    // ------------------------------------------------------------------ jogo aberto (sem JOGAR duas vezes)
+
+    private bool _launching;
+    private Avalonia.Threading.DispatcherTimer? _gameWatch;
+    private DateTime _gameStarted;
+    private bool _gameSeen;
+
+    /// <summary>
+    /// O jogo está abrindo ou aberto: o botão vira CARREGANDO... (até o programa do jogo aparecer) e depois
+    /// JOGO ABERTO, sem clique. Quando o jogo fecha, volta o JOGAR.
+    /// </summary>
+    private void SetGameRunning(string? text = null)
+    {
+        var loading = _gameWatch is not null && !_gameSeen;
+        SetStatus(text ?? (loading ? T("Abrindo o jogo...") : T("O jogo está aberto. Para abrir de novo, feche o jogo primeiro.")), Green);
+        Progress.IsVisible = loading;
+        Progress.IsIndeterminate = true;
+        ChangeFolderBtn.IsEnabled = !loading;
+        SetPrimary(loading ? T("CARREGANDO...") : T("JOGO ABERTO"), PlayIcon, null, enabled: false);
+        WatchGame(restart: false);
+    }
+
+    /// <summary>Confere a cada 2 s se o jogo ainda está aberto. O XEN demora uns segundos para o programa aparecer.</summary>
+    private void WatchGame(bool restart = true)
+    {
+        if (restart || _gameWatch is null)
+        {
+            _gameStarted = DateTime.Now;
+            _gameSeen = SaveBackups.GameRunning();
+        }
+        if (_gameWatch is not null) return;
+        _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
+        {
+            var running = SaveBackups.GameRunning();
+            var wasSeen = _gameSeen;
+            _gameSeen |= running;
+            if (running)
+            {
+                if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
+                return;
+            }
+            if (!_gameSeen && DateTime.Now - _gameStarted < TimeSpan.FromSeconds(60)) return; // ainda abrindo
+            // fechou (ou nem chegou a abrir): JOGAR de novo
+            _gameWatch?.Stop();
+            _gameWatch = null;
+            if (_launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO...")) return; // outra coisa rodando: ela cuida da tela
+            SetReady(_gameSeen ? T("Jogo fechado. Pronto para jogar de novo.") : T("O jogo não abriu. Tente de novo."), warn: !_gameSeen);
+        });
+        _gameWatch.Start();
+    }
+
+    /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>
+    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? T("sixmoon (teste)") : "Victory NVIDIA";
+
+    /// <summary>Espera a janela do jogo e mostra "LRafa" no canto dela por alguns segundos.</summary>
+    private async Task ShowGameSplashAsync()
+    {
+        if (!_settings.GameSplash) return;
+        try
+        {
+            var subtitle = Installed?.Tag is { Length: > 0 } tag ? $"{PortDisplayName}  ·  {tag}" : PortDisplayName;
+            var game = await GameSplash.WaitForGameWindowAsync(TimeSpan.FromMinutes(10), _cts.Token);
+            if (game is null) return;
+            await Task.Delay(1500, _cts.Token); // deixa o jogo desenhar a primeira imagem
+            await GameSplash.ShowAsync(subtitle, game.Value);
+        }
+        catch { /* o aviso nunca atrapalha o jogo */ }
+    }
+
+    /// <summary>Abre o jogo pelo sixmoon: "sixmoon.exe play &lt;game_scarlett_master.exe&gt;" (sem perguntar onde está o jogo).</summary>
+    private void StartSixmoon(string exe)
+    {
+        var game = _cfg.GameExeNames.Select(n => System.IO.Path.Combine(_settings.GamePath, n)).FirstOrDefault(File.Exists)
+                   ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! };
+        psi.ArgumentList.Add("play");
+        psi.ArgumentList.Add(game);
+        Process.Start(psi);
+    }
+
     /// <summary>
     /// Atualizado = mesma versão registrada E o arquivo do Victory ainda está na pasta com o tamanho certo
     /// (se alguém apagou ou trocou por um exe antigo na mão, baixa de novo).
@@ -496,7 +618,7 @@ public partial class MainWindow : Window
     private string? ResolveLaunchExe()
     {
         if (!HasFolder) return null;
-        var rel = !IsAmd && !string.IsNullOrWhiteSpace(_cfg.LaunchExe) ? _cfg.LaunchExe : Installed?.Exe;
+        var rel = IsVictory && !string.IsNullOrWhiteSpace(_cfg.LaunchExe) ? _cfg.LaunchExe : Installed?.Exe;
         if (string.IsNullOrWhiteSpace(rel)) return null;
         var full = System.IO.Path.Combine(_settings.GamePath, rel);
         return File.Exists(full) ? full : null;
@@ -933,6 +1055,7 @@ public partial class MainWindow : Window
     private void SetReady(string text, bool warn = false)
     {
         if (!HasGame) { SetNeedGame(); return; }
+        if (_gameWatch is not null || SaveBackups.GameRunning()) { SetGameRunning(); return; } // jogo aberto: nada de JOGAR de novo
         SetStatus(text, warn ? Yellow : Green);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
@@ -942,7 +1065,9 @@ public partial class MainWindow : Window
 
     private void SetNeedFolder()
     {
-        SetStatus(IsAmd ? T("Selecione a pasta do jogo: o RAZDA4A XEN fica numa pasta dentro dela.") : T("Selecione a pasta onde o Victory deve ficar para começar."), Yellow);
+        SetStatus(IsAmd ? T("Selecione a pasta do jogo: o RAZDA4A XEN fica numa pasta dentro dela.")
+            : IsSixmoon ? T("Selecione a pasta do jogo: o sixmoon fica numa pasta dentro dela.")
+            : T("Selecione a pasta onde o Victory deve ficar para começar."), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         SetPrimary(T("ESCOLHER PASTA"), FolderIcon, PickFolderAsync);
@@ -1369,7 +1494,7 @@ public partial class MainWindow : Window
     private bool _padScanning;
 
     /// <summary>A pessoa quer o mouse e teclado ligado (mesmo que o launcher tenha desligado por causa do controle)?</summary>
-    private bool MnkWanted => !IsAmd && (_settings.MnkSuspended || VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") == "1");
+    private bool MnkWanted => IsVictory && (_settings.MnkSuspended || VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") == "1");
 
     /// <summary>Confere os controles agora e a cada 3 s (pluga e despluga com o launcher aberto).</summary>
     private void StartControllerWatch()
@@ -1420,6 +1545,22 @@ public partial class MainWindow : Window
             text = T("Nenhum · joga no mouse e teclado");
             color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             tip = T("No jogo, F2 ou ~ liga o mouse na câmera (Esc solta o cursor). Pode conectar um controle de Xbox a qualquer momento.");
+        }
+        else if (IsSixmoon && (p.Any || p.Unsupported.Count > 0))
+        {
+            var names = new List<string>();
+            if (p.Xbox == 1) names.Add(T("controle de Xbox"));
+            else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
+            names.AddRange(p.PlayStation);
+            text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names)) : F("{0} · pode não funcionar", string.Join(", ", p.Unsupported));
+            color = names.Count > 0 ? Green : Yellow;
+            tip = T("O sixmoon lê controles de Xbox e de PlayStation, e o mouse e teclado ao mesmo tempo. Para outros controles, use o Steam Input ou o DS4Windows.");
+        }
+        else if (IsSixmoon)
+        {
+            text = T("Nenhum · joga no mouse e teclado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("O sixmoon joga no mouse e teclado (as teclas mudam no F1, CONTROLES). Pode conectar um controle a qualquer momento.");
         }
         else if (p.Any)
         {
@@ -1553,7 +1694,7 @@ public partial class MainWindow : Window
     private string? PreloadStaleReason()
     {
         var rec = PreloadRec;
-        if (rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null;
+        if (IsSixmoon || rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null; // o sixmoon pré-traduz pelo F1
         if (rec.Tag != tag) return "victory";
         if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && rec.Gpu != GpuInfo.Current) return "gpu";
         return null;
@@ -1772,7 +1913,8 @@ public partial class MainWindow : Window
         _settings.SaveSourceDir is { Length: > 0 } custom
             ? custom
             : SaveBackups.FindIn(IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
-                                       : System.IO.Path.Combine(VictorySettings.Home, "data"));
+                                 : IsSixmoon ? Sixmoon.DataDir
+                                 : System.IO.Path.Combine(VictorySettings.Home, "data"));
 
     private string SaveDest => _settings.SaveBackupDir is { Length: > 0 } d ? d : SaveBackups.DefaultBackupDir;
 
@@ -2693,14 +2835,20 @@ public partial class MainWindow : Window
         _settings.GamePath = "";
         // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
-        _settings.Gpu = amd ? "amd" : "nvidia";
+        var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon (teste) escolhido
+        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : "nvidia";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
+        if (six) state = state.Length > 7 ? state[7..] : "ready";
         BuildSettingsPanel();
         _preloadRows.Clear();
         ApplyVendorUi();
         GpuHint.IsVisible = true;
         GpuHint.Text = amd ? F("Sua placa: {0}", "AMD Radeon RX 7600") : F("Sua placa: {0}", "NVIDIA GeForce RTX 4070");
-        var rel = amd
+        var rel = six
+            ? new ReleaseInfo("v0.1.7", "sixmoon",
+                "- Geração de quadros dinâmica nas RTX 50\n- DLSS Ultra desempenho\n- Explicação dos modelos de DLSS no F1",
+                DateTimeOffset.Now, new ReleaseAsset("sixmoon-0.1.7-windows.zip", "", 0))
+            : amd
             ? new ReleaseInfo("Wave 13 · 30db75c", "RAZDA4A XEN",
                 "- **Instant Launch (Skip Intro)**: opt-in checkbox skips startup boot videos cleanly without touching game files or in-game cutscenes.\n- **Live Shader Compilation Banner**: shows `COMPILING SHADERS: N LEFT` while pipelines compile.\n- **Honest Dual `NATIVE / FG` HUD**: native FPS and Frame Generation FPS side-by-side.",
                 DateTimeOffset.Now, new ReleaseAsset("RAZDA4A-XEN.zip", "", 0))
@@ -2761,7 +2909,7 @@ public partial class MainWindow : Window
                 else
                 {
                     _victoryNew = rel with { Tag = "v2026.11.29.01" };
-                    _settings.SetInstalled(@"D:\Jogos\MeuBuild", new InstallRecord { Tag = "v2026.11.28.01" });
+                    _settings.SetInstalled(@"D:\Jogos\MeuBuild", new InstallRecord { Tag = "v2026.11.28.01" }, "nvidia");
                 }
                 ShowUpdateBanner();
                 if (state == "updatevictory") UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", "v2026.11.28.01");

@@ -8,6 +8,7 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 |---|---|---|
 | **NVIDIA** | [Victory NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA) | releases do repositório oficial |
 | **AMD** | [RAZDA4A XEN](https://github.com/crossducking/RAZDA4A-XEN) | branch `main` do repositório oficial (o XEN não tem releases) |
+| **NVIDIA** (em teste) | [sixmoon](https://github.com/srmooon/sixmoon) | releases do repositório oficial |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.
 
@@ -18,12 +19,13 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
 
 1. Baixe o `LauncherDoRafa.exe` na [última release](https://github.com/RParagon/Launcher-do-rafa/releases/latest).
 2. Abra. O Windows pode avisar que o editor é desconhecido: clique em "Mais informações" e depois em "Executar assim mesmo".
-3. Escolha **NVIDIA** ou **AMD** na tela principal. O launcher já sugere pela placa do seu PC e avisa se a escolha não bater com ela.
+3. Escolha **NVIDIA** ou **AMD** na tela principal (ou **SIXMOON**, em teste, para placas NVIDIA RTX). O launcher já sugere pela placa do seu PC e avisa se a escolha não bater com ela.
 4. Em **PASTA DO JOGO**, escolha a pasta do seu build, a que tem o `game_scarlett_master.exe`.
    Se você escolher a pasta de cima (ex.: `F:\`), o launcher procura o build até dois níveis abaixo.
 5. Ele instala o port nessa pasta e é só clicar em **JOGAR**:
    - **NVIDIA:** o `victory.exe` fica ao lado do `game_scarlett_master.exe` (a versão anterior fica como `victory.exe.bak`).
    - **AMD:** o XEN fica em `<pasta do jogo>\RAZDA4A-XEN`, sem mexer no cache, nas escolhas e na configuração dele.
+   - **SIXMOON (teste):** o `sixmoon.exe` fica em `<pasta do jogo>\sixmoon`. Configurações, teclas e pré-tradução dos shaders ficam no menu **F1** dele, dentro do jogo; saves, logs e cache em `%LOCALAPPDATA%\sixmoon`.
 
 Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o port mesmo assim, mas avisa e não deixa jogar até você apontar a pasta certa.
 
@@ -44,6 +46,8 @@ Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o port me
 | **Controle** | Mostra o controle conectado e avisa quando é um que o port não lê, com a dica do Steam Input/DS4Windows. NVIDIA: lê Xbox (XInput), DualShock 4 e DualSense; com o **Mouse e teclado** ligado o Victory ignora o controle de Xbox, então ao clicar em JOGAR com um conectado o launcher desliga o mouse e teclado e liga de novo quando o controle não estiver. AMD: lê Xbox direto; PlayStation pelo Steam Input/DS4Windows. |
 | **Backup dos saves** | Botão 💾 lá em cima: faz backup do seu progresso em zip (o launcher acha a pasta dos saves sozinho, NVIDIA ou AMD, e dá para escolher outra), escolhe onde guardar, faz backup automático ao clicar em JOGAR (guarda os 10 últimos) e restaura com o jogo fechado, guardando antes o save atual. O zip do NVIDIA tem o mesmo formato do EXPORT SAVE do F1. |
 | **Idiomas** | Português (Brasil), English, Español e Русский. Abre no idioma do Windows (se não for um desses, em português) e dá para trocar no globo 🌐 lá em cima. |
+| **"LRafa" ao abrir o jogo** | Quando a janela do jogo aparece, mostra "LRafa", o port e a versão por alguns segundos no canto de cima, com qualquer port. É uma janelinha à parte (não mexe no port, não pega o foco e o clique passa por ela). Aparece com o jogo em janela ou em tela cheia sem borda; em tela cheia exclusiva o Windows pode não mostrar. |
+| **Download em segundo plano** | Fechar o launcher com o Presente de Natal baixando não para o download: ele fica na bandeja do Windows, perto do relógio. Clique no ícone para ver; terminou, o launcher fecha sozinho. |
 | **Não mexe no seu PC** | Não instala nem altera driver, e não grava no registro do Windows. Só grava o port na pasta do jogo, as configurações dele, as preferências do launcher em `%APPDATA%\LauncherDoRafa` e os atalhos, se você quiser. |
 
 No jogo com o Victory (NVIDIA), **F1** abre o menu completo e **F3** o painel de estatísticas.
@@ -62,9 +66,10 @@ O Action **Release do launcher** ficou só como reserva, manual, e gera o `.exe`
 ### Backups dos ports
 
 - **Backup do Victory NVIDIA:** roda sozinho a cada 3 horas; cada backup leva o `victory.exe`, o código-fonte daquela versão (o Victory é GPL-3.0), um `SHA256SUMS.txt` e o link da release original.
+- **Backup do sixmoon:** roda a cada 3 horas, igual ao do Victory, e guarda cada versão nova como `sixmoon-<tag>`, com o código-fonte (GPL-3.0-or-later) e o link da origem.
 - **Backup do RAZDA4A XEN:** roda a cada 3 horas, confere o `main` do XEN e, se mudou, guarda a versão como `xen-<commit>`, com o código-fonte (o XEN também é GPL-3.0) e o link da origem.
 
-Os dois podem ser disparados na aba Actions ("Run workflow") e nunca viram a "latest", que fica sempre com o launcher.
+Os três podem ser disparados na aba Actions ("Run workflow") e nunca viram a "latest", que fica sempre com o launcher.
 
 ### Compilar na sua máquina
 
