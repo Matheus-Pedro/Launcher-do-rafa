@@ -452,8 +452,19 @@ public partial class MainWindow : Window
 
     private async Task LaunchAsync()
     {
+        if (_launching) return; // já está abrindo: o segundo clique não abre outro jogo
         if (!HasGame) { SetNeedGame(); return; }
         if (_preloadRunning) { OpenPreload(); return; } // os dois juntos disputariam os mesmos arquivos
+        if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
+        _launching = true;
+        try { await LaunchCoreAsync(); }
+        finally { _launching = false; }
+    }
+
+    private async Task LaunchCoreAsync()
+    {
+        SetBusy(T("Abrindo o jogo..."), true);
+        SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
         if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
@@ -464,15 +475,17 @@ public partial class MainWindow : Window
             if (IsAmd) StartXen();
             else if (IsSixmoon) StartSixmoon(exe);
             else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
+            WatchGame();
             if (ModsRunning)
             {
                 // não fecha: o download dos mods continua aqui
-                SetReady("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
+                SetGameRunning("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
                 WindowState = WindowState.Minimized;
                 _ = ShowGameSplashAsync();
                 return;
             }
             SetBusy(T("Iniciando... bom jogo!"), true);
+            SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
             await Task.Delay(1200);
             if (_settings.GameSplash && OperatingSystem.IsWindows())
             {
@@ -502,6 +515,57 @@ public partial class MainWindow : Window
         Xen.WriteOptionFiles(dir, Xen.Current(_settings));
         var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
         Process.Start(Xen.BatStartInfo(dir, bat, "--no-gui"));
+    }
+
+    // ------------------------------------------------------------------ jogo aberto (sem JOGAR duas vezes)
+
+    private bool _launching;
+    private Avalonia.Threading.DispatcherTimer? _gameWatch;
+    private DateTime _gameStarted;
+    private bool _gameSeen;
+
+    /// <summary>
+    /// O jogo está abrindo ou aberto: o botão vira CARREGANDO... (até o programa do jogo aparecer) e depois
+    /// JOGO ABERTO, sem clique. Quando o jogo fecha, volta o JOGAR.
+    /// </summary>
+    private void SetGameRunning(string? text = null)
+    {
+        var loading = _gameWatch is not null && !_gameSeen;
+        SetStatus(text ?? (loading ? T("Abrindo o jogo...") : T("O jogo está aberto. Para abrir de novo, feche o jogo primeiro.")), Green);
+        Progress.IsVisible = loading;
+        Progress.IsIndeterminate = true;
+        ChangeFolderBtn.IsEnabled = !loading;
+        SetPrimary(loading ? T("CARREGANDO...") : T("JOGO ABERTO"), PlayIcon, null, enabled: false);
+        WatchGame(restart: false);
+    }
+
+    /// <summary>Confere a cada 2 s se o jogo ainda está aberto. O XEN demora uns segundos para o programa aparecer.</summary>
+    private void WatchGame(bool restart = true)
+    {
+        if (restart || _gameWatch is null)
+        {
+            _gameStarted = DateTime.Now;
+            _gameSeen = SaveBackups.GameRunning();
+        }
+        if (_gameWatch is not null) return;
+        _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
+        {
+            var running = SaveBackups.GameRunning();
+            var wasSeen = _gameSeen;
+            _gameSeen |= running;
+            if (running)
+            {
+                if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
+                return;
+            }
+            if (!_gameSeen && DateTime.Now - _gameStarted < TimeSpan.FromSeconds(60)) return; // ainda abrindo
+            // fechou (ou nem chegou a abrir): JOGAR de novo
+            _gameWatch?.Stop();
+            _gameWatch = null;
+            if (_launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO...")) return; // outra coisa rodando: ela cuida da tela
+            SetReady(_gameSeen ? T("Jogo fechado. Pronto para jogar de novo.") : T("O jogo não abriu. Tente de novo."), warn: !_gameSeen);
+        });
+        _gameWatch.Start();
     }
 
     /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>
@@ -991,6 +1055,7 @@ public partial class MainWindow : Window
     private void SetReady(string text, bool warn = false)
     {
         if (!HasGame) { SetNeedGame(); return; }
+        if (_gameWatch is not null || SaveBackups.GameRunning()) { SetGameRunning(); return; } // jogo aberto: nada de JOGAR de novo
         SetStatus(text, warn ? Yellow : Green);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
