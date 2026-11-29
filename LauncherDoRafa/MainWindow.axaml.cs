@@ -1554,11 +1554,13 @@ public partial class MainWindow : Window
     private void RefreshPath()
     {
         // Pasta sem o jogo: o caminho fica amarelo com ⚠ e a explicação vai na dica (a linha de status já avisa).
-        var noGame = HasFolder && !HasGame;
+        var noGame = HasFolder && (!HasGame || GameLocator.MissingFiles(_cfg, _settings.GamePath).Count > 0);
         PathText.Text = !HasFolder ? T("Nenhuma pasta selecionada") : noGame ? "⚠ " + _settings.GamePath : _settings.GamePath;
         PathText.Foreground = !HasFolder ? new SolidColorBrush(Color.Parse("#80FFFFFF")) : noGame ? Yellow : Brushes.White;
         ToolTip.SetTip(PathText, !HasFolder ? null
-            : noGame ? _settings.GamePath + Environment.NewLine + T("⚠ Não achei o game_scarlett_master.exe nesta pasta. Escolha a pasta do seu build.")
+            : noGame ? _settings.GamePath + Environment.NewLine + (HasGame
+                ? T("⚠ A pasta está incompleta: faltam arquivos do jogo ao lado do game_scarlett_master.exe. Copie o dump inteiro.")
+                : T("⚠ Não achei o game_scarlett_master.exe nesta pasta. Escolha a pasta do seu build."))
             : _settings.GamePath);
         PathHint.IsVisible = false;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
@@ -1616,11 +1618,33 @@ public partial class MainWindow : Window
     {
         if (!HasGame) { SetNeedGame(); return; }
         if (_gameWatch is not null || SaveBackups.GameRunning()) { SetGameRunning(); return; } // jogo aberto: nada de JOGAR de novo
-        SetStatus(text, warn ? Yellow : Green);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
+        if (GameFolderProblem() is { } problem)
+        {
+            // dá para abrir assim mesmo (vai que um port novo traga o que falta), mas avisa antes do jogo cair num erro
+            SetStatus(problem, Yellow);
+            SetPrimary(T("JOGAR MESMO ASSIM"), PlayIcon, LaunchAsync);
+            return;
+        }
+        SetStatus(text, warn ? Yellow : Green);
         SetPrimary(T("JOGAR"), PlayIcon, LaunchAsync);
+    }
+
+    /// <summary>
+    /// A pasta do jogo tem o game_scarlett_master.exe mas não o resto do dump: o port abriria e pararia com
+    /// "the title's own DLLs are missing". Diz o que fazer; null = a pasta parece completa.
+    /// </summary>
+    private string? GameFolderProblem()
+    {
+        if (!HasGame) return null;
+        var missing = GameLocator.MissingFiles(_cfg, _settings.GamePath);
+        if (missing.Count == 0) return null;
+        if (GameLocator.LooksLikeSourceCode(_settings.GamePath))
+            return T("⚠ Esta pasta é o código do port baixado do GitHub, não o jogo. Escolha a pasta do seu dump inteiro (a do game_scarlett_master.exe com todos os arquivos dele) em ALTERAR.");
+        return F("⚠ A pasta do jogo está incompleta: faltam {0}. Copie o dump inteiro para ela, não só o game_scarlett_master.exe (ou escolha a pasta certa em ALTERAR).",
+            string.Join(", ", missing));
     }
 
     private void SetNeedFolder()
