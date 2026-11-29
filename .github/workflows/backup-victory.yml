@@ -92,8 +92,10 @@ jobs:
           if [ -n "$KEEP" ]; then
             case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
             if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 backups."; exit 1; fi
-            gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName,publishedAt \
-              -q "[.[] | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.publishedAt) | reverse | .[$KEEP:] | .[].tagName" |
+            # pela versão (a tag), não pela data: a cópia de uma versão antiga pode ser recente
+            gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+              -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+            sort -V -r | tail -n +$((KEEP + 1)) |
             while read -r old; do
               echo "Apagando o backup $old"
               gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y

@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🔴 AMD também no VERSÕES: dá para escolher a wave do RAZDA4A XEN (15, 14, 13, 11, 7...) e fixar uma anterior se a nova não abrir o jogo. O launcher guarda um backup da última versão de cada wave.
 - 📌 Botão VERSÕES (Victory, sixmoon e cool_fox): uma versão nova não abre o jogo? Escolha uma anterior que funcionava. O launcher instala essa e não troca sozinho até você clicar em VOLTAR PARA A MAIS RECENTE. Mostra também as versões guardadas no backup do launcher, mesmo as que o autor apagou.
 
 ## v3.0.30 · 29/11/2026

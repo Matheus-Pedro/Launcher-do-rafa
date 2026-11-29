@@ -199,15 +199,14 @@ public partial class MainWindow : Window
     /// (Victory, sixmoon e cool_fox: release; XEN: commit do main).
     /// </summary>
     private Task<ReleaseInfo> LatestAsync(CancellationToken ct) =>
-        IsAmd ? _xen.GetLatestAsync(ct)
-        : PinnedTag is { } pinned ? PortUpdater!.GetVersionAsync(pinned, ct)
-        : PortUpdater!.GetLatestAsync(ct);
+        PinnedTag is { } pinned ? (IsAmd ? _xen.GetVersionAsync(pinned, ct) : PortUpdater!.GetVersionAsync(pinned, ct))
+        : IsAmd ? _xen.GetLatestAsync(ct) : PortUpdater!.GetLatestAsync(ct);
 
     /// <summary>O atualizador do port escolhido (null no XEN, que não sai em releases).</summary>
     private Updater? PortUpdater => IsAmd ? null : IsSixmoon ? _sixmoon : IsCoolFox ? _coolfox : _updater;
 
-    /// <summary>A versão fixada do port escolhido (tela VERSÕES). null = sempre a mais recente.</summary>
-    private string? PinnedTag => IsAmd ? null : _settings.PinnedVersion.GetValueOrDefault(_settings.Gpu) is { Length: > 0 } t ? t : null;
+    /// <summary>A versão fixada do port escolhido (tela VERSÕES; no XEN, uma wave). null = sempre a mais recente.</summary>
+    private string? PinnedTag => _settings.PinnedVersion.GetValueOrDefault(_settings.Gpu) is { Length: > 0 } t ? t : null;
 
     private bool HasGame => HasFolder && GameLocator.LooksLikeGameFolder(_cfg, _settings.GamePath);
 
@@ -440,7 +439,6 @@ public partial class MainWindow : Window
         HeroSub.Text = amd ? "XEN" : "";
         HeroSub.IsVisible = amd;
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : fox ? "COOL FOX" : "VICTORY";
-        VersionsBtn.IsVisible = !amd; // o XEN não tem releases: a versão é o commit do main
         SettingsHintText.Text = amd ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
         ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : T("Configurações do Victory (as mesmas do F1)"));
@@ -1746,9 +1744,10 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task OpenVersionsAsync()
     {
-        if (PortUpdater is not { } up) return;
         VersionsTitle.Text = F("VERSÕES DO {0}", EngineName.ToUpperInvariant());
-        VersionsSub.Text = T("Uma versão nova não abriu o jogo? Escolha uma anterior: o launcher instala essa e não troca sozinho até você voltar para a mais recente.");
+        VersionsSub.Text = IsAmd
+            ? T("Uma wave nova não abriu o jogo? Escolha uma anterior: o launcher instala essa e não troca sozinho até você voltar para a mais recente.")
+            : T("Uma versão nova não abriu o jogo? Escolha uma anterior: o launcher instala essa e não troca sozinho até você voltar para a mais recente.");
         VersionsLatestBtn.IsVisible = PinnedTag is not null;
         VersionsNote.Text = PinnedTag is { } p ? F("Fixada na {0}.", p) : T("Agora: sempre a mais recente.");
         VersionsList.Children.Clear();
@@ -1756,7 +1755,7 @@ public partial class MainWindow : Window
         VersionsOverlay.IsVisible = true;
 
         List<VersionChoice> list;
-        try { list = await up.ListVersionsAsync(_cts.Token); }
+        try { list = IsAmd ? await _xen.ListVersionsAsync(_cts.Token) : await PortUpdater!.ListVersionsAsync(_cts.Token); }
         catch (OperationCanceledException) { return; }
         catch
         {
@@ -1777,7 +1776,7 @@ public partial class MainWindow : Window
         {
             var tags = new List<string>();
             if (v.Tag == newest) tags.Add(T("a mais recente"));
-            if (!v.Official) tags.Add(T("só no backup (a origem apagou)"));
+            if (!v.Official && !IsAmd) tags.Add(T("só no backup (a origem apagou)")); // no XEN, as waves antigas só ficam no backup mesmo
             else if (v.Backup) tags.Add(T("com backup"));
             var mine = v.Tag == installed;
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -4109,6 +4108,24 @@ public partial class MainWindow : Window
                 VersionsSub.Text = T("Uma versão nova não abriu o jogo? Escolha uma anterior: o launcher instala essa e não troca sozinho até você voltar para a mais recente.");
                 VersionsLatestBtn.IsVisible = true;
                 VersionsNote.Text = F("Fixada na {0}.", "v2026.11.29.01");
+                if (IsAmd)
+                {
+                    var pin = "Wave 14 · f4d804c";
+                    _settings.PinnedVersion["amd"] = pin;
+                    if (HasFolder) _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = pin }, "amd");
+                    VersionInstalled.Text = F("{0} · fixada 📌", pin);
+                    VersionsSub.Text = T("Uma wave nova não abriu o jogo? Escolha uma anterior: o launcher instala essa e não troca sozinho até você voltar para a mais recente.");
+                    VersionsNote.Text = F("Fixada na {0}.", pin);
+                    ShowVersionList([
+                        new("Wave 15 · 02110f1", DateTimeOffset.Now.AddHours(-2), true, true),
+                        new(pin, DateTimeOffset.Now.AddHours(-14), false, true),
+                        new("Wave 13 · 30db75c", DateTimeOffset.Now.AddHours(-30), false, true),
+                        new("Wave 11 · 0741bed", DateTimeOffset.Now.AddHours(-36), false, true),
+                        new("Wave 7 · a882361", DateTimeOffset.Now.AddHours(-40), false, true),
+                    ]);
+                    VersionsOverlay.IsVisible = true;
+                    break;
+                }
                 ShowVersionList([
                     new("v2026.11.29.04", DateTimeOffset.Now.AddHours(-1), true, false),
                     new("v2026.11.29.03", DateTimeOffset.Now.AddHours(-3), true, true),
