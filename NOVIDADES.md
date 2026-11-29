@@ -1,0 +1,15 @@
+# Novidades do Launcher do Rafa
+
+<!--
+Como usar: anote cada mudança na seção "Próxima versão", em português simples, uma por linha começando com "- ".
+O publicar.cmd usa essa seção nas notas da release, troca o título dela pelo número publicado e abre uma
+seção nova vazia. O launcher leva este arquivo dentro dele e mostra "O QUE MUDOU" na primeira vez que abre
+numa versão nova (e quando clicam no número da versão, lá em cima).
+-->
+
+## Próxima versão
+- 🚨 Abertura com sirene e giroflex (vermelho e azul). Tem botão SEM SOM e o NÃO MOSTRAR MAIS de sempre.
+- 📰 Esta tela: o que mudou em cada versão nova. Para ver de novo, clique no número da versão lá em cima.
+- 🎁 Download do presente mais rápido: o launcher não lota mais a sua internet enviando, usa sempre a mesma porta e continua de onde parou sem conferir tudo de novo.
+- 🧲 Prefere o uTorrent ou o qBittorrent? Na tela do presente: ABRIR NO MEU APP e, quando terminar, JÁ BAIXEI. O launcher confere tudo e põe os arquivos no lugar certo.
+- 🧹 O botão CONFIGURAR ficou alinhado com o cartão de baixo.

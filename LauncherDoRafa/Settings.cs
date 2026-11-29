@@ -56,6 +56,10 @@ public sealed class Settings
     public bool ShortcutsAsked { get; set; }
     /// <summary>Mostra a introdução animada ao abrir.</summary>
     public bool IntroEnabled { get; set; } = true;
+    /// <summary>Última versão do launcher aberta (para mostrar "O QUE MUDOU" uma vez a cada versão nova).</summary>
+    public string LastVersionSeen { get; set; } = "";
+    /// <summary>A sirene na introdução ao abrir.</summary>
+    public bool IntroSound { get; set; } = true;
     /// <summary>Já viu o aviso da primeira abertura (versão de teste, sem garantia, jogo próprio)?</summary>
     public bool NoticeSeen { get; set; }
     /// <summary>Pasta dos saves escolhida pela pessoa ("" = a que o launcher acha).</summary>

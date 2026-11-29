@@ -96,7 +96,15 @@ public partial class MainWindow : Window
         BuildLanguageMenu();
         StartControllerWatch();
         BuildStars();
-        IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button) EndIntro(); };
+        IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button && !IsInside<Button>(e.Source)) EndIntro(); };
+        IntroSoundBtn.Click += (_, _) =>
+        {
+            _settings.IntroSound = !_settings.IntroSound;
+            _settings.Save();
+            if (_settings.IntroSound) SirenSound.Play(Math.Max(0.5, IntroLength - (DateTime.Now - _introStart).TotalSeconds));
+            else SirenSound.Stop();
+            IntroSoundBtn.Content = _settings.IntroSound ? T("SEM SOM") : T("COM SOM");
+        };
         IntroSkipAlways.Click += (_, _) => { _settings.IntroEnabled = false; _settings.Save(); EndIntro(); };
         AddHandler(KeyDownEvent, (_, e) => { if (IntroOverlay.IsVisible) { EndIntro(); e.Handled = true; } },
             Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -104,6 +112,9 @@ public partial class MainWindow : Window
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         SavesBtn.Click += (_, _) => OpenSaves();
         FoldersBtn.Click += (_, _) => OpenFolders();
+        SetupEasterEgg();
+        WhatsNewOkBtn.Click += (_, _) => WhatsNewOverlay.IsVisible = false;
+        LauncherVersion.PointerPressed += (_, e) => { e.Handled = true; OpenWhatsNew(Changelog.All().Take(6).ToList(), updated: false); };
         ReadySaveTipUseBtn.Click += async (_, _) => await UseReadySaveFromTipAsync();
         ReadySaveTipHideBtn.Click += (_, _) => HideReadySaveTip();
         InstallPickBtn.Click += async (_, _) => await PickInstallFolderAsync();
@@ -140,7 +151,8 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && InstallOverlay.IsVisible) CloseInstall();
+            if (e.Key == Key.Escape && WhatsNewOverlay.IsVisible) WhatsNewOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && InstallOverlay.IsVisible) CloseInstall();
             else if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
             else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
@@ -186,6 +198,7 @@ public partial class MainWindow : Window
         if (!_settings.NoticeSeen) ShowNotice();
         else if (!_settings.InstallAsked && Installer.Drives().Count > 0) OpenInstall(firstTime: true); // uma vez, também para quem já usava
         else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
+        ShowWhatsNewIfUpdated(); // por cima das outras: quem atualizou vê o que mudou primeiro
 
         // pasta salva é a do XEN (escolha errada de antes): passa para a do jogo, logo acima dela
         if (HasFolder && GameLocator.FixPortFolder(_cfg, _settings.GamePath) is var fixedPath && fixedPath != _settings.GamePath)
@@ -397,7 +410,7 @@ public partial class MainWindow : Window
         HeroSub.Text = amd ? "XEN" : "";
         HeroSub.IsVisible = amd;
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : "VICTORY";
-        SettingsHintText.Text = amd ? T("No jogo, F2 ou ~ liga o mouse. Ou configure aqui:") : T("No jogo, F1 abre o menu. Ou configure já aqui:");
+        SettingsHintText.Text = amd ? T("F2 ou ~ liga o mouse. Ou configure:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
         ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : T("Configurações do Victory (as mesmas do F1)"));
         SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : T("CONFIGURAÇÕES DO VICTORY");
@@ -2749,6 +2762,117 @@ public partial class MainWindow : Window
         SetStatus(T("Ok! O save pronto continua no 💾 Backup dos saves (lá em cima), em SAVES PRONTOS."), Green);
     }
 
+    // ---- easter egg: raramente o personagem aparece curtindo (Assets/easter-egg.png)
+
+    private Avalonia.Media.Imaging.Bitmap? _eggBitmap;
+    private Avalonia.Threading.DispatcherTimer? _eggTimer, _eggChance;
+    private DateTime _eggStart;
+    private readonly List<DateTime> _logoClicks = [];
+    private const double EggLength = 7.5;
+
+    private void SetupEasterEgg()
+    {
+        var uri = new Uri("avares://LauncherDoRafa/Assets/easter-egg.png");
+        try { if (Avalonia.Platform.AssetLoader.Exists(uri)) _eggBitmap = new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(uri)); }
+        catch { _eggBitmap = null; }
+        if (_eggBitmap is null) return; // sem a imagem, nunca aparece
+        EasterEggImage.Source = _eggBitmap;
+        EasterEggBox.PointerPressed += (_, e) => { e.Handled = true; EndEasterEgg(); };
+        // 5 cliques rápidos no logo lá em cima: aparece na hora (o segredo para mostrar para os outros)
+        TopLogo.PointerPressed += (_, _) =>
+        {
+            var now = DateTime.Now;
+            _logoClicks.Add(now);
+            _logoClicks.RemoveAll(t => now - t > TimeSpan.FromSeconds(2));
+            if (_logoClicks.Count >= 5) { _logoClicks.Clear(); ShowEasterEgg(); }
+        };
+        // raro: 1 em 25 ao abrir (depois da introdução) e 1 em 15 a cada 10 min com o launcher aberto
+        if (Random.Shared.Next(25) == 0)
+            Avalonia.Threading.DispatcherTimer.RunOnce(ShowEasterEgg, TimeSpan.FromSeconds(_settings.IntroEnabled ? 4 : 2));
+        _eggChance = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMinutes(10), Avalonia.Threading.DispatcherPriority.Background,
+            (_, _) => { if (IsVisible && Random.Shared.Next(15) == 0) ShowEasterEgg(); });
+        _eggChance.Start();
+    }
+
+    private void ShowEasterEgg()
+    {
+        if (_eggBitmap is null || _eggTimer is not null) return;
+        // não atrapalha: nem com uma tela aberta por cima, nem durante a introdução
+        if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible
+            || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible) return;
+        EasterEggBox.IsVisible = true;
+        _eggStart = DateTime.Now;
+        SetEasterEggAt(0);
+        _eggTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(16), Avalonia.Threading.DispatcherPriority.Render, (_, _) =>
+        {
+            var t = (DateTime.Now - _eggStart).TotalSeconds;
+            if (t >= EggLength) { EndEasterEgg(); return; }
+            SetEasterEggAt(t);
+        });
+        _eggTimer.Start();
+    }
+
+    private void EndEasterEgg()
+    {
+        _eggTimer?.Stop();
+        _eggTimer = null;
+        EasterEggBox.IsVisible = false;
+    }
+
+    /// <summary>
+    /// Sobe de baixo, fica curtindo no ritmo (quica, balança de um lado para o outro e "respira") e desce no fim.
+    /// Separado do relógio para a prévia poder congelar um instante.
+    /// </summary>
+    private void SetEasterEggAt(double t)
+    {
+        var g = (TransformGroup)EasterEggImage.RenderTransform!;
+        var scale = (ScaleTransform)g.Children[0];
+        var rotate = (RotateTransform)g.Children[1];
+        var move = (TranslateTransform)g.Children[2];
+        var enter = EaseOut(t / 0.7);
+        var leave = EaseOut((t - (EggLength - 0.7)) / 0.7);
+        const double beat = 2.0; // batidas por segundo
+        var bounce = Math.Abs(Math.Sin(Math.PI * beat * t));            // quica a cada batida
+        move.Y = 280 * (1 - enter) + 280 * leave - 10 * bounce;
+        rotate.Angle = 5 * Math.Sin(Math.PI * beat * t / 2);            // balança de um lado para o outro a cada duas batidas
+        scale.ScaleX = 1 + 0.025 * bounce;                               // "respira" no ritmo
+        scale.ScaleY = 1 - 0.02 * bounce;
+        EasterEggBox.Opacity = Clamp01(t / 0.3) * (1 - Clamp01((t - (EggLength - 0.4)) / 0.4));
+    }
+
+    // ---- o que mudou (NOVIDADES.md dentro do .exe)
+
+    /// <summary>Primeira abertura numa versão nova: mostra o que mudou desde a última aberta (uma vez).</summary>
+    private void ShowWhatsNewIfUpdated()
+    {
+        var current = Changelog.Current;
+        var hadVersion = Version.TryParse(_settings.LastVersionSeen, out var last);
+        _settings.LastVersionSeen = current.ToString(3);
+        _settings.Save();
+        if (!hadVersion || Changelog.Normalize(last!) >= current) return; // instalação nova: a primeira tela é o aviso
+        var since = Changelog.Since(last!);
+        if (since.Count > 0) OpenWhatsNew(since, updated: true);
+    }
+
+    private void OpenWhatsNew(List<ChangelogSection> sections, bool updated)
+    {
+        if (sections.Count == 0) return;
+        WhatsNewTitle.Text = updated ? F("O QUE MUDOU NA v{0}", Changelog.Current.ToString(3)) : T("NOVIDADES DO LAUNCHER");
+        WhatsNewSub.Text = updated ? T("O launcher se atualizou sozinho. Veja o que tem de novo:") : T("O que mudou nas últimas versões:");
+        WhatsNewList.Children.Clear();
+        foreach (var sec in sections)
+        {
+            var box = new StackPanel { Spacing = 5 };
+            if (sections.Count > 1 || !updated)
+                box.Children.Add(new TextBlock { Text = sec.Title.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                                                 Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")) });
+            foreach (var item in sec.Items)
+                box.Children.Add(new TextBlock { Text = item, FontSize = 12.5, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, LineHeight = 19 });
+            WhatsNewList.Children.Add(box);
+        }
+        WhatsNewOverlay.IsVisible = true;
+    }
+
     /// <summary>Usa um save pronto (de dentro do launcher): igual a restaurar um backup, guardando antes o atual.</summary>
     private Task UseReadySaveAsync(ReadySave r) => RestoreZipAsync(null, r.Resource, r);
 
@@ -2948,6 +3072,8 @@ public partial class MainWindow : Window
         IntroOverlay.IsVisible = true;
         SetIntroAt(0);
         _introStart = DateTime.Now;
+        IntroSoundBtn.Content = _settings.IntroSound ? T("SEM SOM") : T("COM SOM");
+        if (_settings.IntroSound) SirenSound.Play(IntroLength);
         _introTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(16), Avalonia.Threading.DispatcherPriority.Render, (_, _) =>
         {
             var t = (DateTime.Now - _introStart).TotalSeconds;
@@ -2962,6 +3088,15 @@ public partial class MainWindow : Window
         _introTimer?.Stop();
         _introTimer = null;
         IntroOverlay.IsVisible = false;
+        SirenSound.Stop();
+    }
+
+    /// <summary>O clique foi dentro de um controle desse tipo (ex.: no texto de um botão)?</summary>
+    private static bool IsInside<TControl>(object? source) where TControl : class
+    {
+        for (var v = source as Avalonia.Visual; v is not null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
+            if (v is TControl) return true;
+        return false;
     }
 
     private static double Clamp01(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -2995,6 +3130,12 @@ public partial class MainWindow : Window
         ((TranslateTransform)IntroWord.RenderTransform!).Y = 18 * (1 - word);
         // barra embaixo do nome
         IntroBar.Width = 260 * EaseOut((t - 1.05) / 0.5);
+        // giroflex: vermelho e azul alternando a cada 0,25 s, cada um com duas piscadas rápidas
+        var siren = EaseOut(t / 0.2);
+        var slot = t % 0.5;
+        double Flash(double x) => x < 0.09 ? 1 : x < 0.13 ? 0.15 : x < 0.22 ? 1 : 0.1;
+        IntroSirenRed.Opacity = siren * (slot < 0.25 ? Flash(slot) : 0.08);
+        IntroSirenBlue.Opacity = siren * (slot >= 0.25 ? Flash(slot - 0.25) : 0.08);
         // tudo some no fim
         IntroOverlay.Opacity = 1 - Clamp01((t - 2.05) / 0.55);
     }
@@ -3729,6 +3870,20 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 ShowNotice();
                 break;
+            case "easteregg":
+                VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                if (_eggBitmap is not null) { EasterEggBox.IsVisible = true; SetEasterEggAt(2.25); }
+                break;
+            case "whatsnew":
+                VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenWhatsNew(Changelog.All().Take(1).ToList(), updated: true);
+                break;
             case "readytip":
                 VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
@@ -3765,7 +3920,7 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 IntroOverlay.IsVisible = true;
-                SetIntroAt(1.6); // um instante do meio: logo assentada, nome entrando, barra crescendo
+                SetIntroAt(1.55); // um instante do meio (com o vermelho do giroflex aceso): logo assentada, nome entrando, barra crescendo
                 break;
             case "stars":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
