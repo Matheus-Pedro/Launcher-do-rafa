@@ -10,6 +10,25 @@ public static class GameLocator
         cfg.GameExeNames.Count == 0 || cfg.GameExeNames.Any(n => File.Exists(Path.Combine(path, n)));
 
     /// <summary>
+    /// DLLs do próprio jogo que ficam ao lado do game_scarlett_master.exe no dump e que nenhum port traz:
+    /// sem elas o port para com "the title's own DLLs are missing" (o Victory diz exatamente essas).
+    /// </summary>
+    public static readonly string[] RequiredFiles =
+        ["XboxBvhBuilder.dll", "amd_fidelityfx_loader_xbox.dll", "libHttpClient.GDK.dll", "Bink2Scarlett.dll"];
+
+    /// <summary>As DLLs do jogo que faltam na pasta (vazio = está completa, ou nem é a pasta do jogo).</summary>
+    public static List<string> MissingFiles(Config cfg, string path) =>
+        !LooksLikeGameFolder(cfg, path) || cfg.GameExeNames.Count == 0 ? []
+        : RequiredFiles.Where(f => !File.Exists(Path.Combine(path, f))).ToList();
+
+    /// <summary>
+    /// A pasta parece ser o código-fonte de um port baixado do GitHub ("Download ZIP": VIctory-main etc.),
+    /// e não o dump: tem Cargo.toml e a pasta crates.
+    /// </summary>
+    public static bool LooksLikeSourceCode(string path) =>
+        File.Exists(Path.Combine(path, "Cargo.toml")) && Directory.Exists(Path.Combine(path, "crates"));
+
+    /// <summary>
     /// Se a pasta escolhida não é a do build, procura até 2 níveis abaixo dela
     /// (ex.: escolheu "F:\" e o build está em "F:\GTA6.Xbox.v1.0.2.1").
     /// </summary>
