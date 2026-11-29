@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.25 · 29/11/2026
 - 🛠️ Corrigido: "Sua placa" podia mostrar uma placa que já foi tirada do PC (ex.: GTX 1060 no lugar da RTX 4060). Agora mostra só as placas que estão no PC.
 
 ## v3.0.24 · 29/11/2026
