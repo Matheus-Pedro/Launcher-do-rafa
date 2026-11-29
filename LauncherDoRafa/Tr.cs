@@ -313,6 +313,10 @@ public static class Tr
         ["{0} shaders"] = ("{0} shaders", "{0} shaders", "шейдеров: {0}"),
         ["começando..."] = ("starting...", "empezando...", "начало..."),
         ["aguardando"] = ("waiting", "en espera", "ожидание"),
+        // ---- estrelas e introdução
+        ["Curtiu? Dê uma estrela no GitHub"] = ("Like it? Give it a star on GitHub", "¿Te gusta? Dale una estrella en GitHub", "Нравится? Поставьте звезду на GitHub"),
+        ["NÃO MOSTRAR MAIS"] = ("DON'T SHOW AGAIN", "NO MOSTRAR MÁS", "БОЛЬШЕ НЕ ПОКАЗЫВАТЬ"),
+        ["Abre direto, sem a introdução"] = ("Opens straight away, without the intro", "Abre directo, sin la introducción", "Открывать сразу, без заставки"),
         // ---- alinhamento NVIDIA / AMD
         ["nada anotado ainda"] = ("nothing noted yet", "nada anotado aún", "пока ничего нет"),
         ["No RAZDA4A XEN as teclas são fixas (ele não tem arquivo de teclas). A sensibilidade do mouse e o eixo Y ficam em CONFIGURAR. O controle funciona junto com o teclado."] =
