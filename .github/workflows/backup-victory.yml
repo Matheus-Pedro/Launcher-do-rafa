@@ -5,6 +5,9 @@
 name: Backup do Victory NVIDIA
 
 on:
+  # também a cada merge no main: o horário do GitHub às vezes atrasa ou pula (e não roda num workflow novo até o próximo horário)
+  push:
+    branches: [main]
   schedule:
     - cron: '17 */3 * * *'
   workflow_dispatch:
@@ -15,6 +18,11 @@ on:
 
 permissions:
   contents: write
+
+# um por vez: dois ao mesmo tempo (merge + horário) tentariam criar a mesma release
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 env:
   UPSTREAM: trustno1-coder/VIctory-NVIDIA

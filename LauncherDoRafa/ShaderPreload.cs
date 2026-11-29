@@ -58,6 +58,23 @@ public sealed class ShaderPreload
         return psi;
     }
 
+    /// <summary>
+    /// sixmoon: "sixmoon.exe play &lt;jogo&gt; --preload", com as configurações do jogo (as traduções dependem delas).
+    /// SIXMOON_PRELOAD_CONSOLE=1 faz ele escrever o progresso aqui, no mesmo formato do Victory, em vez da janela
+    /// dele; depois abriria o jogo: o launcher encerra o processo assim que ele diz que terminou.
+    /// </summary>
+    public static ProcessStartInfo SixmoonStartInfo(string sixmoonExe, string gameExe)
+    {
+        var psi = VictoryStartInfo(sixmoonExe);
+        psi.Arguments = "";
+        psi.ArgumentList.Add("play");
+        psi.ArgumentList.Add(gameExe);
+        psi.ArgumentList.Add("--preload");
+        psi.Environment.Remove("VICTORY_PRELOAD");
+        psi.Environment["SIXMOON_PRELOAD_CONSOLE"] = "1";
+        return psi;
+    }
+
     /// <summary>Roda até terminar, dar erro ou Stop(); cada linha nova atualiza o estado e chama onChange.</summary>
     /// <param name="psi">VictoryStartInfo (NVIDIA) ou Xen.WarmStartInfo (AMD): os dois escrevem o progresso igual (warm.rs).</param>
     public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange)

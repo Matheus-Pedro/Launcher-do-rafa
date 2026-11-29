@@ -370,7 +370,7 @@
       <Grid RowDefinitions="40,*">
 
         <!-- barra superior (arrastar) -->
-        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
           <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center">
             <Image Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0" IsHitTestVisible="False"
                    RenderOptions.BitmapInterpolationMode="HighQuality"/>
@@ -408,19 +408,23 @@
             <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
                   Data="M2,0 L12,0 L16,4 L16,14 C16,15.1 15.1,16 14,16 L2,16 C0.9,16 0,15.1 0,14 L0,2 C0,0.9 0.9,0 2,0 Z M3,2 L3,6 L11,6 L11,2 Z M8,9 A2.5,2.5 0 1 0 8,14 A2.5,2.5 0 1 0 8,9 Z"/>
           </Button>
-          <Button x:Name="ShortcutsBtn" Grid.Column="4" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
+          <Button x:Name="FoldersBtn" Grid.Column="4" Classes="win" ToolTip.Tip="Pastas: saves, configurações, logs e cache do port">
+            <Path Width="15" Height="13" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                  Data="M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z"/>
+          </Button>
+          <Button x:Name="ShortcutsBtn" Grid.Column="5" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
             <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5"
                   StrokeLineCap="Round" StrokeJoin="Round"
                   Data="M9,1 L15,1 L15,7 M15,1 L7,9 M12,10 L12,14 C12,14.6 11.6,15 11,15 L2,15 C1.4,15 1,14.6 1,14 L1,5 C1,4.4 1.4,4 2,4 L6,4"/>
           </Button>
-          <Button x:Name="SettingsBtn" Grid.Column="5" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
+          <Button x:Name="SettingsBtn" Grid.Column="6" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
             <Path Width="15" Height="15" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
                   Data="M8,0 L9.4,0.2 L9.8,2.1 C10.4,2.3 10.9,2.6 11.4,3 L13.2,2.3 L14.2,3.3 L13.5,5.1 C13.9,5.6 14.2,6.2 14.4,6.8 L16.3,7.2 L16.3,8.8 L14.4,9.2 C14.2,9.8 13.9,10.4 13.5,10.9 L14.2,12.7 L13.2,13.7 L11.4,13 C10.9,13.4 10.4,13.7 9.8,13.9 L9.4,15.8 L7.8,15.8 L7.4,13.9 C6.8,13.7 6.2,13.4 5.7,13 L3.9,13.7 L2.9,12.7 L3.6,10.9 C3.2,10.4 2.9,9.8 2.7,9.2 L0.8,8.8 L0.8,7.2 L2.7,6.8 C2.9,6.2 3.2,5.6 3.6,5.1 L2.9,3.3 L3.9,2.3 L5.7,3 C6.2,2.6 6.8,2.3 7.4,2.1 L7.8,0.2 Z M8.6,5.2 A2.8,2.8 0 1 0 8.6,10.8 A2.8,2.8 0 1 0 8.6,5.2 Z"/>
           </Button>
-          <Button x:Name="MinBtn" Grid.Column="6" Classes="win" ToolTip.Tip="Minimizar">
+          <Button x:Name="MinBtn" Grid.Column="7" Classes="win" ToolTip.Tip="Minimizar">
             <Rectangle Width="11" Height="1.4" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>
-          <Button x:Name="CloseBtn" Grid.Column="7" Classes="win close" ToolTip.Tip="Fechar">
+          <Button x:Name="CloseBtn" Grid.Column="8" Classes="win close" ToolTip.Tip="Fechar">
             <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
           </Button>
         </Grid>
@@ -448,7 +452,7 @@
               <TextBlock x:Name="HeroSub" Text="XEN" IsVisible="False" FontSize="40" FontWeight="Black" FontStyle="Italic"
                          Foreground="White" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
               </StackPanel>
-              <!-- qual port: Victory NVIDIA, RAZDA4A XEN (AMD) ou sixmoon (em teste) -->
+              <!-- qual port: Victory NVIDIA, RAZDA4A XEN (AMD) ou sixmoon -->
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,4,0,0">
                 <Button x:Name="VendorNvidiaBtn" Classes="vendor" Content="NVIDIA"/>
                 <Button x:Name="VendorAmdBtn" Classes="vendor" Content="AMD"/>
@@ -769,6 +773,33 @@
                 <TextBlock Text="BACKUPS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
                 <StackPanel x:Name="SavesList" Spacing="6"/>
               </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+      <!-- ===================== PASTAS (tudo do port escolhido num lugar só) ===================== -->
+      <Border x:Name="FoldersOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="640" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="FoldersTitle" Text="PASTAS" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <Button Grid.Column="1" x:Name="FoldersCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Onde fica cada coisa do port escolhido. O launcher não move nada: são as pastas que o próprio port usa. Para pedir ajuda com um erro, mande os arquivos da pasta de logs."/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+              <TextBlock x:Name="FoldersNote" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <Button Grid.Column="1" x:Name="FoldersDoneBtn" Classes="ghost" Content="PRONTO"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <Border Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,2" Margin="0,0,12,0">
+                <StackPanel x:Name="FoldersList"/>
+              </Border>
             </ScrollViewer>
           </DockPanel>
         </Border>
