@@ -12,12 +12,18 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.
 
+<p align="center">
+  <a href="https://github.com/RParagon/Launcher-do-rafa/releases/latest/download/LauncherDoRafa.exe"><img src="https://img.shields.io/badge/Baixar-LauncherDoRafa.exe-FF2A6D?style=for-the-badge&logo=windows&logoColor=white" alt="Baixar o LauncherDoRafa.exe" height="40"></a>
+  <br>
+  <sub>Windows 10/11 · baixa sempre a versão mais nova · <a href="https://github.com/RParagon/Launcher-do-rafa/releases">todas as versões</a></sub>
+</p>
+
 > **Este repositório não tem nenhum arquivo do jogo.** Os ports rodam o **seu próprio dump** do build de Xbox Series (v1.0.2.1).
 > O `game_scarlett_master.exe` e o resto da pasta do jogo são seus, e o launcher não baixa nem distribui esses arquivos.
 
 ## Como usar
 
-1. Baixe o `LauncherDoRafa.exe` na [última release](https://github.com/RParagon/Launcher-do-rafa/releases/latest).
+1. Clique em **Baixar** lá em cima (ou pegue o `LauncherDoRafa.exe` na [última release](https://github.com/RParagon/Launcher-do-rafa/releases/latest)).
 2. Abra. O Windows pode avisar que o editor é desconhecido: clique em "Mais informações" e depois em "Executar assim mesmo".
 3. Escolha **NVIDIA** ou **AMD** na tela principal (ou **SIXMOON**, em teste, para placas NVIDIA RTX). O launcher já sugere pela placa do seu PC e avisa se a escolha não bater com ela.
 4. Em **PASTA DO JOGO**, escolha a pasta do seu build, a que tem o `game_scarlett_master.exe`.
