@@ -10,6 +10,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 ## Próxima versão
 - 📊 Embaixo de "Sua placa": quantos PCs com a mesma placa já jogaram o port escolhido e o FPS médio deles. É a conta real de quem joga pelo launcher (o FPS vem do próprio jogo, lido sem mexer nele).
 - 🩺 Erros conhecidos explicados: falta de memória, placa sem suporte (GTX 10 / RX 5000 e mais antigas), driver de vídeo que travou e arquivo faltando. O launcher diz o que fazer em vez de só falhar.
+
+## v3.0.33 · 29/11/2026
 - ⚡ O número de online e jogando agora atualiza na hora (antes, a cada minuto): entrou, saiu, abriu ou fechou o jogo, todo mundo vê em seguida.
 - ⭐ As estrelas do GitHub agora atualizam na hora, iguais para todo mundo.
 
