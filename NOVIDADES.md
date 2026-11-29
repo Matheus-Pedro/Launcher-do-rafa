@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: "Sua placa" podia mostrar uma placa que já foi tirada do PC (ex.: GTX 1060 no lugar da RTX 4060). Agora mostra só as placas que estão no PC.
 
 ## v3.0.24 · 29/11/2026
 - 🛠️ Corrigido: a pasta dos saves escolhida à mão valia para todos os ports. Agora cada port (Victory, sixmoon, XEN) tem a sua, e o save pronto, o restaurar e o backup do JOGAR mexem só no port escolhido.
