@@ -927,6 +927,20 @@
                 <TextBlock x:Name="ModsPathNote" FontSize="11" Foreground="#99FFFFFF" TextWrapping="Wrap"
                            Text="Os arquivos vão direto para dentro desta pasta."/>
               </StackPanel>
+              <!-- para quem prefere baixar no próprio programa de torrent (uTorrent, qBittorrent...) -->
+              <Border Background="#14FFFFFF" CornerRadius="10" Padding="12,8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
+                    <TextBlock Text="Prefere o uTorrent ou o qBittorrent?" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                    <TextBlock Text="Abra no seu programa, salve na pasta de SALVAR EM e, quando terminar, clique em JÁ BAIXEI: o launcher confere tudo."
+                               FontSize="10.5" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" x:Name="ModsExternalBtn" Classes="ghost" Content="ABRIR NO MEU APP" Padding="10,6" FontSize="10.5" Margin="0,0,6,0"
+                          ToolTip.Tip="Abre o torrent no programa de torrent do seu PC e copia a pasta de SALVAR EM"/>
+                  <Button Grid.Column="2" x:Name="ModsVerifyBtn" Classes="ghost" Content="JÁ BAIXEI" Padding="10,6" FontSize="10.5"
+                          ToolTip.Tip="Confere, pedaço por pedaço, o que o seu programa baixou na pasta de SALVAR EM"/>
+                </Grid>
+              </Border>
               <CheckBox x:Name="ModsDontAsk" Foreground="#CCFFFFFF" FontSize="12"
                         Content="Não perguntar de novo ao abrir (dá para baixar depois pelo botão do presente lá em cima)"/>
               <Grid ColumnDefinitions="*,Auto,Auto">

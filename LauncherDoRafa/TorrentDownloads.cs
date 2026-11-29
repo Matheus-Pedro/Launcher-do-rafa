@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using MonoTorrent;
@@ -119,10 +121,22 @@ public static class TorrentDownloads
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LauncherDoRafa", "torrent");
         Directory.CreateDirectory(cache);
 
+        var port = FreePort();
         var engine = new ClientEngine(new EngineSettingsBuilder
         {
             CacheDirectory = cache,
+            // Porta fixa (a biblioteca sorteia uma a cada abertura): a regra do firewall, o UPnP e o que a DHT e os
+            // trackers sabem de nós continuam valendo de uma vez para a outra, e mais fontes conseguem conectar.
+            ListenEndPoints = new Dictionary<string, IPEndPoint>
+            {
+                ["ipv4"] = new(IPAddress.Any, port),
+                ["ipv6"] = new(IPAddress.IPv6Any, port),
+            },
+            DhtEndPoint = new IPEndPoint(IPAddress.Any, port),
             AutoSaveLoadFastResume = true,           // parou no meio? continua de onde parou
+            // (Accurate) fechou de um jeito estranho? Não confere todos os GB de novo antes de continuar: no pior caso
+            // baixa de novo um pedacinho.
+            FastResumeMode = FastResumeMode.BestEffort,
             AutoSaveLoadMagnetLinkMetadata = true,
             AutoSaveLoadDhtCache = true,             // lembra os nós da DHT: acha fontes mais rápido na próxima vez
             AllowPortForwarding = true,              // UPnP/NAT-PMP: abre a porta no roteador (mais fontes conseguem conectar)
@@ -134,7 +148,7 @@ public static class TorrentDownloads
             WebSeedDelay = TimeSpan.FromSeconds(10), // (1 min) se o torrent tiver servidor HTTP de reserva, usa logo
             ConnectionTimeout = TimeSpan.FromSeconds(8),
             MaximumDownloadRate = 0,                 // sem limite
-            MaximumUploadRate = 0,
+            MaximumUploadRate = MinUpload,           // ajustado sozinho enquanto baixa (AdjustUploadAsync)
         }.ToSettings());
 
         try
@@ -169,6 +183,7 @@ public static class TorrentDownloads
                 {
                     await AddPublicTrackersAsync(manager, src);
                     var clock = Stopwatch.StartNew();
+                    long lastAdjust = 0;
                     await manager.StartAsync();
                     while (true)
                     {
@@ -177,6 +192,11 @@ public static class TorrentDownloads
                             throw manager.Error?.Exception ?? new IOException("Erro desconhecido no torrent.");
 
                         progress.Report(Snapshot(manager, src, i, items.Count, clock.Elapsed, dir));
+                        if (clock.ElapsedMilliseconds - lastAdjust > 3000)
+                        {
+                            lastAdjust = clock.ElapsedMilliseconds;
+                            await AdjustUploadAsync(engine, manager);
+                        }
                         if (manager.Complete && manager.State is TorrentState.Seeding or TorrentState.Downloading) break;
                         await Task.Delay(500, ct);
                     }
@@ -209,6 +229,183 @@ public static class TorrentDownloads
             try { await engine.StopAllAsync(TimeSpan.FromSeconds(5)); } catch { /* ignora */ }
             engine.Dispose();
         }
+    }
+
+    // ------------------------------------------------------------------ baixar no programa de torrent da pessoa
+
+    /// <summary>
+    /// Abre no programa de torrent do PC (uTorrent, qBittorrent...): o .torrent (gravado num temporário) ou o magnet.
+    /// false = nenhum programa de torrent instalado.
+    /// </summary>
+    public static bool OpenInExternalClient(TorrentSource src)
+    {
+        string target;
+        if (src.TorrentBytes is not null)
+        {
+            var safe = string.Concat(src.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            target = Path.Combine(Path.GetTempPath(), safe + ".torrent");
+            File.WriteAllBytes(target, src.TorrentBytes);
+        }
+        else target = src.Magnet!;
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; }
+    }
+
+    /// <param name="Percent">Quanto do conteúdo está na pasta e confere (0 a 100).</param>
+    /// <param name="Found">Achou algum arquivo do torrent na pasta.</param>
+    public readonly record struct VerifyResult(double Percent, bool Complete, bool Found);
+
+    /// <summary>
+    /// Confere o que foi baixado fora do launcher, pedaço por pedaço (o mesmo hash do torrent), em <paramref name="dir"/>:
+    /// direto nela (como o launcher baixa) ou dentro da pasta com o nome do torrent (como os programas de torrent
+    /// salvam). Completo = fica registrado como baixado. Magnet: precisa achar fontes para saber a lista de arquivos
+    /// (na segunda vez já está guardada).
+    /// </summary>
+    public static async Task<VerifyResult> VerifyAsync(Settings settings, TorrentSource src, string dir, CancellationToken ct)
+    {
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LauncherDoRafa", "torrent");
+        Directory.CreateDirectory(cache);
+        var engine = new ClientEngine(new EngineSettingsBuilder
+        {
+            CacheDirectory = cache,
+            AutoSaveLoadFastResume = false,
+            AutoSaveLoadMagnetLinkMetadata = true,
+            AutoSaveLoadDhtCache = true,
+            AllowPortForwarding = false,
+        }.ToSettings());
+        var best = new VerifyResult(0, false, false);
+        (List<(string Full, long Length)> Files, string? Root, string Name)? done = null;
+        try
+        {
+            foreach (var withFolder in new[] { false, true })
+            {
+                var ts = new TorrentSettingsBuilder { CreateContainingDirectory = withFolder }.ToSettings();
+                var manager = src.TorrentBytes is not null
+                    ? await engine.AddAsync(Torrent.Load(src.TorrentBytes), dir, ts)
+                    : await engine.AddAsync(MagnetLink.Parse(src.Magnet!), dir, ts);
+                try
+                {
+                    if (!manager.HasMetadata)
+                    {
+                        await AddPublicTrackersAsync(manager, src);
+                        await manager.StartAsync();
+                        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        wait.CancelAfter(TimeSpan.FromSeconds(90));
+                        try { await manager.WaitForMetadataAsync(wait.Token); }
+                        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+                        await manager.StopAsync(TimeSpan.FromSeconds(5));
+                        if (!manager.HasMetadata) throw new TimeoutException(Tr.T("Não deu para buscar a lista de arquivos do torrent (sem fontes agora). Tente de novo daqui a pouco."));
+                    }
+                    if (!manager.Files.Any(f => File.Exists(f.FullPath))) continue;
+                    await manager.HashCheckAsync(autoStart: false);
+                    var result = new VerifyResult(manager.Progress, manager.Complete, true);
+                    if (result.Complete)
+                    {
+                        done = (manager.Files.Select(f => (f.FullPath, f.Length)).ToList(), withFolder ? manager.ContainingDirectory : null,
+                                manager.Torrent?.Name ?? src.Name);
+                        best = result;
+                        break;
+                    }
+                    if (result.Percent > best.Percent || !best.Found) best = result;
+                }
+                finally
+                {
+                    try { await engine.RemoveAsync(manager, RemoveMode.CacheDataOnly); } catch { /* ignora */ } // os arquivos ficam
+                }
+            }
+        }
+        finally
+        {
+            try { await engine.StopAllAsync(TimeSpan.FromSeconds(5)); } catch { /* ignora */ }
+            engine.Dispose(); // solta os arquivos (a biblioteca deixa abertos depois de conferir)
+        }
+        if (done is not { } d) return best;
+        var files = d.Files;
+        // salvo dentro da pasta com o nome do torrent (como os programas de torrent fazem): o presente vai direto na
+        // pasta escolhida, como o launcher baixa
+        if (d.Root is { } root) files = await Task.Run(() => MoveUp(files, root, dir), ct);
+        settings.SetTorrent(src.Key, new TorrentRecord
+        {
+            Name = d.Name,
+            SavePath = dir,
+            Complete = true,
+            Files = files.Select(f => new TorrentFileRecord { Path = Path.GetRelativePath(dir, f.Full), Size = f.Length }).ToList()
+        });
+        settings.Save();
+        return best;
+    }
+
+    /// <summary>
+    /// Tira os arquivos da pasta com o nome do torrent e põe direto em <paramref name="dir"/>. Antes confere se nenhum
+    /// está aberto (o programa de torrent ainda enviando): aí não move nada e pede para parar o torrent lá.
+    /// </summary>
+    private static List<(string Full, long Length)> MoveUp(List<(string Full, long Length)> files, string root, string dir)
+    {
+        foreach (var (full, _) in files)
+        {
+            try { using var _ = new FileStream(full, FileMode.Open, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) { throw new IOException(Tr.T("O seu programa de torrent ainda está usando os arquivos. Pare (ou remova) o torrent nele, sem apagar os arquivos, e clique em JÁ BAIXEI de novo.")); }
+        }
+        var moved = new List<(string, long)>();
+        foreach (var (full, length) in files)
+        {
+            var to = Path.Combine(dir, Path.GetRelativePath(root, full));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Move(full, to, overwrite: true);
+            moved.Add((to, length));
+        }
+        try
+        {
+            foreach (var d in Directory.GetDirectories(root, "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length))
+                if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+            if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root);
+        }
+        catch { /* sobrou pasta vazia: tudo bem */ }
+        return moved;
+    }
+
+    /// <summary>Porta preferida para receber conexões (TCP e a DHT em UDP). Ocupada: outra, livre.</summary>
+    public const int PreferredPort = 47321;
+
+    private static int FreePort()
+    {
+        foreach (var p in new[] { PreferredPort, PreferredPort + 1, PreferredPort + 2 })
+        {
+            try
+            {
+                var tcp = new TcpListener(IPAddress.Any, p);
+                tcp.Start();
+                tcp.Stop();
+                using var udp = new UdpClient(p);
+                return p;
+            }
+            catch (SocketException) { /* ocupada: tenta a próxima */ }
+        }
+        return 0; // a biblioteca escolhe
+    }
+
+    /// <summary>Upload mínimo e máximo enquanto baixa (bytes/s).</summary>
+    private const int MinUpload = 64 * 1024, MaxUpload = 2 * 1024 * 1024;
+
+    /// <summary>
+    /// Na internet de casa o upload é bem menor que o download: enviando sem limite, ele lota e o download despenca
+    /// (as confirmações do que chega ficam presas na fila de saída). O uTorrent se controla sozinho nisso; aqui o
+    /// upload fica em ~20% do que está chegando (entre 64 KB/s e 2 MB/s). Enviar um pouco continua importante: é o
+    /// que faz os outros mandarem mais rápido para nós.
+    /// </summary>
+    private static async Task AdjustUploadAsync(ClientEngine engine, TorrentManager manager)
+    {
+        if (manager.Complete) return;
+        var down = manager.Monitor.DownloadRate;
+        var target = (int)Math.Clamp(down / 5, MinUpload, MaxUpload);
+        var current = engine.Settings.MaximumUploadRate;
+        if (current > 0 && Math.Abs(target - current) < current / 4) return; // muda só quando a diferença vale
+        try { await engine.UpdateSettingsAsync(new EngineSettingsBuilder(engine.Settings) { MaximumUploadRate = target }.ToSettings()); }
+        catch { /* fica o limite de antes */ }
     }
 
     /// <summary>
