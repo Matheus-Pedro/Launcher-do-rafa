@@ -61,7 +61,7 @@ public sealed class SelfUpdater(Config cfg)
             File.Move(exe, old);
             try { File.Move(tmp, exe); }
             catch { File.Move(old, exe); throw; } // desfaz: o launcher atual continua funcionando
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = dir });
+            Process.Start(new ProcessStartInfo(exe, SingleInstance.RelaunchArg) { UseShellExecute = true, WorkingDirectory = dir });
         }
         finally
         {

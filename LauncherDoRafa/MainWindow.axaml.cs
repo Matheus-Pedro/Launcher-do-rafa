@@ -9,6 +9,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 
 namespace LauncherDoRafa;
@@ -62,7 +63,7 @@ public partial class MainWindow : Window
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
         };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
-        CloseBtn.Click += (_, _) => Close();
+        CloseBtn.Click += (_, _) => { if (ModsRunning) HideToTray(); else Close(); };
         ChangeFolderBtn.Click += async (_, _) => await PickFolderAsync();
         PrimaryBtn.Click += async (_, _) => { if (_primaryAction != null) await _primaryAction(); };
         Closing += OnClosing;
@@ -681,7 +682,7 @@ public partial class MainWindow : Window
         ModsStatDone.Text = ModsStatDown.Text = ModsStatUp.Text = ModsStatEta.Text = "—";
         ModsStatElapsed.Text = ModsStatPeers.Text = ModsStatSession.Text = ModsStatItem.Text = "—";
         ModsDlNote.Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF"));
-        ModsDlNote.Text = "Pode esconder esta janela ou abrir o jogo: o download do presente continua.";
+        ModsDlNote.Text = "Pode abrir o jogo ou até fechar o launcher: o download continua escondido perto do relógio do Windows.";
         ModsPauseBtn.Content = "PAUSAR";
         ModsPauseBtn.IsVisible = true;
         ModsHideBtn.Content = "ESCONDER";
@@ -746,6 +747,12 @@ public partial class MainWindow : Window
             _modsTask = null;
             RefreshModsButton();
             if (ModsDlTitle.Text == "CONCLUÍDO") ModsBtn.IsVisible = ModsOverlay.IsVisible || TorrentDownloads.Pending(_settings).Count > 0;
+            if (_inTray && !_closeAfterMods && !_cts.IsCancellationRequested)
+            {
+                // Estava baixando escondido na bandeja: terminou = fecha de vez; deu erro = mostra a janela.
+                if (ModsDlTitle.Text == "CONCLUÍDO") Close();
+                else ShowFromTray();
+            }
         }
     }
 
@@ -758,6 +765,12 @@ public partial class MainWindow : Window
     private void ShowModsStatus(TorrentStatus s)
     {
         if (!ModsRunning) return;
+        if (_tray is not null)
+        {
+            var tip = s.HasMetadata ? $"Presente de Natal: {s.Percent:0}%  ·  {Size(s.DownRate)}/s" : $"Presente de Natal: {s.State}";
+            if (s.Remaining is { } left) tip += $"  ·  faltam {Duration(left)}";
+            _tray.ToolTipText = tip;
+        }
         ModsDlName.Text = s.Name;
         ModsDlState.Text = s.State;
         ModsDlBar.IsIndeterminate = !s.HasMetadata;
@@ -818,9 +831,60 @@ public partial class MainWindow : Window
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { /* ignora */ }
     }
 
-    /// <summary>Fechando com download rodando: pausa direito (salva o progresso) antes de fechar.</summary>
+    // ------------------------------------------------------------------ download em segundo plano (bandeja do Windows)
+
+    private TrayIcon? _tray;
+    private bool _inTray;
+
+    /// <summary>
+    /// Fechar com o download rodando: a janela some, mas o launcher fica na bandeja (perto do relógio) baixando.
+    /// Clicar no ícone mostra a janela de novo; terminou, o launcher fecha sozinho.
+    /// </summary>
+    private void HideToTray()
+    {
+        if (_tray is null)
+        {
+            var open = new NativeMenuItem("Abrir o launcher");
+            open.Click += (_, _) => ShowFromTray();
+            var quit = new NativeMenuItem("Pausar o download e sair");
+            quit.Click += (_, _) => Close(); // o OnClosing pausa direito (salva o progresso) antes de fechar
+            _tray = new TrayIcon
+            {
+                ToolTipText = "Presente de Natal: baixando...",
+                Menu = new NativeMenu { Items = { open, new NativeMenuItemSeparator(), quit } },
+            };
+            try { _tray.Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/icon.ico"))); }
+            catch { /* sem ícone próprio: fica o padrão */ }
+            _tray.Clicked += (_, _) => ShowFromTray();
+            if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
+        }
+        _tray.IsVisible = true;
+        _inTray = true;
+        Hide();
+    }
+
+    /// <summary>Volta a janela (pelo ícone da bandeja ou ao abrir o launcher de novo).</summary>
+    public void ShowFromTray()
+    {
+        _inTray = false;
+        if (_tray is not null) _tray.IsVisible = false;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    /// <summary>
+    /// Fechar pelo X / Alt+F4 / barra de tarefas com download rodando: vai para a bandeja e continua baixando.
+    /// "Pausar o download e sair" (ou o launcher se reabrindo): pausa direito (salva o progresso) antes de fechar.
+    /// </summary>
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (ModsRunning && !_closeAfterMods && !e.IsProgrammatic && e.CloseReason != WindowCloseReason.ApplicationShutdown)
+        {
+            e.Cancel = true;
+            HideToTray();
+            return;
+        }
         if (_modsTask is { IsCompleted: false } task && !_closeAfterMods)
         {
             e.Cancel = true;
@@ -832,6 +896,7 @@ public partial class MainWindow : Window
         }
         if (_preloadRunning) _preload.Stop();
         _cts.Cancel();
+        if (_tray is not null) { _tray.IsVisible = false; _tray.Dispose(); _tray = null; }
     }
 
     private static string Size(long bytes) => bytes switch
