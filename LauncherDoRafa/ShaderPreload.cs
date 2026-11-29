@@ -85,12 +85,20 @@ public sealed class ShaderPreload
 
         lock (gate)
         {
+            var last = st.LastLines.LastOrDefault(l => l.Length > 0 && !l.StartsWith("Press any key", StringComparison.OrdinalIgnoreCase)
+                                                        && !l.StartsWith("Pressione qualquer", StringComparison.OrdinalIgnoreCase));
             if (_stopping && !st.Finished) st.Stopped = true;
             else if (!st.Finished && st.Error is null && st.NothingYet) { /* acabou sem nada para montar: não é erro */ }
+            else if (!st.Finished && st.Error is null && last is not null && PipesEnd.IsMatch(last))
+            {
+                // O XEN novo (Wave 13) guarda na biblioteca enquanto monta e sai logo depois do resumo
+                // "N made in X s (...); ms each: ...", sem a linha "host pipeline library: ..." do antigo.
+                st.Finished = true;
+                st.Done.TryAdd(PreloadStage.Library, st.Done.GetValueOrDefault(PreloadStage.Pipelines) ?? "");
+                foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
+            }
             else if (!st.Finished && st.Error is null)
-                st.Error = st.LastLines.LastOrDefault(l => l.Length > 0 && !l.StartsWith("Press any key", StringComparison.OrdinalIgnoreCase)
-                                                             && !l.StartsWith("Pressione qualquer", StringComparison.OrdinalIgnoreCase))
-                           ?? $"{Path.GetFileName(psi.FileName)} saiu (código {_proc.ExitCode})";
+                st.Error = last ?? $"{Path.GetFileName(psi.FileName)} saiu (código {_proc.ExitCode})";
         }
         onChange(st);
         return st;

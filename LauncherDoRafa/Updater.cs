@@ -26,11 +26,62 @@ public static class GitHub
         return http;
     }
 
+    /// <summary>
+    /// GET na API do GitHub guardando a última resposta de cada endereço em %APPDATA%\LauncherDoRafa\github-cache.
+    /// Pergunta com If-None-Match ("mudou desde esta?"): sem mudança o GitHub responde 304 e usa a guardada.
+    /// Sem internet ou no limite de consultas por hora (60 sem login), usa a última guardada em vez de falhar.
+    /// </summary>
     public static async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
     {
-        using var resp = await Http.GetAsync(url, ct);
-        resp.EnsureSuccessStatusCode();
-        return JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        var cached = ReadCache(url);
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            if (cached?.ETag is { Length: > 0 } etag && EntityTagHeaderValue.TryParse(etag, out var tag))
+                req.Headers.IfNoneMatch.Add(tag);
+            using var resp = await Http.SendAsync(req, ct);
+            if (resp.StatusCode == System.Net.HttpStatusCode.NotModified && cached is not null)
+                return JsonDocument.Parse(cached.Body);
+            resp.EnsureSuccessStatusCode();
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            var doc = JsonDocument.Parse(body);
+            WriteCache(url, resp.Headers.ETag?.ToString(), body);
+            return doc;
+        }
+        catch (Exception ex) when (cached is not null && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return JsonDocument.Parse(cached.Body); // GitHub fora do ar / limite por hora / sem internet
+        }
+    }
+
+    private sealed record CacheEntry(string? ETag, string Body);
+
+    private static string CacheDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LauncherDoRafa", "github-cache");
+
+    private static string CachePath(string url) =>
+        Path.Combine(CacheDir, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url)))[..32] + ".json");
+
+    private static CacheEntry? ReadCache(string url)
+    {
+        try
+        {
+            var path = CachePath(url);
+            return File.Exists(path) ? JsonSerializer.Deserialize<CacheEntry>(File.ReadAllText(path)) is { Body.Length: > 0 } e ? e : null : null;
+        }
+        catch { return null; }
+    }
+
+    private static void WriteCache(string url, string? etag, string body)
+    {
+        try
+        {
+            Directory.CreateDirectory(CacheDir);
+            var path = CachePath(url);
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(new CacheEntry(etag, body)));
+            File.Move(path + ".tmp", path, overwrite: true);
+        }
+        catch { /* sem cache: só não ajuda da próxima vez */ }
     }
 
     public static string Str(JsonElement e, string name) =>

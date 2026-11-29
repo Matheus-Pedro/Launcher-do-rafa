@@ -1855,9 +1855,10 @@ public partial class MainWindow : Window
     private async Task RestoreSaveAsync(SaveBackup b)
     {
         if (_savesBusy) return;
+        // Ainda sem save (PC novo, nunca jogou): restaura direto na pasta onde o jogo vai procurar.
         var src = SaveSource ?? (IsAmd
             ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
-            : null);
+            : System.IO.Path.Combine(VictorySettings.Home, "data", SaveBackups.TitleId));
         if (src is null)
         {
             SavesNote.Foreground = Yellow;
