@@ -15,6 +15,29 @@ public sealed record SaveBackup(string Path, string Name, DateTime When, long Si
 /// leva saves/ e storage/ na raiz, o mesmo formato do EXPORT SAVE do F1 (dá para importar pelo F1 também).
 /// Se a pessoa escolher outra pasta, o zip leva a pasta inteira.
 /// </summary>
+/// <summary>Um save pronto que vem dentro do launcher (pasta SavesProntos), no mesmo formato dos backups.</summary>
+public sealed record ReadySave(string Resource, string Title, string Detail)
+{
+    /// <summary>Os que existem. O arquivo fica em LauncherDoRafa/SavesProntos/&lt;nome&gt;.zip.</summary>
+    public static readonly ReadySave[] All =
+    [
+        new("SavesProntos/historia-70.zip", "70% da história",
+            "Para testar sem jogar desde o começo: a história já bem adiantada."),
+    ];
+
+    public bool Available => typeof(ReadySave).Assembly.GetManifestResourceNames().Contains(Resource);
+
+    /// <summary>Copia o zip de dentro do .exe para um arquivo temporário (o Restore lê de um arquivo).</summary>
+    public string ExtractToTemp()
+    {
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"rafa_save_{Guid.NewGuid():N}.zip");
+        using var res = typeof(ReadySave).Assembly.GetManifestResourceStream(Resource) ?? throw new FileNotFoundException(Resource);
+        using var file = File.Create(tmp);
+        res.CopyTo(file);
+        return tmp;
+    }
+}
+
 public static class SaveBackups
 {
     private static readonly string[] Parts = ["saves", "storage"];

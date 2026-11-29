@@ -770,6 +770,8 @@
                 </Border>
                 <CheckBox x:Name="SavesAutoCheck" Foreground="White" FontSize="12.5"
                           Content="Backup automático ao clicar em JOGAR (guarda os 10 últimos)"/>
+                <TextBlock Text="SAVES PRONTOS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
+                <StackPanel x:Name="ReadySavesList" Spacing="6"/>
                 <TextBlock Text="BACKUPS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
                 <StackPanel x:Name="SavesList" Spacing="6"/>
               </StackPanel>
