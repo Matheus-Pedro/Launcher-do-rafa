@@ -44,10 +44,12 @@ public sealed class Settings
 {
     public string GamePath { get; set; } = "";
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
-    /// <summary>"nvidia" (Victory NVIDIA) ou "amd" (RAZDA4A XEN). Vazio = ainda não escolheu (o launcher sugere pela placa).</summary>
+    /// <summary>"nvidia" (Victory NVIDIA), "amd" (RAZDA4A XEN) ou "sixmoon" (em teste). Vazio = ainda não escolheu (o launcher sugere pela placa).</summary>
     public string Gpu { get; set; } = "";
     /// <summary>RAZDA4A XEN instalado em cada pasta do jogo (separado do Victory: os dois podem estar na mesma pasta).</summary>
     public Dictionary<string, InstallRecord> InstalledAmd { get; set; } = new();
+    /// <summary>sixmoon (em teste) instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\sixmoon).</summary>
+    public Dictionary<string, InstallRecord> InstalledSixmoon { get; set; } = new();
     /// <summary>Escolhas do CONFIGURAR do AMD (XEN_* e VICTORY_*). Ficam aqui e são escritas na pasta do XEN.</summary>
     public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
@@ -72,6 +74,8 @@ public sealed class Settings
     public Dictionary<string, TorrentRecord> Torrents { get; set; } = new();
     /// <summary>Torrents que a pessoa marcou "não perguntar de novo" (continua dando para baixar pelo botão lá em cima).</summary>
     public HashSet<string> TorrentsDismissed { get; set; } = new();
+    /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
+    public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
     public string TorrentSavePath { get; set; } = "";
 
@@ -86,10 +90,14 @@ public sealed class Settings
     private static string Key(string path) =>
         Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant();
 
-    public InstallRecord? InstalledFor(string path, bool amd = false) =>
-        string.IsNullOrWhiteSpace(path) ? null : (amd ? InstalledAmd : Installed).GetValueOrDefault(Key(path));
+    /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
+    private Dictionary<string, InstallRecord> InstalledOf(string port) =>
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, _ => Installed };
 
-    public void SetInstalled(string path, InstallRecord rec, bool amd = false) => (amd ? InstalledAmd : Installed)[Key(path)] = rec;
+    public InstallRecord? InstalledFor(string path, string port) =>
+        string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));
+
+    public void SetInstalled(string path, InstallRecord rec, string port) => InstalledOf(port)[Key(path)] = rec;
 
     public static Settings Load()
     {

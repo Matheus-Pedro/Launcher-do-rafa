@@ -53,7 +53,7 @@ public static class SaveBackups
 
     /// <summary>O jogo está aberto? Com ele aberto não se restaura (ele grava o save de novo por cima).</summary>
     public static bool GameRunning() =>
-        new[] { "game_scarlett_master", "victory", "RAZDA4A_XEN" }.Any(n => Process.GetProcessesByName(n).Length > 0);
+        new[] { "game_scarlett_master", "victory", "sixmoon", "RAZDA4A_XEN" }.Any(n => Process.GetProcessesByName(n).Length > 0);
 
     /// <summary>Faz o zip. Escreve com outro nome primeiro: nunca fica um zip pela metade.</summary>
     public static string Create(string source, string backupDir, bool auto, string? label = null)

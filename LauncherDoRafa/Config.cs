@@ -42,6 +42,14 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do XEN no repositório do launcher (ex.: xen-30db75c).</summary>
     public string XenMirrorTagPrefix { get; set; } = "xen-";
 
+    // ---- sixmoon (em teste): releases do repositório oficial, um zip com o sixmoon.exe
+    public string SixmoonOwner { get; set; } = "srmooon";
+    public string SixmoonRepo { get; set; } = "sixmoon";
+    /// <summary>Parte do nome do zip da release (ex.: sixmoon-0.1.7-windows.zip).</summary>
+    public string SixmoonAssetName { get; set; } = "windows.zip";
+    /// <summary>Prefixo das tags de backup do sixmoon no repositório do launcher (ex.: sixmoon-v0.1.7).</summary>
+    public string SixmoonMirrorTagPrefix { get; set; } = "sixmoon-";
+
     // ---- Pasta do jogo
     /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
     public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];
