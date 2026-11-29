@@ -8,7 +8,7 @@ AppBuilder.Configure<LauncherDoRafa.App>()
     .WithInterFont()
     .SetupWithoutStarting();
 
-foreach (var state in new[] { "ready", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload" })
+foreach (var state in new[] { "ready", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys" })
 {
     var w = new LauncherDoRafa.MainWindow(autoStart: false);
     w.Show();
