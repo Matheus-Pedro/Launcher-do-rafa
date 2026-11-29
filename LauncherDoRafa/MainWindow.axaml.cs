@@ -2009,7 +2009,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}", _cts.Token);
+            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}", _cts.Token,
+                maxAge: TimeSpan.FromHours(6)); // só o número de estrelas: não gasta consulta a cada abertura
             if (doc.RootElement.TryGetProperty("stargazers_count", out var n))
             {
                 StarsCount.Text = n.GetInt32().ToString("N0", Tr.Culture);

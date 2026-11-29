@@ -28,12 +28,24 @@ public static class GitHub
 
     /// <summary>
     /// GET na API do GitHub guardando a última resposta de cada endereço em %APPDATA%\LauncherDoRafa\github-cache.
-    /// Pergunta com If-None-Match ("mudou desde esta?"): sem mudança o GitHub responde 304 e usa a guardada.
-    /// Sem internet ou no limite de consultas por hora (60 sem login), usa a última guardada em vez de falhar.
+    /// A API deixa só 60 consultas por hora por internet sem login (e a operadora pode pôr várias casas no mesmo
+    /// IP), então: <paramref name="stillCurrent"/> diz se a guardada ainda vale (ex.: a tag que a página do GitHub
+    /// mostra é a mesma) e aí nem pergunta; <paramref name="maxAge"/> usa a guardada se for mais nova que isso.
+    /// Sem internet ou no limite, usa a última guardada em vez de falhar.
     /// </summary>
-    public static async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
+    public static async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct,
+        Func<JsonElement, bool>? stillCurrent = null, TimeSpan? maxAge = null)
     {
         var cached = ReadCache(url);
+        if (cached is not null)
+        {
+            var doc = JsonDocument.Parse(cached.Body);
+            var fresh = maxAge is { } age && DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath(url)) < age;
+            bool current;
+            try { current = fresh || (stillCurrent?.Invoke(doc.RootElement) ?? false); } catch { current = false; }
+            if (current) return doc;
+            doc.Dispose();
+        }
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
@@ -103,10 +115,18 @@ public static class GitHub
     /// <summary>A release mais nova (não rascunho) cuja tag começa com o prefixo.</summary>
     public static async Task<JsonElement?> LatestWithPrefixAsync(string owner, string repo, string prefix, CancellationToken ct)
     {
-        using var doc = await GetJsonAsync($"https://api.github.com/repos/{owner}/{repo}/releases?per_page=50", ct);
+        // A lista de releases da página (sem cota) diz qual é a mais nova; se a guardada já tem ela, nem pergunta à API.
+        var newest = (await ReleaseTagsAsync(owner, repo, ct)).FirstOrDefault(t => t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        using var doc = await GetJsonAsync($"https://api.github.com/repos/{owner}/{repo}/releases?per_page=50", ct,
+            newest is null ? null : list => BestWithPrefix(list, prefix) is { } b && Str(b, "tag_name") == newest);
+        return BestWithPrefix(doc.RootElement, prefix);
+    }
+
+    private static JsonElement? BestWithPrefix(JsonElement list, string prefix)
+    {
         JsonElement? best = null;
         DateTimeOffset bestDate = DateTimeOffset.MinValue;
-        foreach (var r in doc.RootElement.EnumerateArray())
+        foreach (var r in list.EnumerateArray())
         {
             if (r.TryGetProperty("draft", out var d) && d.GetBoolean()) continue;
             if (!Str(r, "tag_name").StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
@@ -114,6 +134,67 @@ public static class GitHub
             if (best is null || date > bestDate) { best = r.Clone(); bestDate = date; }
         }
         return best;
+    }
+
+    // ---- páginas do github.com (não são a API: não entram nas 60 consultas por hora)
+
+    private static readonly HttpClient Page = CreatePageClient();
+
+    private static HttpClient CreatePageClient()
+    {
+        var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LauncherDoRafa", AppInfo.Version.ToString(3)));
+        return http;
+    }
+
+    /// <summary>A tag da última release: github.com/dono/repo/releases/latest redireciona para .../releases/tag/&lt;tag&gt;. null = não deu.</summary>
+    public static async Task<string?> LatestReleaseTagAsync(string owner, string repo, CancellationToken ct)
+    {
+        try
+        {
+            using var resp = await Page.GetAsync($"https://github.com/{owner}/{repo}/releases/latest", HttpCompletionOption.ResponseHeadersRead, ct);
+            var to = resp.Headers.Location?.OriginalString ?? "";
+            var at = to.LastIndexOf("/releases/tag/", StringComparison.Ordinal);
+            return at < 0 ? null : Uri.UnescapeDataString(to[(at + "/releases/tag/".Length)..]);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return null; }
+    }
+
+    /// <summary>As tags das releases mais recentes (as ~10 do releases.atom), da mais nova para a mais velha. Vazia = não deu.</summary>
+    public static async Task<List<string>> ReleaseTagsAsync(string owner, string repo, CancellationToken ct)
+    {
+        var feed = await AtomAsync($"https://github.com/{owner}/{repo}/releases.atom", ct);
+        return feed?.Descendants(Atom + "entry")
+                   .Select(e => (string?)e.Element(Atom + "id") ?? "")
+                   .Select(id => id[(id.LastIndexOf('/') + 1)..])
+                   .Where(t => t.Length > 0).ToList() ?? [];
+    }
+
+    /// <summary>O último commit de um branch (commits/&lt;branch&gt;.atom): sha e data. null = não deu.</summary>
+    public static async Task<(string Sha, DateTimeOffset? Date)?> LatestCommitAsync(string repo, string branch, CancellationToken ct)
+    {
+        var entry = (await AtomAsync($"https://github.com/{repo}/commits/{branch}.atom", ct))?.Descendants(Atom + "entry").FirstOrDefault();
+        if (entry is null) return null;
+        var id = (string?)entry.Element(Atom + "id") ?? "";
+        var sha = id[(id.LastIndexOf('/') + 1)..];
+        if (sha.Length < 40 || !sha.All(Uri.IsHexDigit)) return null;
+        DateTimeOffset? date = DateTimeOffset.TryParse((string?)entry.Element(Atom + "updated"), out var d) ? d : null;
+        return (sha, date);
+    }
+
+    private static readonly System.Xml.Linq.XNamespace Atom = "http://www.w3.org/2005/Atom";
+
+    private static async Task<System.Xml.Linq.XDocument?> AtomAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            using var resp = await Page.GetAsync(url, ct);
+            if (!resp.IsSuccessStatusCode) return null;
+            return System.Xml.Linq.XDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return null; }
     }
 
     /// <summary>Baixa para um arquivo temporário, conferindo tamanho e SHA-256 quando o GitHub informa.</summary>
@@ -220,8 +301,23 @@ public sealed class Updater(Config cfg)
 
     private async Task<ReleaseInfo> GetUpstreamAsync(CancellationToken ct)
     {
-        using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{cfg.Owner}/{cfg.Repo}/releases/latest", ct);
-        return FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
+        // A página do GitHub (sem cota) diz a tag da última release; a API (60 por hora) só se mudou.
+        var tag = await GitHub.LatestReleaseTagAsync(cfg.Owner, cfg.Repo, ct);
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{cfg.Owner}/{cfg.Repo}/releases/latest", ct,
+                tag is null ? null : r => GitHub.Str(r, "tag_name") == tag);
+            var info = FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
+            if (tag is null || info.Tag == tag) return info;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) when (tag is not null && e is HttpRequestException or TaskCanceledException)
+        { /* API no limite e sem nada guardado: monta pela tag abaixo */ }
+        // Versão nova e a API no limite: o arquivo tem endereço fixo, então dá para baixar sem ela (sem as notas).
+        if (tag is null || string.IsNullOrWhiteSpace(cfg.AssetName)) throw new HttpRequestException("GitHub sem resposta");
+        var asset = new ReleaseAsset(cfg.AssetName,
+            $"https://github.com/{cfg.Owner}/{cfg.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(cfg.AssetName)}", 0);
+        return new ReleaseInfo(tag, tag, "", null, asset);
     }
 
     /// <summary>Último backup do Victory publicado no repositório do Launcher do Rafa.</summary>
