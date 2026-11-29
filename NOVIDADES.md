@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.24 · 29/11/2026
 - 🛠️ Corrigido: a pasta dos saves escolhida à mão valia para todos os ports. Agora cada port (Victory, sixmoon, XEN) tem a sua, e o save pronto, o restaurar e o backup do JOGAR mexem só no port escolhido.
 
 ## v3.0.23 · 29/11/2026
