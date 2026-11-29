@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 📌 Botão VERSÕES (Victory, sixmoon e cool_fox): uma versão nova não abre o jogo? Escolha uma anterior que funcionava. O launcher instala essa e não troca sozinho até você clicar em VOLTAR PARA A MAIS RECENTE. Mostra também as versões guardadas no backup do launcher, mesmo as que o autor apagou.
 
 ## v3.0.30 · 29/11/2026
 - 🦊 COOL FOX: o PRÉ-COMPILAR podia terminar com "✓ Pronto" sem montar nada (quando o jogo fechava antes de salvar a lista do que usou). Agora ele monta tudo o que o jogo já anotou, e enquanto lê os arquivos do jogo avisa que pode levar uns minutos.
