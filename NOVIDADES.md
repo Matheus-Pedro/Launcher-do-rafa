@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.31 · 29/11/2026
 - 📌 Botão VERSÕES (Victory, sixmoon e cool_fox): uma versão nova não abre o jogo? Escolha uma anterior que funcionava. O launcher instala essa e não troca sozinho até você clicar em VOLTAR PARA A MAIS RECENTE. Mostra também as versões guardadas no backup do launcher, mesmo as que o autor apagou.
 
 ## v3.0.30 · 29/11/2026
