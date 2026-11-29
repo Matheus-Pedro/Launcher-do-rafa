@@ -62,7 +62,9 @@ public partial class MainWindow : Window
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
         };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
-        CloseBtn.Click += (_, _) => Close();
+        CloseBtn.Click += (_, _) => RequestClose();
+        Program.BringBack = BringBack;
+        GitHub.CleanOldPartials();
         ChangeFolderBtn.Click += async (_, _) => await PickFolderAsync();
         PrimaryBtn.Click += async (_, _) => { if (_primaryAction != null) await _primaryAction(); };
         Closing += OnClosing;
@@ -239,7 +241,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task InstallAsync()
+    private async Task InstallCoreAsync()
     {
         if (_latest is null) { await CheckAndUpdateAsync(); return; }
         var rel = _latest;
@@ -826,6 +828,13 @@ public partial class MainWindow : Window
     /// <summary>Fechando com download rodando: pausa direito (salva o progresso) antes de fechar.</summary>
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        // Alt+F4 / fechar pela barra de tarefas no meio de uma tarefa longa: vai para segundo plano
+        if (!e.IsProgrammatic && LongTaskRunning)
+        {
+            e.Cancel = true;
+            GoToBackground();
+            return;
+        }
         if (_modsTask is { IsCompleted: false } task && !_closeAfterMods)
         {
             e.Cancel = true;
@@ -1647,6 +1656,7 @@ public partial class MainWindow : Window
             st = new PreloadState { Error = ex.Message };
         }
         _preloadRunning = false;
+        AfterLongTask();
         _preloadTimer.Stop();
         TickPreload();
         ShowPreloadState(st);
@@ -1686,6 +1696,7 @@ public partial class MainWindow : Window
 
     private void TickPreload()
     {
+        UpdateTrayText();
         var t = DateTime.Now - _preloadStarted;
         PreloadElapsed.Text = _preloadStarted == default ? "" : Duration(t);
         if (_preloadRunning) RefreshPreloadStatus();
@@ -2069,6 +2080,101 @@ public partial class MainWindow : Window
         IntroBar.Width = 260 * EaseOut((t - 1.05) / 0.5);
         // tudo some no fim
         IntroOverlay.Opacity = 1 - Clamp01((t - 2.05) / 0.55);
+    }
+
+    // ------------------------------------------------------------------ segundo plano (fechar durante uma tarefa longa)
+
+    private int _installs;
+    private bool _inBackground;
+    private TrayIcon? _tray;
+
+    /// <summary>Tarefas que vale a pena terminar com a janela fechada: instalar/baixar o port e pré-compilar.</summary>
+    private bool LongTaskRunning => _installs > 0 || _preloadRunning;
+
+    /// <summary>O X da barra (e Alt+F4): com tarefa longa rodando, esconde e continua perto do relógio; senão fecha.</summary>
+    private void RequestClose()
+    {
+        if (LongTaskRunning) GoToBackground();
+        else Close();
+    }
+
+    private void GoToBackground()
+    {
+        _inBackground = true;
+        // fecha as telas de cima: ao voltar, aparece a tela principal com o andamento
+        PreloadOverlay.IsVisible = PreloadOverlay.IsVisible && _preloadRunning;
+        ShowTray();
+        Hide();
+    }
+
+    /// <summary>Volta da bandeja (clique no ícone ou abrir o launcher de novo): a mesma janela, no mesmo ponto.</summary>
+    public void BringBack()
+    {
+        _inBackground = false;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        HideTray();
+    }
+
+    private void ShowTray()
+    {
+        if (_tray is null)
+        {
+            var open = new NativeMenuItem(T("Abrir o launcher"));
+            open.Click += (_, _) => BringBack();
+            var quit = new NativeMenuItem(T("Parar e sair"));
+            quit.Click += (_, _) => QuitFromBackground();
+            _tray = new TrayIcon
+            {
+                Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/icon.ico"))),
+                Menu = new NativeMenu { Items = { open, quit } },
+            };
+            _tray.Clicked += (_, _) => BringBack();
+            if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
+        }
+        UpdateTrayText();
+        _tray.IsVisible = true;
+    }
+
+    private void HideTray()
+    {
+        if (_tray is not null) _tray.IsVisible = false;
+    }
+
+    /// <summary>O texto ao passar o mouse no ícone: o que está fazendo agora.</summary>
+    private void UpdateTrayText()
+    {
+        if (_tray is null || !_inBackground) return;
+        var what = _preloadRunning ? PreloadStatus.Text : StatusText.Text;
+        _tray.ToolTipText = "Launcher do Rafa · " + what;
+    }
+
+    private void QuitFromBackground()
+    {
+        if (_preloadRunning) _preload.Stop(); // o que já foi feito fica guardado
+        _cts.Cancel();                        // download do port: o .part fica e continua na próxima vez
+        HideTray();
+        _inBackground = false;
+        Close();
+    }
+
+    /// <summary>Terminou a tarefa com a janela fechada: não tem mais nada a fazer, então sai.</summary>
+    private void AfterLongTask()
+    {
+        if (_inBackground && !LongTaskRunning) QuitFromBackground();
+        else UpdateTrayText();
+    }
+
+    private async Task InstallAsync()
+    {
+        _installs++;
+        try { await InstallCoreAsync(); }
+        finally
+        {
+            _installs--;
+            AfterLongTask();
+        }
     }
 
     // ------------------------------------------------------------------ idioma

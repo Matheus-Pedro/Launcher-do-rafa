@@ -66,27 +66,71 @@ public static class GitHub
     }
 
     /// <summary>Baixa para um arquivo temporário, conferindo tamanho e SHA-256 quando o GitHub informa.</summary>
+    /// <summary>
+    /// Pasta dos downloads em andamento. O nome do arquivo depende só da versão: parado no meio (launcher
+    /// fechado, sem internet), a próxima vez continua do ".part" em vez de começar do zero.
+    /// </summary>
+    public static string PartialDir
+    {
+        get
+        {
+            var d = Path.Combine(Path.GetTempPath(), "LauncherDoRafa", "downloads");
+            Directory.CreateDirectory(d);
+            return d;
+        }
+    }
+
+    /// <summary>Apaga downloads pela metade com mais de 7 dias (de versões que já passaram).</summary>
+    public static void CleanOldPartials()
+    {
+        try
+        {
+            foreach (var f in Directory.GetFiles(PartialDir, "*.part"))
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(7)) File.Delete(f);
+        }
+        catch { /* não é importante */ }
+    }
+
     public static async Task DownloadAsync(ReleaseAsset asset, string dest,
         IProgress<(long done, long total)>? progress, CancellationToken ct)
     {
-        using (var resp = await Http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+        // Baixa para "<dest>.part" e só no fim vira "<dest>". Se já tem um pedaço, pede o resto (Range);
+        // se o servidor não aceitar (ex.: zip gerado na hora), começa de novo.
+        var part = dest + ".part";
+        long have = File.Exists(part) ? new FileInfo(part).Length : 0;
+        if (asset.Size > 0 && have > asset.Size) { File.Delete(part); have = 0; }
+        using (var req = new HttpRequestMessage(HttpMethod.Get, asset.Url))
         {
-            resp.EnsureSuccessStatusCode();
-            var total = resp.Content.Headers.ContentLength ?? asset.Size;
-            await using var src = await resp.Content.ReadAsStreamAsync(ct);
-            await using var dst = File.Create(dest);
-            var buf = new byte[1 << 16];
-            long done = 0;
-            var tick = Stopwatch.StartNew();
-            int n;
-            while ((n = await src.ReadAsync(buf, ct)) > 0)
+            if (have > 0) req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(have, null);
+            using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (have > 0 && resp.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
             {
-                await dst.WriteAsync(buf.AsMemory(0, n), ct);
-                done += n;
-                if (tick.ElapsedMilliseconds > 100) { progress?.Report((done, total)); tick.Restart(); }
+                // já estava todo baixado (ou o pedaço não serve): confere abaixo pelo tamanho/SHA-256
             }
-            progress?.Report((done, total));
+            else
+            {
+                resp.EnsureSuccessStatusCode();
+                var resumed = have > 0 && resp.StatusCode == System.Net.HttpStatusCode.PartialContent;
+                if (!resumed) have = 0;
+                var total = resp.Content.Headers.ContentLength is { } len ? len + have : asset.Size;
+                await using var src = await resp.Content.ReadAsStreamAsync(ct);
+                await using var dst = new FileStream(part, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read);
+                var buf = new byte[1 << 16];
+                long done = have;
+                var tick = Stopwatch.StartNew();
+                int n;
+                progress?.Report((done, total));
+                while ((n = await src.ReadAsync(buf, ct)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, n), ct);
+                    done += n;
+                    if (tick.ElapsedMilliseconds > 100) { progress?.Report((done, total)); tick.Restart(); }
+                }
+                progress?.Report((done, total));
+            }
         }
+        if (File.Exists(dest)) File.Delete(dest);
+        File.Move(part, dest);
 
         if (asset.Size > 0 && new FileInfo(dest).Length != asset.Size)
             throw new IOException("Download incompleto (tamanho não confere). Tente novamente.");
@@ -104,6 +148,8 @@ public static class GitHub
 /// <summary>Busca a última versão do Victory NVIDIA e instala na pasta do build.</summary>
 public sealed class Updater(Config cfg)
 {
+    internal static string SafeName(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' ? '_' : c));
+
     /// <summary>Origem oficial primeiro; se o GitHub dele falhar, o backup no repositório do launcher.</summary>
     public async Task<ReleaseInfo> GetLatestAsync(CancellationToken ct)
     {
@@ -176,7 +222,8 @@ public sealed class Updater(Config cfg)
         File.WriteAllText(probe, "");
         File.Delete(probe);
 
-        var tmp = Path.Combine(Path.GetTempPath(), $"victory_{Guid.NewGuid():N}_{rel.Asset.Name}");
+        // mesmo nome para a mesma versão: um download parado continua (GitHub.DownloadAsync)
+        var tmp = Path.Combine(GitHub.PartialDir, $"victory_{SafeName(rel.Tag)}_{rel.Asset.Name}");
         try
         {
             await GitHub.DownloadAsync(rel.Asset, tmp, progress, ct);

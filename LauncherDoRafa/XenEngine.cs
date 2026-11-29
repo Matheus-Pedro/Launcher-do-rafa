@@ -384,7 +384,7 @@ public sealed class XenUpdater(Config cfg)
         File.WriteAllText(probe, "");
         File.Delete(probe);
 
-        var tmpZip = Path.Combine(Path.GetTempPath(), $"xen_{Guid.NewGuid():N}.zip");
+        var tmpZip = Path.Combine(GitHub.PartialDir, $"xen_{Updater.SafeName(rel.Tag)}.zip"); // continua se parar no meio
         var staging = Path.Combine(Path.GetTempPath(), $"xen_{Guid.NewGuid():N}");
         try
         {
