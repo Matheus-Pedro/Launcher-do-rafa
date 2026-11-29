@@ -29,17 +29,53 @@ public sealed class TorrentRecord
     public List<TorrentFileRecord> Files { get; set; } = [];
 }
 
+public sealed class PreloadRecord
+{
+    /// <summary>Versão do Victory (tag) com que os shaders foram pré-compilados.</summary>
+    public string Tag { get; set; } = "";
+    public DateTimeOffset When { get; set; }
+    public long Shaders { get; set; }
+    /// <summary>Placa e driver de vídeo da pré-compilação (GpuInfo.Current). Vazio nas feitas antes deste campo.</summary>
+    public string Gpu { get; set; } = "";
+}
+
 /// <summary>Preferências de cada usuário, salvas em %APPDATA%\LauncherDoRafa\settings.json (migra do VictoryLauncher antigo).</summary>
 public sealed class Settings
 {
     public string GamePath { get; set; } = "";
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
+    /// <summary>"nvidia" (Victory NVIDIA), "amd" (RAZDA4A XEN) ou "sixmoon" (em teste). Vazio = ainda não escolheu (o launcher sugere pela placa).</summary>
+    public string Gpu { get; set; } = "";
+    /// <summary>RAZDA4A XEN instalado em cada pasta do jogo (separado do Victory: os dois podem estar na mesma pasta).</summary>
+    public Dictionary<string, InstallRecord> InstalledAmd { get; set; } = new();
+    /// <summary>sixmoon (em teste) instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\sixmoon).</summary>
+    public Dictionary<string, InstallRecord> InstalledSixmoon { get; set; } = new();
+    /// <summary>Escolhas do CONFIGURAR do AMD (XEN_* e VICTORY_*). Ficam aqui e são escritas na pasta do XEN.</summary>
+    public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
+    /// <summary>Mostra a introdução animada ao abrir.</summary>
+    public bool IntroEnabled { get; set; } = true;
+    /// <summary>Já viu o aviso da primeira abertura (versão de teste, sem garantia, jogo próprio)?</summary>
+    public bool NoticeSeen { get; set; }
+    /// <summary>Pasta dos saves escolhida pela pessoa ("" = a que o launcher acha).</summary>
+    public string SaveSourceDir { get; set; } = "";
+    /// <summary>Onde guardar os backups dos saves ("" = Documentos\Launcher do Rafa\Backups de saves).</summary>
+    public string SaveBackupDir { get; set; } = "";
+    /// <summary>Backup automático dos saves ao clicar em JOGAR (guarda os 10 últimos).</summary>
+    public bool AutoSaveBackup { get; set; } = true;
+    /// <summary>Idioma do launcher: "" = automático (o do Windows), ou pt, en, es, ru.</summary>
+    public string Language { get; set; } = "";
+    /// <summary>O launcher desligou o mouse e teclado (VICTORY_MNK) porque tinha controle de Xbox: liga de volta sem controle.</summary>
+    public bool MnkSuspended { get; set; }
+    /// <summary>Pré-compilação de shaders: pasta do jogo -> com qual versão do Victory foi feita.</summary>
+    public Dictionary<string, PreloadRecord> Preloads { get; set; } = new();
     /// <summary>Torrents da pasta Extras: infohash -> onde salvou e o que baixou.</summary>
     public Dictionary<string, TorrentRecord> Torrents { get; set; } = new();
     /// <summary>Torrents que a pessoa marcou "não perguntar de novo" (continua dando para baixar pelo botão lá em cima).</summary>
     public HashSet<string> TorrentsDismissed { get; set; } = new();
+    /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
+    public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
     public string TorrentSavePath { get; set; } = "";
 
@@ -54,10 +90,14 @@ public sealed class Settings
     private static string Key(string path) =>
         Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant();
 
-    public InstallRecord? InstalledFor(string path) =>
-        string.IsNullOrWhiteSpace(path) ? null : Installed.GetValueOrDefault(Key(path));
+    /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
+    private Dictionary<string, InstallRecord> InstalledOf(string port) =>
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, _ => Installed };
 
-    public void SetInstalled(string path, InstallRecord rec) => Installed[Key(path)] = rec;
+    public InstallRecord? InstalledFor(string path, string port) =>
+        string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));
+
+    public void SetInstalled(string path, InstallRecord rec, string port) => InstalledOf(port)[Key(path)] = rec;
 
     public static Settings Load()
     {

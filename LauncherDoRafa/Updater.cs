@@ -26,11 +26,74 @@ public static class GitHub
         return http;
     }
 
-    public static async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
+    /// <summary>
+    /// GET na API do GitHub guardando a última resposta de cada endereço em %APPDATA%\LauncherDoRafa\github-cache.
+    /// A API deixa só 60 consultas por hora por internet sem login (e a operadora pode pôr várias casas no mesmo
+    /// IP), então: <paramref name="stillCurrent"/> diz se a guardada ainda vale (ex.: a tag que a página do GitHub
+    /// mostra é a mesma) e aí nem pergunta; <paramref name="maxAge"/> usa a guardada se for mais nova que isso.
+    /// Sem internet ou no limite, usa a última guardada em vez de falhar.
+    /// </summary>
+    public static async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct,
+        Func<JsonElement, bool>? stillCurrent = null, TimeSpan? maxAge = null)
     {
-        using var resp = await Http.GetAsync(url, ct);
-        resp.EnsureSuccessStatusCode();
-        return JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        var cached = ReadCache(url);
+        if (cached is not null)
+        {
+            var doc = JsonDocument.Parse(cached.Body);
+            var fresh = maxAge is { } age && DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath(url)) < age;
+            bool current;
+            try { current = fresh || (stillCurrent?.Invoke(doc.RootElement) ?? false); } catch { current = false; }
+            if (current) return doc;
+            doc.Dispose();
+        }
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            if (cached?.ETag is { Length: > 0 } etag && EntityTagHeaderValue.TryParse(etag, out var tag))
+                req.Headers.IfNoneMatch.Add(tag);
+            using var resp = await Http.SendAsync(req, ct);
+            if (resp.StatusCode == System.Net.HttpStatusCode.NotModified && cached is not null)
+                return JsonDocument.Parse(cached.Body);
+            resp.EnsureSuccessStatusCode();
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            var doc = JsonDocument.Parse(body);
+            WriteCache(url, resp.Headers.ETag?.ToString(), body);
+            return doc;
+        }
+        catch (Exception ex) when (cached is not null && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            return JsonDocument.Parse(cached.Body); // GitHub fora do ar / limite por hora / sem internet
+        }
+    }
+
+    private sealed record CacheEntry(string? ETag, string Body);
+
+    private static string CacheDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LauncherDoRafa", "github-cache");
+
+    private static string CachePath(string url) =>
+        Path.Combine(CacheDir, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(url)))[..32] + ".json");
+
+    private static CacheEntry? ReadCache(string url)
+    {
+        try
+        {
+            var path = CachePath(url);
+            return File.Exists(path) ? JsonSerializer.Deserialize<CacheEntry>(File.ReadAllText(path)) is { Body.Length: > 0 } e ? e : null : null;
+        }
+        catch { return null; }
+    }
+
+    private static void WriteCache(string url, string? etag, string body)
+    {
+        try
+        {
+            Directory.CreateDirectory(CacheDir);
+            var path = CachePath(url);
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(new CacheEntry(etag, body)));
+            File.Move(path + ".tmp", path, overwrite: true);
+        }
+        catch { /* sem cache: só não ajuda da próxima vez */ }
     }
 
     public static string Str(JsonElement e, string name) =>
@@ -52,10 +115,18 @@ public static class GitHub
     /// <summary>A release mais nova (não rascunho) cuja tag começa com o prefixo.</summary>
     public static async Task<JsonElement?> LatestWithPrefixAsync(string owner, string repo, string prefix, CancellationToken ct)
     {
-        using var doc = await GetJsonAsync($"https://api.github.com/repos/{owner}/{repo}/releases?per_page=50", ct);
+        // A lista de releases da página (sem cota) diz qual é a mais nova; se a guardada já tem ela, nem pergunta à API.
+        var newest = (await ReleaseTagsAsync(owner, repo, ct)).FirstOrDefault(t => t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        using var doc = await GetJsonAsync($"https://api.github.com/repos/{owner}/{repo}/releases?per_page=50", ct,
+            newest is null ? null : list => BestWithPrefix(list, prefix) is { } b && Str(b, "tag_name") == newest);
+        return BestWithPrefix(doc.RootElement, prefix);
+    }
+
+    private static JsonElement? BestWithPrefix(JsonElement list, string prefix)
+    {
         JsonElement? best = null;
         DateTimeOffset bestDate = DateTimeOffset.MinValue;
-        foreach (var r in doc.RootElement.EnumerateArray())
+        foreach (var r in list.EnumerateArray())
         {
             if (r.TryGetProperty("draft", out var d) && d.GetBoolean()) continue;
             if (!Str(r, "tag_name").StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
@@ -65,28 +136,133 @@ public static class GitHub
         return best;
     }
 
+    // ---- páginas do github.com (não são a API: não entram nas 60 consultas por hora)
+
+    private static readonly HttpClient Page = CreatePageClient();
+
+    private static HttpClient CreatePageClient()
+    {
+        var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LauncherDoRafa", AppInfo.Version.ToString(3)));
+        return http;
+    }
+
+    /// <summary>A tag da última release: github.com/dono/repo/releases/latest redireciona para .../releases/tag/&lt;tag&gt;. null = não deu.</summary>
+    public static async Task<string?> LatestReleaseTagAsync(string owner, string repo, CancellationToken ct)
+    {
+        try
+        {
+            using var resp = await Page.GetAsync($"https://github.com/{owner}/{repo}/releases/latest", HttpCompletionOption.ResponseHeadersRead, ct);
+            var to = resp.Headers.Location?.OriginalString ?? "";
+            var at = to.LastIndexOf("/releases/tag/", StringComparison.Ordinal);
+            return at < 0 ? null : Uri.UnescapeDataString(to[(at + "/releases/tag/".Length)..]);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return null; }
+    }
+
+    /// <summary>As tags das releases mais recentes (as ~10 do releases.atom), da mais nova para a mais velha. Vazia = não deu.</summary>
+    public static async Task<List<string>> ReleaseTagsAsync(string owner, string repo, CancellationToken ct)
+    {
+        var feed = await AtomAsync($"https://github.com/{owner}/{repo}/releases.atom", ct);
+        return feed?.Descendants(Atom + "entry")
+                   .Select(e => (string?)e.Element(Atom + "id") ?? "")
+                   .Select(id => id[(id.LastIndexOf('/') + 1)..])
+                   .Where(t => t.Length > 0).ToList() ?? [];
+    }
+
+    /// <summary>O último commit de um branch (commits/&lt;branch&gt;.atom): sha e data. null = não deu.</summary>
+    public static async Task<(string Sha, DateTimeOffset? Date)?> LatestCommitAsync(string repo, string branch, CancellationToken ct)
+    {
+        var entry = (await AtomAsync($"https://github.com/{repo}/commits/{branch}.atom", ct))?.Descendants(Atom + "entry").FirstOrDefault();
+        if (entry is null) return null;
+        var id = (string?)entry.Element(Atom + "id") ?? "";
+        var sha = id[(id.LastIndexOf('/') + 1)..];
+        if (sha.Length < 40 || !sha.All(Uri.IsHexDigit)) return null;
+        DateTimeOffset? date = DateTimeOffset.TryParse((string?)entry.Element(Atom + "updated"), out var d) ? d : null;
+        return (sha, date);
+    }
+
+    private static readonly System.Xml.Linq.XNamespace Atom = "http://www.w3.org/2005/Atom";
+
+    private static async Task<System.Xml.Linq.XDocument?> AtomAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            using var resp = await Page.GetAsync(url, ct);
+            if (!resp.IsSuccessStatusCode) return null;
+            return System.Xml.Linq.XDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return null; }
+    }
+
     /// <summary>Baixa para um arquivo temporário, conferindo tamanho e SHA-256 quando o GitHub informa.</summary>
+    /// <summary>
+    /// Pasta dos downloads em andamento. O nome do arquivo depende só da versão: parado no meio (launcher
+    /// fechado, sem internet), a próxima vez continua do ".part" em vez de começar do zero.
+    /// </summary>
+    public static string PartialDir
+    {
+        get
+        {
+            var d = Path.Combine(Path.GetTempPath(), "LauncherDoRafa", "downloads");
+            Directory.CreateDirectory(d);
+            return d;
+        }
+    }
+
+    /// <summary>Apaga downloads pela metade com mais de 7 dias (de versões que já passaram).</summary>
+    public static void CleanOldPartials()
+    {
+        try
+        {
+            foreach (var f in Directory.GetFiles(PartialDir, "*.part"))
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(7)) File.Delete(f);
+        }
+        catch { /* não é importante */ }
+    }
+
     public static async Task DownloadAsync(ReleaseAsset asset, string dest,
         IProgress<(long done, long total)>? progress, CancellationToken ct)
     {
-        using (var resp = await Http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+        // Baixa para "<dest>.part" e só no fim vira "<dest>". Se já tem um pedaço, pede o resto (Range);
+        // se o servidor não aceitar (ex.: zip gerado na hora), começa de novo.
+        var part = dest + ".part";
+        long have = File.Exists(part) ? new FileInfo(part).Length : 0;
+        if (asset.Size > 0 && have > asset.Size) { File.Delete(part); have = 0; }
+        using (var req = new HttpRequestMessage(HttpMethod.Get, asset.Url))
         {
-            resp.EnsureSuccessStatusCode();
-            var total = resp.Content.Headers.ContentLength ?? asset.Size;
-            await using var src = await resp.Content.ReadAsStreamAsync(ct);
-            await using var dst = File.Create(dest);
-            var buf = new byte[1 << 16];
-            long done = 0;
-            var tick = Stopwatch.StartNew();
-            int n;
-            while ((n = await src.ReadAsync(buf, ct)) > 0)
+            if (have > 0) req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(have, null);
+            using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (have > 0 && resp.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
             {
-                await dst.WriteAsync(buf.AsMemory(0, n), ct);
-                done += n;
-                if (tick.ElapsedMilliseconds > 100) { progress?.Report((done, total)); tick.Restart(); }
+                // já estava todo baixado (ou o pedaço não serve): confere abaixo pelo tamanho/SHA-256
             }
-            progress?.Report((done, total));
+            else
+            {
+                resp.EnsureSuccessStatusCode();
+                var resumed = have > 0 && resp.StatusCode == System.Net.HttpStatusCode.PartialContent;
+                if (!resumed) have = 0;
+                var total = resp.Content.Headers.ContentLength is { } len ? len + have : asset.Size;
+                await using var src = await resp.Content.ReadAsStreamAsync(ct);
+                await using var dst = new FileStream(part, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read);
+                var buf = new byte[1 << 16];
+                long done = have;
+                var tick = Stopwatch.StartNew();
+                int n;
+                progress?.Report((done, total));
+                while ((n = await src.ReadAsync(buf, ct)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, n), ct);
+                    done += n;
+                    if (tick.ElapsedMilliseconds > 100) { progress?.Report((done, total)); tick.Restart(); }
+                }
+                progress?.Report((done, total));
+            }
         }
+        if (File.Exists(dest)) File.Delete(dest);
+        File.Move(part, dest);
 
         if (asset.Size > 0 && new FileInfo(dest).Length != asset.Size)
             throw new IOException("Download incompleto (tamanho não confere). Tente novamente.");
@@ -101,9 +277,37 @@ public static class GitHub
     }
 }
 
-/// <summary>Busca a última versão do Victory NVIDIA e instala na pasta do build.</summary>
-public sealed class Updater(Config cfg)
+/// <summary>
+/// De onde vem um port que sai em releases do GitHub (Victory NVIDIA, sixmoon) e onde ele fica.
+/// </summary>
+/// <param name="AssetName">Parte do nome do arquivo da release (.exe ou .zip).</param>
+/// <param name="ExeName">Se for .zip: qual .exe de dentro é o principal. Vazio = o primeiro.</param>
+/// <param name="MirrorPrefix">Prefixo das tags de backup no repositório do Launcher do Rafa.</param>
+/// <param name="SubDir">Pasta dentro da pasta do jogo onde o zip é extraído. Vazio = a própria pasta do jogo.</param>
+public sealed record PortSource(string Owner, string Repo, string AssetName, string ExeName, string MirrorPrefix, string SubDir = "")
 {
+    /// <summary>
+    /// Nome exato do arquivo numa tag, para baixar pelo endereço fixo quando a API do GitHub está no limite.
+    /// "{version}" vira a tag sem o "v". Vazio = o próprio AssetName.
+    /// </summary>
+    public string AssetFile { get; init; } = "";
+
+    public string AssetFileFor(string tag) =>
+        AssetFile.Length > 0 ? AssetFile.Replace("{version}", tag.TrimStart('v', 'V')) : AssetName;
+
+    public static PortSource Victory(Config c) => new(c.Owner, c.Repo, c.AssetName, c.ExeName, c.MirrorTagPrefix);
+
+    /// <summary>O sixmoon fica em &lt;pasta do jogo&gt;\sixmoon: o que ele baixa ao lado dele (D3D12, FSR) não se mistura com o jogo.</summary>
+    public static PortSource Sixmoon(Config c) =>
+        new(c.SixmoonOwner, c.SixmoonRepo, c.SixmoonAssetName, "sixmoon.exe", c.SixmoonMirrorTagPrefix, "sixmoon")
+        { AssetFile = "sixmoon-{version}-windows.zip" };
+}
+
+/// <summary>Busca a última versão de um port (Victory NVIDIA ou sixmoon) e instala na pasta do build.</summary>
+public sealed class Updater(Config cfg, PortSource src)
+{
+    internal static string SafeName(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' ? '_' : c));
+
     /// <summary>Origem oficial primeiro; se o GitHub dele falhar, o backup no repositório do launcher.</summary>
     public async Task<ReleaseInfo> GetLatestAsync(CancellationToken ct)
     {
@@ -123,15 +327,31 @@ public sealed class Updater(Config cfg)
 
     private async Task<ReleaseInfo> GetUpstreamAsync(CancellationToken ct)
     {
-        using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{cfg.Owner}/{cfg.Repo}/releases/latest", ct);
-        return FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
+        // A página do GitHub (sem cota) diz a tag da última release; a API (60 por hora) só se mudou.
+        var tag = await GitHub.LatestReleaseTagAsync(src.Owner, src.Repo, ct);
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{src.Owner}/{src.Repo}/releases/latest", ct,
+                tag is null ? null : r => GitHub.Str(r, "tag_name") == tag);
+            var info = FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
+            if (tag is null || info.Tag == tag) return info;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) when (tag is not null && e is HttpRequestException or TaskCanceledException)
+        { /* API no limite e sem nada guardado: monta pela tag abaixo */ }
+        // Versão nova e a API no limite: o arquivo tem endereço fixo, então dá para baixar sem ela (sem as notas).
+        var file = tag is null ? null : src.AssetFileFor(tag);
+        if (tag is null || string.IsNullOrWhiteSpace(file)) throw new HttpRequestException("GitHub sem resposta");
+        var asset = new ReleaseAsset(file,
+            $"https://github.com/{src.Owner}/{src.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(file)}", 0);
+        return new ReleaseInfo(tag, tag, "", null, asset);
     }
 
-    /// <summary>Último backup do Victory publicado no repositório do Launcher do Rafa.</summary>
+    /// <summary>Último backup do port publicado no repositório do Launcher do Rafa.</summary>
     public async Task<ReleaseInfo?> GetMirrorAsync(CancellationToken ct)
     {
-        var r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, cfg.MirrorTagPrefix, ct);
-        return r is null ? null : FromRelease(r.Value, cfg.MirrorTagPrefix, fromMirror: true);
+        var r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, src.MirrorPrefix, ct);
+        return r is null ? null : FromRelease(r.Value, src.MirrorPrefix, fromMirror: true);
     }
 
     /// <summary>O backup da mesma versão (para quando o download da origem falha).</summary>
@@ -140,8 +360,8 @@ public sealed class Updater(Config cfg)
         try
         {
             using var doc = await GitHub.GetJsonAsync(
-                $"https://api.github.com/repos/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/tags/{cfg.MirrorTagPrefix}{tag}", ct);
-            return FromRelease(doc.RootElement, cfg.MirrorTagPrefix, fromMirror: true);
+                $"https://api.github.com/repos/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/tags/{src.MirrorPrefix}{tag}", ct);
+            return FromRelease(doc.RootElement, src.MirrorPrefix, fromMirror: true);
         }
         catch (OperationCanceledException) { throw; }
         catch { return null; }
@@ -150,9 +370,9 @@ public sealed class Updater(Config cfg)
     private ReleaseInfo FromRelease(JsonElement root, string tagPrefix, bool fromMirror)
     {
         var assets = GitHub.Assets(root);
-        var chosen = (!string.IsNullOrWhiteSpace(cfg.AssetName)
-                         ? assets.FirstOrDefault(a => a.Name.Equals(cfg.AssetName, StringComparison.OrdinalIgnoreCase))
-                           ?? assets.FirstOrDefault(a => a.Name.Contains(cfg.AssetName, StringComparison.OrdinalIgnoreCase))
+        var chosen = (!string.IsNullOrWhiteSpace(src.AssetName)
+                         ? assets.FirstOrDefault(a => a.Name.Equals(src.AssetName, StringComparison.OrdinalIgnoreCase))
+                           ?? assets.FirstOrDefault(a => a.Name.Contains(src.AssetName, StringComparison.OrdinalIgnoreCase))
                          : null)
                      ?? assets.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                      ?? assets.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
@@ -176,7 +396,8 @@ public sealed class Updater(Config cfg)
         File.WriteAllText(probe, "");
         File.Delete(probe);
 
-        var tmp = Path.Combine(Path.GetTempPath(), $"victory_{Guid.NewGuid():N}_{rel.Asset.Name}");
+        // mesmo nome para a mesma versão: um download parado continua (GitHub.DownloadAsync)
+        var tmp = Path.Combine(GitHub.PartialDir, $"{(src.SubDir.Length > 0 ? src.SubDir : "victory")}_{SafeName(rel.Tag)}_{rel.Asset.Name}");
         try
         {
             await GitHub.DownloadAsync(rel.Asset, tmp, progress, ct);
@@ -187,12 +408,14 @@ public sealed class Updater(Config cfg)
                 using (var zip = ZipFile.OpenRead(tmp))
                 {
                     var exes = zip.Entries.Where(e => e.FullName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
-                    mainExe = (!string.IsNullOrWhiteSpace(cfg.ExeName)
-                                  ? exes.FirstOrDefault(e => e.Name.Equals(cfg.ExeName, StringComparison.OrdinalIgnoreCase))
+                    mainExe = (!string.IsNullOrWhiteSpace(src.ExeName)
+                                  ? exes.FirstOrDefault(e => e.Name.Equals(src.ExeName, StringComparison.OrdinalIgnoreCase))
                                   : exes.FirstOrDefault())?.FullName;
                 }
-                ZipFile.ExtractToDirectory(tmp, gameDir, overwriteFiles: true);
-                return mainExe ?? "";
+                var into = src.SubDir.Length > 0 ? Path.Combine(gameDir, src.SubDir) : gameDir;
+                Directory.CreateDirectory(into);
+                ZipFile.ExtractToDirectory(tmp, into, overwriteFiles: true);
+                return mainExe is null ? "" : src.SubDir.Length > 0 ? Path.Combine(src.SubDir, mainExe) : mainExe;
             }
 
             var target = Path.Combine(gameDir, rel.Asset.Name);

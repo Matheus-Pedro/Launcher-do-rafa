@@ -117,6 +117,137 @@
       </Setter>
     </Style>
 
+    <!-- seletor NVIDIA | AMD -->
+    <Style Selector="Button.vendor">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="#99FFFFFF"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="ExtraBold"/>
+      <Setter Property="Padding" Value="15,3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="Button.vendor /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="TextElement.FontWeight" Value="ExtraBold"/>
+    </Style>
+    <Style Selector="Button.vendor:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#26FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#88FFFFFF"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.vendor.selected">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#CCFF2A6D"/>
+          <GradientStop Offset="1" Color="#CCFF8A3D"/>
+        </LinearGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+    </Style>
+    <Style Selector="Button.vendor.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Offset="0" Color="#FF2A6D"/>
+          <GradientStop Offset="1" Color="#FF8A3D"/>
+        </LinearGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#FFB3C8"/>
+    </Style>
+
+    <!-- linhas do cartão de status (pasta, Victory, shaders, controle) -->
+    <Style Selector="Grid.statusRow">
+      <Setter Property="MinHeight" Value="44"/>
+    </Style>
+    <Style Selector="Path.rowIcon">
+      <Setter Property="Width" Value="14"/>
+      <Setter Property="Height" Value="14"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="Fill" Value="#FF7AA2"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.rowLabel">
+      <Setter Property="FontSize" Value="9"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="LetterSpacing" Value="1.8"/>
+      <Setter Property="Foreground" Value="#80FFFFFF"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.rowValue">
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="Margin" Value="0,0,10,0"/>
+    </Style>
+    <Style Selector="Button.rowBtn">
+      <Setter Property="MinWidth" Value="112"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Rectangle.rowLine">
+      <Setter Property="Height" Value="1"/>
+      <Setter Property="Fill" Value="#14FFFFFF"/>
+    </Style>
+
+    <!-- menu de idioma (globo) -->
+    <Style Selector="FlyoutPresenter.bare">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="12"/>
+    </Style>
+    <Style Selector="Button.langRow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.langRow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#1AFFFFFF"/>
+    </Style>
+    <Style Selector="Button.langRow.chosen /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#1FFF2A6D"/>
+    </Style>
+
+    <!-- presets rápidos das configurações -->
+    <Style Selector="Button.preset">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.preset:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#26FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+    </Style>
+    <Style Selector="Button.preset.chosen /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#40FF2A6D"/>
+      <Setter Property="BorderBrush" Value="#FF2A6D"/>
+    </Style>
+
+    <!-- botão das estrelas (GitHub) -->
+    <Style Selector="Button.stars">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#26FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.stars:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#26FFD166"/>
+      <Setter Property="BorderBrush" Value="#99FFD166"/>
+    </Style>
+
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="10"/>
       <Setter Property="FontWeight" Value="Bold"/>
@@ -239,11 +370,18 @@
       <Grid RowDefinitions="40,*">
 
         <!-- barra superior (arrastar) -->
-        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
-          <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
-            <Image Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0"
-                   RenderOptions.BitmapInterpolationMode="HighQuality" ToolTip.Tip="Launcher do Rafa"/>
-            <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
+        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+          <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center">
+            <Image Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0" IsHitTestVisible="False"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <!-- 6 estrelas de "procurado": abre o GitHub para dar estrela -->
+            <Button x:Name="StarsBtn" Classes="stars" Margin="10,0,0,0" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <StackPanel x:Name="StarsPanel" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StarsCount" IsVisible="False" FontSize="10.5" FontWeight="Bold" Foreground="#FFD166" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
           </StackPanel>
           <Button x:Name="ModsBtn" Grid.Column="1" Classes="win" Width="NaN" MinWidth="46" Padding="12,0" IsVisible="False"
                   ToolTip.Tip="Presente de Natal para baixar">
@@ -258,19 +396,31 @@
                          Foreground="{Binding $parent[Button].Foreground}"/>
             </StackPanel>
           </Button>
-          <Button x:Name="ShortcutsBtn" Grid.Column="2" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
+          <Button x:Name="LanguageBtn" Grid.Column="2" Classes="win" Width="NaN" MinWidth="46" Padding="10,0" ToolTip.Tip="Idioma">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4"
+                    Data="M8,1 A7,7 0 1 0 8,15 A7,7 0 1 0 8,1 Z M1,8 L15,8 M8,1 C5,4 5,12 8,15 M8,1 C11,4 11,12 8,15 M2.2,4.5 L13.8,4.5 M2.2,11.5 L13.8,11.5"/>
+              <TextBlock x:Name="LanguageText" Text="PT" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
+                         Foreground="{Binding $parent[Button].Foreground}"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="SavesBtn" Grid.Column="3" Classes="win" ToolTip.Tip="Backup dos saves">
+            <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                  Data="M2,0 L12,0 L16,4 L16,14 C16,15.1 15.1,16 14,16 L2,16 C0.9,16 0,15.1 0,14 L0,2 C0,0.9 0.9,0 2,0 Z M3,2 L3,6 L11,6 L11,2 Z M8,9 A2.5,2.5 0 1 0 8,14 A2.5,2.5 0 1 0 8,9 Z"/>
+          </Button>
+          <Button x:Name="ShortcutsBtn" Grid.Column="4" Classes="win" ToolTip.Tip="Atalhos na área de trabalho e no Menu Iniciar">
             <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5"
                   StrokeLineCap="Round" StrokeJoin="Round"
                   Data="M9,1 L15,1 L15,7 M15,1 L7,9 M12,10 L12,14 C12,14.6 11.6,15 11,15 L2,15 C1.4,15 1,14.6 1,14 L1,5 C1,4.4 1.4,4 2,4 L6,4"/>
           </Button>
-          <Button x:Name="SettingsBtn" Grid.Column="3" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
+          <Button x:Name="SettingsBtn" Grid.Column="5" Classes="win" ToolTip.Tip="Configurações do Victory (as mesmas do F1)">
             <Path Width="15" Height="15" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
                   Data="M8,0 L9.4,0.2 L9.8,2.1 C10.4,2.3 10.9,2.6 11.4,3 L13.2,2.3 L14.2,3.3 L13.5,5.1 C13.9,5.6 14.2,6.2 14.4,6.8 L16.3,7.2 L16.3,8.8 L14.4,9.2 C14.2,9.8 13.9,10.4 13.5,10.9 L14.2,12.7 L13.2,13.7 L11.4,13 C10.9,13.4 10.4,13.7 9.8,13.9 L9.4,15.8 L7.8,15.8 L7.4,13.9 C6.8,13.7 6.2,13.4 5.7,13 L3.9,13.7 L2.9,12.7 L3.6,10.9 C3.2,10.4 2.9,9.8 2.7,9.2 L0.8,8.8 L0.8,7.2 L2.7,6.8 C2.9,6.2 3.2,5.6 3.6,5.1 L2.9,3.3 L3.9,2.3 L5.7,3 C6.2,2.6 6.8,2.3 7.4,2.1 L7.8,0.2 Z M8.6,5.2 A2.8,2.8 0 1 0 8.6,10.8 A2.8,2.8 0 1 0 8.6,5.2 Z"/>
           </Button>
-          <Button x:Name="MinBtn" Grid.Column="4" Classes="win" ToolTip.Tip="Minimizar">
+          <Button x:Name="MinBtn" Grid.Column="6" Classes="win" ToolTip.Tip="Minimizar">
             <Rectangle Width="11" Height="1.4" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>
-          <Button x:Name="CloseBtn" Grid.Column="5" Classes="win close" ToolTip.Tip="Fechar">
+          <Button x:Name="CloseBtn" Grid.Column="7" Classes="win close" ToolTip.Tip="Fechar">
             <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
           </Button>
         </Grid>
@@ -280,13 +430,10 @@
           <!-- coluna esquerda -->
           <DockPanel>
             <!-- logo -->
-            <StackPanel DockPanel.Dock="Top" Margin="0,22,0,0">
-              <Border HorizontalAlignment="Left" Background="#26FF2A6D" BorderBrush="#66FF2A6D" BorderThickness="1"
-                      CornerRadius="20" Padding="10,4">
-                <TextBlock Text="LAUNCHER DO RAFA · OPEN SOURCE" FontSize="10" FontWeight="Bold" LetterSpacing="2.5" Foreground="#FF7AA2"/>
-              </Border>
-              <TextBlock Text="VICTORY" FontSize="84" FontWeight="Black" FontStyle="Italic" LetterSpacing="-3"
-                         Margin="-4,6,0,-14">
+            <StackPanel DockPanel.Dock="Top" Margin="0,18,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock x:Name="HeroTitle" Text="VICTORY" FontSize="84" FontWeight="Black" FontStyle="Italic" LetterSpacing="-3"
+                         Margin="-4,0,0,-14" VerticalAlignment="Bottom">
                 <TextBlock.Foreground>
                   <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
                     <GradientStop Offset="0" Color="#FF3D8B"/>
@@ -298,12 +445,23 @@
                   <DropShadowEffect BlurRadius="40" OffsetX="0" OffsetY="0" Color="#FF2A6D" Opacity="0.55"/>
                 </TextBlock.Effect>
               </TextBlock>
-              <TextBlock Text="NVIDIA EDITION" FontSize="17" FontWeight="ExtraBold" LetterSpacing="9" Foreground="White" Margin="2,0,0,0"/>
+              <TextBlock x:Name="HeroSub" Text="XEN" IsVisible="False" FontSize="40" FontWeight="Black" FontStyle="Italic"
+                         Foreground="White" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
+              </StackPanel>
+              <!-- qual port: Victory NVIDIA, RAZDA4A XEN (AMD) ou sixmoon (em teste) -->
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,4,0,0">
+                <Button x:Name="VendorNvidiaBtn" Classes="vendor" Content="NVIDIA"/>
+                <Button x:Name="VendorAmdBtn" Classes="vendor" Content="AMD"/>
+                <Button x:Name="VendorSixmoonBtn" Classes="vendor" Content="SIXMOON" FontSize="12" Padding="10,3"/>
+                <TextBlock Text="EDITION" FontSize="17" FontWeight="ExtraBold" LetterSpacing="9" Foreground="White"
+                           VerticalAlignment="Center" Margin="6,0,0,0"/>
+              </StackPanel>
+              <TextBlock x:Name="GpuHint" FontSize="11" Foreground="#80FFFFFF" Margin="2,4,0,0" TextTrimming="CharacterEllipsis"/>
               <TextBlock Text="Sempre na última versão." TextWrapping="Wrap"
-                         FontSize="13" Foreground="#A6FFFFFF" Margin="2,14,0,0"/>
+                         FontSize="13" Foreground="#A6FFFFFF" Margin="2,6,0,0"/>
               <!-- dica: o menu F1 do jogo também dá para configurar aqui, antes de abrir -->
-              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,8,0,0">
-                <TextBlock Text="No jogo, F1 abre o menu. Ou configure já aqui:" FontSize="13" Foreground="#A6FFFFFF"
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,4,0,0">
+                <TextBlock x:Name="SettingsHintText" Text="No jogo, F1 abre o menu. Ou configure já aqui:" FontSize="13" Foreground="#A6FFFFFF"
                            VerticalAlignment="Center"/>
                 <Button x:Name="SettingsHintBtn" Classes="ghost" Padding="10,5" VerticalAlignment="Center"
                         ToolTip.Tip="Abre as mesmas opções do F1 (também na engrenagem lá em cima)">
@@ -313,39 +471,54 @@
                   </StackPanel>
                 </Button>
               </StackPanel>
-
-              <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,20,0,0">
-                <Border Background="#14FFFFFF" CornerRadius="8" Padding="12,7">
-                  <StackPanel Spacing="1">
-                    <TextBlock Classes="label" Text="INSTALADA" FontSize="9"/>
-                    <TextBlock x:Name="VersionInstalled" Text="—" FontSize="14" FontWeight="Bold" Foreground="White"/>
-                  </StackPanel>
-                </Border>
-                <Border Background="#14FFFFFF" CornerRadius="8" Padding="12,7">
-                  <StackPanel Spacing="1">
-                    <TextBlock Classes="label" Text="MAIS RECENTE" FontSize="9"/>
-                    <TextBlock x:Name="VersionLatest" Text="—" FontSize="14" FontWeight="Bold" Foreground="#FFB36B"/>
-                  </StackPanel>
-                </Border>
-              </StackPanel>
             </StackPanel>
 
             <!-- controles -->
-            <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Spacing="14">
-              <!-- pasta do jogo -->
-              <Border Background="#1AFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,12">
-                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-                  <Border Grid.RowSpan="2" Width="34" Height="34" CornerRadius="9" Background="#33FF2A6D" Margin="0,0,12,0" VerticalAlignment="Center">
-                    <Path Width="16" Height="13" Stretch="Uniform" Fill="#FF7AA2"
-                          Data="M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z"/>
-                  </Border>
-                  <TextBlock Grid.Column="1" Classes="label" Text="PASTA DO JOGO"/>
-                  <TextBlock Grid.Column="1" Grid.Row="1" x:Name="PathText" Text="Nenhuma pasta selecionada"
-                             FontSize="13" Foreground="White" TextTrimming="CharacterEllipsis" Margin="0,3,10,0"/>
-                  <Button Grid.Column="2" Grid.RowSpan="2" x:Name="ChangeFolderBtn" Classes="ghost" Content="ALTERAR" VerticalAlignment="Center"/>
-                </Grid>
+            <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Spacing="12">
+              <!-- tudo sobre o jogo num cartão só: pasta, versão do Victory, shaders e controle -->
+              <Border Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,2">
+                <StackPanel>
+                  <Grid Classes="statusRow" ColumnDefinitions="26,*,Auto">
+                    <Path Classes="rowIcon" Data="M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                      <TextBlock Classes="rowLabel" Text="PASTA DO JOGO"/>
+                      <TextBlock x:Name="PathText" Classes="rowValue" Text="Nenhuma pasta selecionada"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" x:Name="ChangeFolderBtn" Classes="ghost rowBtn" Content="ALTERAR"/>
+                  </Grid>
+                  <Rectangle Classes="rowLine"/>
+                  <Grid Classes="statusRow" ColumnDefinitions="26,*,Auto">
+                    <Path Classes="rowIcon" Data="M8,0 L16,9 L11,9 L11,16 L5,16 L5,9 L0,9 Z"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                      <TextBlock x:Name="VersionLabel" Classes="rowLabel" Text="VICTORY"/>
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock x:Name="VersionInstalled" Classes="rowValue" Text="—"/>
+                        <TextBlock x:Name="VersionLatest" Classes="rowValue" Text="" Foreground="#FFB36B" IsVisible="False"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Grid>
+                  <Rectangle x:Name="PreloadRowLine" Classes="rowLine"/>
+                  <Grid x:Name="PreloadRow" Classes="statusRow" ColumnDefinitions="26,*,Auto">
+                    <Path Classes="rowIcon" Data="M6,0 L0,9 L4.5,9 L3.5,16 L10,6 L5.5,6 Z"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                      <TextBlock Classes="rowLabel" Text="SHADERS"/>
+                      <TextBlock x:Name="PreloadStatus" Classes="rowValue" Text="Não pré-compilados"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" x:Name="PreloadOpenBtn" Classes="ghost rowBtn" Content="PRÉ-COMPILAR"
+                            ToolTip.Tip="Prepara os shaders antes de jogar, para o jogo não travar montando eles durante a partida"/>
+                  </Grid>
+                  <Rectangle Classes="rowLine"/>
+                  <Grid Classes="statusRow" ColumnDefinitions="26,*,Auto">
+                    <Path x:Name="ControllerIcon" Classes="rowIcon"
+                          Data="M4,0 L12,0 C14.5,0 16,2 16,5 L16,7 C16,9 14.8,10 13.6,10 C12.6,10 12,9.4 11.4,8.6 L10.6,7.6 L5.4,7.6 L4.6,8.6 C4,9.4 3.4,10 2.4,10 C1.2,10 0,9 0,7 L0,5 C0,2 1.5,0 4,0 Z"/>
+                    <StackPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Spacing="1">
+                      <TextBlock Classes="rowLabel" Text="CONTROLE"/>
+                      <TextBlock x:Name="ControllerStatus" Classes="rowValue" Text="Procurando..."/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
               </Border>
-              <TextBlock x:Name="PathHint" IsVisible="False" FontSize="11" Foreground="#FFD166" TextWrapping="Wrap" Margin="2,-6,0,0"
+              <TextBlock x:Name="PathHint" IsVisible="False" FontSize="11" Foreground="#FFD166" TextWrapping="Wrap" Margin="2,-4,0,0"
                          Text="⚠ Não achei o game_scarlett_master.exe nesta pasta. Escolha a pasta do seu build."/>
 
               <!-- status -->
@@ -358,8 +531,8 @@
               </StackPanel>
 
               <!-- botão principal -->
-              <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D" Margin="0,4,0,0">
-                <Button x:Name="PrimaryBtn" Classes="primary" Height="62">
+              <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D">
+                <Button x:Name="PrimaryBtn" Classes="primary" Height="60">
                   <StackPanel Orientation="Horizontal" Spacing="12">
                     <Path x:Name="PrimaryIcon" Width="14" Height="16" Stretch="Uniform" Fill="White" Data="M0,0 L14,8 L0,16 Z" VerticalAlignment="Center"/>
                     <TextBlock x:Name="PrimaryText" Text="AGUARDE" FontSize="21" FontWeight="Black" FontStyle="Italic" LetterSpacing="4" VerticalAlignment="Center"/>
@@ -371,10 +544,10 @@
 
           <!-- coluna direita: novidades -->
           <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="330" MaxHeight="210"
-                  Background="#B30A0416" BorderBrush="#33FF6B9D" BorderThickness="1" CornerRadius="14" Padding="18,14">
+                  Background="#F00B0517" BorderBrush="#33FF6B9D" BorderThickness="1" CornerRadius="14" Padding="18,14">
             <DockPanel>
               <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                <TextBlock x:Name="ChangelogTitle" Text="NOVIDADES" FontSize="11" FontWeight="Bold" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <TextBlock x:Name="ChangelogTitle" Text="NOVIDADES" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#FF7AA2"/>
                 <TextBlock Grid.Column="1" x:Name="ChangelogDate" FontSize="11" Foreground="#80FFFFFF"/>
               </Grid>
               <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -414,6 +587,26 @@
         </Viewbox>
       </Border>
 
+      <!-- ===================== AVISO: VERSÃO NOVA (conferido com o launcher aberto) ===================== -->
+      <Border x:Name="UpdateBanner" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,46,0,0"
+              Background="#F2140826" BorderBrush="#FF2A6D" BorderThickness="1" CornerRadius="12" Padding="14,8"
+              BoxShadow="0 10 30 0 #99000000">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Border Width="26" Height="26" CornerRadius="13" Background="#33FF2A6D" VerticalAlignment="Center">
+            <Path Width="11" Height="12" Stretch="Uniform" Fill="#FF7AA2" Data="M5,0 L10,5 L6.6,5 L6.6,12 L3.4,12 L3.4,5 L0,5 Z"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center" Spacing="1">
+            <TextBlock x:Name="UpdateBannerTitle" FontSize="12.5" FontWeight="Bold" Foreground="White"/>
+            <TextBlock x:Name="UpdateBannerText" FontSize="11" Foreground="#A6FFFFFF"/>
+          </StackPanel>
+          <Button x:Name="UpdateBannerBtn" Classes="ghost" Content="ATUALIZAR" VerticalAlignment="Center"
+                  Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+          <Button x:Name="UpdateBannerClose" Classes="win close" Width="28" Height="28" VerticalAlignment="Center" ToolTip.Tip="Depois">
+            <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
+          </Button>
+        </StackPanel>
+      </Border>
+
       <!-- ===================== CONFIGURAÇÕES (mesmas do F1) ===================== -->
       <Border x:Name="SettingsOverlay" IsVisible="False" Background="#CC05010C">
         <Border Width="560" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
@@ -421,12 +614,12 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="CONFIGURAÇÕES DO VICTORY" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <TextBlock x:Name="SettingsTitle" Text="CONFIGURAÇÕES DO VICTORY" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
                 <Button Grid.Column="1" x:Name="SettingsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
                   <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
                 </Button>
               </Grid>
-              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+              <TextBlock x:Name="SettingsSub" FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                          Text="São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas."/>
             </StackPanel>
             <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,14,0,0">
@@ -434,11 +627,148 @@
                       ToolTip.Tip="Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"/>
               <TextBlock Grid.Column="1" x:Name="SettingsNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center"
                          Margin="12,0" TextTrimming="CharacterEllipsis"/>
-                            <Button Grid.Column="3" x:Name="SettingsSaveBtn" Classes="ghost" Content="PRONTO"
+              <Button Grid.Column="2" x:Name="BindingsOpenBtn" Classes="ghost" Content="TECLAS E MOUSE" Margin="0,0,8,0"
+                      ToolTip.Tip="Escolher as teclas do mouse e teclado do Victory"/>
+              <Button Grid.Column="3" x:Name="SettingsSaveBtn" Classes="ghost" Content="PRONTO"
                       Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel x:Name="SettingsList" Spacing="10" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+      <!-- ===================== TECLAS E MOUSE (bindings.ini do Victory) ===================== -->
+      <Border x:Name="BindingsOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="600" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="TECLAS E MOUSE" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <Button Grid.Column="1" x:Name="BindingsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock x:Name="BindingsIntro" FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR."/>
+              <Border x:Name="BindingsMnkOff" IsVisible="False" Background="#26FFD166" BorderBrush="#66FFD166" BorderThickness="1"
+                      CornerRadius="8" Padding="10,6" Margin="0,6,0,0">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock FontSize="11" Foreground="#FFD166" TextWrapping="Wrap" VerticalAlignment="Center"
+                             Text="O mouse e teclado está desligado: as teclas só valem com ele ligado."/>
+                  <Button Grid.Column="1" x:Name="BindingsMnkOnBtn" Classes="ghost" Content="LIGAR" Margin="10,0,0,0"/>
+                </Grid>
+              </Border>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,0">
+              <Button x:Name="BindingsResetBtn" Classes="ghost" Content="PADRÃO DO VICTORY"
+                      ToolTip.Tip="Volta as teclas e a sensibilidade para as que vêm com o Victory"/>
+              <TextBlock Grid.Column="1" x:Name="BindingsNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center"
+                         Margin="12,0" TextTrimming="CharacterEllipsis"/>
+              <Button Grid.Column="2" x:Name="BindingsDoneBtn" Classes="ghost" Content="PRONTO"
+                      Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="6" Margin="0,0,12,0">
+                <Grid x:Name="SensitivityRow" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Sensibilidade do mouse" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock Text="Quanto a câmera gira por movimento do mouse. Padrão: 0,135." FontSize="10.5" Foreground="#8CFFFFFF" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Slider Grid.Column="1" x:Name="SensitivitySlider" Width="170" Minimum="0.02" Maximum="0.5"
+                          SmallChange="0.005" LargeChange="0.025" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" x:Name="SensitivityText" Width="48" TextAlignment="Right" FontSize="13"
+                             FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel x:Name="BindingsList" Spacing="6"/>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+      <!-- ===================== PRÉ-COMPILAR SHADERS ===================== -->
+      <Border x:Name="PreloadOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="520" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="PRÉ-COMPILAR SHADERS" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+              <TextBlock Grid.Column="1" x:Name="PreloadElapsed" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock x:Name="PreloadIntro" FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                       Text="Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo."/>
+            <StackPanel x:Name="PreloadStepsPanel" Spacing="10"/>
+            <Border x:Name="PreloadErrorBox" IsVisible="False" Background="#26FF5C5C" BorderBrush="#66FF5C5C" BorderThickness="1"
+                    CornerRadius="8" Padding="10,8">
+              <TextBlock x:Name="PreloadErrorText" FontSize="11" Foreground="#FFB3B3" TextWrapping="Wrap"/>
+            </Border>
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <TextBlock x:Name="PreloadNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center" TextWrapping="Wrap"
+                         Margin="0,0,12,0"/>
+              <Button Grid.Column="1" x:Name="PreloadCloseBtn" Classes="ghost" Content="FECHAR" Margin="0,0,8,0"/>
+              <Button Grid.Column="2" x:Name="PreloadStartBtn" Classes="ghost" Content="COMEÇAR"
+                      Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Border>
+      <!-- ===================== BACKUP DOS SAVES ===================== -->
+      <Border x:Name="SavesOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="600" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="BACKUP DOS SAVES" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <Button Grid.Column="1" x:Name="SavesCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Guarda uma cópia do seu progresso em zip. O launcher acha a pasta dos saves sozinho, mas dá para escolher outra. Para restaurar, o jogo precisa estar fechado: o save atual é guardado antes de trocar."/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+              <TextBlock x:Name="SavesNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <Button Grid.Column="1" x:Name="SavesNowBtn" Classes="ghost" Content="FAZER BACKUP AGORA" Margin="0,0,8,0"
+                      Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+              <Button Grid.Column="2" x:Name="SavesDoneBtn" Classes="ghost" Content="PRONTO"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="10" Margin="0,0,12,0">
+                <Border Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,2">
+                  <StackPanel>
+                    <Grid Classes="statusRow" ColumnDefinitions="26,*,Auto">
+                      <Path Classes="rowIcon" Data="M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z"/>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Classes="rowLabel" Text="PASTA DOS SAVES"/>
+                        <TextBlock x:Name="SavesSourceText" Classes="rowValue"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="SavesAutoBtn" Classes="ghost" Content="AUTOMÁTICA" Padding="10,6" FontSize="10.5"
+                                ToolTip.Tip="Volta para a pasta que o launcher acha sozinho"/>
+                        <Button x:Name="SavesSourceBtn" Classes="ghost rowBtn" Content="ALTERAR"/>
+                      </StackPanel>
+                    </Grid>
+                    <Rectangle Classes="rowLine"/>
+                    <Grid Classes="statusRow" ColumnDefinitions="26,*,Auto">
+                      <Path Classes="rowIcon" Data="M2,0 L12,0 L16,4 L16,16 L0,16 L0,2 C0,0.9 0.9,0 2,0 Z M3,2 L3,6 L11,6 L11,2 Z M4,10 L12,10 L12,14 L4,14 Z"/>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Classes="rowLabel" Text="PASTA DOS BACKUPS"/>
+                        <TextBlock x:Name="SavesDestText" Classes="rowValue"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="SavesOpenBtn" Classes="ghost" Content="ABRIR" Padding="10,6" FontSize="10.5"/>
+                        <Button x:Name="SavesDestBtn" Classes="ghost rowBtn" Content="ALTERAR"/>
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                </Border>
+                <CheckBox x:Name="SavesAutoCheck" Foreground="White" FontSize="12.5"
+                          Content="Backup automático ao clicar em JOGAR (guarda os 10 últimos)"/>
+                <TextBlock Text="BACKUPS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
+                <StackPanel x:Name="SavesList" Spacing="6"/>
+              </StackPanel>
             </ScrollViewer>
           </DockPanel>
         </Border>
@@ -585,6 +915,114 @@
             </StackPanel>
           </Panel>
         </Border>
+      </Border>
+      <!-- ===================== AVISO DA PRIMEIRA ABERTURA (fica por cima de tudo) ===================== -->
+      <Border x:Name="NoticeOverlay" IsVisible="False" Background="#D905010C">
+        <Border Width="560" Background="#F7120724" BorderBrush="#66FF6B9D" BorderThickness="1" CornerRadius="16"
+                HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True" BoxShadow="0 20 60 0 #CC000000">
+          <StackPanel>
+            <!-- faixa colorida no alto -->
+            <Rectangle Height="4">
+              <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                  <GradientStop Offset="0" Color="#FF2A6D"/>
+                  <GradientStop Offset="1" Color="#FFC14D"/>
+                </LinearGradientBrush>
+              </Rectangle.Fill>
+            </Rectangle>
+            <StackPanel Margin="26,20,26,22" Spacing="14">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Background="#33FFC14D" BorderBrush="#99FFC14D" BorderThickness="1" CornerRadius="10" Padding="9,3">
+                  <TextBlock Text="VERSÃO DE TESTE" FontSize="9.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#FFD166"/>
+                </Border>
+                <TextBlock Text="Leia uma vez" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center"/>
+              </StackPanel>
+              <TextBlock TextWrapping="Wrap" FontSize="22" FontWeight="Black">
+                <Run Text="PORT EXPERIMENTAL." Foreground="#FFB36B"/>
+                <Run Text="Não é uma versão estável." Foreground="White"/>
+              </TextBlock>
+              <StackPanel Spacing="3">
+                <TextBlock FontSize="13.5" Foreground="White">
+                  <Run Text="ESPERE" FontWeight="Bold" Foreground="#FFC14D"/>
+                  <Run Text="problemas de desempenho."/>
+                </TextBlock>
+                <TextBlock FontSize="13.5" Foreground="White">
+                  <Run Text="ESPERE" FontWeight="Bold" Foreground="#FF8A5C"/>
+                  <Run Text="FPS baixo e bugs."/>
+                </TextBlock>
+                <TextBlock FontSize="13.5" Foreground="White">
+                  <Run Text="ESPERE" FontWeight="Bold" Foreground="#FF4F9A"/>
+                  <Run Text="a gente melhorando a cada versão."/>
+                </TextBlock>
+              </StackPanel>
+              <Rectangle Height="1" Fill="#1FFFFFFF"/>
+              <TextBlock x:Name="NoticeText" FontSize="11.5" LineHeight="18" Foreground="#B3FFFFFF" TextWrapping="Wrap"
+                         Text="Este é um projeto da comunidade: no fim das contas, somos pessoas comuns na internet. O que você roda e o que faz com isso é responsabilidade sua. O launcher e os ports vêm sem nenhuma garantia, e os autores não se responsabilizam por danos ou perdas causados pelo uso. Você precisa da sua própria cópia do jogo, obtida legalmente. Nada do jogo vem junto ou é distribuído aqui."/>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock x:Name="NoticeVersion" Text="Launcher do Rafa" FontSize="11" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
+                <Border Grid.Column="1" CornerRadius="10" BoxShadow="0 8 24 0 #66FF2A6D">
+                  <Button x:Name="NoticeOkBtn" Classes="primary" Height="42" Padding="28,0" HorizontalAlignment="Right">
+                    <TextBlock Text="ENTENDI" FontSize="14" FontWeight="Black" LetterSpacing="1.5"/>
+                  </Button>
+                </Border>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Border>
+      <!-- ===================== INTRODUÇÃO AO ABRIR (por cima de tudo, some sozinha) ===================== -->
+      <Border x:Name="IntroOverlay" IsVisible="False" Background="#05010C" CornerRadius="16">
+        <Grid>
+          <Ellipse x:Name="IntroGlow" Width="760" Height="520" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Ellipse.Fill>
+              <RadialGradientBrush>
+                <GradientStop Offset="0" Color="#66FF2A6D"/>
+                <GradientStop Offset="0.45" Color="#269D5CFF"/>
+                <GradientStop Offset="1" Color="#00000000"/>
+              </RadialGradientBrush>
+            </Ellipse.Fill>
+          </Ellipse>
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
+            <Grid HorizontalAlignment="Center" ClipToBounds="False">
+              <Image x:Name="IntroMark" Source="/Assets/icon.png" Width="150" Height="150" Opacity="0"
+                     RenderOptions.BitmapInterpolationMode="HighQuality" RenderTransformOrigin="50%,50%">
+                <Image.RenderTransform><ScaleTransform ScaleX="0.55" ScaleY="0.55"/></Image.RenderTransform>
+              </Image>
+              <!-- traço de luz -->
+              <Rectangle x:Name="IntroSweep" Width="70" Height="190" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="50%,50%">
+                <Rectangle.Fill>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#00FFFFFF"/>
+                    <GradientStop Offset="0.5" Color="#88FFFFFF"/>
+                    <GradientStop Offset="1" Color="#00FFFFFF"/>
+                  </LinearGradientBrush>
+                </Rectangle.Fill>
+                <Rectangle.RenderTransform>
+                  <TransformGroup>
+                    <RotateTransform Angle="18"/>
+                    <TranslateTransform X="-260"/>
+                  </TransformGroup>
+                </Rectangle.RenderTransform>
+              </Rectangle>
+            </Grid>
+            <StackPanel x:Name="IntroWord" Opacity="0" HorizontalAlignment="Center" Spacing="8">
+              <StackPanel.RenderTransform><TranslateTransform Y="18"/></StackPanel.RenderTransform>
+              <Image Source="/Assets/logo-wordmark.png" Height="46" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Rectangle x:Name="IntroBar" IsVisible="False" Height="3" Width="0" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Center">
+                <Rectangle.Fill>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#3DB5FF"/>
+                    <GradientStop Offset="0.5" Color="#FF4FC3"/>
+                    <GradientStop Offset="1" Color="#FFC857"/>
+                  </LinearGradientBrush>
+                </Rectangle.Fill>
+              </Rectangle>
+            </StackPanel>
+          </StackPanel>
+          <Button x:Name="IntroSkipAlways" Classes="ghost" Content="NÃO MOSTRAR MAIS" FontSize="9.5" Padding="10,5"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,16" Opacity="0.7"
+                  ToolTip.Tip="Abre direto, sem a introdução"/>
+        </Grid>
       </Border>
     </Grid>
   </Border>

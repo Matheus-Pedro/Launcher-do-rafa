@@ -1,0 +1,225 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace LauncherDoRafa;
+
+/// <summary>Uma das três etapas da pré-compilação do Victory.</summary>
+public enum PreloadStage { Shaders = 1, Pipelines = 2, Library = 3 }
+
+/// <summary>Como está a pré-compilação, a partir do que o Victory escreve.</summary>
+public sealed class PreloadState
+{
+    public PreloadStage Stage = PreloadStage.Shaders;
+    /// <summary>Quanto já foi feito e de quanto (Total 0 = o Victory não diz o total nessa etapa).</summary>
+    public long Count, Total;
+    /// <summary>Etapas terminadas e o resumo de cada uma.</summary>
+    public readonly Dictionary<PreloadStage, string> Done = new();
+    public bool Finished, Stopped;
+    public string? Error;
+    public double? Minutes;
+    public long ShadersTotal;
+    /// <summary>O port ainda não anotou nenhum pipeline (o jogo não rodou por ele): não tem o que montar.</summary>
+    public bool NothingYet;
+    public readonly List<string> LastLines = new();
+}
+
+/// <summary>
+/// Pré-compilação de shaders do Victory, a mesma do "PRELOAD SHADERS" do F1: roda o victory.exe como o
+/// JOGAR faz, com VICTORY_PRELOAD=1 (apps/victory/src/main.rs), para usar as configurações do jogo
+/// (as traduções dependem delas). O Victory faz `victory preload` (traduz os shaders, monta os pipelines
+/// das partidas anteriores, guarda na biblioteca) e depois abriria o jogo: o launcher encerra o processo
+/// assim que ele diz que terminou. O que foi feito fica guardado; parado, continua de onde estava.
+/// </summary>
+public sealed class ShaderPreload
+{
+    private Process? _proc;
+    private bool _stopping;
+
+    public bool Running => _proc is { HasExited: false };
+
+    /// <summary>Victory NVIDIA: o victory.exe como o JOGAR abre, com VICTORY_PRELOAD=1.</summary>
+    public static ProcessStartInfo VictoryStartInfo(string victoryExe)
+    {
+        var psi = new ProcessStartInfo(victoryExe, "play")
+        {
+            WorkingDirectory = Path.GetDirectoryName(victoryExe)!,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            // entrada redirecionada: o Victory não para para perguntar nada (baixar DLSS etc.)
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            // o Victory escreve em UTF-8 (Rust); sem isso os acentos das mensagens do Windows vêm quebrados
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+        };
+        psi.Environment["VICTORY_PRELOAD"] = "1";
+        return psi;
+    }
+
+    /// <summary>Roda até terminar, dar erro ou Stop(); cada linha nova atualiza o estado e chama onChange.</summary>
+    /// <param name="psi">VictoryStartInfo (NVIDIA) ou Xen.WarmStartInfo (AMD): os dois escrevem o progresso igual (warm.rs).</param>
+    public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange)
+    {
+        var st = new PreloadState();
+        _stopping = false;
+        _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
+        _proc.StandardInput.Close();
+
+        var gate = new object();
+        void OnLine(string? line)
+        {
+            if (line is null) return;
+            bool end;
+            lock (gate) end = Parse(st, line);
+            onChange(st);
+            if (end) Kill(); // terminou: o Victory abriria o jogo agora
+        }
+        _proc.OutputDataReceived += (_, e) => OnLine(e.Data);
+        _proc.ErrorDataReceived += (_, e) => OnLine(e.Data);
+        _proc.BeginOutputReadLine();
+        _proc.BeginErrorReadLine();
+        await _proc.WaitForExitAsync();
+        await Task.Delay(200); // as últimas linhas
+
+        lock (gate)
+        {
+            var last = st.LastLines.LastOrDefault(l => l.Length > 0 && !l.StartsWith("Press any key", StringComparison.OrdinalIgnoreCase)
+                                                        && !l.StartsWith("Pressione qualquer", StringComparison.OrdinalIgnoreCase));
+            if (_stopping && !st.Finished) st.Stopped = true;
+            else if (!st.Finished && st.Error is null && st.NothingYet) { /* acabou sem nada para montar: não é erro */ }
+            else if (!st.Finished && st.Error is null && last is not null && PipesEnd.IsMatch(last))
+            {
+                // O XEN novo (Wave 13) guarda na biblioteca enquanto monta e sai logo depois do resumo
+                // "N made in X s (...); ms each: ...", sem a linha "host pipeline library: ..." do antigo.
+                st.Finished = true;
+                st.Done.TryAdd(PreloadStage.Library, st.Done.GetValueOrDefault(PreloadStage.Pipelines) ?? "");
+                foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
+            }
+            else if (!st.Finished && st.Error is null)
+                st.Error = last ?? $"{Path.GetFileName(psi.FileName)} saiu (código {_proc.ExitCode})";
+        }
+        onChange(st);
+        return st;
+    }
+
+    public void Stop()
+    {
+        _stopping = true;
+        Kill();
+    }
+
+    private void Kill()
+    {
+        try { if (_proc is { HasExited: false }) _proc.Kill(entireProcessTree: true); } catch { /* já saiu */ }
+    }
+
+    // ---- o que o Victory escreve (apps/victory/src/translate.rs, warm.rs, play.rs)
+    private static readonly Regex ShadersAt = new(@"^(\d+) shaders in the cache, (\d+) s$");
+    private static readonly Regex ShadersEnd = new(@"^(\d+) shaders in the cache, (\d+) do not translate, (\d+) s$");
+    private static readonly Regex PipesStart = new(@"^(\d+) pipelines known, (\d+) made before .*; (\d+) to make, (\d+) processes$");
+    private static readonly Regex PipesAt = new(@"^(\d+) of (\d+), (\d+) s$");
+    private static readonly Regex PipesEnd = new(@"^(\d+) made in (\d+) s");
+    private static readonly Regex LibStart = new(@"^into the pipeline library: (\d+) pipelines");
+    private static readonly Regex LibAt = new(@"^(\d+) of (\d+) in the library, (\d+) s$");
+    private static readonly Regex LibEnd = new(@"^(\d+) of (\d+) in the pipeline library in (\d+) s$");
+    private static readonly Regex AllDone = new(@"^Shaders preloaded in ([\d.]+) min");
+    // RAZDA4A XEN (warm --used): a última linha do warm.rs dele
+    private static readonly Regex XenLibDone = new(@"^host pipeline library: (\d+) already stored, (\d+) stored now");
+
+    /// <summary>Lê uma linha. true = a pré-compilação acabou (bem ou mal) e o processo pode ser encerrado.</summary>
+    public static bool Parse(PreloadState st, string raw)
+    {
+        var line = raw.Trim();
+        st.LastLines.Add(line);
+        if (st.LastLines.Count > 12) st.LastLines.RemoveAt(0);
+        Match m;
+        if ((m = ShadersEnd.Match(line)).Success)
+        {
+            st.ShadersTotal = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            st.Done[PreloadStage.Shaders] = m.Groups[1].Value;
+            Next(st, PreloadStage.Pipelines, 0);
+        }
+        else if ((m = ShadersAt.Match(line)).Success)
+        {
+            st.Stage = PreloadStage.Shaders;
+            st.Count = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        }
+        else if ((m = PipesStart.Match(line)).Success)
+        {
+            st.Done.TryAdd(PreloadStage.Shaders, "");
+            st.NothingYet = m.Groups[1].Value == "0"; // nenhum pipeline anotado pelas partidas
+            Next(st, PreloadStage.Pipelines, long.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture));
+        }
+        else if ((m = LibAt.Match(line)).Success)
+        {
+            st.Stage = PreloadStage.Library;
+            st.Count = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            st.Total = long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+        }
+        else if ((m = LibEnd.Match(line)).Success)
+        {
+            st.Done[PreloadStage.Library] = m.Groups[1].Value;
+            st.Count = st.Total = long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+        }
+        else if ((m = PipesAt.Match(line)).Success)
+        {
+            st.Stage = PreloadStage.Pipelines;
+            st.Count = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            st.Total = long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+        }
+        else if ((m = PipesEnd.Match(line)).Success)
+        {
+            st.Done[PreloadStage.Pipelines] = m.Groups[1].Value;
+            Next(st, PreloadStage.Library, 0);
+        }
+        else if ((m = LibStart.Match(line)).Success)
+        {
+            st.Done.TryAdd(PreloadStage.Pipelines, "");
+            Next(st, PreloadStage.Library, long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
+        }
+        else if ((m = AllDone.Match(line)).Success)
+        {
+            st.Finished = true;
+            st.Minutes = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
+            return true;
+        }
+        else if ((m = XenLibDone.Match(line)).Success)
+        {
+            st.Finished = true;
+            st.Done[PreloadStage.Library] = (long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)
+                                             + long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)).ToString(CultureInfo.InvariantCulture);
+            foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
+            return true;
+        }
+        else if (line.StartsWith("[ERROR]", StringComparison.Ordinal))
+        {
+            st.Error = line["[ERROR]".Length..].Trim(); // mensagens dos .bat do XEN
+            return true;
+        }
+        else if (line.StartsWith("The preload stopped", StringComparison.Ordinal))
+        {
+            st.Error = line;
+            return true;
+        }
+        else if (line.StartsWith("The preload did not start", StringComparison.Ordinal))
+        {
+            st.Error = line;
+            return true;
+        }
+        else if (line.StartsWith("Error: ", StringComparison.Ordinal))
+        {
+            st.Error = line["Error: ".Length..];
+        }
+        return false;
+    }
+
+    private static void Next(PreloadState st, PreloadStage stage, long total)
+    {
+        st.Stage = stage;
+        st.Count = 0;
+        st.Total = total;
+    }
+}

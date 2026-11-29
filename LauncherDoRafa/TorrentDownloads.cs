@@ -124,7 +124,17 @@ public static class TorrentDownloads
             CacheDirectory = cache,
             AutoSaveLoadFastResume = true,           // parou no meio? continua de onde parou
             AutoSaveLoadMagnetLinkMetadata = true,
-            AllowPortForwarding = true,
+            AutoSaveLoadDhtCache = true,             // lembra os nós da DHT: acha fontes mais rápido na próxima vez
+            AllowPortForwarding = true,              // UPnP/NAT-PMP: abre a porta no roteador (mais fontes conseguem conectar)
+            AllowLocalPeerDiscovery = true,
+            // Desempenho (padrões da biblioteca entre parênteses):
+            MaximumHalfOpenConnections = 40,         // (8) tentativas de conexão ao mesmo tempo: o que mais atrasa o começo
+            MaximumConnections = 300,                // (150) no total
+            DiskCacheBytes = 64 * 1024 * 1024,       // (5 MB) grava no disco em blocos maiores: o disco não segura o download
+            WebSeedDelay = TimeSpan.FromSeconds(10), // (1 min) se o torrent tiver servidor HTTP de reserva, usa logo
+            ConnectionTimeout = TimeSpan.FromSeconds(8),
+            MaximumDownloadRate = 0,                 // sem limite
+            MaximumUploadRate = 0,
         }.ToSettings());
 
         try
@@ -143,13 +153,21 @@ public static class TorrentDownloads
                 settings.SetTorrent(src.Key, new TorrentRecord { Name = src.Name, SavePath = dir, Complete = false });
                 settings.Save();
 
-                var torrentSettings = new TorrentSettingsBuilder { CreateContainingDirectory = false }.ToSettings();
+                var torrentSettings = new TorrentSettingsBuilder
+                {
+                    CreateContainingDirectory = false,
+                    MaximumConnections = 200,        // (60) mais fontes ao mesmo tempo
+                    UploadSlots = 8,                 // enviar também é o que faz os outros mandarem mais rápido (tit-for-tat)
+                    AllowDht = true,
+                    AllowPeerExchange = true,
+                }.ToSettings();
                 var manager = src.TorrentBytes is not null
                     ? await engine.AddAsync(Torrent.Load(src.TorrentBytes), dir, torrentSettings)
                     : await engine.AddAsync(MagnetLink.Parse(src.Magnet!), dir, torrentSettings);
 
                 try
                 {
+                    await AddPublicTrackersAsync(manager, src);
                     var clock = Stopwatch.StartNew();
                     await manager.StartAsync();
                     while (true)
@@ -190,6 +208,41 @@ public static class TorrentDownloads
         {
             try { await engine.StopAllAsync(TimeSpan.FromSeconds(5)); } catch { /* ignora */ }
             engine.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Trackers públicos conhecidos e estáveis: mais lugares para achar fontes, além dos do próprio torrent,
+    /// da DHT e da troca entre fontes. Torrent privado não: lá só valem os trackers dele.
+    /// </summary>
+    private static readonly string[] PublicTrackers =
+    [
+        "udp://tracker.opentrackr.org:1337/announce",
+        "udp://open.demonii.com:1337/announce",
+        "udp://open.stealth.si:80/announce",
+        "udp://tracker.torrent.eu.org:451/announce",
+        "udp://exodus.desync.com:6969/announce",
+        "https://tracker.opentrackr.org:443/announce",
+    ];
+
+    private static async Task AddPublicTrackersAsync(TorrentManager manager, TorrentSource src)
+    {
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (src.TorrentBytes is not null)
+        {
+            var t = Torrent.Load(src.TorrentBytes);
+            if (t.IsPrivate) return;
+            foreach (var tier in t.AnnounceUrls) foreach (var u in tier) known.Add(u);
+        }
+        else if (src.Magnet is not null)
+        {
+            foreach (var u in MagnetLink.Parse(src.Magnet).AnnounceUrls) known.Add(u);
+        }
+        if (manager.TrackerManager.Private) return;
+        foreach (var url in PublicTrackers.Where(u => !known.Contains(u)))
+        {
+            try { await manager.TrackerManager.AddTrackerAsync(new Uri(url)); }
+            catch { /* um tracker a menos não impede o download */ }
         }
     }
 

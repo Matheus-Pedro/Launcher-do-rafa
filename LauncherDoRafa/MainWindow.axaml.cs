@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -25,6 +26,8 @@ public partial class MainWindow : Window
     private readonly Config _cfg = Config.Load();
     private readonly Settings _settings = Settings.Load();
     private readonly Updater _updater;
+    private readonly Updater _sixmoon;
+    private readonly XenUpdater _xen;
     private readonly SelfUpdater _selfUpdater;
     private readonly Dictionary<string, ComboBox> _settingsCombos = new();
     private readonly CancellationTokenSource _cts = new();
@@ -35,20 +38,36 @@ public partial class MainWindow : Window
 
     public MainWindow(bool autoStart)
     {
+        Tr.Init(_settings.Language);
         InitializeComponent();
-        _updater = new Updater(_cfg);
+        Tr.Apply(this);
+        _updater = new Updater(_cfg, PortSource.Victory(_cfg));
+        _sixmoon = new Updater(_cfg, PortSource.Sixmoon(_cfg));
+        _xen = new XenUpdater(_cfg);
+        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon"))
+        {
+            // primeira vez: sugere pela placa (dá para trocar no seletor NVIDIA | AMD)
+            _settings.Gpu = SuggestedGpu() ?? "nvidia";
+            _settings.Save();
+        }
         _selfUpdater = new SelfUpdater(_cfg);
         SelfUpdater.CleanupOld();
         LauncherVersion.Text = $"v{AppInfo.Version.ToString(3)}";
         BuildScenery();
         BuildSettingsPanel();
+        VendorNvidiaBtn.Click += async (_, _) => await SwitchVendorAsync("nvidia");
+        VendorAmdBtn.Click += async (_, _) => await SwitchVendorAsync("amd");
+        VendorSixmoonBtn.Click += async (_, _) => await SwitchVendorAsync("sixmoon");
+        ApplyVendorUi();
 
         TopBar.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
         };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
-        CloseBtn.Click += (_, _) => Close();
+        CloseBtn.Click += (_, _) => RequestClose();
+        Program.BringBack = BringBack;
+        GitHub.CleanOldPartials();
         ChangeFolderBtn.Click += async (_, _) => await PickFolderAsync();
         PrimaryBtn.Click += async (_, _) => { if (_primaryAction != null) await _primaryAction(); };
         Closing += OnClosing;
@@ -71,22 +90,78 @@ public partial class MainWindow : Window
         ModsPathBtn.Click += async (_, _) => await PickModsFolderAsync();
         ModsPauseBtn.Click += (_, _) => PauseOrResumeMods();
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
+        BuildLanguageMenu();
+        StartControllerWatch();
+        BuildStars();
+        IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button) EndIntro(); };
+        IntroSkipAlways.Click += (_, _) => { _settings.IntroEnabled = false; _settings.Save(); EndIntro(); };
+        AddHandler(KeyDownEvent, (_, e) => { if (IntroOverlay.IsVisible) { EndIntro(); e.Handled = true; } },
+            Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        NoticeOkBtn.Click += (_, _) => AcceptNotice();
+        NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
+        SavesBtn.Click += (_, _) => OpenSaves();
+        SavesCloseBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
+        SavesDoneBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
+        SavesNowBtn.Click += async (_, _) => await BackupNowAsync();
+        SavesSourceBtn.Click += async (_, _) => await PickSaveFolderAsync(source: true);
+        SavesDestBtn.Click += async (_, _) => await PickSaveFolderAsync(source: false);
+        SavesAutoBtn.Click += (_, _) => { _settings.SaveSourceDir = ""; _settings.Save(); RefreshSaves(); };
+        SavesOpenBtn.Click += (_, _) => { Directory.CreateDirectory(SaveDest); OpenFolder(SaveDest); };
+        SavesAutoCheck.IsCheckedChanged += (_, _) =>
+        {
+            if (!SavesOverlay.IsVisible) return;
+            _settings.AutoSaveBackup = SavesAutoCheck.IsChecked == true;
+            _settings.Save();
+        };
+        UpdateBannerBtn.Click += async (_, _) => await ApplyBannerUpdateAsync();
+        UpdateBannerClose.Click += (_, _) => DismissBanner();
+        PreloadOpenBtn.Click += (_, _) => OpenPreload();
+        PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
+        PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
+        BindingsOpenBtn.Click += (_, _) => OpenBindings();
+        BindingsCloseBtn.Click += (_, _) => CloseBindings();
+        BindingsDoneBtn.Click += (_, _) => CloseBindings();
+        BindingsResetBtn.Click += (_, _) => ResetBindings();
+        BindingsMnkOnBtn.Click += (_, _) => TurnOnMnk();
+        SensitivitySlider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) OnSensitivityChanged(); };
+        // Capturando uma tecla: pega antes de qualquer outra coisa (Esc, F1, Tab, Enter...).
+        AddHandler(KeyDownEvent, OnCaptureKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
+            if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
+            else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ShortcutsOverlay.IsVisible) CloseShortcuts();
             else if (e.Key == Key.Escape && SettingsOverlay.IsVisible) CloseSettings();
-            else if (e.Key == Key.F1) OpenSettings();
+            else if (e.Key == Key.F1 && !IsSixmoon) OpenSettings();
         };
 
         RefreshPath();
-        if (autoStart) Opened += async (_, _) => await StartAsync();
+        if (autoStart) Opened += async (_, _) => { PlayIntro(); await StartAsync(); };
     }
+
+    private static string T(string pt) => Tr.T(pt);
+    private static string F(string pt, params object?[] args) => Tr.F(pt, args);
 
     // ------------------------------------------------------------------ fluxo
 
     private bool HasFolder => !string.IsNullOrWhiteSpace(_settings.GamePath) && Directory.Exists(_settings.GamePath);
-    private InstallRecord? Installed => HasFolder ? _settings.InstalledFor(_settings.GamePath) : null;
+    private InstallRecord? Installed => HasFolder ? _settings.InstalledFor(_settings.GamePath, _settings.Gpu) : null;
+
+    /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre); SIXMOON = sixmoon (em teste, placas NVIDIA).</summary>
+    private bool IsAmd => _settings.Gpu == "amd";
+    private bool IsSixmoon => _settings.Gpu == "sixmoon";
+    private bool IsVictory => !IsAmd && !IsSixmoon;
+    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : "Victory";
+    /// <summary>A marca de placa do port escolhido (o sixmoon é para NVIDIA, como o Victory).</summary>
+    private string PortVendor => IsAmd ? "amd" : "nvidia";
+    private string? XenDir => HasFolder ? Xen.Dir(_settings.GamePath) : null;
+
+    /// <summary>A versão mais nova do que está escolhido (Victory: release; XEN: commit do main).</summary>
+    private Task<ReleaseInfo> LatestAsync(CancellationToken ct) =>
+        IsAmd ? _xen.GetLatestAsync(ct) : IsSixmoon ? _sixmoon.GetLatestAsync(ct) : _updater.GetLatestAsync(ct);
 
     private bool HasGame => HasFolder && GameLocator.LooksLikeGameFolder(_cfg, _settings.GamePath);
 
@@ -95,7 +170,8 @@ public partial class MainWindow : Window
         if (await TrySelfUpdateAsync()) return;
 
         Shortcuts.Refresh();
-        if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
+        if (!_settings.NoticeSeen) ShowNotice();
+        else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
 
         if (!HasFolder)
         {
@@ -106,28 +182,29 @@ public partial class MainWindow : Window
         RefreshModsButton();
         await CheckAndUpdateAsync();
         OfferModsIfNew(); // só pergunta; não baixa sozinho
+        StartUpdateWatch(); // daqui em diante: só avisa, não troca nada sozinho
     }
 
     private async Task CheckAndUpdateAsync()
     {
-        SetBusy("Procurando atualizações...", indeterminate: true);
+        SetBusy(T("Procurando atualizações..."), indeterminate: true);
         try
         {
-            _latest = await _updater.GetLatestAsync(_cts.Token);
+            _latest = await LatestAsync(_cts.Token);
             ShowRelease(_latest);
         }
         catch (OperationCanceledException) { return; }
         catch
         {
             _latest = null;
-            ChangelogText.Text = "Não foi possível carregar as novidades.";
+            ChangelogText.Text = T("Não foi possível carregar as novidades.");
             if (HasFolder && ResolveLaunchExe() != null)
             {
                 if (!await EnsureExtrasAsync()) return;
-                SetReady("Sem conexão com o GitHub. Usando a versão instalada.", warn: true);
+                SetReady(T("Sem conexão com o GitHub. Usando a versão instalada."), warn: true);
             }
             else
-                SetError("Não foi possível conectar ao GitHub. Verifique sua internet.", CheckAndUpdateAsync);
+                SetError(T("Não foi possível conectar ao GitHub. Verifique sua internet."), CheckAndUpdateAsync);
             return;
         }
 
@@ -137,7 +214,7 @@ public partial class MainWindow : Window
 
         if (IsUpToDate(_latest))
         {
-            SetReady("Tudo certo! Você já está na versão mais recente.");
+            SetReady(T("Tudo certo! Você já está na versão mais recente."));
             return;
         }
         await InstallAsync();
@@ -146,7 +223,7 @@ public partial class MainWindow : Window
     /// <summary>Atualiza o próprio launcher. true = vai reabrir na versão nova (esta janela fecha).</summary>
     private async Task<bool> TrySelfUpdateAsync()
     {
-        SetBusy("Conferindo se há um Launcher do Rafa mais novo...", indeterminate: true);
+        SetBusy(T("Conferindo se há um Launcher do Rafa mais novo..."), indeterminate: true);
         try
         {
             var rel = await _selfUpdater.CheckAsync(_cts.Token);
@@ -156,10 +233,10 @@ public partial class MainWindow : Window
             {
                 Progress.IsIndeterminate = false;
                 Progress.Value = p.total > 0 ? p.done * 100.0 / p.total : 0;
-                StatusText.Text = $"Atualizando o launcher para v{rel.Version.ToString(3)}  ·  {Mb(p.done)} de {Mb(p.total)} MB";
+                StatusText.Text = F("Atualizando o launcher para v{0}  ·  {1} de {2} MB", rel.Version.ToString(3), Mb(p.done), Mb(p.total));
             });
             await _selfUpdater.ApplyAsync(rel, progress, _cts.Token);
-            SetBusy($"Launcher atualizado para v{rel.Version.ToString(3)}. Reabrindo...", true);
+            SetBusy(F("Launcher atualizado para v{0}. Reabrindo...", rel.Version.ToString(3)), true);
             await Task.Delay(800);
             Close();
             return true;
@@ -172,34 +249,51 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task InstallAsync()
+    private async Task InstallCoreAsync()
     {
         if (_latest is null) { await CheckAndUpdateAsync(); return; }
         var rel = _latest;
-        SetBusy($"Preparando {rel.Tag}...", indeterminate: true);
+        SetBusy(F("Preparando {0}...", rel.Tag), indeterminate: true);
 
         var sw = Stopwatch.StartNew();
         var progress = new Progress<(long done, long total)>(p =>
         {
-            Progress.IsIndeterminate = false;
+            if (p.total == XenUpdater.Installing)
+            {
+                // baixou: agora confere o SHA256 e copia (o XEN são uns 160 MB)
+                Progress.IsIndeterminate = true;
+                StatusText.Text = F("Conferindo os arquivos e instalando {0}...", rel.Tag);
+                return;
+            }
+            var speed = (p.done / Math.Max(sw.Elapsed.TotalSeconds, 0.1) / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture);
+            // o GitHub não diz o tamanho do zip do XEN: sem total, barra animada e só o que já baixou
+            Progress.IsIndeterminate = p.total <= 0;
             Progress.Value = p.total > 0 ? p.done * 100.0 / p.total : 0;
-            var speed = p.done / Math.Max(sw.Elapsed.TotalSeconds, 0.1) / 1048576.0;
-            StatusText.Text = $"Baixando {rel.Tag}  ·  {Mb(p.done)} de {Mb(p.total)} MB  ·  {speed:0.0} MB/s";
+            StatusText.Text = p.total > 0
+                ? F("Baixando {0}  ·  {1} de {2} MB  ·  {3} MB/s", rel.Tag, Mb(p.done), Mb(p.total), speed)
+                : F("Baixando {0}  ·  {1} MB  ·  {2} MB/s", rel.Tag, Mb(p.done), speed);
         });
 
         try
         {
-            var exe = await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
-            _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size });
+            var port = _settings.Gpu;
+            var amd = IsAmd;
+            var exe = amd ? await _xen.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : IsSixmoon ? await _sixmoon.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
+            if (amd) Xen.WriteOptionFiles(Xen.Dir(_settings.GamePath), Xen.Current(_settings)); // as escolhas do CONFIGURAR
+            _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size }, port);
             _settings.Save();
-            SetReady($"Atualizado para {rel.Tag}! Pronto para jogar.");
+            SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (!rel.FromMirror && IsDownloadFailure(ex))
         {
             // Download da origem falhou: tenta o backup da mesma versão no repositório do launcher.
-            var mirror = await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
-            if (mirror is null) { SetError($"Erro ao baixar: {ex.Message}", InstallAsync); return; }
+            var mirror = IsAmd ? await _xen.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : IsSixmoon ? await _sixmoon.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
+            if (mirror is null) { SetError(F("Erro ao baixar: {0}", ex.Message), InstallAsync); return; }
             _latest = mirror;
             ShowRelease(mirror);
             await InstallAsync();
@@ -208,19 +302,113 @@ public partial class MainWindow : Window
         {
             if (!Elevation.IsAdmin)
             {
-                SetBusy("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows...", true);
+                SetBusy(T("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows..."), true);
                 if (Elevation.RelaunchAsAdmin()) { Close(); return; }
             }
-            SetError("Sem permissão para gravar na pasta do jogo.", InstallAsync);
+            SetError(T("Sem permissão para gravar na pasta do jogo."), InstallAsync);
         }
         catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)
         {
-            SetError("O programa está aberto. Feche-o e clique em tentar novamente.", InstallAsync);
+            SetError(T("O programa está aberto. Feche-o e clique em tentar novamente."), InstallAsync);
         }
         catch (Exception ex)
         {
-            SetError($"Erro ao atualizar: {ex.Message}", InstallAsync);
+            SetError(F("Erro ao atualizar: {0}", ex.Message), InstallAsync);
         }
+    }
+
+    /// <summary>Pela placa do Windows: "amd" se for Radeon, "nvidia" se for GeForce/RTX; null se não der para saber.</summary>
+    private static string? SuggestedGpu()
+    {
+        var g = GpuInfo.Current;
+        var nv = g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || g.Contains("GeForce", StringComparison.OrdinalIgnoreCase);
+        var amd = g.Contains("Radeon", StringComparison.OrdinalIgnoreCase) || g.Contains("AMD", StringComparison.OrdinalIgnoreCase);
+        return nv && !amd ? "nvidia" : amd && !nv ? "amd" : null;
+    }
+
+    /// <summary>
+    /// A placa, sem a versão do driver (ex.: "AMD Radeon RX 7600"). Com duas (vídeo integrado + placa),
+    /// mostra a da marca escolhida, para o "Sua placa" não apontar o vídeo do processador.
+    /// </summary>
+    private string GpuName()
+    {
+        var cards = GpuInfo.Current.Split(" | ", StringSplitOptions.RemoveEmptyEntries)
+                                   .Select(c => Regex.Replace(c, @"\s+[\d.]+$", "").Trim()).ToList();
+        if (cards.Count == 0) return "";
+        var mine = IsAmd ? new[] { "Radeon", "AMD" } : new[] { "NVIDIA", "GeForce" };
+        return cards.FirstOrDefault(c => mine.Any(k => c.Contains(k, StringComparison.OrdinalIgnoreCase))) ?? cards[0];
+    }
+
+    /// <summary>Troca entre NVIDIA, AMD e sixmoon: cada um tem a sua versão, as suas configurações e a sua pré-compilação.</summary>
+    private async Task SwitchVendorAsync(string gpu)
+    {
+        if (_settings.Gpu == gpu) return;
+        if (Progress.IsVisible || _preloadRunning)
+        {
+            SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow);
+            return;
+        }
+        _settings.Gpu = gpu;
+        _settings.Save();
+        _latest = null;
+        _victoryNew = null;
+        ChangelogText.Text = "";
+        ChangelogTitle.Text = T("NOVIDADES");
+        ChangelogDate.Text = "";
+        BuildSettingsPanel();
+        _preloadRows.Clear();
+        ApplyVendorUi();
+        RefreshPath();
+        ShowControllers();
+        await CheckAndUpdateAsync();
+    }
+
+    /// <summary>Tudo o que muda na tela entre NVIDIA e AMD (nomes, seletor, dicas).</summary>
+    private void ApplyVendorUi()
+    {
+        var amd = IsAmd;
+        var six = IsSixmoon;
+        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon (teste)" : "Launcher do Rafa · Victory NVIDIA";
+        VendorNvidiaBtn.Classes.Set("selected", IsVictory);
+        VendorAmdBtn.Classes.Set("selected", amd);
+        VendorSixmoonBtn.Classes.Set("selected", six);
+        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : "VICTORY";
+        HeroTitle.FontSize = amd || six ? 70 : 84;
+        HeroSub.Text = amd ? "XEN" : six ? T("TESTE") : "";
+        HeroSub.IsVisible = amd || six;
+        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : "VICTORY";
+        // sixmoon: as configurações, as teclas e a pré-tradução dos shaders ficam no menu F1 dele, dentro do jogo
+        SettingsBtn.IsVisible = !six;
+        SettingsHintBtn.IsVisible = !six;
+        PreloadRow.IsVisible = PreloadRowLine.IsVisible = !six;
+        SettingsHintText.Text = amd ? T("No jogo, F2 ou ~ liga o mouse. Ou configure aqui:")
+            : six ? T("Em teste. No jogo, F1 abre o menu do sixmoon: configurações, teclas e shaders.")
+            : T("No jogo, F1 abre o menu. Ou configure já aqui:");
+        ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
+        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : T("Configurações do Victory (as mesmas do F1)"));
+        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : T("CONFIGURAÇÕES DO VICTORY");
+        SettingsSub.Text = amd
+            ? T("As mesmas opções do launcher do XEN. Cada mudança já fica salva e vale quando você clicar em JOGAR. \"Padrão do perfil\" deixa valer o que o perfil escolhido define. No jogo: F2 ou ~ liga o mouse na câmera, F3 mostra o painel.")
+            : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
+        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : T("PADRÃO DO VICTORY");
+        ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)") : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
+        BindingsOpenBtn.IsVisible = true; // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN
+        PreloadIntro.Text = amd
+            ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
+            : T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo.");
+
+        // a placa do PC: avisa se parece ser da outra marca
+        var name = GpuName();
+        var suggested = SuggestedGpu();
+        var mismatch = suggested is not null && suggested != PortVendor;
+        GpuHint.Text = name.Length == 0 ? ""
+            : mismatch ? (amd ? F("⚠ Sua placa: {0}. Para NVIDIA, escolha NVIDIA.", name) : F("⚠ Sua placa: {0}. Para AMD, escolha AMD.", name))
+            : F("Sua placa: {0}", name);
+        GpuHint.Foreground = mismatch ? Yellow : new SolidColorBrush(Color.Parse("#80FFFFFF"));
+        GpuHint.IsVisible = name.Length > 0;
+        ToolTip.SetTip(VendorNvidiaBtn, T("Victory NVIDIA: para placas GeForce RTX e GTX 16"));
+        ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
+        ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon (em teste): outro port para placas NVIDIA RTX, com menu F1 próprio. Pode ter problemas."));
     }
 
     /// <summary>
@@ -234,8 +422,8 @@ public partial class MainWindow : Window
         var missing = ExtraFiles.Missing(dir);
         if (missing.Count == 0) return true;
 
-        SetBusy(missing.Count == 1 ? $"Copiando {System.IO.Path.GetFileName(missing[0].RelPath)}..."
-                                   : $"Copiando {missing.Count} arquivos extras...", indeterminate: true);
+        SetBusy(missing.Count == 1 ? F("Copiando {0}...", System.IO.Path.GetFileName(missing[0].RelPath))
+                                   : F("Copiando {0} arquivos extras...", missing.Count), indeterminate: true);
         try
         {
             await Task.Run(() => ExtraFiles.EnsureInstalled(dir), _cts.Token);
@@ -246,46 +434,167 @@ public partial class MainWindow : Window
         {
             if (!Elevation.IsAdmin)
             {
-                SetBusy("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows...", true);
+                SetBusy(T("Essa pasta precisa de permissão de administrador. Confirme no aviso do Windows..."), true);
                 if (Elevation.RelaunchAsAdmin()) { Close(); return false; }
             }
-            SetError("Sem permissão para gravar na pasta do jogo.", CheckAndUpdateAsync);
+            SetError(T("Sem permissão para gravar na pasta do jogo."), CheckAndUpdateAsync);
         }
         catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)
         {
-            SetError("Um arquivo está em uso. Feche o programa e clique em tentar novamente.", CheckAndUpdateAsync);
+            SetError(T("Um arquivo está em uso. Feche o programa e clique em tentar novamente."), CheckAndUpdateAsync);
         }
         catch (Exception ex)
         {
-            SetError($"Erro ao copiar arquivos extras: {ex.Message}", CheckAndUpdateAsync);
+            SetError(F("Erro ao copiar arquivos extras: {0}", ex.Message), CheckAndUpdateAsync);
         }
         return false;
     }
 
     private async Task LaunchAsync()
     {
+        if (_launching) return; // já está abrindo: o segundo clique não abre outro jogo
         if (!HasGame) { SetNeedGame(); return; }
+        if (_preloadRunning) { OpenPreload(); return; } // os dois juntos disputariam os mesmos arquivos
+        if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
+        _launching = true;
+        try { await LaunchCoreAsync(); }
+        finally { _launching = false; }
+    }
+
+    private async Task LaunchCoreAsync()
+    {
+        SetBusy(T("Abrindo o jogo..."), true);
+        SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
         if (!await EnsureExtrasAsync()) return;
         var exe = ResolveLaunchExe();
-        if (exe is null) { SetError("Não encontramos o executável instalado.", InstallAsync); return; }
+        if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
+        if (IsVictory) ApplyControllerMnk();
+        await AutoBackupSavesAsync();
         try
         {
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
+            if (IsAmd) StartXen();
+            else if (IsSixmoon) StartSixmoon(exe);
+            else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
+            WatchGame();
             if (ModsRunning)
             {
                 // não fecha: o download dos mods continua aqui
-                SetReady("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
+                SetGameRunning("Jogo aberto. O download do Presente de Natal continua no launcher (minimizado).");
                 WindowState = WindowState.Minimized;
+                _ = ShowGameSplashAsync();
                 return;
             }
-            SetBusy("Iniciando... bom jogo!", true);
+            SetBusy(T("Iniciando... bom jogo!"), true);
+            SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
             await Task.Delay(1200);
+            if (_settings.GameSplash && OperatingSystem.IsWindows())
+            {
+                // o launcher some e fica esperando a janela do jogo para mostrar o "LRafa"; depois fecha
+                Hide();
+                await ShowGameSplashAsync();
+                if (IsVisible) { SetReady(T("Tudo certo! Você já está na versão mais recente.")); return; } // abriram o launcher de novo nesse meio tempo
+            }
             Close();
         }
         catch (Exception ex)
         {
-            SetError($"Não foi possível abrir: {ex.Message}", LaunchAsync);
+            SetError(F("Não foi possível abrir: {0}", ex.Message), LaunchAsync);
         }
+    }
+
+    /// <summary>
+    /// Abre o jogo pelo XEN: escreve onde está o jogo (config.bat) e as escolhas do CONFIGURAR, e roda o script
+    /// dele ("RAZDA4A XEN.bat --no-gui", com as opções avançadas por cima). A janela de console é a do XEN.
+    /// </summary>
+    private void StartXen()
+    {
+        var dir = XenDir ?? throw new InvalidOperationException(T("Escolha a pasta do jogo."));
+        if (Xen.RuntimeRunning()) throw new InvalidOperationException(T("O RAZDA4A XEN já está aberto. Feche o jogo antes de abrir de novo."));
+        var game = Xen.GameExe(_cfg, _settings.GamePath) ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+        Xen.WriteConfig(dir, _settings.GamePath, game);
+        Xen.WriteOptionFiles(dir, Xen.Current(_settings));
+        var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
+        Process.Start(Xen.BatStartInfo(dir, bat, "--no-gui"));
+    }
+
+    // ------------------------------------------------------------------ jogo aberto (sem JOGAR duas vezes)
+
+    private bool _launching;
+    private Avalonia.Threading.DispatcherTimer? _gameWatch;
+    private DateTime _gameStarted;
+    private bool _gameSeen;
+
+    /// <summary>
+    /// O jogo está abrindo ou aberto: o botão vira CARREGANDO... (até o programa do jogo aparecer) e depois
+    /// JOGO ABERTO, sem clique. Quando o jogo fecha, volta o JOGAR.
+    /// </summary>
+    private void SetGameRunning(string? text = null)
+    {
+        var loading = _gameWatch is not null && !_gameSeen;
+        SetStatus(text ?? (loading ? T("Abrindo o jogo...") : T("O jogo está aberto. Para abrir de novo, feche o jogo primeiro.")), Green);
+        Progress.IsVisible = loading;
+        Progress.IsIndeterminate = true;
+        ChangeFolderBtn.IsEnabled = !loading;
+        SetPrimary(loading ? T("CARREGANDO...") : T("JOGO ABERTO"), PlayIcon, null, enabled: false);
+        WatchGame(restart: false);
+    }
+
+    /// <summary>Confere a cada 2 s se o jogo ainda está aberto. O XEN demora uns segundos para o programa aparecer.</summary>
+    private void WatchGame(bool restart = true)
+    {
+        if (restart || _gameWatch is null)
+        {
+            _gameStarted = DateTime.Now;
+            _gameSeen = SaveBackups.GameRunning();
+        }
+        if (_gameWatch is not null) return;
+        _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
+        {
+            var running = SaveBackups.GameRunning();
+            var wasSeen = _gameSeen;
+            _gameSeen |= running;
+            if (running)
+            {
+                if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
+                return;
+            }
+            if (!_gameSeen && DateTime.Now - _gameStarted < TimeSpan.FromSeconds(60)) return; // ainda abrindo
+            // fechou (ou nem chegou a abrir): JOGAR de novo
+            _gameWatch?.Stop();
+            _gameWatch = null;
+            if (_launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO...")) return; // outra coisa rodando: ela cuida da tela
+            SetReady(_gameSeen ? T("Jogo fechado. Pronto para jogar de novo.") : T("O jogo não abriu. Tente de novo."), warn: !_gameSeen);
+        });
+        _gameWatch.Start();
+    }
+
+    /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>
+    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? T("sixmoon (teste)") : "Victory NVIDIA";
+
+    /// <summary>Espera a janela do jogo e mostra "LRafa" no canto dela por alguns segundos.</summary>
+    private async Task ShowGameSplashAsync()
+    {
+        if (!_settings.GameSplash) return;
+        try
+        {
+            var subtitle = Installed?.Tag is { Length: > 0 } tag ? $"{PortDisplayName}  ·  {tag}" : PortDisplayName;
+            var game = await GameSplash.WaitForGameWindowAsync(TimeSpan.FromMinutes(10), _cts.Token);
+            if (game is null) return;
+            await Task.Delay(1500, _cts.Token); // deixa o jogo desenhar a primeira imagem
+            await GameSplash.ShowAsync(subtitle, game.Value);
+        }
+        catch { /* o aviso nunca atrapalha o jogo */ }
+    }
+
+    /// <summary>Abre o jogo pelo sixmoon: "sixmoon.exe play &lt;game_scarlett_master.exe&gt;" (sem perguntar onde está o jogo).</summary>
+    private void StartSixmoon(string exe)
+    {
+        var game = _cfg.GameExeNames.Select(n => System.IO.Path.Combine(_settings.GamePath, n)).FirstOrDefault(File.Exists)
+                   ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! };
+        psi.ArgumentList.Add("play");
+        psi.ArgumentList.Add(game);
+        Process.Start(psi);
     }
 
     /// <summary>
@@ -296,6 +605,7 @@ public partial class MainWindow : Window
     {
         var rec = Installed;
         if (rec is null || rec.Tag != latest.Tag || ResolveLaunchExe() is null) return false;
+        if (IsAmd) return XenDir is { } xd && Xen.LooksComplete(xd); // faltou algum arquivo do XEN: baixa de novo
 
         if (latest.Asset.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && latest.Asset.Size > 0)
         {
@@ -308,7 +618,7 @@ public partial class MainWindow : Window
     private string? ResolveLaunchExe()
     {
         if (!HasFolder) return null;
-        var rel = !string.IsNullOrWhiteSpace(_cfg.LaunchExe) ? _cfg.LaunchExe : Installed?.Exe;
+        var rel = IsVictory && !string.IsNullOrWhiteSpace(_cfg.LaunchExe) ? _cfg.LaunchExe : Installed?.Exe;
         if (string.IsNullOrWhiteSpace(rel)) return null;
         var full = System.IO.Path.Combine(_settings.GamePath, rel);
         return File.Exists(full) ? full : null;
@@ -321,7 +631,7 @@ public partial class MainWindow : Window
 
         var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Selecione a pasta onde o jogo está instalado",
+            Title = T("Selecione a pasta onde o jogo está instalado"),
             AllowMultiple = false,
             SuggestedStartLocation = start
         });
@@ -500,7 +810,7 @@ public partial class MainWindow : Window
         ModsStatDone.Text = ModsStatDown.Text = ModsStatUp.Text = ModsStatEta.Text = "—";
         ModsStatElapsed.Text = ModsStatPeers.Text = ModsStatSession.Text = ModsStatItem.Text = "—";
         ModsDlNote.Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF"));
-        ModsDlNote.Text = "Pode esconder esta janela ou abrir o jogo: o download do presente continua.";
+        ModsDlNote.Text = "Pode abrir o jogo ou até fechar o launcher: o download continua escondido perto do relógio do Windows.";
         ModsPauseBtn.Content = "PAUSAR";
         ModsPauseBtn.IsVisible = true;
         ModsHideBtn.Content = "ESCONDER";
@@ -565,6 +875,10 @@ public partial class MainWindow : Window
             _modsTask = null;
             RefreshModsButton();
             if (ModsDlTitle.Text == "CONCLUÍDO") ModsBtn.IsVisible = ModsOverlay.IsVisible || TorrentDownloads.Pending(_settings).Count > 0;
+            // Escondido perto do relógio: terminou = segue a regra das outras tarefas (sai se não tem mais nada);
+            // deu erro = mostra a janela para a pessoa ver o que houve.
+            if (_inBackground && !_closeAfterMods && !_cts.IsCancellationRequested && ModsDlTitle.Text != "CONCLUÍDO") BringBack();
+            else AfterLongTask();
         }
     }
 
@@ -594,6 +908,7 @@ public partial class MainWindow : Window
 
         ModsBtnText.IsVisible = true;
         ModsBtnText.Text = s.HasMetadata ? $"{s.Percent:0}%" : "…";
+        UpdateTrayText(); // escondido perto do relógio: o texto do ícone acompanha o download
 
         // lista de arquivos (até 100 na tela)
         const int max = 100;
@@ -640,6 +955,13 @@ public partial class MainWindow : Window
     /// <summary>Fechando com download rodando: pausa direito (salva o progresso) antes de fechar.</summary>
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        // Alt+F4 / fechar pela barra de tarefas no meio de uma tarefa longa: vai para segundo plano
+        if (!e.IsProgrammatic && LongTaskRunning)
+        {
+            e.Cancel = true;
+            GoToBackground();
+            return;
+        }
         if (_modsTask is { IsCompleted: false } task && !_closeAfterMods)
         {
             e.Cancel = true;
@@ -649,6 +971,7 @@ public partial class MainWindow : Window
             Close();
             return;
         }
+        if (_preloadRunning) _preload.Stop();
         _cts.Cancel();
     }
 
@@ -670,20 +993,38 @@ public partial class MainWindow : Window
 
     private void RefreshPath()
     {
-        PathText.Text = HasFolder ? _settings.GamePath : "Nenhuma pasta selecionada";
-        PathText.Foreground = HasFolder ? Brushes.White : new SolidColorBrush(Color.Parse("#80FFFFFF"));
-        ToolTip.SetTip(PathText, HasFolder ? _settings.GamePath : null);
-        PathHint.IsVisible = HasFolder && !HasGame;
+        // Pasta sem o jogo: o caminho fica amarelo com ⚠ e a explicação vai na dica (a linha de status já avisa).
+        var noGame = HasFolder && !HasGame;
+        PathText.Text = !HasFolder ? T("Nenhuma pasta selecionada") : noGame ? "⚠ " + _settings.GamePath : _settings.GamePath;
+        PathText.Foreground = !HasFolder ? new SolidColorBrush(Color.Parse("#80FFFFFF")) : noGame ? Yellow : Brushes.White;
+        ToolTip.SetTip(PathText, !HasFolder ? null
+            : noGame ? _settings.GamePath + Environment.NewLine + T("⚠ Não achei o game_scarlett_master.exe nesta pasta. Escolha a pasta do seu build.")
+            : _settings.GamePath);
+        PathHint.IsVisible = false;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
+        UpdateVersionRow();
+        RefreshPreloadStatus();
+    }
+
+    /// <summary>Linha VICTORY do cartão: a instalada e, se houver, "→ nova disponível" em laranja.</summary>
+    private void UpdateVersionRow()
+    {
+        var installed = Installed?.Tag;
+        var latest = _latest?.Tag;
+        var newer = latest is { Length: > 0 } && installed is { Length: > 0 } && latest != installed;
+        VersionLatest.IsVisible = newer;
+        if (newer) VersionLatest.Text = F("→ {0} disponível", latest);
+        if (installed is { Length: > 0 } && latest == installed) VersionInstalled.Text = F("{0} · a mais recente ✓", installed);
     }
 
     private void ShowRelease(ReleaseInfo rel)
     {
         VersionLatest.Text = rel.Tag;
-        ChangelogTitle.Text = rel.FromMirror ? $"NOVIDADES  ·  {rel.Tag}  ·  BACKUP" : $"NOVIDADES  ·  {rel.Tag}";
-        ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "";
+        UpdateVersionRow();
+        ChangelogTitle.Text = rel.FromMirror ? F("NOVIDADES  ·  {0}  ·  BACKUP", rel.Tag) : F("NOVIDADES  ·  {0}", rel.Tag);
+        ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("d", Tr.Culture) ?? "";
         var notes = CleanMarkdown(rel.Notes);
-        ChangelogText.Text = string.IsNullOrWhiteSpace(notes) ? "Sem notas para esta versão." : notes;
+        ChangelogText.Text = string.IsNullOrWhiteSpace(notes) ? T("Sem notas para esta versão.") : notes;
     }
 
     private void SetPrimary(string text, string icon, Func<Task>? action, bool enabled = true)
@@ -708,25 +1049,28 @@ public partial class MainWindow : Window
         Progress.IsIndeterminate = indeterminate;
         Progress.Value = 0;
         ChangeFolderBtn.IsEnabled = false;
-        SetPrimary("AGUARDE", PlayIcon, null, enabled: false);
+        SetPrimary(T("AGUARDE"), PlayIcon, null, enabled: false);
     }
 
     private void SetReady(string text, bool warn = false)
     {
         if (!HasGame) { SetNeedGame(); return; }
+        if (_gameWatch is not null || SaveBackups.GameRunning()) { SetGameRunning(); return; } // jogo aberto: nada de JOGAR de novo
         SetStatus(text, warn ? Yellow : Green);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
-        SetPrimary("JOGAR", PlayIcon, LaunchAsync);
+        SetPrimary(T("JOGAR"), PlayIcon, LaunchAsync);
     }
 
     private void SetNeedFolder()
     {
-        SetStatus("Selecione a pasta onde o Victory deve ficar para começar.", Yellow);
+        SetStatus(IsAmd ? T("Selecione a pasta do jogo: o RAZDA4A XEN fica numa pasta dentro dela.")
+            : IsSixmoon ? T("Selecione a pasta do jogo: o sixmoon fica numa pasta dentro dela.")
+            : T("Selecione a pasta onde o Victory deve ficar para começar."), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
-        SetPrimary("ESCOLHER PASTA", FolderIcon, PickFolderAsync);
+        SetPrimary(T("ESCOLHER PASTA"), FolderIcon, PickFolderAsync);
     }
 
     private static bool IsDownloadFailure(Exception ex) =>
@@ -736,23 +1080,40 @@ public partial class MainWindow : Window
     /// <summary>O Victory está na pasta, mas falta o jogo (o dump de cada um, que o launcher não fornece).</summary>
     private void SetNeedGame()
     {
-        SetStatus("Victory pronto. Falta só apontar a pasta com o seu dump do jogo.", Yellow);
+        SetStatus(F("{0} pronto. Falta só apontar a pasta com o seu dump do jogo.", EngineName), Yellow);
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
-        SetPrimary("ESCOLHER PASTA", FolderIcon, PickFolderAsync);
+        SetPrimary(T("ESCOLHER PASTA"), FolderIcon, PickFolderAsync);
     }
 
     // ------------------------------------------------------------------ configurações (as do F1)
 
+    /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
+    private VictoryOption[] CurrentOptions => IsAmd ? Xen.Options : VictorySettings.Options;
+
     private void BuildSettingsPanel()
     {
         var help = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
-        foreach (var opt in VictorySettings.Options)
+        SettingsList.Children.Clear();
+        _settingsCombos.Clear();
+        _presetButtons.Clear();
+        SettingsList.Children.Add(BuildPresetsRow()); // NVIDIA e AMD, cada um com os seus
+        var first = true;
+        foreach (var opt in CurrentOptions)
         {
+            if (opt.Section is { } section)
+            {
+                SettingsList.Children.Add(new TextBlock
+                {
+                    Text = T(section), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, first ? 0 : 10, 0, 0)
+                });
+            }
+            first = false;
             var combo = new ComboBox
             {
-                ItemsSource = opt.Values.Select(v => v.Label).ToList(),
+                ItemsSource = opt.Values.Select(v => T(v.Label)).ToList(),
                 Width = 210, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
                 FontSize = 12, Tag = opt
             };
@@ -760,9 +1121,9 @@ public partial class MainWindow : Window
             _settingsCombos[opt.Var] = combo;
 
             var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            text.Children.Add(new TextBlock { Text = opt.Label, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White });
+            text.Children.Add(new TextBlock { Text = T(opt.Label), FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White });
             if (opt.Help.Length > 0)
-                text.Children.Add(new TextBlock { Text = opt.Help, FontSize = 10.5, Foreground = help, TextWrapping = TextWrapping.Wrap });
+                text.Children.Add(new TextBlock { Text = T(opt.Help), FontSize = 10.5, Foreground = help, TextWrapping = TextWrapping.Wrap });
 
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Tag = opt };
             row.Children.Add(text);
@@ -779,7 +1140,8 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        var current = VictorySettings.Current();
+        var current = IsAmd ? Xen.Current(_settings) : VictorySettings.Current();
+        if (!IsAmd && _settings.MnkSuspended) current["VICTORY_MNK"] = "1";
         _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
         {
@@ -790,6 +1152,7 @@ public partial class MainWindow : Window
         _settingsShown = SelectedSettings();
         SettingsNote.Text = "";
         UpdateSettingsVisibility();
+        HighlightPreset();
         SettingsOverlay.IsVisible = true;
     }
 
@@ -797,8 +1160,114 @@ public partial class MainWindow : Window
     {
         UpdateSettingsVisibility();
         if (_settingsLoading) return;
-        MatchSeriesS(var);
+        if (!IsAmd) MatchSeriesS(var);
         SaveSettings();
+        HighlightPreset();
+    }
+
+    // ------------------------------------------------------------------ presets (NVIDIA)
+
+    private (string Name, string Detail, Dictionary<string, string> Values)[] Presets => IsAmd ? XenPresets : VictoryPresets;
+
+    /// <summary>
+    /// AMD (RAZDA4A XEN): o perfil e a geração de quadros (FSR). O XEN não tem opção de resolução: o perfil
+    /// já decide. Desempenho usa o "Máximo FPS" do XEN, que pede os shaders pré-compilados.
+    /// </summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] XenPresets =
+    [
+        ("Qualidade", "Equilibrado · sem geração de quadros", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "0" }),
+        ("Equilíbrio", "Equilibrado · FSR 2x", new() { ["XEN_PROFILE"] = "balanced", ["XEN_FRAMEGEN"] = "1" }),
+        ("Desempenho", "Máximo FPS · FSR 2x", new() { ["XEN_PROFILE"] = "wave13_fps", ["XEN_FRAMEGEN"] = "1" }),
+    ];
+
+    /// <summary>Três combinações prontas das opções principais do Victory. As outras opções ficam como estão.</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] VictoryPresets =
+    [
+        ("Qualidade", "Series X 1440p · DLSS Quality", new()
+        {
+            ["VICTORY_MENU_CONSOLE"] = "series-x", ["VICTORY_MENU_RES"] = "1440", ["VICTORY_MENU_DLSS"] = "quality",
+            ["VICTORY_MENU_FRAMEGEN"] = "0", ["VICTORY_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Equilíbrio", "1080p → 1440p · DLSS Balanced · 2x", new()
+        {
+            ["VICTORY_MENU_CONSOLE"] = "series-x", ["VICTORY_MENU_RES"] = "1080to1440", ["VICTORY_MENU_DLSS"] = "balanced",
+            ["VICTORY_MENU_FRAMEGEN"] = "2", ["VICTORY_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Desempenho", "Series S · DLSS Performance · 2x", new()
+        {
+            // no Series S a resolução e o modo do DLSS andam juntos (540 = Performance), como no F1
+            ["VICTORY_MENU_CONSOLE"] = "series-s", ["VICTORY_MENU_S_RES"] = "540", ["VICTORY_MENU_DLSS"] = "performance",
+            ["VICTORY_MENU_FRAMEGEN"] = "2", ["VICTORY_MENU_FG_TYPE"] = "auto",
+        }),
+    ];
+
+    private readonly List<Button> _presetButtons = new();
+    private TextBlock? _presetNote;
+
+    private Border BuildPresetsRow()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Margin = new Thickness(0, 8, 0, 0) };
+        for (var i = 0; i < Presets.Length; i++)
+        {
+            var (name, detail, values) = Presets[i];
+            var content = new StackPanel { Spacing = 2 };
+            content.Children.Add(new TextBlock { Text = T(name), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = T(detail), FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+            var b = new Button { Content = content, Margin = new Thickness(i == 0 ? 0 : 4, 0, i == Presets.Length - 1 ? 0 : 4, 0) };
+            b.Classes.Add("preset");
+            b.Click += (_, _) => ApplyPreset(values);
+            Grid.SetColumn(b, i);
+            grid.Children.Add(b);
+            _presetButtons.Add(b);
+        }
+        _presetNote = new TextBlock { FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        var box = new StackPanel();
+        box.Children.Add(new TextBlock { Text = T("PRESET RÁPIDO"), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2, Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")) });
+        box.Children.Add(grid);
+        box.Children.Add(_presetNote);
+        return new Border { Child = box, Margin = new Thickness(0, 0, 0, 6) };
+    }
+
+    private void ApplyPreset(Dictionary<string, string> values)
+    {
+        _settingsLoading = true;
+        foreach (var (key, value) in values)
+            if (_settingsCombos.TryGetValue(key, out var combo))
+                combo.SelectedIndex = Math.Max(0, Array.FindIndex(((VictoryOption)combo.Tag!).Values, v => v.Value == value));
+        _settingsLoading = false;
+        UpdateSettingsVisibility();
+        SaveSettings(); // grava só o que mudou
+        if (SettingsNote.Foreground == Green) SettingsNote.Text = T("✓ Preset aplicado, vale no JOGAR");
+        HighlightPreset();
+    }
+
+    /// <summary>Acende o preset que bate com as opções atuais (no Series S a resolução do X não conta, e vice-versa).</summary>
+    private void HighlightPreset()
+    {
+        if (_presetButtons.Count == 0) return;
+        var sel = SelectedSettings();
+        var any = false;
+        for (var i = 0; i < Presets.Length; i++)
+        {
+            var match = Presets[i].Values.All(p => sel.GetValueOrDefault(p.Key) == p.Value);
+            _presetButtons[i].Classes.Set("chosen", match);
+            any |= match;
+        }
+        if (_presetNote is not null)
+            _presetNote.Text = any ? T("Muda várias opções de uma vez. Depois dá para ajustar uma por uma aqui embaixo.")
+                                   : T("Personalizado: as opções não batem com nenhum preset.");
+    }
+
+    // ------------------------------------------------------------------ aviso da primeira abertura
+
+    private void ShowNotice() => NoticeOverlay.IsVisible = true;
+
+    private void AcceptNotice()
+    {
+        NoticeOverlay.IsVisible = false;
+        _settings.NoticeSeen = true;
+        _settings.Save();
+        if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
     }
 
     /// <summary>
@@ -836,11 +1305,11 @@ public partial class MainWindow : Window
 
     private void UpdateSettingsVisibility()
     {
-        if (_settingsCombos.Count < VictorySettings.Options.Length) return;
+        if (_settingsCombos.Count < CurrentOptions.Length) return;
         var sel = SelectedSettings();
         foreach (var row in SettingsList.Children.OfType<Grid>())
         {
-            var opt = (VictoryOption)row.Tag!;
+            if (row.Tag is not VictoryOption opt) continue;
             row.IsVisible = opt.OnlyWhenVar is null || sel.GetValueOrDefault(opt.OnlyWhenVar) == opt.OnlyWhenValue;
         }
     }
@@ -857,15 +1326,30 @@ public partial class MainWindow : Window
             var changed = selected.Where(p => _settingsShown.GetValueOrDefault(p.Key) != p.Value)
                                   .ToDictionary(p => p.Key, p => p.Value);
             if (changed.Count == 0) return;
+            if (IsAmd)
+            {
+                Xen.Save(_settings, XenDir, changed);
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = changed.ContainsKey("XEN_PROFILE") && selected["XEN_PROFILE"] == "wave13_fps"
+                    ? T("✓ Salvo. Pré-compile os shaders antes de jogar com este perfil.")
+                    : T("✓ Salvo, vale no JOGAR");
+                return;
+            }
+            if (changed.ContainsKey("VICTORY_MNK") && _settings.MnkSuspended)
+            {
+                _settings.MnkSuspended = false; // a pessoa escolheu de novo: vale a escolha dela
+                _settings.Save();
+            }
             VictorySettings.Save(changed);
             _settingsShown = selected;
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = "✓ Salvo. Vale quando você clicar em JOGAR.";
+            SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
         }
         catch (Exception ex)
         {
             SettingsNote.Foreground = Red;
-            SettingsNote.Text = $"Não deu para salvar: {ex.Message}";
+            SettingsNote.Text = F("Não deu para salvar: {0}", ex.Message);
         }
     }
 
@@ -873,15 +1357,1341 @@ public partial class MainWindow : Window
     {
         try
         {
-            VictorySettings.Reset();
+            if (IsAmd) Xen.Reset(_settings, XenDir);
+            else VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = "Tudo de volta ao padrão do Victory.";
+            SettingsNote.Text = IsAmd ? T("Tudo de volta ao padrão do XEN.") : T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
             SettingsNote.Foreground = Red;
-            SettingsNote.Text = $"Não deu para restaurar: {ex.Message}";
+            SettingsNote.Text = F("Não deu para restaurar: {0}", ex.Message);
+        }
+    }
+
+    // ------------------------------------------------------------------ aviso de versão nova (launcher aberto)
+
+    private static readonly TimeSpan UpdateEvery = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan UpdateOnFocusAfter = TimeSpan.FromMinutes(5);
+    private Avalonia.Threading.DispatcherTimer? _updTimer;
+    private DateTime _lastUpdCheck;
+    private bool _updChecking;
+    private LauncherRelease? _launcherNew;
+    private ReleaseInfo? _victoryNew;
+    /// <summary>Versão que a pessoa mandou "depois": não avisa de novo dela até aparecer outra.</summary>
+    private string? _updDismissed;
+
+    /// <summary>
+    /// Com o launcher aberto, confere de novo a cada 15 min e quando a janela volta ao foco (passados 5 min).
+    /// Ao abrir ele já atualiza sozinho; aqui só mostra o aviso, e atualiza quando a pessoa clica.
+    /// </summary>
+    private void StartUpdateWatch()
+    {
+        _lastUpdCheck = DateTime.Now;
+        if (_updTimer is not null) return;
+        _updTimer = new Avalonia.Threading.DispatcherTimer(UpdateEvery, Avalonia.Threading.DispatcherPriority.Background,
+            async (_, _) => await CheckUpdatesQuietAsync());
+        _updTimer.Start();
+        Activated += async (_, _) =>
+        {
+            if (DateTime.Now - _lastUpdCheck > UpdateOnFocusAfter) await CheckUpdatesQuietAsync();
+        };
+    }
+
+    /// <summary>Algo rodando (baixando, instalando, pré-compilando): não é hora de conferir nem de trocar.</summary>
+    private bool UpdateBusy => Progress.IsVisible || _preloadRunning || ModsRunning;
+
+    private async Task CheckUpdatesQuietAsync()
+    {
+        if (_updChecking || UpdateBusy) return;
+        _updChecking = true;
+        _lastUpdCheck = DateTime.Now;
+        try
+        {
+            try { _launcherNew = await _selfUpdater.CheckAsync(_cts.Token); } catch { /* sem internet: tenta depois */ }
+            try
+            {
+                var latest = await LatestAsync(_cts.Token);
+                _victoryNew = HasFolder && Installed?.Tag is { Length: > 0 } tag && tag != latest.Tag ? latest : null;
+                if (_victoryNew is not null) { _latest = latest; ShowRelease(latest); }
+            }
+            catch { /* idem */ }
+        }
+        finally { _updChecking = false; }
+        ShowUpdateBanner();
+    }
+
+    private string? BannerKey =>
+        _launcherNew is { } l ? "launcher:" + l.Tag
+        : _victoryNew is { } v ? $"{_settings.Gpu}:" + v.Tag
+        : !_preloadRunning && PreloadStaleReason() is { } why ? $"shaders:{why}:{Installed?.Tag}:{GpuInfo.Current}"
+        : null;
+
+    private void ShowUpdateBanner()
+    {
+        var key = BannerKey;
+        if (key is null || key == _updDismissed) { UpdateBanner.IsVisible = false; return; }
+        if (_launcherNew is { } l)
+        {
+            UpdateBannerTitle.Text = F("Launcher do Rafa v{0} disponível", l.Version.ToString(3));
+            UpdateBannerText.Text = T("Atualiza e reabre em segundos.");
+        }
+        else if (_victoryNew is { } v)
+        {
+            UpdateBannerTitle.Text = F("{0} {1} disponível", EngineName, v.Tag);
+            UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", Installed?.Tag ?? "—");
+        }
+        else
+        {
+            UpdateBannerTitle.Text = T("Vale pré-compilar os shaders de novo");
+            UpdateBannerText.Text = PreloadStaleReason() == "gpu"
+                ? T("A placa ou o driver de vídeo mudou. Refaz só o que precisa.")
+                : F("O {0} foi para a {1}. Refaz só o que mudou.", EngineName, Installed?.Tag ?? "—");
+        }
+        UpdateBannerBtn.Content = _launcherNew is null && _victoryNew is null ? T("PRÉ-COMPILAR") : T("ATUALIZAR");
+        UpdateBannerBtn.IsEnabled = true;
+        UpdateBanner.IsVisible = true;
+    }
+
+    private void DismissBanner()
+    {
+        _updDismissed = BannerKey;
+        UpdateBanner.IsVisible = false;
+    }
+
+    private async Task ApplyBannerUpdateAsync()
+    {
+        if (UpdateBusy) return;
+        UpdateBanner.IsVisible = false;
+        if (_launcherNew is not null)
+        {
+            // o mesmo da abertura: baixa, troca o .exe e reabre
+            if (await TrySelfUpdateAsync()) return;
+            _launcherNew = null;
+            await CheckAndUpdateAsync();
+        }
+        else if (_victoryNew is { } v)
+        {
+            _latest = v;
+            ShowRelease(v);
+            _victoryNew = null;
+            await InstallAsync();
+        }
+        else if (PreloadStaleReason() is not null)
+        {
+            OpenPreload();
+            await StartOrStopPreloadAsync();
+            return;
+        }
+        ShowUpdateBanner();
+    }
+
+    // ------------------------------------------------------------------ controle
+
+    private ControllerScan? _pads;
+    private Avalonia.Threading.DispatcherTimer? _padTimer;
+    private bool _padScanning;
+
+    /// <summary>A pessoa quer o mouse e teclado ligado (mesmo que o launcher tenha desligado por causa do controle)?</summary>
+    private bool MnkWanted => IsVictory && (_settings.MnkSuspended || VictorySettings.Current().GetValueOrDefault("VICTORY_MNK") == "1");
+
+    /// <summary>Confere os controles agora e a cada 3 s (pluga e despluga com o launcher aberto).</summary>
+    private void StartControllerWatch()
+    {
+        _padTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(3), Avalonia.Threading.DispatcherPriority.Background,
+            async (_, _) => await ScanControllersAsync());
+        _padTimer.Start();
+        _ = ScanControllersAsync();
+    }
+
+    private async Task ScanControllersAsync()
+    {
+        if (_padScanning) return;
+        _padScanning = true;
+        try { _pads = await Task.Run(Controllers.Scan); }
+        catch { /* sem detecção: a linha fica como estava */ }
+        finally { _padScanning = false; }
+        ShowControllers();
+    }
+
+    private void ShowControllers()
+    {
+        if (_pads is not { } p) return;
+        var mnk = MnkWanted;
+        string text, tip;
+        IBrush color;
+        if (IsAmd && p.PlayStation.Count > 0 && p.Xbox == 0)
+        {
+            // o XEN lê controle de Xbox (XInput/GameInput), mas não tem o suporte a PlayStation que o Victory NVIDIA tem
+            text = F("{0} · o XEN não lê", string.Join(", ", p.PlayStation.Concat(p.Unsupported)));
+            color = Yellow;
+            tip = T("O RAZDA4A XEN lê controles de Xbox (XInput). Para os de PlayStation e outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows, para o controle aparecer como um de Xbox. No mouse e teclado: F2 ou ~ liga o mouse na câmera.");
+        }
+        else if (IsAmd && p.Xbox > 0)
+        {
+            text = p.Xbox == 1 ? T("controle de Xbox ✓") : F("{0} controles de Xbox ✓", p.Xbox);
+            color = Green;
+            tip = T("O RAZDA4A XEN lê esse controle direto. É só jogar. O mouse e teclado também funcionam: F2 ou ~ liga o mouse na câmera.");
+        }
+        else if (IsAmd && p.Unsupported.Count > 0)
+        {
+            text = F("{0} · o XEN não lê", string.Join(", ", p.Unsupported));
+            color = Yellow;
+            tip = T("O RAZDA4A XEN lê controles de Xbox (XInput). Para os outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows ou o x360ce, para o controle aparecer como um de Xbox.");
+        }
+        else if (IsAmd)
+        {
+            text = T("Nenhum · joga no mouse e teclado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("No jogo, F2 ou ~ liga o mouse na câmera (Esc solta o cursor). Pode conectar um controle de Xbox a qualquer momento.");
+        }
+        else if (IsSixmoon && (p.Any || p.Unsupported.Count > 0))
+        {
+            var names = new List<string>();
+            if (p.Xbox == 1) names.Add(T("controle de Xbox"));
+            else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
+            names.AddRange(p.PlayStation);
+            text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names)) : F("{0} · pode não funcionar", string.Join(", ", p.Unsupported));
+            color = names.Count > 0 ? Green : Yellow;
+            tip = T("O sixmoon lê controles de Xbox e de PlayStation, e o mouse e teclado ao mesmo tempo. Para outros controles, use o Steam Input ou o DS4Windows.");
+        }
+        else if (IsSixmoon)
+        {
+            text = T("Nenhum · joga no mouse e teclado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("O sixmoon joga no mouse e teclado (as teclas mudam no F1, CONTROLES). Pode conectar um controle a qualquer momento.");
+        }
+        else if (p.Any)
+        {
+            var names = new List<string>();
+            if (p.Xbox == 1) names.Add(T("controle de Xbox"));
+            else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
+            names.AddRange(p.PlayStation);
+            text = F("{0} ✓", string.Join(", ", names));
+            color = Green;
+            tip = p.Xbox > 0 && mnk
+                ? T("O mouse e teclado está ligado, e com ele o Victory ignora o controle de Xbox. Ao clicar em JOGAR o launcher desliga o mouse e teclado enquanto o controle estiver conectado, e liga de novo quando não estiver.")
+                : T("O Victory lê esse controle direto. É só jogar.");
+        }
+        else if (p.Unsupported.Count > 0)
+        {
+            text = F("{0} · o Victory não lê", string.Join(", ", p.Unsupported));
+            color = Yellow;
+            tip = T("O Victory lê controles de Xbox (XInput) e os de PlayStation 4 e 5. Para os outros, abra pelo Steam com o Steam Input ligado, ou use o DS4Windows ou o x360ce, para o controle aparecer como um de Xbox.");
+        }
+        else
+        {
+            text = mnk ? T("Nenhum · joga no mouse e teclado") : T("Nenhum conectado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("Pode conectar um controle de Xbox ou de PlayStation 4/5 a qualquer momento.");
+        }
+        ControllerStatus.Text = text;
+        ControllerStatus.Foreground = color;
+        ToolTip.SetTip(ControllerStatus, tip);
+        ToolTip.SetTip(ControllerIcon, tip);
+    }
+
+    /// <summary>
+    /// Na hora do JOGAR: com o mouse e teclado ligado o Victory ignora controles de Xbox (gameinput.rs, xinput()).
+    /// Com um conectado, desliga o mouse e teclado no arquivo e lembra; sem controle, liga de volta.
+    /// </summary>
+    private void ApplyControllerMnk()
+    {
+        try
+        {
+            var pads = Controllers.Scan();
+            var inFile = VictorySettings.Current().GetValueOrDefault("VICTORY_MNK");
+            if (inFile == "1" && pads.Xbox > 0)
+            {
+                VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "" });
+                _settings.MnkSuspended = true;
+                _settings.Save();
+            }
+            else if (_settings.MnkSuspended && pads.Xbox == 0)
+            {
+                VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "1" });
+                _settings.MnkSuspended = false;
+                _settings.Save();
+            }
+        }
+        catch { /* não impede de jogar */ }
+    }
+
+    // ------------------------------------------------------------------ pré-compilar shaders
+
+    private readonly ShaderPreload _preload = new();
+    private bool _preloadRunning;
+    private DateTime _preloadStarted;
+    private Avalonia.Threading.DispatcherTimer? _preloadTimer;
+    private PreloadState? _preloadLast;
+    private readonly List<(TextBlock Name, TextBlock Info, ProgressBar Bar)> _preloadRows = new();
+
+    private static readonly (PreloadStage Stage, string Name)[] VictorySteps =
+    [
+        (PreloadStage.Shaders, "1. Traduzir os shaders do jogo"),
+        (PreloadStage.Pipelines, "2. Montar os pipelines das partidas anteriores"),
+        (PreloadStage.Library, "3. Guardar na biblioteca de pipelines"),
+    ];
+
+    /// <summary>O XEN (warm --used) não tem a etapa de traduzir: monta os pipelines e guarda na biblioteca.</summary>
+    private static readonly (PreloadStage Stage, string Name)[] XenSteps =
+    [
+        (PreloadStage.Pipelines, "1. Montar os pipelines das partidas anteriores"),
+        (PreloadStage.Library, "2. Guardar na biblioteca de pipelines"),
+    ];
+
+    private (PreloadStage Stage, string Name)[] PreloadSteps => IsAmd ? XenSteps : VictorySteps;
+
+    /// <summary>Cada marca tem a sua pré-compilação (pastas e programas diferentes).</summary>
+    private string PreloadKey(string path) =>
+        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : "");
+
+    /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
+    private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
+
+    private PreloadRecord? PreloadRec => HasFolder ? _settings.Preloads.GetValueOrDefault(PreloadRecKey) : null;
+
+    /// <summary>A linha da tela principal: feito (com esta versão do Victory), por fazer, ou rodando.</summary>
+    private void RefreshPreloadStatus()
+    {
+        var rec = PreloadRec;
+        if (_preloadRunning)
+        {
+            var st = _preloadLast;
+            var steps = PreloadSteps;
+            var step = st is null ? 1 : Math.Max(1, Array.FindIndex(steps, x => x.Stage == st.Stage) + 1);
+            PreloadStatus.Text = st is { Total: > 0 }
+                ? F("Pré-compilando · etapa {0} de {1} · {2}%", step, steps.Length, (int)(st.Count * 100 / st.Total))
+                : F("Pré-compilando · etapa {0} de {1}", step, steps.Length);
+            PreloadStatus.Foreground = Pink;
+            PreloadOpenBtn.Content = T("VER");
+        }
+        else if (rec is not null && PreloadStaleReason() is null)
+        {
+            PreloadStatus.Text = T("Pré-compilados ✓");
+            PreloadStatus.Foreground = Green;
+            PreloadOpenBtn.Content = T("REFAZER");
+        }
+        else
+        {
+            PreloadStatus.Text = PreloadStaleReason() switch
+            {
+                "victory" => F("{0} novo: refazer", IsAmd ? "XEN" : "Victory"),
+                "gpu" => T("Driver de vídeo novo: refazer"),
+                _ => T("Não pré-compilados"),
+            };
+            PreloadStatus.Foreground = rec is not null ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
+        }
+        if (!_preloadRunning) ShowUpdateBanner(); // shaders desatualizados também viram aviso
+    }
+
+    /// <summary>
+    /// Já foi pré-compilado, mas com outro Victory ("victory") ou outra placa/driver ("gpu"): vale refazer.
+    /// O Victory refaz só o que mudou (warm.rs marca o feito por versão, programa e placa). null = em dia ou nunca feito.
+    /// </summary>
+    private string? PreloadStaleReason()
+    {
+        var rec = PreloadRec;
+        if (IsSixmoon || rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null; // o sixmoon pré-traduz pelo F1
+        if (rec.Tag != tag) return "victory";
+        if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && rec.Gpu != GpuInfo.Current) return "gpu";
+        return null;
+    }
+
+    private void BuildPreloadSteps()
+    {
+        _preloadRows.Clear();
+        PreloadStepsPanel.Children.Clear();
+        foreach (var (_, name) in PreloadSteps)
+        {
+            var title = new TextBlock { Text = T(name), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White };
+            var info = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), HorizontalAlignment = HorizontalAlignment.Right };
+            var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            head.Children.Add(title);
+            Grid.SetColumn(info, 1);
+            head.Children.Add(info);
+            var bar = new ProgressBar { Minimum = 0, Maximum = 100, Margin = new Thickness(0, 5, 0, 0) };
+            bar.Classes.Add("neon");
+            var box = new StackPanel();
+            box.Children.Add(head);
+            box.Children.Add(bar);
+            PreloadStepsPanel.Children.Add(box);
+            _preloadRows.Add((title, info, bar));
+        }
+    }
+
+    private void OpenPreload()
+    {
+        if (_preloadRows.Count == 0) BuildPreloadSteps();
+        if (!_preloadRunning)
+        {
+            _preloadLast = null;
+            PreloadErrorBox.IsVisible = false;
+            PreloadElapsed.Text = "";
+            var rec = PreloadRec;
+            PreloadNote.Foreground = Green;
+            PreloadNote.Text = rec is not null
+                ? F("Última vez: {0} ({1}).", rec.When.ToLocalTime().ToString("g", Tr.Culture), rec.Tag)
+                : "";
+            ShowPreloadState(null);
+            if (!HasGame || ResolveLaunchExe() is null)
+            {
+                PreloadErrorBox.IsVisible = true;
+                PreloadErrorText.Text = F("Primeiro o {0} precisa estar instalado na pasta do jogo (a com o game_scarlett_master.exe).", EngineName);
+            }
+        }
+        UpdatePreloadButtons();
+        PreloadOverlay.IsVisible = true;
+    }
+
+    private void UpdatePreloadButtons()
+    {
+        PreloadStartBtn.Content = _preloadRunning ? T("PARAR") : T("COMEÇAR");
+        PreloadStartBtn.IsEnabled = _preloadRunning || (HasGame && ResolveLaunchExe() is not null);
+        PreloadCloseBtn.Content = _preloadRunning ? T("ESCONDER") : T("FECHAR");
+        ToolTip.SetTip(PreloadCloseBtn, _preloadRunning ? T("Esconde esta janela; a pré-compilação continua") : null);
+    }
+
+    private async Task StartOrStopPreloadAsync()
+    {
+        if (_preloadRunning) { _preload.Stop(); PreloadNote.Text = T("Parando..."); return; }
+        var exe = ResolveLaunchExe();
+        if (exe is null || !HasGame) return;
+        System.Diagnostics.ProcessStartInfo psi;
+        try
+        {
+            if (IsAmd)
+            {
+                // o warm_shaders.bat do XEN lê a pasta do jogo do config.bat; e não roda junto com o jogo
+                if (Xen.RuntimeRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
+                var dir = XenDir!;
+                var game = Xen.GameExe(_cfg, _settings.GamePath) ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+                Xen.WriteConfig(dir, _settings.GamePath, game);
+                psi = Xen.WarmStartInfo(dir);
+            }
+            else psi = ShaderPreload.VictoryStartInfo(exe);
+        }
+        catch (Exception ex)
+        {
+            PreloadErrorBox.IsVisible = true;
+            PreloadErrorText.Text = ex.Message;
+            return;
+        }
+
+        _preloadRunning = true;
+        _preloadStarted = DateTime.Now;
+        _preloadLast = null;
+        PreloadErrorBox.IsVisible = false;
+        PreloadNote.Foreground = Yellow;
+        PreloadNote.Text = T("Pode demorar. Dá para esconder esta janela; só não dá para jogar até terminar.");
+        _preloadTimer ??= new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(1), Avalonia.Threading.DispatcherPriority.Normal, (_, _) => TickPreload());
+        _preloadTimer.Start();
+        UpdatePreloadButtons();
+        ShowPreloadState(new PreloadState());
+        RefreshPreloadStatus();
+
+        PreloadState st;
+        try
+        {
+            st = await _preload.RunAsync(psi, s => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPreloadState(s)));
+        }
+        catch (Exception ex)
+        {
+            st = new PreloadState { Error = ex.Message };
+        }
+        _preloadRunning = false;
+        AfterLongTask();
+        _preloadTimer.Stop();
+        TickPreload();
+        ShowPreloadState(st);
+
+        if (st.Finished && !st.NothingYet) // sem nada montado não conta como feito
+        {
+            _settings.Preloads[PreloadRecKey] = new PreloadRecord
+            {
+                Tag = Installed?.Tag ?? "", When = DateTimeOffset.Now, Shaders = st.ShadersTotal > 0 ? st.ShadersTotal : PreloadRec?.Shaders ?? 0,
+                Gpu = GpuInfo.Current,
+            };
+            _settings.Save();
+            PreloadNote.Foreground = Green;
+            PreloadNote.Text = IsAmd && st.Done.GetValueOrDefault(PreloadStage.Pipelines) == "0"
+                ? T("✓ Nada novo para montar. Jogue um pouco (o jogo aprende quais são), feche e pré-compile de novo.")
+                : F("✓ Pronto em {0} min. Agora é só jogar.", (st.Minutes ?? (DateTime.Now - _preloadStarted).TotalMinutes).ToString("0.0", Tr.Culture));
+        }
+        else if (st.NothingYet)
+        {
+            PreloadNote.Foreground = Yellow;
+            PreloadNote.Text = F("Ainda não tem o que pré-compilar: jogue um pouco pelo launcher (o {0} anota os shaders que o jogo usa), feche o jogo e pré-compile.", EngineName);
+        }
+        else if (st.Stopped)
+        {
+            PreloadNote.Foreground = Yellow;
+            PreloadNote.Text = T("Parado. O que já foi feito fica guardado: da próxima vez continua dali.");
+        }
+        else
+        {
+            PreloadNote.Text = "";
+            PreloadErrorBox.IsVisible = true;
+            PreloadErrorText.Text = F("O {0} parou com este aviso:", EngineName) + "\n" + st.Error;
+        }
+        UpdatePreloadButtons();
+        RefreshPreloadStatus();
+    }
+
+    private void TickPreload()
+    {
+        UpdateTrayText();
+        var t = DateTime.Now - _preloadStarted;
+        PreloadElapsed.Text = _preloadStarted == default ? "" : Duration(t);
+        if (_preloadRunning) RefreshPreloadStatus();
+    }
+
+    /// <summary>As três etapas: feita, rodando (com contagem e barra) ou aguardando.</summary>
+    private void ShowPreloadState(PreloadState? st)
+    {
+        if (_preloadRows.Count == 0) BuildPreloadSteps();
+        if (st is not null) _preloadLast = st;
+        var known = PreloadRec?.Shaders ?? 0; // total da última vez: dá para estimar a etapa 1
+        for (var i = 0; i < PreloadSteps.Length; i++)
+        {
+            var (stage, _) = PreloadSteps[i];
+            var (_, info, bar) = _preloadRows[i];
+            if (st is null)
+            {
+                bar.IsIndeterminate = false; bar.Value = 0; info.Text = "";
+            }
+            else if (st.NothingYet && !st.Finished && !_preloadRunning)
+            {
+                // o port não tinha nada anotado: nenhuma etapa foi feita de verdade
+                bar.IsIndeterminate = false; bar.Value = 0;
+                info.Text = T("nada anotado ainda");
+                info.Foreground = Yellow;
+            }
+            else if (st.Done.TryGetValue(stage, out var summary))
+            {
+                bar.IsIndeterminate = false; bar.Value = 100;
+                info.Text = stage == PreloadStage.Shaders && summary.Length > 0 ? F("✓ {0} shaders", summary) : T("✓ feito");
+                info.Foreground = Green;
+            }
+            else if (st.Stage == stage && _preloadRunning)
+            {
+                info.Foreground = Brushes.White;
+                if (st.Total > 0)
+                {
+                    bar.IsIndeterminate = false; bar.Value = st.Count * 100.0 / st.Total;
+                    info.Text = F("{0} de {1}", st.Count.ToString("N0", Tr.Culture), st.Total.ToString("N0", Tr.Culture));
+                }
+                else if (stage == PreloadStage.Shaders && known > 0)
+                {
+                    bar.IsIndeterminate = false; bar.Value = Math.Min(99, st.Count * 100.0 / known);
+                    info.Text = F("{0} shaders (uns {1} no total)", st.Count.ToString("N0", Tr.Culture), known.ToString("N0", Tr.Culture));
+                }
+                else
+                {
+                    bar.IsIndeterminate = true;
+                    info.Text = st.Count > 0 ? F("{0} shaders", st.Count.ToString("N0", Tr.Culture)) : T("começando...");
+                }
+            }
+            else
+            {
+                bar.IsIndeterminate = false; bar.Value = 0;
+                info.Text = _preloadRunning ? T("aguardando") : "";
+                info.Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF"));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ backup dos saves
+
+    private string? _restoreArmed;
+    private bool _savesBusy;
+
+    /// <summary>A pasta do save: a que a pessoa escolheu ou a que o launcher acha (NVIDIA: pasta do Victory\data; AMD: XEN\data).</summary>
+    private string? SaveSource =>
+        _settings.SaveSourceDir is { Length: > 0 } custom
+            ? custom
+            : SaveBackups.FindIn(IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
+                                 : IsSixmoon ? Sixmoon.DataDir
+                                 : System.IO.Path.Combine(VictorySettings.Home, "data"));
+
+    private string SaveDest => _settings.SaveBackupDir is { Length: > 0 } d ? d : SaveBackups.DefaultBackupDir;
+
+    private void OpenSaves()
+    {
+        _restoreArmed = null;
+        SavesNote.Text = "";
+        SavesAutoCheck.IsChecked = _settings.AutoSaveBackup;
+        RefreshSaves();
+        SavesOverlay.IsVisible = true;
+    }
+
+    private void RefreshSaves()
+    {
+        var src = SaveSource;
+        var custom = _settings.SaveSourceDir.Length > 0;
+        SavesSourceText.Text = src is not null ? src
+            : custom ? "⚠ " + _settings.SaveSourceDir
+            : T("Ainda não tem save: jogue e salve uma vez");
+        SavesSourceText.Foreground = src is not null && (Directory.Exists(src)) ? Brushes.White : Yellow;
+        ToolTip.SetTip(SavesSourceText, src);
+        SavesAutoBtn.IsVisible = custom;
+        SavesDestText.Text = SaveDest;
+        ToolTip.SetTip(SavesDestText, SaveDest);
+        SavesNowBtn.IsEnabled = !_savesBusy && SaveBackups.HasSomething(src);
+
+        SavesList.Children.Clear();
+        var list = SaveBackups.List(SaveDest);
+        if (list.Count == 0)
+        {
+            SavesList.Children.Add(new TextBlock { Text = T("Nenhum backup ainda."), FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")) });
+            return;
+        }
+        foreach (var b in list.Take(20))
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock
+            {
+                Text = b.When.ToString("g", Tr.Culture) + (b.Auto ? "  ·  " + T("automático") : ""),
+                FontSize = 12.5, Foreground = Brushes.White
+            });
+            text.Children.Add(new TextBlock { Text = $"{b.Name}.zip  ·  {Size(b.Size)}", FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Children.Add(text);
+            var armed = _restoreArmed == b.Path;
+            var restore = new Button { Content = armed ? T("CONFIRMAR") : T("RESTAURAR"), Padding = new Thickness(12, 6), FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center, IsEnabled = !_savesBusy };
+            restore.Classes.Add("ghost");
+            if (armed) { restore.Background = new SolidColorBrush(Color.Parse("#55FF2A6D")); restore.BorderBrush = Pink; }
+            restore.Click += async (_, _) => await RestoreSaveAsync(b);
+            Grid.SetColumn(restore, 1);
+            row.Children.Add(restore);
+            SavesList.Children.Add(new Border
+            {
+                Child = row, Background = new SolidColorBrush(Color.Parse("#0FFFFFFF")), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8)
+            });
+        }
+    }
+
+    private async Task BackupNowAsync()
+    {
+        if (_savesBusy || SaveSource is not { } src) return;
+        _savesBusy = true;
+        RefreshSaves();
+        try
+        {
+            var dest = SaveDest;
+            var zip = await Task.Run(() => SaveBackups.Create(src, dest, auto: false));
+            SavesNote.Foreground = Green;
+            SavesNote.Text = F("✓ Backup feito: {0}", System.IO.Path.GetFileName(zip));
+        }
+        catch (Exception ex)
+        {
+            SavesNote.Foreground = Red;
+            SavesNote.Text = F("Não deu para fazer o backup: {0}", ex.Message);
+        }
+        finally { _savesBusy = false; RefreshSaves(); }
+    }
+
+    /// <summary>Primeiro clique arma (CONFIRMAR), o segundo restaura. Com o jogo aberto, não deixa.</summary>
+    private async Task RestoreSaveAsync(SaveBackup b)
+    {
+        if (_savesBusy) return;
+        // Ainda sem save (PC novo, nunca jogou): restaura direto na pasta onde o jogo vai procurar.
+        var src = SaveSource ?? (IsAmd
+            ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
+            : System.IO.Path.Combine(VictorySettings.Home, "data", SaveBackups.TitleId));
+        if (src is null)
+        {
+            SavesNote.Foreground = Yellow;
+            SavesNote.Text = T("Não achei a pasta dos saves. Jogue e salve uma vez, ou escolha a pasta em ALTERAR.");
+            return;
+        }
+        if (SaveBackups.GameRunning())
+        {
+            SavesNote.Foreground = Yellow;
+            SavesNote.Text = T("Feche o jogo antes de restaurar: aberto, ele grava o save de novo por cima.");
+            return;
+        }
+        if (_restoreArmed != b.Path)
+        {
+            _restoreArmed = b.Path;
+            SavesNote.Foreground = Yellow;
+            SavesNote.Text = T("Clique em CONFIRMAR para trocar o save atual por este. O atual é guardado antes.");
+            RefreshSaves();
+            return;
+        }
+        _restoreArmed = null;
+        _savesBusy = true;
+        RefreshSaves();
+        try
+        {
+            var dest = SaveDest;
+            var safety = await Task.Run(() => SaveBackups.Restore(b.Path, src, dest));
+            SavesNote.Foreground = Green;
+            SavesNote.Text = safety is null
+                ? T("✓ Save restaurado.")
+                : F("✓ Save restaurado. O anterior ficou em {0}", System.IO.Path.GetFileName(safety));
+        }
+        catch (Exception ex)
+        {
+            SavesNote.Foreground = Red;
+            SavesNote.Text = F("Não deu para restaurar: {0}", ex.Message);
+        }
+        finally { _savesBusy = false; RefreshSaves(); }
+    }
+
+    private async Task PickSaveFolderAsync(bool source)
+    {
+        var start = source ? SaveSource : SaveDest;
+        IStorageFolder? at = start is not null && Directory.Exists(start) ? await StorageProvider.TryGetFolderFromPathAsync(start) : null;
+        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = source ? T("Escolha a pasta dos saves") : T("Escolha onde guardar os backups"),
+            AllowMultiple = false,
+            SuggestedStartLocation = at
+        });
+        var path = result.FirstOrDefault()?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        if (source)
+        {
+            // escolheu a pasta "data" (ou a do Victory)? Usa a subpasta do jogo que tem "saves", se houver.
+            _settings.SaveSourceDir = SaveBackups.FindIn(path) ?? SaveBackups.FindIn(System.IO.Path.Combine(path, "data")) ?? path;
+        }
+        else _settings.SaveBackupDir = path;
+        _settings.Save();
+        _restoreArmed = null;
+        RefreshSaves();
+    }
+
+    /// <summary>No JOGAR: backup automático (se ligado e se já tem save). Nunca impede de jogar.</summary>
+    private async Task AutoBackupSavesAsync()
+    {
+        if (!_settings.AutoSaveBackup || SaveSource is not { } src || !SaveBackups.HasSomething(src)) return;
+        try
+        {
+            var dest = SaveDest;
+            await Task.Run(() => SaveBackups.Create(src, dest, auto: true));
+        }
+        catch { /* sem espaço, sem permissão: joga assim mesmo */ }
+    }
+
+    // ------------------------------------------------------------------ estrelas no GitHub (6 estrelas de "procurado")
+
+    private const string StarGeometry = "M8,0 L10.4,5.2 L16,5.8 L11.8,9.6 L13,15.2 L8,12.3 L3,15.2 L4.2,9.6 L0,5.8 L5.6,5.2 Z";
+    private readonly List<Avalonia.Controls.Shapes.Path> _stars = new();
+    private Avalonia.Threading.DispatcherTimer? _starTimer;
+    private DateTime _starCycleStart = DateTime.Now;
+    private bool _starHover;
+    private static readonly Color StarOn = Color.Parse("#FFD166");
+    private static readonly Color StarFlash = Color.Parse("#FFFFFF");
+
+    private string RepoUrl => $"https://github.com/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}";
+
+    /// <summary>
+    /// Seis estrelas que acendem uma por uma e piscam, como um nível de procurado no máximo. Clicar abre o
+    /// repositório no navegador para a pessoa dar a estrela lá (só o próprio GitHub pode dar estrela).
+    /// </summary>
+    private void BuildStars()
+    {
+        StarsPanel.Children.Clear();
+        _stars.Clear();
+        for (var i = 0; i < 6; i++)
+        {
+            var star = new Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse(StarGeometry), Width = 11, Height = 11, Stretch = Stretch.Uniform,
+                Stroke = new SolidColorBrush(Color.Parse("#99FFFFFF")), StrokeThickness = 1,
+                Fill = new SolidColorBrush(Colors.Transparent),
+                RenderTransformOrigin = RelativePoint.Center, RenderTransform = new ScaleTransform(1, 1),
+            };
+            _stars.Add(star);
+            StarsPanel.Children.Add(star);
+        }
+        StarsBtn.PointerEntered += (_, _) => { _starHover = true; _starCycleStart = DateTime.Now; };
+        StarsBtn.PointerExited += (_, _) => _starHover = false;
+        StarsBtn.Click += (_, _) => OpenUrl(RepoUrl);
+        ToolTip.SetTip(StarsBtn, T("Curtiu? Dê uma estrela no GitHub"));
+        _starTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(40), Avalonia.Threading.DispatcherPriority.Background, (_, _) => AnimateStars());
+        _starTimer.Start();
+        _ = LoadStarCountAsync();
+    }
+
+    /// <summary>
+    /// Parado: a cada 7 s as estrelas acendem uma a uma, piscam duas vezes e apagam devagar.
+    /// Com o mouse em cima: acendem rápido e ficam piscando, chamando o clique.
+    /// </summary>
+    private void AnimateStars() => SetStarsAt((DateTime.Now - _starCycleStart).TotalSeconds, _starHover);
+
+    private void SetStarsAt(double t, bool hover)
+    {
+        if (_stars.Count == 0) return;
+        double cycle = hover ? 1.6 : 7.0, step = hover ? 0.06 : 0.12;
+        var c = t % cycle;
+        for (var i = 0; i < _stars.Count; i++)
+        {
+            var on = c - i * step;                         // quando esta estrela acende
+            double lit, scale = 1;
+            if (on < 0) lit = 0;
+            else if (on < 0.18) { lit = on / 0.18; scale = 1 + 0.45 * Math.Sin(Math.PI * on / 0.18); } // acende com um "pulo"
+            else if (hover || c < 6 * step + 1.4) lit = 1;
+            else lit = Math.Max(0, 1 - (c - (6 * step + 1.4)) / 0.8); // apaga devagar
+            // piscadas: duas no ciclo parado, contínuas com o mouse em cima
+            var blinkPhase = c - 6 * step - 0.2;
+            var flash = blinkPhase > 0 && (hover || blinkPhase < 1.0) && ((int)(blinkPhase / 0.25) % 2 == 0);
+            var color = flash && lit > 0.9 ? StarFlash : StarOn;
+            _stars[i].Fill = new SolidColorBrush(color, lit);
+            _stars[i].Stroke = new SolidColorBrush(lit > 0.1 ? color : Color.Parse("#99FFFFFF"));
+            ((ScaleTransform)_stars[i].RenderTransform!).ScaleX = scale;
+            ((ScaleTransform)_stars[i].RenderTransform!).ScaleY = scale;
+        }
+    }
+
+    private async Task LoadStarCountAsync()
+    {
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}", _cts.Token,
+                maxAge: TimeSpan.FromHours(6)); // só o número de estrelas: não gasta consulta a cada abertura
+            if (doc.RootElement.TryGetProperty("stargazers_count", out var n))
+            {
+                StarsCount.Text = n.GetInt32().ToString("N0", Tr.Culture);
+                StarsCount.IsVisible = true;
+            }
+        }
+        catch { /* sem internet: fica só com as estrelas */ }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { /* sem navegador padrão */ }
+    }
+
+    // ------------------------------------------------------------------ introdução ao abrir
+
+    private Avalonia.Threading.DispatcherTimer? _introTimer;
+    private DateTime _introStart;
+    private const double IntroLength = 2.6;
+
+    /// <summary>A abertura: brilho, a logo LR surgindo, o nome entrando com um traço de luz, e some. Clique ou tecla pula.</summary>
+    private void PlayIntro()
+    {
+        if (!_settings.IntroEnabled) return;
+        IntroOverlay.IsVisible = true;
+        SetIntroAt(0);
+        _introStart = DateTime.Now;
+        _introTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(16), Avalonia.Threading.DispatcherPriority.Render, (_, _) =>
+        {
+            var t = (DateTime.Now - _introStart).TotalSeconds;
+            if (t >= IntroLength) { EndIntro(); return; }
+            SetIntroAt(t);
+        });
+        _introTimer.Start();
+    }
+
+    private void EndIntro()
+    {
+        _introTimer?.Stop();
+        _introTimer = null;
+        IntroOverlay.IsVisible = false;
+    }
+
+    private static double Clamp01(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
+    private static double EaseOut(double v) => 1 - Math.Pow(1 - Clamp01(v), 3);
+    /// <summary>Passa um pouco do fim e volta (o "pulo" da logo).</summary>
+    private static double EaseBack(double v)
+    {
+        v = Clamp01(v);
+        const double s = 1.70158;
+        return 1 + (s + 1) * Math.Pow(v - 1, 3) + s * Math.Pow(v - 1, 2);
+    }
+
+    /// <summary>Monta o quadro da abertura no tempo t (segundos). Separado do relógio para a prévia poder congelar um instante.</summary>
+    private void SetIntroAt(double t)
+    {
+        // fundo e brilho
+        IntroGlow.Opacity = 0.9 * EaseOut(t / 0.6) * (1 - Clamp01((t - 1.9) / 0.6));
+        // logo LR: aparece grande e assenta com um pulo
+        var logo = EaseBack((t - 0.25) / 0.6);
+        IntroMark.Opacity = Clamp01((t - 0.25) / 0.3);
+        var sc = 0.55 + 0.45 * logo;
+        var markScale = (ScaleTransform)IntroMark.RenderTransform!;
+        markScale.ScaleX = markScale.ScaleY = sc;
+        // traço de luz atravessando
+        var sweep = Clamp01((t - 0.75) / 0.55);
+        IntroSweep.Opacity = sweep > 0 && sweep < 1 ? Math.Sin(Math.PI * sweep) : 0;
+        ((TranslateTransform)((TransformGroup)IntroSweep.RenderTransform!).Children[1]).X = -260 + 520 * sweep;
+        // nome entrando de baixo
+        var word = EaseOut((t - 0.85) / 0.5);
+        IntroWord.Opacity = word;
+        ((TranslateTransform)IntroWord.RenderTransform!).Y = 18 * (1 - word);
+        // barra embaixo do nome
+        IntroBar.Width = 260 * EaseOut((t - 1.05) / 0.5);
+        // tudo some no fim
+        IntroOverlay.Opacity = 1 - Clamp01((t - 2.05) / 0.55);
+    }
+
+    // ------------------------------------------------------------------ segundo plano (fechar durante uma tarefa longa)
+
+    private int _installs;
+    private bool _inBackground;
+    private TrayIcon? _tray;
+
+    /// <summary>Tarefas que vale a pena terminar com a janela fechada: instalar/baixar o port, pré-compilar e o torrent do presente.</summary>
+    private bool LongTaskRunning => _installs > 0 || _preloadRunning || ModsRunning;
+
+    /// <summary>O X da barra (e Alt+F4): com tarefa longa rodando, esconde e continua perto do relógio; senão fecha.</summary>
+    private void RequestClose()
+    {
+        if (LongTaskRunning) GoToBackground();
+        else Close();
+    }
+
+    private void GoToBackground()
+    {
+        _inBackground = true;
+        // fecha as telas de cima: ao voltar, aparece a tela principal com o andamento
+        PreloadOverlay.IsVisible = PreloadOverlay.IsVisible && _preloadRunning;
+        ShowTray();
+        Hide();
+    }
+
+    /// <summary>Volta da bandeja (clique no ícone ou abrir o launcher de novo): a mesma janela, no mesmo ponto.</summary>
+    public void BringBack()
+    {
+        _inBackground = false;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        HideTray();
+    }
+
+    private void ShowTray()
+    {
+        if (_tray is null)
+        {
+            var open = new NativeMenuItem(T("Abrir o launcher"));
+            open.Click += (_, _) => BringBack();
+            var quit = new NativeMenuItem(T("Parar e sair"));
+            quit.Click += (_, _) => QuitFromBackground();
+            _tray = new TrayIcon
+            {
+                Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/icon.ico"))),
+                Menu = new NativeMenu { Items = { open, quit } },
+            };
+            _tray.Clicked += (_, _) => BringBack();
+            if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
+        }
+        UpdateTrayText();
+        _tray.IsVisible = true;
+    }
+
+    private void HideTray()
+    {
+        if (_tray is not null) _tray.IsVisible = false;
+    }
+
+    /// <summary>O texto ao passar o mouse no ícone: o que está fazendo agora.</summary>
+    private void UpdateTrayText()
+    {
+        if (_tray is null || !_inBackground) return;
+        var what = _preloadRunning ? PreloadStatus.Text
+            : _installs == 0 && ModsRunning ? ModsTrayText()
+            : StatusText.Text;
+        _tray.ToolTipText = "Launcher do Rafa · " + what;
+    }
+
+    /// <summary>Andamento do torrent do presente para o texto do ícone perto do relógio.</summary>
+    private string ModsTrayText()
+    {
+        var pct = ModsDlPercent.Text is { Length: > 0 } p && p != "—" ? " " + p : "";
+        var rate = ModsStatDown.Text is { Length: > 0 } r && r != "—" ? " · " + r : "";
+        var eta = ModsStatEta.Text is { Length: > 0 } t && t != "—" ? " · faltam " + t : "";
+        return "Presente de Natal" + pct + rate + eta;
+    }
+
+    private void QuitFromBackground()
+    {
+        if (_preloadRunning) _preload.Stop(); // o que já foi feito fica guardado
+        _cts.Cancel();                        // download do port: o .part fica e continua na próxima vez
+        HideTray();
+        _inBackground = false;
+        Close();
+    }
+
+    /// <summary>Terminou a tarefa com a janela fechada: não tem mais nada a fazer, então sai.</summary>
+    private void AfterLongTask()
+    {
+        if (_inBackground && !LongTaskRunning) QuitFromBackground();
+        else UpdateTrayText();
+    }
+
+    private async Task InstallAsync()
+    {
+        _installs++;
+        try { await InstallCoreAsync(); }
+        finally
+        {
+            _installs--;
+            AfterLongTask();
+        }
+    }
+
+    // ------------------------------------------------------------------ idioma
+
+    /// <summary>Menu do globo: automático (idioma do Windows) ou um idioma fixo. Trocar reabre a janela no idioma novo.</summary>
+    private void BuildLanguageMenu()
+    {
+        LanguageText.Text = Tr.Lang.ToUpperInvariant();
+        var list = new StackPanel { Spacing = 2 };
+        list.Children.Add(new TextBlock
+        {
+            Text = T("IDIOMA"), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+            Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(10, 4, 10, 6)
+        });
+        var pcName = Tr.Languages.First(l => l.Code == Tr.Detect()).Name;
+        list.Children.Add(LanguageRow("", T("Automático (idioma do PC)"), pcName, null));
+        list.Children.Add(new Rectangle { Height = 1, Fill = new SolidColorBrush(Color.Parse("#1FFFFFFF")), Margin = new Thickness(8, 4) });
+        foreach (var (code, name) in Tr.Languages) list.Children.Add(LanguageRow(code, name, null, code.ToUpperInvariant()));
+
+        LanguageBtn.Flyout = new Flyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Content = LanguagePanel(list),
+            FlyoutPresenterClasses = { "bare" },
+        };
+    }
+
+    private static Border LanguagePanel(Control list) => new()
+    {
+        Background = new SolidColorBrush(Color.Parse("#F70E0620")),
+        BorderBrush = new SolidColorBrush(Color.Parse("#66FF6B9D")), BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(12), Padding = new Thickness(6, 8), MinWidth = 250,
+        BoxShadow = BoxShadows.Parse("0 12 30 0 #99000000"),
+        Child = list,
+    };
+
+    /// <summary>Uma linha do menu de idioma: marca (✓ no escolhido), nome, e à direita a sigla ou o idioma do PC.</summary>
+    private Button LanguageRow(string code, string name, string? sub, string? tag)
+    {
+        var chosen = _settings.Language == code;
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*,Auto") };
+        row.Children.Add(new TextBlock
+        {
+            Text = chosen ? "✓" : "", Foreground = Pink, FontWeight = FontWeight.Bold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center
+        });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = name, FontSize = 13, Foreground = Brushes.White, FontWeight = chosen ? FontWeight.SemiBold : FontWeight.Normal });
+        if (sub is not null)
+            text.Children.Add(new TextBlock { Text = F("agora: {0}", sub), FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")) });
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+        if (tag is not null)
+        {
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.Parse(code == Tr.Lang ? "#40FF2A6D" : "#14FFFFFF")), CornerRadius = new CornerRadius(5), // o idioma em uso
+                Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
+                Child = new TextBlock { Text = tag, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#CCFFFFFF")) },
+            };
+            Grid.SetColumn(badge, 2);
+            row.Children.Add(badge);
+        }
+        var b = new Button
+        {
+            Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(10, 7), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        b.Classes.Add("langRow");
+        if (chosen) b.Classes.Add("chosen");
+        b.Click += (_, _) => { LanguageBtn.Flyout?.Hide(); ChangeLanguage(code); };
+        return b;
+    }
+
+    private void ChangeLanguage(string code)
+    {
+        if (_settings.Language == code) return;
+        _settings.Language = code;
+        _settings.Save();
+        // Reabre a janela já no idioma novo (sem procurar atualização de novo).
+        var w = new MainWindow(autoStart: false);
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d)
+            d.MainWindow = w;
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Position = Position;
+        w.Show();
+        _ = w.ResumeAfterLanguageChangeAsync();
+        Close();
+    }
+
+    /// <summary>Janela aberta pela troca de idioma: confere de novo a pasta e a versão, sem a auto-atualização.</summary>
+    private async Task ResumeAfterLanguageChangeAsync()
+    {
+        RefreshPath();
+        RefreshModsButton(); // o presente lá em cima, como na abertura
+        await CheckAndUpdateAsync();
+        StartUpdateWatch();
+    }
+
+    // ------------------------------------------------------------------ teclas e mouse (bindings.ini)
+
+    private Bindings.State _binds = new();
+    /// <summary>Esperando uma tecla: a ação e o índice da tecla trocada (-1 = adicionar mais uma).</summary>
+    private (string Action, int Index)? _capture;
+    private bool _bindsLoading;
+
+    private void OpenBindings()
+    {
+        var amd = IsAmd;
+        SensitivityRow.IsVisible = !amd;
+        BindingsResetBtn.IsVisible = !amd;
+        BindingsIntro.Text = amd
+            ? T("No RAZDA4A XEN as teclas são fixas (ele não tem arquivo de teclas). A sensibilidade do mouse e o eixo Y ficam em CONFIGURAR. O controle funciona junto com o teclado.")
+            : T("Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR.");
+        if (amd)
+        {
+            _capture = null;
+            BindingsNote.Text = "";
+            BindingsMnkOff.IsVisible = false;
+            BuildXenKeysList();
+            BindingsOverlay.IsVisible = true;
+            return;
+        }
+        _binds = Bindings.Load();
+        _capture = null;
+        _bindsLoading = true;
+        SensitivitySlider.Value = _binds.Sensitivity;
+        _bindsLoading = false;
+        SensitivityText.Text = _binds.Sensitivity.ToString("0.000", CultureInfo.InvariantCulture);
+        BindingsNote.Text = "";
+        BindingsMnkOff.IsVisible = !MnkWanted;
+        BuildBindingsList();
+        BindingsOverlay.IsVisible = true;
+    }
+
+    /// <summary>As teclas fixas do XEN, só para ver (sem trocar).</summary>
+    private void BuildXenKeysList()
+    {
+        BindingsList.Children.Clear();
+        string? group = null;
+        var hintBrush = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
+        foreach (var (g, label, hint, keys) in Xen.Keys)
+        {
+            if (g != group)
+            {
+                group = g;
+                BindingsList.Children.Add(new TextBlock
+                {
+                    Text = T(group).ToUpper(Tr.Culture), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, 8, 0, 2)
+                });
+            }
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = T(label), FontSize = 13, Foreground = Brushes.White });
+            if (hint.Length > 0) text.Children.Add(new TextBlock { Text = T(hint), FontSize = 10.5, Foreground = hintBrush });
+            var chips = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var k in keys)
+                chips.Children.Add(new Border
+                {
+                    Background = new SolidColorBrush(Color.Parse("#14FFFFFF")), BorderBrush = new SolidColorBrush(Color.Parse("#33FFFFFF")),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5),
+                    Margin = new Thickness(4, 0, 0, 0), MinWidth = 40,
+                    Child = new TextBlock
+                    {
+                        Text = k == "Mouse" ? T("Mouse") : Bindings.Display(k), FontSize = 12, FontWeight = FontWeight.Bold,
+                        Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center
+                    },
+                });
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            row.Children.Add(text);
+            Grid.SetColumn(chips, 1);
+            row.Children.Add(chips);
+            BindingsList.Children.Add(row);
+        }
+    }
+
+    private void CloseBindings()
+    {
+        _capture = null;
+        BindingsOverlay.IsVisible = false;
+    }
+
+    private void BuildBindingsList()
+    {
+        BindingsList.Children.Clear();
+        string? group = null;
+        foreach (var action in Bindings.Actions)
+        {
+            if (action.Group != group)
+            {
+                group = action.Group;
+                BindingsList.Children.Add(new TextBlock
+                {
+                    Text = T(group).ToUpper(Tr.Culture), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, 8, 0, 2)
+                });
+            }
+            var keys = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var list = _binds.Keys[action.Name];
+            for (var i = 0; i < list.Count; i++) keys.Children.Add(KeyChip(action.Name, i, list[i]));
+            if (_capture is { Index: -1 } c && c.Action == action.Name) keys.Children.Add(KeyChip(action.Name, -1, null));
+            else keys.Children.Add(SmallButton("+", T("Adicionar mais uma tecla"), () => StartCapture(action.Name, -1)));
+            if (list.Count > 0) keys.Children.Add(SmallButton("✕", T("Tirar as teclas deste botão"), () => ClearKeys(action.Name)));
+
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            row.Children.Add(new TextBlock
+            {
+                Text = T(action.Label), FontSize = 13, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center
+            });
+            Grid.SetColumn(keys, 1);
+            row.Children.Add(keys);
+            BindingsList.Children.Add(row);
+        }
+    }
+
+    /// <summary>Uma tecla (clique para trocar). key null = esperando a tecla nova.</summary>
+    private Button KeyChip(string action, int index, string? key)
+    {
+        var waiting = _capture is { } c && c.Action == action && c.Index == index;
+        var b = new Button
+        {
+            Content = waiting ? T("aperte uma tecla…") : Bindings.Display(key!),
+            MinWidth = 64, FontSize = 12, Padding = new Thickness(12, 6), Margin = new Thickness(4, 0, 0, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        b.Classes.Add("ghost");
+        if (waiting) { b.Background = new SolidColorBrush(Color.Parse("#55FF2A6D")); b.BorderBrush = Pink; }
+        ToolTip.SetTip(b, waiting ? T("Aperte uma tecla ou clique com o mouse") : F("{0} · clique para trocar", key));
+        b.Click += (_, _) => StartCapture(action, index);
+        return b;
+    }
+
+    private Button SmallButton(string text, string tip, Action click)
+    {
+        var b = new Button { Content = text, FontSize = 12, Padding = new Thickness(9, 6), Margin = new Thickness(4, 0, 0, 0) };
+        b.Classes.Add("ghost");
+        ToolTip.SetTip(b, tip);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private void StartCapture(string action, int index)
+    {
+        _capture = (action, index);
+        BindingsNote.Foreground = Yellow;
+        BindingsNote.Text = T("Aperte a tecla (ou clique com o mouse) para esse botão.");
+        BuildBindingsList();
+    }
+
+    private void OnCaptureKey(object? sender, KeyEventArgs e)
+    {
+        if (_capture is null || !BindingsOverlay.IsVisible) return;
+        e.Handled = true;
+        var name = Bindings.FromAvaloniaKey(e.Key);
+        if (name is null)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = T("Essa tecla o Victory não usa. Tente outra.");
+            return;
+        }
+        SetCaptured(name);
+    }
+
+    private void OnCapturePointer(object? sender, PointerPressedEventArgs e)
+    {
+        if (_capture is null || !BindingsOverlay.IsVisible) return;
+        var name = e.GetCurrentPoint(this).Properties.PointerUpdateKind switch
+        {
+            PointerUpdateKind.LeftButtonPressed => "Mouse1",
+            PointerUpdateKind.RightButtonPressed => "Mouse2",
+            PointerUpdateKind.MiddleButtonPressed => "Mouse3",
+            PointerUpdateKind.XButton1Pressed => "Mouse4",
+            PointerUpdateKind.XButton2Pressed => "Mouse5",
+            _ => null,
+        };
+        if (name is null) return;
+        e.Handled = true;
+        SetCaptured(name);
+    }
+
+    private void SetCaptured(string key)
+    {
+        var (action, index) = _capture!.Value;
+        _capture = null;
+        var list = _binds.Keys[action];
+        if (index >= 0 && index < list.Count) list[index] = key;
+        else if (!list.Contains(key, StringComparer.OrdinalIgnoreCase)) list.Add(key);
+        // a mesma tecla em outro botão: avisa (o Victory aceita, os dois botões apertam juntos)
+        var others = Bindings.Actions.Where(a => a.Name != action
+            && _binds.Keys[a.Name].Contains(key, StringComparer.OrdinalIgnoreCase)).Select(a => T(a.Label)).ToList();
+        SaveBindings(others.Count > 0 ? F("Salvo. Atenção: {0} também está em {1}.", Bindings.Display(key), string.Join(", ", others)) : null);
+        BuildBindingsList();
+    }
+
+    private void ClearKeys(string action)
+    {
+        _capture = null;
+        _binds.Keys[action].Clear();
+        SaveBindings(null);
+        BuildBindingsList();
+    }
+
+    private void OnSensitivityChanged()
+    {
+        var v = Math.Round(SensitivitySlider.Value, 3);
+        SensitivityText.Text = v.ToString("0.000", CultureInfo.InvariantCulture);
+        if (_bindsLoading || !BindingsOverlay.IsVisible) return;
+        _binds.Sensitivity = v;
+        SaveBindings(null);
+    }
+
+    private void SaveBindings(string? warning)
+    {
+        try
+        {
+            Bindings.Save(_binds);
+            BindingsNote.Foreground = warning is null ? Green : Yellow;
+            BindingsNote.Text = warning ?? T("✓ Salvo. Vale quando você clicar em JOGAR.");
+        }
+        catch (Exception ex)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = F("Não deu para salvar: {0}", ex.Message);
+        }
+    }
+
+    private void ResetBindings()
+    {
+        try
+        {
+            Bindings.Reset();
+            OpenBindings();
+            BindingsNote.Foreground = Green;
+            BindingsNote.Text = T("Teclas de volta ao padrão do Victory.");
+        }
+        catch (Exception ex)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = F("Não deu para restaurar: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>Liga o "Mouse e teclado" (VICTORY_MNK) direto daqui, como a opção da tela de configurações.</summary>
+    private void TurnOnMnk()
+    {
+        try
+        {
+            VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "1" });
+            BindingsMnkOff.IsVisible = false;
+            if (!File.Exists(Bindings.FilePath)) Bindings.Save(_binds); // já deixa o arquivo com as teclas da tela
+            BindingsNote.Foreground = Green;
+            BindingsNote.Text = T("✓ Mouse e teclado ligado.");
+            if (SettingsOverlay.IsVisible) OpenSettings(); // a lista de configurações por trás mostra o novo valor
+        }
+        catch (Exception ex)
+        {
+            BindingsNote.Foreground = Red;
+            BindingsNote.Text = F("Não deu para ligar: {0}", ex.Message);
         }
     }
 
@@ -892,7 +2702,7 @@ public partial class MainWindow : Window
     {
         ShortcutDesktopCheck.IsChecked = firstTime || Shortcuts.Exists(ShortcutPlace.Desktop);
         ShortcutStartCheck.IsChecked = firstTime || Shortcuts.Exists(ShortcutPlace.StartMenu);
-        ShortcutsCancelBtn.Content = firstTime ? "AGORA NÃO" : "FECHAR";
+        ShortcutsCancelBtn.Content = firstTime ? T("AGORA NÃO") : T("FECHAR");
         ShortcutsNote.Text = "";
         ShortcutsOverlay.IsVisible = true;
     }
@@ -918,7 +2728,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShortcutsNote.Foreground = Red;
-            ShortcutsNote.Text = $"Não deu para criar o atalho: {ex.Message}";
+            ShortcutsNote.Text = F("Não deu para criar o atalho: {0}", ex.Message);
         }
     }
 
@@ -928,7 +2738,7 @@ public partial class MainWindow : Window
         Progress.IsVisible = false;
         ChangeFolderBtn.IsEnabled = true;
         RefreshPath();
-        SetPrimary("TENTAR NOVAMENTE", RetryIcon, retry);
+        SetPrimary(T("TENTAR NOVAMENTE"), RetryIcon, retry);
     }
 
     private static string Mb(long bytes) => (bytes / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture);
@@ -1023,9 +2833,28 @@ public partial class MainWindow : Window
     public void DemoState(string state)
     {
         _settings.GamePath = "";
-        var rel = new ReleaseInfo("v2026.11.28.01", "Victory NVIDIA",
-            "## Novidades (exemplo)\n- Menu **F1** com mais opções\n- Correções na água\n- Ajustes de geração de quadros",
-            DateTimeOffset.Now, new ReleaseAsset("victory.exe", "", 0));
+        // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
+        var amd = state.StartsWith("amd", StringComparison.Ordinal);
+        var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon (teste) escolhido
+        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : "nvidia";
+        if (amd) state = state.Length > 3 ? state[3..] : "ready";
+        if (six) state = state.Length > 7 ? state[7..] : "ready";
+        BuildSettingsPanel();
+        _preloadRows.Clear();
+        ApplyVendorUi();
+        GpuHint.IsVisible = true;
+        GpuHint.Text = amd ? F("Sua placa: {0}", "AMD Radeon RX 7600") : F("Sua placa: {0}", "NVIDIA GeForce RTX 4070");
+        var rel = six
+            ? new ReleaseInfo("v0.1.7", "sixmoon",
+                "- Geração de quadros dinâmica nas RTX 50\n- DLSS Ultra desempenho\n- Explicação dos modelos de DLSS no F1",
+                DateTimeOffset.Now, new ReleaseAsset("sixmoon-0.1.7-windows.zip", "", 0))
+            : amd
+            ? new ReleaseInfo("Wave 13 · 30db75c", "RAZDA4A XEN",
+                "- **Instant Launch (Skip Intro)**: opt-in checkbox skips startup boot videos cleanly without touching game files or in-game cutscenes.\n- **Live Shader Compilation Banner**: shows `COMPILING SHADERS: N LEFT` while pipelines compile.\n- **Honest Dual `NATIVE / FG` HUD**: native FPS and Frame Generation FPS side-by-side.",
+                DateTimeOffset.Now, new ReleaseAsset("RAZDA4A-XEN.zip", "", 0))
+            : new ReleaseInfo("v2026.11.28.01", "Victory NVIDIA",
+                "## Novidades (exemplo)\n- Menu **F1** com mais opções\n- Correções na água\n- Ajustes de geração de quadros",
+                DateTimeOffset.Now, new ReleaseAsset("victory.exe", "", 0));
         _latest = rel;
         ShowRelease(rel);
         PathHint.IsVisible = false;
@@ -1040,32 +2869,129 @@ public partial class MainWindow : Window
                 StatusText.Text = "Baixando v2026.11.28.01  ·  6.9 de 11.1 MB  ·  8.4 MB/s";
                 break;
             case "nogame":
-                VersionInstalled.Text = "v2026.11.28.01";
-                PathHint.IsVisible = true;
-                SetStatus("Victory pronto. Falta só apontar a pasta com o seu dump do jogo.", Yellow);
+                VersionInstalled.Text = _latest!.Tag;
+                PathText.Text = "⚠ " + PathText.Text; PathText.Foreground = Yellow;
+                SetStatus(T("Victory pronto. Falta só apontar a pasta com o seu dump do jogo."), Yellow);
                 Progress.IsVisible = false;
-                SetPrimary("ESCOLHER PASTA", FolderIcon, null);
+                SetPrimary(T("ESCOLHER PASTA"), FolderIcon, null);
                 break;
             case "settings":
-                VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSettings();
                 break;
-            case "shortcuts":
-                VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+            case "preload":
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _preloadRunning = true;
+                _preloadStarted = DateTime.Now.AddMinutes(-4).AddSeconds(-12);
+                OpenPreload();
+                var demo = new PreloadState { Stage = PreloadStage.Pipelines, Count = 1000, Total = 2500 };
+                demo.Done[PreloadStage.Shaders] = "5321";
+                ShowPreloadState(demo);
+                UpdatePreloadButtons();
+                TickPreload();
+                PreloadNote.Foreground = Yellow;
+                PreloadNote.Text = T("Pode demorar. Dá para esconder esta janela; só não dá para jogar até terminar.");
+                break;
+            case "update":
+            case "updatevictory":
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                if (state == "update")
+                    _launcherNew = new LauncherRelease(new Version(3, 1, 0), "launcher-v3.1.0", new ReleaseAsset("LauncherDoRafa.exe", "", 0));
+                else
+                {
+                    _victoryNew = rel with { Tag = "v2026.11.29.01" };
+                    _settings.SetInstalled(@"D:\Jogos\MeuBuild", new InstallRecord { Tag = "v2026.11.28.01" }, "nvidia");
+                }
+                ShowUpdateBanner();
+                if (state == "updatevictory") UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", "v2026.11.28.01");
+                break;
+            case "language":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                if (LanguageBtn.Flyout is Flyout { Content: Border open })
+                {
+                    open.HorizontalAlignment = HorizontalAlignment.Right;
+                    open.VerticalAlignment = VerticalAlignment.Top;
+                    open.Margin = new Thickness(0, 40, 92, 0);
+                    ((Grid)((Border)Content!).Child!).Children.Add(open);
+                }
+                break;
+            case "shadersstale":
+                VersionInstalled.Text = "v2026.11.29.01";
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                PreloadStatus.Text = T("Victory novo: refazer");
+                PreloadStatus.Foreground = Yellow;
+                UpdateBannerTitle.Text = T("Vale pré-compilar os shaders de novo");
+                UpdateBannerText.Text = F("O Victory foi para a {0}. Refaz só o que mudou.", "v2026.11.29.01");
+                UpdateBannerBtn.Content = T("PRÉ-COMPILAR");
+                UpdateBanner.IsVisible = true;
+                break;
+            case "notice":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                ShowNotice();
+                break;
+            case "saves":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenSaves();
+                break;
+            case "keys": // "amdkeys": as teclas fixas do XEN
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenBindings();
+                break;
+            case "intro":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                IntroOverlay.IsVisible = true;
+                SetIntroAt(1.6); // um instante do meio: logo assentada, nome entrando, barra crescendo
+                break;
+            case "stars":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _starTimer?.Stop();
+                SetStarsAt(1.4, hover: false); // as 6 acesas
+                StarsCount.Text = "73"; StarsCount.IsVisible = true;
+                break;
+            case "bindings":
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenSettings();
+                OpenBindings();
+                break;
+            case "shortcuts":
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenShortcuts(firstTime: true);
                 break;
             case "mods":
             case "modsdl":
-                VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 ModsBtn.IsVisible = true;
                 if (state == "mods")
                 {
@@ -1114,10 +3040,10 @@ public partial class MainWindow : Window
                 SetNeedFolder();
                 break;
             default:
-                VersionInstalled.Text = "v2026.11.28.01";
-                SetStatus("Tudo certo! Você já está na versão mais recente.", Green);
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
-                SetPrimary("JOGAR", PlayIcon, null);
+                SetPrimary(T("JOGAR"), PlayIcon, null);
                 break;
         }
     }
