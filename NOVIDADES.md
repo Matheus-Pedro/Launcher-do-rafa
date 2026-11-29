@@ -8,8 +8,11 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
-- 🟢 Lá em cima, ao lado das estrelas: quantos estão com o launcher aberto e quantos estão jogando agora, em tempo real (passe o mouse para ver em cada port). Para contar quem está jogando, o launcher fica perto do relógio enquanto o jogo roda e sai sozinho quando ele fecha.
+- ⚡ O número de online e jogando agora atualiza na hora (antes, a cada minuto): entrou, saiu, abriu ou fechou o jogo, todo mundo vê em seguida.
 - ⭐ As estrelas do GitHub agora atualizam na hora, iguais para todo mundo.
+
+## v3.0.32 · 29/11/2026
+- 🟢 Lá em cima, ao lado das estrelas: quantos estão com o launcher aberto e quantos estão jogando agora (passe o mouse para ver em cada port). Para contar quem está jogando, o launcher fica perto do relógio enquanto o jogo roda e sai sozinho quando ele fecha.
 - 💬 Botão do Discord da comunidade na barra de cima.
 - 📨 Quando o jogo não abre, cai, ou o launcher dá erro, o fim do log vai sozinho para a equipe no Discord (sem o seu nome de usuário). Dá para desligar em PASTAS.
 - 🔴 AMD também no VERSÕES: dá para escolher a wave do RAZDA4A XEN (15, 14, 13, 11, 7...) e fixar uma anterior se a nova não abrir o jogo. O launcher guarda um backup da última versão de cada wave.
