@@ -1,15 +1,23 @@
 # Contador de online do Launcher do Rafa
 
-Mostra na barra de cima do launcher **quantos estão com o launcher aberto** e **quantos estão jogando agora**
-(e, passando o mouse, quantos em cada port).
+Mostra na barra de cima do launcher, **em tempo real**, quantos estão com o launcher aberto e quantos estão jogando
+agora (e, passando o mouse, quantos em cada port), e as **estrelas do GitHub**, iguais para todo mundo.
 
-Cada launcher aberto manda, a cada 60 segundos, um "estou aqui" com um código anônimo (sorteado na instalação; não
-leva nome, PC nem nada da pessoa), o port escolhido e se o jogo está aberto. Quem some por 2 minutos e meio sai da
-conta; quem fecha o launcher sai na hora. Com o contador ligado, o launcher fica perto do relógio enquanto o jogo
-roda (para contar quem está jogando) e sai sozinho quando o jogo fecha.
+Cada launcher aberto manda um "estou aqui" com um código anônimo (sorteado na instalação; não leva nome, PC nem nada
+da pessoa), o port escolhido e se o jogo está aberto: ao abrir, quando o jogo abre ou fecha, e a cada 25 s. E fica
+com uma conexão aberta (`/stream`, Server-Sent Events) por onde o servidor manda a conta nova **na hora** em que
+alguém entra, sai, abre ou fecha o jogo. Fechou ou caiu o launcher, a conexão cai e ele sai da conta na hora.
+Quem some sem fechar a conexão (versões antigas) sai em 75 s.
+
+As estrelas: o servidor pergunta ao GitHub a cada 2 minutos (uma consulta para todo mundo, em vez de cada launcher
+gastar as 60 por hora que o GitHub deixa sem login) e manda junto. Opcional: a variável `GITHUB_TOKEN` (um token
+sem permissão nenhuma, só leitura pública) sobe o limite para 5000 por hora.
+
+Com o contador ligado, o launcher fica perto do relógio enquanto o jogo roda (para contar quem está jogando) e
+sai sozinho quando o jogo fecha.
 
 O servidor é um arquivo só (`online.py`), só com o Python 3, sem banco de dados: tudo fica na memória. Reiniciou,
-em um minuto a conta volta sozinha.
+em segundos a conta volta sozinha (os launchers reconectam).
 
 ## Publicar no Easypanel (uns 5 minutos)
 
@@ -31,7 +39,8 @@ em um minuto a conta volta sozinha.
 6. Mande esse endereço (`https://<seu-domínio>`) para pôr no launcher (`OnlineUrl` no `Config.cs`). A próxima versão
    publicada já mostra os online.
 
-Para atualizar o servidor depois de uma mudança aqui: **Deploy** de novo no Easypanel (ou ligue o deploy automático).
+Para atualizar o servidor depois de uma mudança aqui: **Deploy** de novo no Easypanel (ou ligue o deploy automático
+em **Source → Auto Deploy**, que aí cada merge no `main` já atualiza sozinho).
 
 ## Sem Easypanel (systemd)
 
@@ -61,7 +70,8 @@ E um proxy com HTTPS na frente (Caddy: `online.seudominio.com { reverse_proxy 12
 |---|---|
 | `POST /ping` `{"id":"<32 hex>","port":"nvidia\|amd\|sixmoon\|coolfox","playing":true}` | "estou aqui"; devolve as contas |
 | `POST /bye` `{"id":"<32 hex>"}` | saiu do launcher |
-| `GET /online` | `{"online":248,"playing":97,"ports":{"nvidia":{"online":120,"playing":50},...},"peak":310}` |
+| `GET /online` | `{"online":248,"playing":97,"ports":{"nvidia":{"online":120,"playing":50},...},"peak":310,"stars":172}` |
+| `GET /stream?id=<32 hex>` | `text/event-stream`: `data: <o mesmo JSON>` a cada mudança (e `: ka` a cada 15 s para manter viva) |
 
 Proteções: cada IP conta no máximo 8 códigos (uma casa com vários PCs passa; inventar códigos para inflar a conta,
-não), pedidos com mais de 1 KB são recusados, conexão parada cai em 10 s, e nenhum IP vai para o disco ou para log.
+não), pedidos com mais de 1 KB são recusados, conexão parada cai em 20 s, no máximo 5000 conexões abertas, e nenhum IP vai para o disco ou para log.

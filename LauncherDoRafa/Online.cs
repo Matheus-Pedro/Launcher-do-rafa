@@ -4,16 +4,24 @@ using System.Text.Json;
 namespace LauncherDoRafa;
 
 /// <summary>Quantos estão com o launcher aberto e quantos estão jogando (no total e em cada port).</summary>
-public sealed record OnlineCounts(int Online, int Playing, Dictionary<string, (int Online, int Playing)> Ports);
+/// <param name="Stars">Estrelas do repositório no GitHub (o servidor pergunta a cada 2 min). null = o servidor não mandou.</param>
+public sealed record OnlineCounts(int Online, int Playing, Dictionary<string, (int Online, int Playing)> Ports, int? Stars = null);
 
 /// <summary>
-/// O contador de online (servidor-online/online.py, na VPS): a cada minuto o launcher manda um "estou aqui" com um
-/// código anônimo (Settings.InstallId, sorteado na instalação), o port escolhido e se o jogo está aberto, e recebe
-/// as contas de volta. Ao sair, avisa para sair da conta na hora. Sem endereço configurado (Config.OnlineUrl), nada.
+/// O contador de online (servidor-online/online.py, na VPS), em tempo real:
+///   - "estou aqui" (POST /ping) com um código anônimo (Settings.InstallId, sorteado na instalação), o port e se o
+///     jogo está aberto: ao abrir, quando o jogo abre ou fecha, e a cada 25 s;
+///   - uma conexão aberta em /stream: o servidor manda a conta nova na hora em que alguém entra, sai, abre ou fecha
+///     o jogo. Se ela cai (o launcher fechou ou caiu), o servidor tira este código da conta na hora.
+/// Ao sair, avisa (/bye). Sem endereço configurado (Config.OnlineUrl), nada.
 /// </summary>
 public static class Online
 {
-    public static readonly TimeSpan Every = TimeSpan.FromSeconds(60);
+    /// <summary>De quanto em quanto tempo vai o "estou aqui" (o servidor tira quem some por 75 s).</summary>
+    public static readonly TimeSpan Every = TimeSpan.FromSeconds(25);
+
+    /// <summary>Para o /stream: sem tempo limite (fica aberto enquanto o launcher estiver aberto).</summary>
+    private static readonly HttpClient StreamHttp = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     private static readonly HttpClient Http = CreateClient();
 
@@ -50,6 +58,45 @@ public static class Online
         catch { /* saindo de qualquer jeito */ }
     }
 
+    /// <summary>
+    /// Fica ouvindo o /stream até <paramref name="ct"/> cancelar: cada conta nova vai para <paramref name="onCounts"/>.
+    /// Caiu (internet, servidor reiniciando), espera um pouco e conecta de novo; <paramref name="onConnected"/> roda a
+    /// cada conexão (para mandar o "estou aqui" na hora: a conexão anterior ter caído tirou o código da conta).
+    /// Sem nada do servidor por 40 s (ele manda sinal a cada 15), conecta de novo.
+    /// </summary>
+    public static async Task ListenAsync(Config cfg, string id, Action<OnlineCounts> onCounts, Func<Task> onConnected, CancellationToken ct)
+    {
+        var wait = TimeSpan.FromSeconds(2);
+        while (Enabled(cfg) && !ct.IsCancellationRequested)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, Url(cfg, "/stream?id=" + Uri.EscapeDataString(id)));
+                req.Headers.Accept.ParseAdd("text/event-stream");
+                using var resp = await StreamHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+                if (resp.IsSuccessStatusCode)
+                {
+                    wait = TimeSpan.FromSeconds(2);
+                    await onConnected();
+                    await using var body = await resp.Content.ReadAsStreamAsync(ct);
+                    using var reader = new StreamReader(body, Encoding.UTF8);
+                    while (!ct.IsCancellationRequested)
+                    {
+                        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        quiet.CancelAfter(TimeSpan.FromSeconds(40));
+                        var line = await reader.ReadLineAsync(quiet.Token);
+                        if (line is null) break; // o servidor fechou
+                        if (line.StartsWith("data:", StringComparison.Ordinal) && Parse(line[5..].Trim()) is { } c) onCounts(c);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch { /* caiu ou ficou mudo: conecta de novo */ }
+            try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { return; }
+            wait = TimeSpan.FromSeconds(Math.Min(60, wait.TotalSeconds * 2)); // fora do ar: cada vez espera mais
+        }
+    }
+
     /// <summary>JSON com o tamanho no cabeçalho (o PostAsJsonAsync manda em pedaços, sem tamanho, e o servidor recusa).</summary>
     private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
 
@@ -64,7 +111,8 @@ public static class Online
                 foreach (var e in p.EnumerateObject())
                     ports[e.Name] = (e.Value.TryGetProperty("online", out var o) ? o.GetInt32() : 0,
                                      e.Value.TryGetProperty("playing", out var g) ? g.GetInt32() : 0);
-            return new OnlineCounts(r.GetProperty("online").GetInt32(), r.TryGetProperty("playing", out var pl) ? pl.GetInt32() : 0, ports);
+            return new OnlineCounts(r.GetProperty("online").GetInt32(), r.TryGetProperty("playing", out var pl) ? pl.GetInt32() : 0, ports,
+                                    r.TryGetProperty("stars", out var st) && st.ValueKind == JsonValueKind.Number ? st.GetInt32() : null);
         }
         catch { return null; }
     }
