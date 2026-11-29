@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.27 · 29/11/2026
 - 🦊 Novo port: COOL FOX, para NVIDIA e AMD. Escolhe sozinho o perfil da sua placa (4 GB, 8 GB, AMD 16 GB+, RTX 5070 Ti), e na ⚙ dá para mudar o perfil, o limite de FPS (30, 60 ou 120), a resolução e a escala. Tem PRÉ-COMPILAR e guarda os saves separados dos do Victory NVIDIA.
 - 🎛️ Os botões NVIDIA, AMD, SIXMOON e COOL FOX agora têm o mesmo tamanho.
 
