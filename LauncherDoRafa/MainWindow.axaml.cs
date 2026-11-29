@@ -1176,6 +1176,46 @@ public partial class MainWindow : Window
     private DateTime _gameStarted;
     private bool _gameSeen;
     private DateTime _gameSeenAt;
+    private Process[] _gameProcs = [];
+
+    /// <summary>
+    /// O jogo está aberto? Guarda os processos do jogo e confere se ainda estão vivos (barato), em vez de listar todos
+    /// os programas do PC a cada 2 s. Só lista de novo quando nenhum dos guardados está mais aberto.
+    /// </summary>
+    private bool GameRunningCheap()
+    {
+        if (_gameProcs.Any(Alive)) return true;
+        foreach (var p in _gameProcs) p.Dispose();
+        _gameProcs = SaveBackups.GameProcesses();
+        return _gameProcs.Length > 0;
+
+        static bool Alive(Process p)
+        {
+            try { return !p.HasExited; } catch { return false; }
+        }
+    }
+
+    private IEnumerable<int> GamePids() => _gameProcs.Select(p => { try { return p.HasExited ? 0 : p.Id; } catch { return 0; } }).Where(id => id > 0);
+
+    /// <summary>Modo jogo (QuietMode): para as animações e as buscas, e o launcher fica sem tirar nada do jogo.</summary>
+    private void EnterQuietMode()
+    {
+        _starTimer?.Stop();
+        _padTimer?.Stop();
+        _updTimer?.Stop();
+        _eggChance?.Stop();
+        QuietMode.Enter();
+    }
+
+    private void LeaveQuietMode()
+    {
+        if (!QuietMode.Active) return;
+        QuietMode.Leave();
+        _starTimer?.Start();
+        _padTimer?.Start();
+        _updTimer?.Start();
+        _eggChance?.Start();
+    }
     private readonly List<double> _fpsSamples = new();
     private int _fpsTick;
 
@@ -1200,12 +1240,12 @@ public partial class MainWindow : Window
         if (restart || _gameWatch is null)
         {
             _gameStarted = DateTime.Now;
-            _gameSeen = SaveBackups.GameRunning();
+            _gameSeen = GameRunningCheap();
         }
         if (_gameWatch is not null) return;
         _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
-            var running = SaveBackups.GameRunning();
+            var running = GameRunningCheap();
             var wasSeen = _gameSeen;
             _gameSeen |= running;
             if (running)
@@ -1213,8 +1253,9 @@ public partial class MainWindow : Window
                 if (!wasSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
                 // o FPS do título da janela, a cada 4 s, sem o primeiro minuto (carregando, compilando shaders)
                 if (wasSeen && DateTime.Now - _gameSeenAt > TimeSpan.FromSeconds(60) && (_fpsTick++ & 1) == 0
-                    && GameSplash.ReadFps() is { } fps && _fpsSamples.Count < 20000)
+                    && GameSplash.ReadFps(GamePids()) is { } fps && _fpsSamples.Count < 20000)
                     _fpsSamples.Add(fps);
+                if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
                 if (!wasSeen) OnlineStateChanged(); // abriu: conta como "jogando" na hora
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
                 return;
@@ -1223,6 +1264,7 @@ public partial class MainWindow : Window
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
+            LeaveQuietMode();
             CheckGameEnded(_gameSeen, DateTime.Now - _gameStarted);
             OnlineStateChanged(); // fechou: sai de "jogando" na hora
             var busy = _launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO..."); // outra coisa rodando: ela cuida da tela
@@ -1275,7 +1317,7 @@ public partial class MainWindow : Window
         _onlinePinging = true;
         try
         {
-            var counts = await Online.PingAsync(_cfg, _settings.InstallId, PortKey, SaveBackups.GameRunning(), _cts.Token);
+            var counts = await Online.PingAsync(_cfg, _settings.InstallId, PortKey, _gameWatch is not null ? _gameSeen : GameRunningCheap(), _cts.Token);
             ShowOnline(counts);
         }
         finally { _onlinePinging = false; }
@@ -3662,6 +3704,7 @@ public partial class MainWindow : Window
     private void GoToBackground()
     {
         _inBackground = true;
+        if (_gameWatch is not null) EnterQuietMode(); // escondeu para o jogo: modo jogo já
         // fecha as telas de cima: ao voltar, aparece a tela principal com o andamento
         PreloadOverlay.IsVisible = PreloadOverlay.IsVisible && _preloadRunning;
         ShowTray();
@@ -3672,6 +3715,7 @@ public partial class MainWindow : Window
     public void BringBack()
     {
         _inBackground = false;
+        LeaveQuietMode(); // a janela voltou: animações e buscas de volta
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();

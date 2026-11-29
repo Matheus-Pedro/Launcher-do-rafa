@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 Modo jogo: enquanto você joga, o launcher fica perto do relógio sem tirar nada do jogo. Ele para as animações e as buscas, devolve a memória ao Windows e usa prioridade mínima (o jogo sempre passa na frente). Com ou sem o launcher aberto, o jogo roda igual.
 - 📊 Embaixo de "Sua placa": quantos PCs com a mesma placa já jogaram o port escolhido e o FPS médio deles. É a conta real de quem joga pelo launcher (o FPS vem do próprio jogo, lido sem mexer nele).
 - 🩺 Erros conhecidos explicados: falta de memória, placa sem suporte (GTX 10 / RX 5000 e mais antigas), driver de vídeo que travou e arquivo faltando. O launcher diz o que fazer em vez de só falhar.
 

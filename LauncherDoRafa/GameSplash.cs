@@ -129,12 +129,15 @@ public static class GameSplash
     /// O FPS que o port escreve no título da janela do jogo ("... | VIctory 45 fps 22.1 ms/frame": host.rs dos ports
     /// da família do Victory, a cada segundo). null = sem janela do jogo, ou o port não escreve (aí não tem média).
     /// </summary>
-    public static double? ReadFps()
+    /// <param name="gamePids">Os processos do jogo que o launcher já acompanha (sem listar todos os do PC de novo).</param>
+    public static double? ReadFps(IEnumerable<int> gamePids)
     {
         if (!OperatingSystem.IsWindows()) return null;
         try
         {
-            var pids = GameProcesses.SelectMany(SafeProcesses).Select(p => (uint)p.Id).ToHashSet();
+            // GetWindowText numa janela de outro programa lê o texto guardado no Windows: não manda mensagem para o
+            // jogo nem espera por ele (não atrapalha a thread da janela do jogo)
+            var pids = gamePids.Select(p => (uint)p).ToHashSet();
             if (pids.Count == 0) return null;
             double? fps = null;
             var text = new StringBuilder(1024);
