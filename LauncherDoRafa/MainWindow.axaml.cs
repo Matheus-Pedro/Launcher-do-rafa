@@ -102,6 +102,8 @@ public partial class MainWindow : Window
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         SavesBtn.Click += (_, _) => OpenSaves();
         FoldersBtn.Click += (_, _) => OpenFolders();
+        ReadySaveTipUseBtn.Click += async (_, _) => await UseReadySaveFromTipAsync();
+        ReadySaveTipHideBtn.Click += (_, _) => HideReadySaveTip();
         InstallPickBtn.Click += async (_, _) => await PickInstallFolderAsync();
         InstallLaterBtn.Click += (_, _) => CloseInstall();
         InstallBtn.Click += async (_, _) => await RunInstallAsync();
@@ -1572,6 +1574,7 @@ public partial class MainWindow : Window
             : _settings.GamePath);
         PathHint.IsVisible = false;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
+        RefreshReadySaveTip();
         UpdateVersionRow();
         RefreshPreloadStatus();
     }
@@ -2653,6 +2656,31 @@ public partial class MainWindow : Window
     /// <summary>Primeiro clique arma (CONFIRMAR), o segundo restaura. Com o jogo aberto, não deixa.</summary>
     private Task RestoreSaveAsync(SaveBackup b) => RestoreZipAsync(b.Path, b.Path, null);
 
+    /// <summary>O atalho perto do JOGAR: com o jogo na pasta, um save pronto no launcher e a pessoa sem ter fechado ele.</summary>
+    private void RefreshReadySaveTip()
+    {
+        var r = ReadySave.All.FirstOrDefault(x => x.Available);
+        ReadySaveTip.IsVisible = r is not null && !_settings.ReadySaveTipHidden && HasGame;
+        if (r is not null) ReadySaveTipTitle.Text = F("Começar com {0}?", T(r.Title));
+    }
+
+    /// <summary>USAR: abre o Backup dos saves (onde isso fica) já com o save pronto esperando o CONFIRMAR.</summary>
+    private async Task UseReadySaveFromTipAsync()
+    {
+        if (ReadySave.All.FirstOrDefault(x => x.Available) is not { } r) return;
+        OpenSaves();
+        await UseReadySaveAsync(r); // primeiro clique: arma o CONFIRMAR e explica
+    }
+
+    /// <summary>×: não mostra mais, e diz onde o save continua.</summary>
+    private void HideReadySaveTip()
+    {
+        _settings.ReadySaveTipHidden = true;
+        _settings.Save();
+        ReadySaveTip.IsVisible = false;
+        SetStatus(T("Ok! O save pronto continua no 💾 Backup dos saves (lá em cima), em SAVES PRONTOS."), Green);
+    }
+
     /// <summary>Usa um save pronto (de dentro do launcher): igual a restaurar um backup, guardando antes o atual.</summary>
     private Task UseReadySaveAsync(ReadySave r) => RestoreZipAsync(null, r.Resource, r);
 
@@ -3632,6 +3660,13 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 ShowNotice();
+                break;
+            case "readytip":
+                VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                ReadySaveTip.IsVisible = true;
                 break;
             case "install":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

@@ -82,6 +82,8 @@ public sealed class Settings
     public Dictionary<string, string> PortHomes { get; set; } = new();
     /// <summary>Depois do JOGAR: o launcher fica perto do relógio e volta quando o jogo fecha (false = fecha de vez).</summary>
     public bool ReturnAfterGame { get; set; } = true;
+    /// <summary>A pessoa fechou o atalho do save pronto perto do JOGAR (o save continua no Backup dos saves).</summary>
+    public bool ReadySaveTipHidden { get; set; }
     /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
     public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
