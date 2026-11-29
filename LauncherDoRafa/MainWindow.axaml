@@ -234,6 +234,20 @@
       <Setter Property="BorderBrush" Value="#FF2A6D"/>
     </Style>
 
+    <!-- botão das estrelas (GitHub) -->
+    <Style Selector="Button.stars">
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#26FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.stars:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#26FFD166"/>
+      <Setter Property="BorderBrush" Value="#99FFD166"/>
+    </Style>
+
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="10"/>
       <Setter Property="FontWeight" Value="Bold"/>
@@ -357,10 +371,17 @@
 
         <!-- barra superior (arrastar) -->
         <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-          <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center" IsHitTestVisible="False">
-            <Image Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0"
-                   RenderOptions.BitmapInterpolationMode="HighQuality" ToolTip.Tip="Launcher do Rafa"/>
-            <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center">
+            <Image Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0" IsHitTestVisible="False"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <TextBlock x:Name="LauncherVersion" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <!-- 6 estrelas de "procurado": abre o GitHub para dar estrela -->
+            <Button x:Name="StarsBtn" Classes="stars" Margin="10,0,0,0" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <StackPanel x:Name="StarsPanel" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StarsCount" IsVisible="False" FontSize="10.5" FontWeight="Bold" Foreground="#FFD166" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
           </StackPanel>
           <Button x:Name="ModsBtn" Grid.Column="1" Classes="win" Width="NaN" MinWidth="46" Padding="12,0" IsVisible="False"
                   ToolTip.Tip="Presente de Natal para baixar">
@@ -628,7 +649,7 @@
                   <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
                 </Button>
               </Grid>
-              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+              <TextBlock x:Name="BindingsIntro" FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                          Text="Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR."/>
               <Border x:Name="BindingsMnkOff" IsVisible="False" Background="#26FFD166" BorderBrush="#66FFD166" BorderThickness="1"
                       CornerRadius="8" Padding="10,6" Margin="0,6,0,0">
@@ -649,7 +670,7 @@
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel Spacing="6" Margin="0,0,12,0">
-                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+                <Grid x:Name="SensitivityRow" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="Sensibilidade do mouse" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
                     <TextBlock Text="Quanto a câmera gira por movimento do mouse. Padrão: 0,135." FontSize="10.5" Foreground="#8CFFFFFF" TextWrapping="Wrap"/>
@@ -947,6 +968,60 @@
             </StackPanel>
           </StackPanel>
         </Border>
+      </Border>
+      <!-- ===================== INTRODUÇÃO AO ABRIR (por cima de tudo, some sozinha) ===================== -->
+      <Border x:Name="IntroOverlay" IsVisible="False" Background="#05010C" CornerRadius="16">
+        <Grid>
+          <Ellipse x:Name="IntroGlow" Width="760" Height="520" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Ellipse.Fill>
+              <RadialGradientBrush>
+                <GradientStop Offset="0" Color="#66FF2A6D"/>
+                <GradientStop Offset="0.45" Color="#269D5CFF"/>
+                <GradientStop Offset="1" Color="#00000000"/>
+              </RadialGradientBrush>
+            </Ellipse.Fill>
+          </Ellipse>
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
+            <Grid HorizontalAlignment="Center" ClipToBounds="False">
+              <Image x:Name="IntroMark" Source="/Assets/icon.png" Width="150" Height="150" Opacity="0"
+                     RenderOptions.BitmapInterpolationMode="HighQuality" RenderTransformOrigin="50%,50%">
+                <Image.RenderTransform><ScaleTransform ScaleX="0.55" ScaleY="0.55"/></Image.RenderTransform>
+              </Image>
+              <!-- traço de luz -->
+              <Rectangle x:Name="IntroSweep" Width="70" Height="190" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="50%,50%">
+                <Rectangle.Fill>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#00FFFFFF"/>
+                    <GradientStop Offset="0.5" Color="#88FFFFFF"/>
+                    <GradientStop Offset="1" Color="#00FFFFFF"/>
+                  </LinearGradientBrush>
+                </Rectangle.Fill>
+                <Rectangle.RenderTransform>
+                  <TransformGroup>
+                    <RotateTransform Angle="18"/>
+                    <TranslateTransform X="-260"/>
+                  </TransformGroup>
+                </Rectangle.RenderTransform>
+              </Rectangle>
+            </Grid>
+            <StackPanel x:Name="IntroWord" Opacity="0" HorizontalAlignment="Center" Spacing="8">
+              <StackPanel.RenderTransform><TranslateTransform Y="18"/></StackPanel.RenderTransform>
+              <Image Source="/Assets/logo-wordmark.png" Height="46" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Rectangle x:Name="IntroBar" IsVisible="False" Height="3" Width="0" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Center">
+                <Rectangle.Fill>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#3DB5FF"/>
+                    <GradientStop Offset="0.5" Color="#FF4FC3"/>
+                    <GradientStop Offset="1" Color="#FFC857"/>
+                  </LinearGradientBrush>
+                </Rectangle.Fill>
+              </Rectangle>
+            </StackPanel>
+          </StackPanel>
+          <Button x:Name="IntroSkipAlways" Classes="ghost" Content="NÃO MOSTRAR MAIS" FontSize="9.5" Padding="10,5"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,16" Opacity="0.7"
+                  ToolTip.Tip="Abre direto, sem a introdução"/>
+        </Grid>
       </Border>
     </Grid>
   </Border>

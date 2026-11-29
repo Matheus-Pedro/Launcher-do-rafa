@@ -9,7 +9,6 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 
 namespace LauncherDoRafa;
@@ -63,7 +62,9 @@ public partial class MainWindow : Window
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
         };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
-        CloseBtn.Click += (_, _) => { if (ModsRunning) HideToTray(); else Close(); };
+        CloseBtn.Click += (_, _) => RequestClose();
+        Program.BringBack = BringBack;
+        GitHub.CleanOldPartials();
         ChangeFolderBtn.Click += async (_, _) => await PickFolderAsync();
         PrimaryBtn.Click += async (_, _) => { if (_primaryAction != null) await _primaryAction(); };
         Closing += OnClosing;
@@ -88,6 +89,11 @@ public partial class MainWindow : Window
         ModsOpenFolderBtn.Click += (_, _) => OpenFolder(_modsPath);
         BuildLanguageMenu();
         StartControllerWatch();
+        BuildStars();
+        IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button) EndIntro(); };
+        IntroSkipAlways.Click += (_, _) => { _settings.IntroEnabled = false; _settings.Save(); EndIntro(); };
+        AddHandler(KeyDownEvent, (_, e) => { if (IntroOverlay.IsVisible) { EndIntro(); e.Handled = true; } },
+            Avalonia.Interactivity.RoutingStrategies.Tunnel);
         NoticeOkBtn.Click += (_, _) => AcceptNotice();
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
         SavesBtn.Click += (_, _) => OpenSaves();
@@ -130,7 +136,7 @@ public partial class MainWindow : Window
         };
 
         RefreshPath();
-        if (autoStart) Opened += async (_, _) => await StartAsync();
+        if (autoStart) Opened += async (_, _) => { PlayIntro(); await StartAsync(); };
     }
 
     private static string T(string pt) => Tr.T(pt);
@@ -235,7 +241,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task InstallAsync()
+    private async Task InstallCoreAsync()
     {
         if (_latest is null) { await CheckAndUpdateAsync(); return; }
         var rel = _latest;
@@ -367,7 +373,7 @@ public partial class MainWindow : Window
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
         SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : T("PADRÃO DO VICTORY");
         ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Equilibrado)") : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
-        BindingsOpenBtn.IsVisible = !amd; // teclas e mouse: bindings.ini do Victory (o XEN não tem)
+        BindingsOpenBtn.IsVisible = true; // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN
         PreloadIntro.Text = amd
             ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
             : T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo.");
@@ -747,12 +753,10 @@ public partial class MainWindow : Window
             _modsTask = null;
             RefreshModsButton();
             if (ModsDlTitle.Text == "CONCLUÍDO") ModsBtn.IsVisible = ModsOverlay.IsVisible || TorrentDownloads.Pending(_settings).Count > 0;
-            if (_inTray && !_closeAfterMods && !_cts.IsCancellationRequested)
-            {
-                // Estava baixando escondido na bandeja: terminou = fecha de vez; deu erro = mostra a janela.
-                if (ModsDlTitle.Text == "CONCLUÍDO") Close();
-                else ShowFromTray();
-            }
+            // Escondido perto do relógio: terminou = segue a regra das outras tarefas (sai se não tem mais nada);
+            // deu erro = mostra a janela para a pessoa ver o que houve.
+            if (_inBackground && !_closeAfterMods && !_cts.IsCancellationRequested && ModsDlTitle.Text != "CONCLUÍDO") BringBack();
+            else AfterLongTask();
         }
     }
 
@@ -765,12 +769,6 @@ public partial class MainWindow : Window
     private void ShowModsStatus(TorrentStatus s)
     {
         if (!ModsRunning) return;
-        if (_tray is not null)
-        {
-            var tip = s.HasMetadata ? $"Presente de Natal: {s.Percent:0}%  ·  {Size(s.DownRate)}/s" : $"Presente de Natal: {s.State}";
-            if (s.Remaining is { } left) tip += $"  ·  faltam {Duration(left)}";
-            _tray.ToolTipText = tip;
-        }
         ModsDlName.Text = s.Name;
         ModsDlState.Text = s.State;
         ModsDlBar.IsIndeterminate = !s.HasMetadata;
@@ -788,6 +786,7 @@ public partial class MainWindow : Window
 
         ModsBtnText.IsVisible = true;
         ModsBtnText.Text = s.HasMetadata ? $"{s.Percent:0}%" : "…";
+        UpdateTrayText(); // escondido perto do relógio: o texto do ícone acompanha o download
 
         // lista de arquivos (até 100 na tela)
         const int max = 100;
@@ -831,58 +830,14 @@ public partial class MainWindow : Window
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { /* ignora */ }
     }
 
-    // ------------------------------------------------------------------ download em segundo plano (bandeja do Windows)
-
-    private TrayIcon? _tray;
-    private bool _inTray;
-
-    /// <summary>
-    /// Fechar com o download rodando: a janela some, mas o launcher fica na bandeja (perto do relógio) baixando.
-    /// Clicar no ícone mostra a janela de novo; terminou, o launcher fecha sozinho.
-    /// </summary>
-    private void HideToTray()
-    {
-        if (_tray is null)
-        {
-            var open = new NativeMenuItem("Abrir o launcher");
-            open.Click += (_, _) => ShowFromTray();
-            var quit = new NativeMenuItem("Pausar o download e sair");
-            quit.Click += (_, _) => Close(); // o OnClosing pausa direito (salva o progresso) antes de fechar
-            _tray = new TrayIcon
-            {
-                ToolTipText = "Presente de Natal: baixando...",
-                Menu = new NativeMenu { Items = { open, new NativeMenuItemSeparator(), quit } },
-            };
-            try { _tray.Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/icon.ico"))); }
-            catch { /* sem ícone próprio: fica o padrão */ }
-            _tray.Clicked += (_, _) => ShowFromTray();
-            if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
-        }
-        _tray.IsVisible = true;
-        _inTray = true;
-        Hide();
-    }
-
-    /// <summary>Volta a janela (pelo ícone da bandeja ou ao abrir o launcher de novo).</summary>
-    public void ShowFromTray()
-    {
-        _inTray = false;
-        if (_tray is not null) _tray.IsVisible = false;
-        Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        Activate();
-    }
-
-    /// <summary>
-    /// Fechar pelo X / Alt+F4 / barra de tarefas com download rodando: vai para a bandeja e continua baixando.
-    /// "Pausar o download e sair" (ou o launcher se reabrindo): pausa direito (salva o progresso) antes de fechar.
-    /// </summary>
+    /// <summary>Fechando com download rodando: pausa direito (salva o progresso) antes de fechar.</summary>
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (ModsRunning && !_closeAfterMods && !e.IsProgrammatic && e.CloseReason != WindowCloseReason.ApplicationShutdown)
+        // Alt+F4 / fechar pela barra de tarefas no meio de uma tarefa longa: vai para segundo plano
+        if (!e.IsProgrammatic && LongTaskRunning)
         {
             e.Cancel = true;
-            HideToTray();
+            GoToBackground();
             return;
         }
         if (_modsTask is { IsCompleted: false } task && !_closeAfterMods)
@@ -896,7 +851,6 @@ public partial class MainWindow : Window
         }
         if (_preloadRunning) _preload.Stop();
         _cts.Cancel();
-        if (_tray is not null) { _tray.IsVisible = false; _tray.Dispose(); _tray = null; }
     }
 
     private static string Size(long bytes) => bytes switch
@@ -1552,7 +1506,10 @@ public partial class MainWindow : Window
     private string PreloadKey(string path) =>
         System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : "");
 
-    private PreloadRecord? PreloadRec => HasFolder ? _settings.Preloads.GetValueOrDefault(PreloadKey(_settings.GamePath)) : null;
+    /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
+    private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
+
+    private PreloadRecord? PreloadRec => HasFolder ? _settings.Preloads.GetValueOrDefault(PreloadRecKey) : null;
 
     /// <summary>A linha da tela principal: feito (com esta versão do Victory), por fazer, ou rodando.</summary>
     private void RefreshPreloadStatus()
@@ -1704,13 +1661,14 @@ public partial class MainWindow : Window
             st = new PreloadState { Error = ex.Message };
         }
         _preloadRunning = false;
+        AfterLongTask();
         _preloadTimer.Stop();
         TickPreload();
         ShowPreloadState(st);
 
         if (st.Finished && !st.NothingYet) // sem nada montado não conta como feito
         {
-            _settings.Preloads[PreloadKey(_settings.GamePath)] = new PreloadRecord
+            _settings.Preloads[PreloadRecKey] = new PreloadRecord
             {
                 Tag = Installed?.Tag ?? "", When = DateTimeOffset.Now, Shaders = st.ShadersTotal > 0 ? st.ShadersTotal : PreloadRec?.Shaders ?? 0,
                 Gpu = GpuInfo.Current,
@@ -1743,6 +1701,7 @@ public partial class MainWindow : Window
 
     private void TickPreload()
     {
+        UpdateTrayText();
         var t = DateTime.Now - _preloadStarted;
         PreloadElapsed.Text = _preloadStarted == default ? "" : Duration(t);
         if (_preloadRunning) RefreshPreloadStatus();
@@ -1761,6 +1720,13 @@ public partial class MainWindow : Window
             if (st is null)
             {
                 bar.IsIndeterminate = false; bar.Value = 0; info.Text = "";
+            }
+            else if (st.NothingYet && !st.Finished && !_preloadRunning)
+            {
+                // o port não tinha nada anotado: nenhuma etapa foi feita de verdade
+                bar.IsIndeterminate = false; bar.Value = 0;
+                info.Text = T("nada anotado ainda");
+                info.Foreground = Yellow;
             }
             else if (st.Done.TryGetValue(stage, out var summary))
             {
@@ -1967,6 +1933,266 @@ public partial class MainWindow : Window
         catch { /* sem espaço, sem permissão: joga assim mesmo */ }
     }
 
+    // ------------------------------------------------------------------ estrelas no GitHub (6 estrelas de "procurado")
+
+    private const string StarGeometry = "M8,0 L10.4,5.2 L16,5.8 L11.8,9.6 L13,15.2 L8,12.3 L3,15.2 L4.2,9.6 L0,5.8 L5.6,5.2 Z";
+    private readonly List<Avalonia.Controls.Shapes.Path> _stars = new();
+    private Avalonia.Threading.DispatcherTimer? _starTimer;
+    private DateTime _starCycleStart = DateTime.Now;
+    private bool _starHover;
+    private static readonly Color StarOn = Color.Parse("#FFD166");
+    private static readonly Color StarFlash = Color.Parse("#FFFFFF");
+
+    private string RepoUrl => $"https://github.com/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}";
+
+    /// <summary>
+    /// Seis estrelas que acendem uma por uma e piscam, como um nível de procurado no máximo. Clicar abre o
+    /// repositório no navegador para a pessoa dar a estrela lá (só o próprio GitHub pode dar estrela).
+    /// </summary>
+    private void BuildStars()
+    {
+        StarsPanel.Children.Clear();
+        _stars.Clear();
+        for (var i = 0; i < 6; i++)
+        {
+            var star = new Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse(StarGeometry), Width = 11, Height = 11, Stretch = Stretch.Uniform,
+                Stroke = new SolidColorBrush(Color.Parse("#99FFFFFF")), StrokeThickness = 1,
+                Fill = new SolidColorBrush(Colors.Transparent),
+                RenderTransformOrigin = RelativePoint.Center, RenderTransform = new ScaleTransform(1, 1),
+            };
+            _stars.Add(star);
+            StarsPanel.Children.Add(star);
+        }
+        StarsBtn.PointerEntered += (_, _) => { _starHover = true; _starCycleStart = DateTime.Now; };
+        StarsBtn.PointerExited += (_, _) => _starHover = false;
+        StarsBtn.Click += (_, _) => OpenUrl(RepoUrl);
+        ToolTip.SetTip(StarsBtn, T("Curtiu? Dê uma estrela no GitHub"));
+        _starTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(40), Avalonia.Threading.DispatcherPriority.Background, (_, _) => AnimateStars());
+        _starTimer.Start();
+        _ = LoadStarCountAsync();
+    }
+
+    /// <summary>
+    /// Parado: a cada 7 s as estrelas acendem uma a uma, piscam duas vezes e apagam devagar.
+    /// Com o mouse em cima: acendem rápido e ficam piscando, chamando o clique.
+    /// </summary>
+    private void AnimateStars() => SetStarsAt((DateTime.Now - _starCycleStart).TotalSeconds, _starHover);
+
+    private void SetStarsAt(double t, bool hover)
+    {
+        if (_stars.Count == 0) return;
+        double cycle = hover ? 1.6 : 7.0, step = hover ? 0.06 : 0.12;
+        var c = t % cycle;
+        for (var i = 0; i < _stars.Count; i++)
+        {
+            var on = c - i * step;                         // quando esta estrela acende
+            double lit, scale = 1;
+            if (on < 0) lit = 0;
+            else if (on < 0.18) { lit = on / 0.18; scale = 1 + 0.45 * Math.Sin(Math.PI * on / 0.18); } // acende com um "pulo"
+            else if (hover || c < 6 * step + 1.4) lit = 1;
+            else lit = Math.Max(0, 1 - (c - (6 * step + 1.4)) / 0.8); // apaga devagar
+            // piscadas: duas no ciclo parado, contínuas com o mouse em cima
+            var blinkPhase = c - 6 * step - 0.2;
+            var flash = blinkPhase > 0 && (hover || blinkPhase < 1.0) && ((int)(blinkPhase / 0.25) % 2 == 0);
+            var color = flash && lit > 0.9 ? StarFlash : StarOn;
+            _stars[i].Fill = new SolidColorBrush(color, lit);
+            _stars[i].Stroke = new SolidColorBrush(lit > 0.1 ? color : Color.Parse("#99FFFFFF"));
+            ((ScaleTransform)_stars[i].RenderTransform!).ScaleX = scale;
+            ((ScaleTransform)_stars[i].RenderTransform!).ScaleY = scale;
+        }
+    }
+
+    private async Task LoadStarCountAsync()
+    {
+        try
+        {
+            using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{_cfg.LauncherOwner}/{_cfg.LauncherRepo}", _cts.Token);
+            if (doc.RootElement.TryGetProperty("stargazers_count", out var n))
+            {
+                StarsCount.Text = n.GetInt32().ToString("N0", Tr.Culture);
+                StarsCount.IsVisible = true;
+            }
+        }
+        catch { /* sem internet: fica só com as estrelas */ }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { /* sem navegador padrão */ }
+    }
+
+    // ------------------------------------------------------------------ introdução ao abrir
+
+    private Avalonia.Threading.DispatcherTimer? _introTimer;
+    private DateTime _introStart;
+    private const double IntroLength = 2.6;
+
+    /// <summary>A abertura: brilho, a logo LR surgindo, o nome entrando com um traço de luz, e some. Clique ou tecla pula.</summary>
+    private void PlayIntro()
+    {
+        if (!_settings.IntroEnabled) return;
+        IntroOverlay.IsVisible = true;
+        SetIntroAt(0);
+        _introStart = DateTime.Now;
+        _introTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(16), Avalonia.Threading.DispatcherPriority.Render, (_, _) =>
+        {
+            var t = (DateTime.Now - _introStart).TotalSeconds;
+            if (t >= IntroLength) { EndIntro(); return; }
+            SetIntroAt(t);
+        });
+        _introTimer.Start();
+    }
+
+    private void EndIntro()
+    {
+        _introTimer?.Stop();
+        _introTimer = null;
+        IntroOverlay.IsVisible = false;
+    }
+
+    private static double Clamp01(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
+    private static double EaseOut(double v) => 1 - Math.Pow(1 - Clamp01(v), 3);
+    /// <summary>Passa um pouco do fim e volta (o "pulo" da logo).</summary>
+    private static double EaseBack(double v)
+    {
+        v = Clamp01(v);
+        const double s = 1.70158;
+        return 1 + (s + 1) * Math.Pow(v - 1, 3) + s * Math.Pow(v - 1, 2);
+    }
+
+    /// <summary>Monta o quadro da abertura no tempo t (segundos). Separado do relógio para a prévia poder congelar um instante.</summary>
+    private void SetIntroAt(double t)
+    {
+        // fundo e brilho
+        IntroGlow.Opacity = 0.9 * EaseOut(t / 0.6) * (1 - Clamp01((t - 1.9) / 0.6));
+        // logo LR: aparece grande e assenta com um pulo
+        var logo = EaseBack((t - 0.25) / 0.6);
+        IntroMark.Opacity = Clamp01((t - 0.25) / 0.3);
+        var sc = 0.55 + 0.45 * logo;
+        var markScale = (ScaleTransform)IntroMark.RenderTransform!;
+        markScale.ScaleX = markScale.ScaleY = sc;
+        // traço de luz atravessando
+        var sweep = Clamp01((t - 0.75) / 0.55);
+        IntroSweep.Opacity = sweep > 0 && sweep < 1 ? Math.Sin(Math.PI * sweep) : 0;
+        ((TranslateTransform)((TransformGroup)IntroSweep.RenderTransform!).Children[1]).X = -260 + 520 * sweep;
+        // nome entrando de baixo
+        var word = EaseOut((t - 0.85) / 0.5);
+        IntroWord.Opacity = word;
+        ((TranslateTransform)IntroWord.RenderTransform!).Y = 18 * (1 - word);
+        // barra embaixo do nome
+        IntroBar.Width = 260 * EaseOut((t - 1.05) / 0.5);
+        // tudo some no fim
+        IntroOverlay.Opacity = 1 - Clamp01((t - 2.05) / 0.55);
+    }
+
+    // ------------------------------------------------------------------ segundo plano (fechar durante uma tarefa longa)
+
+    private int _installs;
+    private bool _inBackground;
+    private TrayIcon? _tray;
+
+    /// <summary>Tarefas que vale a pena terminar com a janela fechada: instalar/baixar o port, pré-compilar e o torrent do presente.</summary>
+    private bool LongTaskRunning => _installs > 0 || _preloadRunning || ModsRunning;
+
+    /// <summary>O X da barra (e Alt+F4): com tarefa longa rodando, esconde e continua perto do relógio; senão fecha.</summary>
+    private void RequestClose()
+    {
+        if (LongTaskRunning) GoToBackground();
+        else Close();
+    }
+
+    private void GoToBackground()
+    {
+        _inBackground = true;
+        // fecha as telas de cima: ao voltar, aparece a tela principal com o andamento
+        PreloadOverlay.IsVisible = PreloadOverlay.IsVisible && _preloadRunning;
+        ShowTray();
+        Hide();
+    }
+
+    /// <summary>Volta da bandeja (clique no ícone ou abrir o launcher de novo): a mesma janela, no mesmo ponto.</summary>
+    public void BringBack()
+    {
+        _inBackground = false;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        HideTray();
+    }
+
+    private void ShowTray()
+    {
+        if (_tray is null)
+        {
+            var open = new NativeMenuItem(T("Abrir o launcher"));
+            open.Click += (_, _) => BringBack();
+            var quit = new NativeMenuItem(T("Parar e sair"));
+            quit.Click += (_, _) => QuitFromBackground();
+            _tray = new TrayIcon
+            {
+                Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/icon.ico"))),
+                Menu = new NativeMenu { Items = { open, quit } },
+            };
+            _tray.Clicked += (_, _) => BringBack();
+            if (Application.Current is { } app) TrayIcon.SetIcons(app, new TrayIcons { _tray });
+        }
+        UpdateTrayText();
+        _tray.IsVisible = true;
+    }
+
+    private void HideTray()
+    {
+        if (_tray is not null) _tray.IsVisible = false;
+    }
+
+    /// <summary>O texto ao passar o mouse no ícone: o que está fazendo agora.</summary>
+    private void UpdateTrayText()
+    {
+        if (_tray is null || !_inBackground) return;
+        var what = _preloadRunning ? PreloadStatus.Text
+            : _installs == 0 && ModsRunning ? ModsTrayText()
+            : StatusText.Text;
+        _tray.ToolTipText = "Launcher do Rafa · " + what;
+    }
+
+    /// <summary>Andamento do torrent do presente para o texto do ícone perto do relógio.</summary>
+    private string ModsTrayText()
+    {
+        var pct = ModsDlPercent.Text is { Length: > 0 } p && p != "—" ? " " + p : "";
+        var rate = ModsStatDown.Text is { Length: > 0 } r && r != "—" ? " · " + r : "";
+        var eta = ModsStatEta.Text is { Length: > 0 } t && t != "—" ? " · faltam " + t : "";
+        return "Presente de Natal" + pct + rate + eta;
+    }
+
+    private void QuitFromBackground()
+    {
+        if (_preloadRunning) _preload.Stop(); // o que já foi feito fica guardado
+        _cts.Cancel();                        // download do port: o .part fica e continua na próxima vez
+        HideTray();
+        _inBackground = false;
+        Close();
+    }
+
+    /// <summary>Terminou a tarefa com a janela fechada: não tem mais nada a fazer, então sai.</summary>
+    private void AfterLongTask()
+    {
+        if (_inBackground && !LongTaskRunning) QuitFromBackground();
+        else UpdateTrayText();
+    }
+
+    private async Task InstallAsync()
+    {
+        _installs++;
+        try { await InstallCoreAsync(); }
+        finally
+        {
+            _installs--;
+            AfterLongTask();
+        }
+    }
+
     // ------------------------------------------------------------------ idioma
 
     /// <summary>Menu do globo: automático (idioma do Windows) ou um idioma fixo. Trocar reabre a janela no idioma novo.</summary>
@@ -2072,6 +2298,21 @@ public partial class MainWindow : Window
 
     private void OpenBindings()
     {
+        var amd = IsAmd;
+        SensitivityRow.IsVisible = !amd;
+        BindingsResetBtn.IsVisible = !amd;
+        BindingsIntro.Text = amd
+            ? T("No RAZDA4A XEN as teclas são fixas (ele não tem arquivo de teclas). A sensibilidade do mouse e o eixo Y ficam em CONFIGURAR. O controle funciona junto com o teclado.")
+            : T("Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR.");
+        if (amd)
+        {
+            _capture = null;
+            BindingsNote.Text = "";
+            BindingsMnkOff.IsVisible = false;
+            BuildXenKeysList();
+            BindingsOverlay.IsVisible = true;
+            return;
+        }
         _binds = Bindings.Load();
         _capture = null;
         _bindsLoading = true;
@@ -2082,6 +2323,47 @@ public partial class MainWindow : Window
         BindingsMnkOff.IsVisible = !MnkWanted;
         BuildBindingsList();
         BindingsOverlay.IsVisible = true;
+    }
+
+    /// <summary>As teclas fixas do XEN, só para ver (sem trocar).</summary>
+    private void BuildXenKeysList()
+    {
+        BindingsList.Children.Clear();
+        string? group = null;
+        var hintBrush = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
+        foreach (var (g, label, hint, keys) in Xen.Keys)
+        {
+            if (g != group)
+            {
+                group = g;
+                BindingsList.Children.Add(new TextBlock
+                {
+                    Text = T(group).ToUpper(Tr.Culture), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2,
+                    Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Thickness(0, 8, 0, 2)
+                });
+            }
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = T(label), FontSize = 13, Foreground = Brushes.White });
+            if (hint.Length > 0) text.Children.Add(new TextBlock { Text = T(hint), FontSize = 10.5, Foreground = hintBrush });
+            var chips = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var k in keys)
+                chips.Children.Add(new Border
+                {
+                    Background = new SolidColorBrush(Color.Parse("#14FFFFFF")), BorderBrush = new SolidColorBrush(Color.Parse("#33FFFFFF")),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5),
+                    Margin = new Thickness(4, 0, 0, 0), MinWidth = 40,
+                    Child = new TextBlock
+                    {
+                        Text = k == "Mouse" ? T("Mouse") : Bindings.Display(k), FontSize = 12, FontWeight = FontWeight.Bold,
+                        Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center
+                    },
+                });
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            row.Children.Add(text);
+            Grid.SetColumn(chips, 1);
+            row.Children.Add(chips);
+            BindingsList.Children.Add(row);
+        }
     }
 
     private void CloseBindings()
@@ -2517,6 +2799,27 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSaves();
+                break;
+            case "keys": // "amdkeys": as teclas fixas do XEN
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                OpenBindings();
+                break;
+            case "intro":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                IntroOverlay.IsVisible = true;
+                SetIntroAt(1.6); // um instante do meio: logo assentada, nome entrando, barra crescendo
+                break;
+            case "stars":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _starTimer?.Stop();
+                SetStarsAt(1.4, hover: false); // as 6 acesas
+                StarsCount.Text = "73"; StarsCount.IsVisible = true;
                 break;
             case "bindings":
                 VersionInstalled.Text = _latest!.Tag;
