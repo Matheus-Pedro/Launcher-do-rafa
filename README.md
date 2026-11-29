@@ -18,6 +18,19 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
   <sub>Windows 10/11 · baixa sempre a versão mais nova · <a href="https://github.com/RParagon/Launcher-do-rafa/releases">todas as versões</a></sub>
 </p>
 
+<p align="center"><img src="docs/telas/principal.png" alt="Tela principal do Launcher do Rafa" width="820"></p>
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/telas/configuracoes.png" alt="Configurações do Victory" width="400"><br><sub>As opções do F1, antes de abrir o jogo</sub></td>
+    <td align="center"><img src="docs/telas/amd.png" alt="Placa AMD: RAZDA4A XEN" width="400"><br><sub>NVIDIA, AMD ou sixmoon: um clique troca o port</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/telas/pastas.png" alt="Pastas e espaço" width="400"><br><sub>Quanto cada port ocupa, com limpar o cache</sub></td>
+    <td align="center"><img src="docs/telas/presente.png" alt="Download do presente por torrent" width="400"><br><sub>O presente pelo launcher ou pelo seu uTorrent</sub></td>
+  </tr>
+</table>
+
 > **Este repositório não tem nenhum arquivo do jogo.** Os ports rodam o **seu próprio dump** do build de Xbox Series (v1.0.2.1).
 > O `game_scarlett_master.exe` e o resto da pasta do jogo são seus, e o launcher não baixa nem distribui esses arquivos.
 
@@ -100,6 +113,8 @@ Prévia das telas em PNG, sem abrir janela (`LAUNCHERDORAFA_LANG=en|es|ru` gera 
 ```powershell
 dotnet run --project Preview -- .
 ```
+
+Os prints do topo deste README (`docs/telas`) saem dessa prévia: `preview-ready.png` → `principal.png`, `preview-settings.png` → `configuracoes.png`, `preview-amd.png` → `amd.png`, `preview-folders.png` → `pastas.png` e `preview-mods.png` → `presente.png` (com `-p:Version=X.Y.Z` o número da versão aparece no topo).
 
 ### Configuração opcional
 
