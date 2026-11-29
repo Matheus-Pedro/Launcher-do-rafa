@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.30 · 29/11/2026
 - 🦊 COOL FOX: o PRÉ-COMPILAR podia terminar com "✓ Pronto" sem montar nada (quando o jogo fechava antes de salvar a lista do que usou). Agora ele monta tudo o que o jogo já anotou, e enquanto lê os arquivos do jogo avisa que pode levar uns minutos.
 
 ## v3.0.29 · 29/11/2026
