@@ -713,6 +713,7 @@ public static class Tr
         ["Painel de estatísticas"] = ("Stats panel", "Panel de estadísticas", "Панель статистики"),
         ["Mostra e esconde os números (FPS, memória) no canto"] = ("Shows and hides the numbers (FPS, memory) in the corner", "Muestra y oculta los números (FPS, memoria) en la esquina", "Показывает и скрывает числа (FPS, память) в углу"),
         ["Perfil agora: {0}"] = ("Profile now: {0}", "Perfil ahora: {0}", "Профиль сейчас: {0}"),
+        ["Saves do sixmoon trazidos para a pasta escolhida ({0}). O que estava lá virou backup."] = ("sixmoon saves brought to the chosen folder ({0}). What was there became a backup.", "Partidas de sixmoon traídas a la carpeta elegida ({0}). Lo que había allí quedó como copia.", "Сохранения sixmoon перенесены в выбранную папку ({0}). Прежнее стало резервной копией."),
         ["Escolha a pasta do jogo."] = ("Choose the game folder.", "Elige la carpeta del juego.", "Выберите папку игры."),
         ["O RAZDA4A XEN já está aberto. Feche o jogo antes de abrir de novo."] = ("RAZDA4A XEN is already open. Close the game before opening it again.", "RAZDA4A XEN ya está abierto. Cierra el juego antes de abrirlo de nuevo.", "RAZDA4A XEN уже запущен. Закройте игру, прежде чем открывать снова."),
         ["Não achei o executável do jogo nesta pasta."] = ("Couldn't find the game executable in this folder.", "No encontré el ejecutable del juego en esta carpeta.", "В этой папке нет исполняемого файла игры."),

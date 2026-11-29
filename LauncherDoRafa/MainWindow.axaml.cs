@@ -206,6 +206,10 @@ public partial class MainWindow : Window
         else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
         ShowWhatsNewIfUpdated(); // por cima das outras: quem atualizou vê o que mudou primeiro
 
+        // sixmoon com a pasta mudada antes desta versão: os saves tinham ido para a pasta padrão; traz para a escolhida
+        if (!SaveBackups.GameRunning() && await Task.Run(() => PortData.FixSixmoonStrays(_settings)) is > 0 and var brought)
+            SetStatus(F("Saves do sixmoon trazidos para a pasta escolhida ({0}). O que estava lá virou backup.", brought), Green);
+
         // pasta salva é a do XEN (escolha errada de antes): passa para a do jogo, logo acima dela
         if (HasFolder && GameLocator.FixPortFolder(_cfg, _settings.GamePath) is var fixedPath && fixedPath != _settings.GamePath)
         {
