@@ -25,6 +25,16 @@ public static class PortData
 
     public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, "coolfox" => CoolFox.Home, _ => VictorySettings.Home };
 
+    /// <summary>
+    /// Variáveis a mais, junto com a do port. O sixmoon apaga as SIXMOON_* que não estão na lista KEPT do play.rs
+    /// antes de abrir o jogo, e SIXMOON_HOME não está: as configurações e os logs iam para a pasta escolhida, mas os
+    /// saves e o cache iam para %LOCALAPPDATA%\sixmoon (o jogo nunca via o save pronto nem o restaurado).
+    /// SIXMOON_DATA_DIR e SIXMOON_CACHE_DIR estão na KEPT: com elas, saves e cache ficam na pasta escolhida.
+    /// </summary>
+    private static (string Name, string Value)[] ExtraVariables(string port, string home) => port == "sixmoon"
+        ? [("SIXMOON_DATA_DIR", Path.Combine(home, "data")), ("SIXMOON_CACHE_DIR", Path.Combine(home, "cache"))]
+        : [];
+
     /// <summary>Ao abrir o launcher: a pasta escolhida antes vale para este processo (e o que ele abrir).</summary>
     public static void Apply(Settings settings)
     {
@@ -33,6 +43,7 @@ public static class PortData
             if (string.IsNullOrWhiteSpace(dir)) continue;
             if (port == "coolfox") CoolFox.HomeOverride = dir;
             else if (Variable(port) is { } v) Environment.SetEnvironmentVariable(v, dir);
+            foreach (var (name, value) in ExtraVariables(port, dir)) Environment.SetEnvironmentVariable(name, value);
         }
     }
 
@@ -77,15 +88,81 @@ public static class PortData
         settings.Save();
         if (port == "coolfox") { CoolFox.HomeOverride = isDefault ? null : to; return; } // só no launcher
         Environment.SetEnvironmentVariable(Variable(port)!, isDefault ? null : to);
+        var extra = ExtraVariables(port, to);
+        foreach (var (name, value) in extra) Environment.SetEnvironmentVariable(name, isDefault ? null : value);
         if (OperatingSystem.IsWindows())
         {
             // a variável de usuário avisa todas as janelas do Windows: pode demorar uns segundos
             await Task.Run(() =>
             {
-                try { Environment.SetEnvironmentVariable(Variable(port)!, isDefault ? null : to, EnvironmentVariableTarget.User); }
-                catch { /* sem ela: pelo launcher funciona igual */ }
+                try
+                {
+                    Environment.SetEnvironmentVariable(Variable(port)!, isDefault ? null : to, EnvironmentVariableTarget.User);
+                    foreach (var (name, value) in extra) Environment.SetEnvironmentVariable(name, isDefault ? null : value, EnvironmentVariableTarget.User);
+                }
+                catch { /* sem elas: pelo launcher funciona igual */ }
             }, CancellationToken.None);
         }
+    }
+
+    /// <summary>
+    /// Conserta quem já mudou a pasta do sixmoon antes desta versão: o jogo gravou os saves em
+    /// %LOCALAPPDATA%\sixmoon\data (veja ExtraVariables), e o launcher agora manda ele usar a pasta escolhida. Para cada
+    /// jogo (data\&lt;id&gt;) com saves lá: se a pasta escolhida não tem saves desse jogo, ou tem mais antigos, traz os de lá
+    /// (guardando antes um backup do que estava na escolhida). Também grava as variáveis novas na conta do Windows.
+    /// Devolve quantos jogos trouxe.
+    /// </summary>
+    public static int FixSixmoonStrays(Settings settings)
+    {
+        if (!settings.PortHomes.TryGetValue("sixmoon", out var home) || string.IsNullOrWhiteSpace(home)) return 0;
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                foreach (var (name, value) in ExtraVariables("sixmoon", home))
+                    if (Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User) != value)
+                        Environment.SetEnvironmentVariable(name, value, EnvironmentVariableTarget.User);
+            }
+            catch { /* pelo launcher funciona igual */ }
+        }
+        var strayData = Path.Combine(DefaultHome("sixmoon"), "data");
+        var data = Path.Combine(home, "data");
+        if (!Directory.Exists(strayData) || Inside(strayData, home) || Inside(home, DefaultHome("sixmoon"))) return 0;
+        var moved = 0;
+        foreach (var stray in Directory.GetDirectories(strayData))
+        {
+            try
+            {
+                var straySaves = Path.Combine(stray, "saves");
+                if (!Directory.Exists(straySaves) || !Directory.EnumerateFiles(straySaves, "*", SearchOption.AllDirectories).Any()) continue;
+                var target = Path.Combine(data, Path.GetFileName(stray));
+                var targetSaves = Path.Combine(target, "saves");
+                if (Directory.Exists(targetSaves) && Directory.EnumerateFiles(targetSaves, "*", SearchOption.AllDirectories).Any())
+                {
+                    if (Newest(targetSaves) >= Newest(straySaves)) continue; // a da pasta escolhida é a mais nova: fica
+                    var backups = settings.SaveBackupDir.Length > 0 ? settings.SaveBackupDir : SaveBackups.DefaultBackupDir;
+                    SaveBackups.Create(target, backups, auto: false, label: "sixmoon antes de trazer da pasta padrão ");
+                    Directory.Delete(target, recursive: true);
+                }
+                CopyDir(stray, target);
+                Directory.Delete(stray, recursive: true);
+                moved++;
+            }
+            catch { /* em uso ou sem permissão: fica para a próxima abertura */ }
+        }
+        return moved;
+    }
+
+    private static DateTime Newest(string dir) =>
+        Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Select(File.GetLastWriteTimeUtc).DefaultIfEmpty(DateTime.MinValue).Max();
+
+    private static void CopyDir(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var d in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, d)));
+        foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(f, Path.Combine(to, Path.GetRelativePath(from, f)), overwrite: true);
     }
 
     /// <summary>Apaga o que está dentro da pasta do cache (o port monta de novo quando precisar).</summary>
