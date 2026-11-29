@@ -21,6 +21,22 @@ public static class GameLocator
         !LooksLikeGameFolder(cfg, path) || cfg.GameExeNames.Count == 0 ? []
         : RequiredFiles.Where(f => !File.Exists(Path.Combine(path, f))).ToList();
 
+    /// <summary>A pasta é a do RAZDA4A XEN (a que o launcher instala dentro da pasta do jogo), e não o jogo.</summary>
+    public static bool IsPortFolder(string path) =>
+        Path.GetFileName(Path.GetFullPath(path).TrimEnd('\\', '/')).Equals(Xen.Folder, StringComparison.OrdinalIgnoreCase)
+        || File.Exists(Path.Combine(path, Xen.RuntimeExe));
+
+    /// <summary>
+    /// Corrige uma escolha comum: a pasta do XEN (às vezes com uma cópia do game_scarlett_master.exe dentro, sem o
+    /// resto do dump). Se a pasta de cima tem o jogo, devolve ela; senão, a própria pasta.
+    /// </summary>
+    public static string FixPortFolder(Config cfg, string path)
+    {
+        if (!IsPortFolder(path)) return path;
+        var parent = Path.GetDirectoryName(Path.GetFullPath(path).TrimEnd('\\', '/'));
+        return parent is not null && LooksLikeGameFolder(cfg, parent) ? parent : path;
+    }
+
     /// <summary>
     /// A pasta parece ser o código-fonte de um port baixado do GitHub ("Download ZIP": VIctory-main etc.),
     /// e não o dump: tem Cargo.toml e a pasta crates.

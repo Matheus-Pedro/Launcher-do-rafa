@@ -183,6 +183,12 @@ public partial class MainWindow : Window
         else if (!_settings.InstallAsked && Installer.Drives().Count > 0) OpenInstall(firstTime: true); // uma vez, também para quem já usava
         else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
 
+        // pasta salva é a do XEN (escolha errada de antes): passa para a do jogo, logo acima dela
+        if (HasFolder && GameLocator.FixPortFolder(_cfg, _settings.GamePath) is var fixedPath && fixedPath != _settings.GamePath)
+        {
+            _settings.GamePath = fixedPath;
+            _settings.Save();
+        }
         if (!HasFolder)
         {
             var found = await Task.Run(() => GameLocator.Detect(_cfg));
@@ -1198,6 +1204,8 @@ public partial class MainWindow : Window
         var path = result.FirstOrDefault()?.TryGetLocalPath();
         if (string.IsNullOrWhiteSpace(path)) return;
 
+        // Escolheu a pasta do XEN (dentro da pasta do jogo)? A do jogo é a de cima.
+        path = GameLocator.FixPortFolder(_cfg, path);
         // Escolheu a pasta de cima (ex.: F:\)? Procura o build logo abaixo.
         var below = await Task.Run(() => GameLocator.FindBelow(_cfg, path));
         if (below != null) path = below;
@@ -1641,6 +1649,8 @@ public partial class MainWindow : Window
         if (!HasGame) return null;
         var missing = GameLocator.MissingFiles(_cfg, _settings.GamePath);
         if (missing.Count == 0) return null;
+        if (GameLocator.IsPortFolder(_settings.GamePath))
+            return T("⚠ Esta é a pasta do RAZDA4A XEN, não a do jogo. Escolha a pasta do seu dump (a de cima, com o game_scarlett_master.exe e as DLLs dele) em ALTERAR, e apague a cópia do game_scarlett_master.exe que está aqui.");
         if (GameLocator.LooksLikeSourceCode(_settings.GamePath))
             return T("⚠ Esta pasta é o código do port baixado do GitHub, não o jogo. Escolha a pasta do seu dump inteiro (a do game_scarlett_master.exe com todos os arquivos dele) em ALTERAR.");
         return F("⚠ A pasta do jogo está incompleta: faltam {0}. Copie o dump inteiro para ela, não só o game_scarlett_master.exe (ou escolha a pasta certa em ALTERAR).",
