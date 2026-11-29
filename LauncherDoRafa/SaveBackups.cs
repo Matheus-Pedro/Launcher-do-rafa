@@ -20,6 +20,8 @@ public static class SaveBackups
     private static readonly string[] Parts = ["saves", "storage"];
     public const string AutoPrefix = "auto ";
     public const int KeepAuto = 10;
+    /// <summary>Id do jogo: a pasta do save é &lt;data&gt;952987A (o SCID ...7952987a do save_share.rs do Victory).</summary>
+    public const string TitleId = "7952987A";
 
     /// <summary>Pasta padrão dos backups: Documentos\Launcher do Rafa\Backups de saves.</summary>
     public static string DefaultBackupDir => Path.Combine(
