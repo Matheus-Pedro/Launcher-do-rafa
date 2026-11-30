@@ -144,13 +144,39 @@ static wchar_t g_gameExe[MAX_PATH];
 static wchar_t g_corePath[MAX_PATH];
 static volatile LONG g_started;
 
-/* Um módulo que é .exe (não DLL) e não é o próprio port: é o jogo que o port acabou de mapear. */
-static BOOL IsTitleImage(HMODULE m) {
+/* A data e o tamanho do game_scarlett_master.exe (lidos do arquivo): o que o port mapeia é uma cópia preparada dele,
+   com outro nome (victory-image-<hash>.dll) e marcada como DLL, mas com a mesma data e o mesmo tamanho na memória. */
+static DWORD g_gameStamp, g_gameSize;
+
+static void ReadGameHeader(void) {
+    HANDLE f = CreateFileW(g_gameExe, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    BYTE buf[4096];
+    DWORD got = 0;
+    if (ReadFile(f, buf, sizeof(buf), &got, NULL) && got >= sizeof(IMAGE_DOS_HEADER)) {
+        IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)buf;
+        if (dos->e_magic == IMAGE_DOS_SIGNATURE && dos->e_lfanew > 0 && (DWORD)dos->e_lfanew + sizeof(IMAGE_NT_HEADERS64) <= got) {
+            IMAGE_NT_HEADERS64 *nt = (IMAGE_NT_HEADERS64 *)(buf + dos->e_lfanew);
+            if (nt->Signature == IMAGE_NT_SIGNATURE) {
+                g_gameStamp = nt->FileHeader.TimeDateStamp;
+                g_gameSize = nt->OptionalHeader.SizeOfImage;
+            }
+        }
+    }
+    CloseHandle(f);
+}
+
+/* O jogo que o port acabou de mapear: mesma data e tamanho do game_scarlett_master.exe. Sem conseguir ler o .exe:
+   um "...-image-....dll" (nome que o VIctory dá à cópia) de mais de 64 MB (as DLLs do jogo são bem menores). */
+static BOOL IsTitleImage(HMODULE m, LPCWSTR name) {
     if (!m || m == GetModuleHandleW(NULL)) return FALSE;
     IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)((ULONG_PTR)m & ~(ULONG_PTR)3);
     if (dos->e_magic != IMAGE_DOS_SIGNATURE) return FALSE;
     IMAGE_NT_HEADERS64 *nt = (IMAGE_NT_HEADERS64 *)((BYTE *)dos + dos->e_lfanew);
-    return nt->Signature == IMAGE_NT_SIGNATURE && !(nt->FileHeader.Characteristics & IMAGE_FILE_DLL);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return FALSE;
+    if (g_gameStamp)
+        return nt->FileHeader.TimeDateStamp == g_gameStamp && nt->OptionalHeader.SizeOfImage == g_gameSize;
+    return name && wcsstr(name, L"-image-") && nt->OptionalHeader.SizeOfImage >= 64u * 1024 * 1024;
 }
 
 static void StartHook(HMODULE title) {
@@ -183,10 +209,12 @@ static LoadLibraryExW_t g_realLoadLibraryExW;
 
 static HMODULE WINAPI HookLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags) {
     HMODULE m = g_realLoadLibraryExW(name, file, flags);
+    if (!m || g_started) return m;
     // LOAD_LIBRARY_AS_DATAFILE / AS_IMAGE_RESOURCE: só leitura, não é o jogo sendo mapeado para rodar
-    if (m && !g_started && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE))
-        && IsTitleImage(m))
-        StartHook(m);
+    if (flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) return m;
+    static volatile LONG logged;
+    if (name && wcsstr(name, L"-image-") && InterlockedIncrement(&logged) <= 12) Log("port carregou %ls", name);
+    if (IsTitleImage(m, name)) StartHook(m);
     return m;
 }
 
@@ -240,7 +268,8 @@ static void Setup(HMODULE self) {
     wchar_t host[MAX_PATH];
     GetModuleFileNameW(NULL, host, MAX_PATH);
     Log("---- Carregador do Rafa: %ls", host);
-    Log("jogo: %ls", g_gameExe);
+    ReadGameHeader();
+    Log("jogo: %ls (data do PE %08lX, %lu bytes na memória)", g_gameExe, (unsigned long)g_gameStamp, (unsigned long)g_gameSize);
     int patched = PatchImports();
     Log(patched ? "LoadLibraryExW do port trocado (%d): esperando o jogo ser mapeado"
                 : "o port não importa LoadLibraryExW (%d): sem mods nesta versão do port",
