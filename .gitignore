@@ -4,6 +4,8 @@ out/
 *.user
 .vs/
 launcher.json
+# o webhook de deploy do Easypanel (publicar.ps1): é uma senha, fica só no seu PC
+publicar.local.txt
 preview-*.png
 
 # Arquivos extras embutidos no launcher: ficam só no seu PC

@@ -1,13 +1,21 @@
-﻿# Compila o LauncherDoRafa.exe NO SEU PC (com a pasta LauncherDoRafa\Extras embutida)
-# e publica como release "launcher-vX.Y.Z" no GitHub. Os launchers instalados se atualizam sozinhos.
+﻿# Publica tudo de uma vez, NO SEU PC:
+#   1. pega o código mais novo do main (git pull)
+#   2. compila o LauncherDoRafa.exe (com a pasta LauncherDoRafa\Extras embutida) e publica a release
+#      "launcher-vX.Y.Z" no GitHub. Os launchers instalados se atualizam sozinhos.
+#   3. o servidor (servidor-online) mudou desde a última versão? Faz o deploy no Easypanel (pelo webhook de deploy).
+#   4. o mod menu (mods/) mudou desde o último pacote? Publica o pacote novo (workflow "Mod menu").
 #
-# Uso:  .\publicar.ps1            -> próxima versão automática (ex.: 3.0.4 -> 3.0.5)
-#       .\publicar.ps1 3.1.0      -> versão escolhida
+# Uso:  .\publicar.ps1                 -> próxima versão automática (ex.: 3.0.4 -> 3.0.5)
+#       .\publicar.ps1 3.1.0           -> versão escolhida
+#       .\publicar.ps1 -SoDeploy       -> só o deploy do servidor (sem compilar nem publicar)
+#       .\publicar.ps1 -SempreDeploy   -> faz o deploy mesmo sem mudança no servidor
 # Ou dê dois cliques no publicar.cmd.
 #
 # Precisa (uma vez só): .NET 8 SDK  e  GitHub CLI logado ("gh auth login").
+# Deploy: na primeira vez ele pede o "Deploy Webhook" do serviço no Easypanel (serviço online > Deployments >
+# Deploy Webhook) e guarda em publicar.local.txt, só no seu PC (fica fora do git: é uma senha).
 
-param([string]$Versao = "")
+param([string]$Versao = "", [switch]$SoDeploy, [switch]$SempreDeploy)
 
 # "Continue" de propósito: no Windows PowerShell 5.1, com "Stop", qualquer texto que o gh/dotnet
 # escreve no stderr (ex.: "release not found", que aqui é o resultado esperado) derruba o script.
@@ -21,11 +29,55 @@ $Out = Join-Path $Raiz "out"
 
 function Falha($msg) { Write-Host ""; Write-Host "ERRO: $msg" -ForegroundColor Red; exit 1 }
 
+# --- deploy do servidor no Easypanel (webhook guardado em publicar.local.txt, fora do git)
+$LocalFile = Join-Path $Raiz "publicar.local.txt"
+$OnlineUrl = "https://automate-online.hr91bv.easypanel.host"
+function Deploy {
+    $hook = ""
+    if (Test-Path $LocalFile) { $hook = (Get-Content $LocalFile -Encoding UTF8 | Where-Object { $_ -match '^https?://' } | Select-Object -First 1) }
+    if (-not $hook) {
+        Write-Host ""
+        Write-Host "Para o deploy automático, cole o Deploy Webhook do serviço no Easypanel" -ForegroundColor Cyan
+        Write-Host "(serviço online > Deployments > Deploy Webhook). Fica só neste PC, em publicar.local.txt." -ForegroundColor Cyan
+        $hook = (Read-Host "Deploy Webhook (Enter para pular)").Trim()
+        if (-not $hook) { Write-Host "Deploy pulado: faça no Easypanel." -ForegroundColor Yellow; return }
+        if ($hook -notmatch '^https?://') { Write-Host "Isso não parece um endereço. Deploy pulado." -ForegroundColor Yellow; return }
+        [IO.File]::WriteAllText($LocalFile, "$hook`n")
+    }
+    Write-Host "Deploy do servidor no Easypanel..." -ForegroundColor Cyan
+    try { Invoke-WebRequest -Uri $hook -Method Post -UseBasicParsing -TimeoutSec 60 | Out-Null }
+    catch {
+        try { Invoke-WebRequest -Uri $hook -Method Get -UseBasicParsing -TimeoutSec 60 | Out-Null }
+        catch { Write-Host "O Easypanel não aceitou o deploy ($($_.Exception.Message)). Faça no painel, ou apague publicar.local.txt para colar outro webhook." -ForegroundColor Yellow; return }
+    }
+    # espera o servidor voltar (o deploy reinicia ele)
+    Start-Sleep -Seconds 15
+    for ($i = 0; $i -lt 24; $i++) {
+        try { Invoke-WebRequest -Uri "$OnlineUrl/online" -UseBasicParsing -TimeoutSec 10 | Out-Null; Write-Host "Servidor no ar com a versão nova." -ForegroundColor Green; return }
+        catch { Start-Sleep -Seconds 5 }
+    }
+    Write-Host "Mandei o deploy, mas o servidor ainda não respondeu. Confira no Easypanel." -ForegroundColor Yellow
+}
+
+if ($SoDeploy) { Deploy; exit 0 }
+
 # --- ferramentas
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { Falha "Instale o .NET 8 SDK: https://dotnet.microsoft.com/download/dotnet/8.0" }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Falha "Instale o GitHub CLI: https://cli.github.com  e depois rode: gh auth login" }
 gh auth status *> $null
 if ($LASTEXITCODE -ne 0) { Falha "GitHub CLI não está logado. Rode: gh auth login" }
+
+# --- o código mais novo do main (compilar uma cópia velha publicaria um launcher sem as últimas mudanças)
+$PodeGit = [bool](Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $Raiz ".git"))
+if ($PodeGit) {
+    $branch = (git -C $Raiz rev-parse --abbrev-ref HEAD 2>$null)
+    if ($branch -ne "main") { Write-Host "Atenção: você está no branch '$branch', não no main." -ForegroundColor Yellow }
+    else {
+        Write-Host "Pegando o código mais novo do main..." -ForegroundColor Cyan
+        git -C $Raiz pull -q --ff-only origin main
+        if ($LASTEXITCODE -ne 0) { Falha "Não deu para atualizar o main (tem mudança local?). Rode git status e resolva antes." }
+    }
+}
 
 # --- versão
 if (-not $Versao) {
@@ -33,7 +85,7 @@ if (-not $Versao) {
     $ultima = $tags | Where-Object { $_ -like "launcher-v*" } |
         ForEach-Object { try { [version]($_ -replace "^launcher-v", "") } catch { $null } } |
         Where-Object { $_ } | Sort-Object -Descending | Select-Object -First 1
-    if ($ultima) { $Versao = "{0}.{1}.{2}" -f $ultima.Major, $ultima.Minor, ([math]::Max($ultima.Build, 0) + 1) }
+    if ($ultima) { $Versao = "{0}.{1}.{2}" -f $ultima.Major, $ultima.Minor, ([math]::Max($ultima.Build, 0) + 1); $Anterior = "launcher-v$ultima" }
     else { $Versao = "3.0.0" }
 }
 try { [version]$Versao | Out-Null } catch { Falha "Versão inválida: $Versao (use algo como 3.0.5)" }
@@ -77,6 +129,31 @@ if ($novidades.Count -eq 0) {
     Write-Host "Novidades (aparecem no launcher de quem atualizar):"
     $novidades | ForEach-Object { Write-Host ("         " + $_) }
 }
+# --- o que mais vai junto: o servidor e o mod menu mudaram desde a última versão do launcher?
+$MudouServidor = $SempreDeploy
+$MudouMods = $false
+if ($PodeGit -and $Anterior) {
+    git -C $Raiz fetch -q --tags origin 2>$null
+    git -C $Raiz rev-parse -q --verify "refs/tags/$Anterior" *> $null
+    if ($LASTEXITCODE -eq 0) {
+        git -C $Raiz diff --quiet $Anterior HEAD -- servidor-online
+        if ($LASTEXITCODE -ne 0) { $MudouServidor = $true }
+    } else { $MudouServidor = $true } # sem a tag para comparar: faz o deploy por garantia
+}
+# mod menu: compara com o commit do último pacote publicado (release "modmenu-...")
+$ultimoMods = gh release list -R $Repo --limit 200 --json tagName,createdAt -q '[.[] | select(.tagName | startswith("modmenu-"))] | sort_by(.createdAt) | last | .tagName'
+if ($PodeGit -and $ultimoMods) {
+    $commitMods = gh api "repos/$Repo/git/ref/tags/$ultimoMods" -q .object.sha 2>$null
+    if ($commitMods) {
+        git -C $Raiz cat-file -e "$commitMods^{commit}" 2>$null
+        if ($LASTEXITCODE -eq 0) { git -C $Raiz diff --quiet $commitMods HEAD -- mods .github/workflows/mod-menu.yml; if ($LASTEXITCODE -ne 0) { $MudouMods = $true } }
+    }
+}
+Write-Host ""
+Write-Host ("Servidor:  " + $(if ($MudouServidor) { "mudou -> faço o deploy no Easypanel depois de publicar" } else { "sem mudança (sem deploy)" }))
+Write-Host ("Mod menu:  " + $(if ($MudouMods) { "mudou -> publico o pacote novo também" } else { "sem mudança" }))
+Write-Host ""
+
 $r = Read-Host "Compilar e publicar no GitHub? (s/N)"
 if ($r -notmatch "^[sS]") { exit 1 }
 
@@ -132,6 +209,16 @@ if ($novidades.Count -gt 0) {
         Write-Host "Atualizei o NOVIDADES.md (v$Versao). Faça commit e push dele no main." -ForegroundColor Yellow
     }
 }
+
+# --- mod menu: o pacote novo (o workflow compila e publica; os launchers baixam sozinhos)
+if ($MudouMods) {
+    gh workflow run mod-menu.yml -R $Repo --ref main -f publicar=true
+    if ($LASTEXITCODE -eq 0) { Write-Host "Mod menu: pacote novo sendo publicado (uns 10 minutos): https://github.com/$Repo/actions/workflows/mod-menu.yml" }
+    else { Write-Host "Mod menu: não deu para disparar. Rode o workflow ""Mod menu"" com publicar no GitHub." -ForegroundColor Yellow }
+}
+
+# --- servidor
+if ($MudouServidor) { Deploy }
 
 Write-Host ""
 Write-Host "Pronto! Release $Tag publicada: https://github.com/$Repo/releases/tag/$Tag" -ForegroundColor Green
