@@ -122,14 +122,38 @@ def _closed_early(kind):
     return str(kind or "").startswith("O jogo fechou logo depois de abrir")
 
 
+_TS = re.compile(r"^\s*\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)?\s*")
+_ADDR = re.compile(r"(?<![+\w])0x[0-9a-fA-F]{9,}")   # endereços na memória (mudam a cada vez); "+0x..." (o ponto do código) fica
+_BIG = re.compile(r"\b\d{5,}\b")
+
+
+def _error_key(message):
+    """
+    O que identifica "o mesmo erro" numa mensagem: sem a hora, sem a linha "Launcher vX" (a versão vai à parte), sem
+    endereços de memória e números grandes (mudam a cada vez). Ficam o tipo da exceção, o ponto do código e as
+    primeiras linhas do que aconteceu.
+    """
+    out = []
+    for line in str(message or "").splitlines():
+        line = _TS.sub("", line).strip()
+        if not line or line.startswith("Launcher v"):
+            continue
+        line = _BIG.sub("N", _ADDR.sub("0x…", line))
+        out.append(line)
+        if len(out) >= 3:
+            break
+    return "\n".join(out)
+
+
 def add_error(d):
     """Um erro: soma no tipo (sig) e guarda o detalhe. Devolve True se o tipo é novo (para avisar no Discord)."""
     if _closed_early(d.get("kind")):
         d = {**d, "known": CLOSED_EARLY}
-    sig = re.sub(r"[^0-9a-f]", "", _s(d.get("sig"), 64).lower())[:64] or hashlib.sha256(
-        (_s(d.get("kind")) + "|" + _s(d.get("message"), 400)).encode()).hexdigest()
     now = time.time()
     port, gpu = port_of(d.get("port")), _s(d.get("gpu"))
+    # o tipo do erro é calculado aqui (não o "sig" do launcher): o launcher punha a linha da queda com a hora exata, e
+    # cada queda virava um tipo novo (o mesmo erro do cool_fox aparecia em centenas de linhas no painel)
+    sig = hashlib.sha256((_s(d.get("kind")) + "|" + port + "|" + _error_key(_s(d.get("message"), 4000))).encode()).hexdigest()
     log = d.get("log") if isinstance(d.get("log"), str) else ""
     log = log[-MAX_LOG:]
     with _db_lock:

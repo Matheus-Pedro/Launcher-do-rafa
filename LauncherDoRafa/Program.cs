@@ -10,6 +10,13 @@ internal static class Program
     /// <summary>Chamado (na thread da interface) quando alguém abre o launcher de novo enquanto este roda.</summary>
     public static Action? BringBack;
 
+    /// <summary>
+    /// A interface já começou (App.OnFrameworkInitializationCompleted). Antes disso, o aviso "abriram de novo" espera:
+    /// tocar no Dispatcher antes de o Avalonia montar o dele cria um dispatcher errado, e a janela caía ao abrir com
+    /// "PlatformNotSupportedException" (abrir o launcher duas vezes seguidas, com dois cliques, fazia isso).
+    /// </summary>
+    public static readonly ManualResetEventSlim UiReady = new(false);
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -28,7 +35,11 @@ internal static class Program
         }
         var listener = new Thread(() =>
         {
-            while (show.WaitOne()) Avalonia.Threading.Dispatcher.UIThread.Post(() => BringBack?.Invoke());
+            while (show.WaitOne())
+            {
+                UiReady.Wait();
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => BringBack?.Invoke());
+            }
         }) { IsBackground = true, Name = "mostrar" };
         listener.Start();
         // Se o launcher cair, guarda o erro: na próxima vez que abrir, ele vai para o canal de erros (ErrorReports)

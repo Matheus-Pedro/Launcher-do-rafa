@@ -16,5 +16,6 @@ public partial class App : Application
             desktop.MainWindow = new MainWindow();
         }
         base.OnFrameworkInitializationCompleted();
+        Program.UiReady.Set(); // a interface existe: o "abriram de novo" já pode chamar a janela
     }
 }
