@@ -64,16 +64,19 @@ def stats(now=None):
         for r in rs:
             if r["version"]:
                 by_ver.setdefault(r["version"], []).append(r)
-        # a versão mais estável: a que menos caiu ou deixou de abrir, entre as com partidas suficientes
+        # a versão mais estável: a que menos caiu ou deixou de abrir, entre as bem usadas no dia (pelo menos 20
+        # partidas e 10% das do port). Com poucas partidas, um "100%" de 6 partidas numa versão velha engana.
+        need = max(20, len(rs) * 0.1)
         solid = [(v, sum(1 for r in vs if r["result"] in ("caiu", "nao_abriu")) / len(vs), len(vs))
-                 for v, vs in by_ver.items() if len(vs) >= MIN_SESSIONS]
+                 for v, vs in by_ver.items() if len(vs) >= need]
         # (só com duas ou mais versões em uso: com uma só, "a mais estável" não diz nada)
         best = min(solid, key=lambda x: (x[1], -x[2]), default=None) if len(solid) >= 2 else None
         most = max(by_ver.items(), key=lambda kv: len(kv[1]), default=(None, []))[0]
         ports[port] = {"pcs": len({r["pc"] for r in rs}), "sessions": len(rs), "ok_rate": _rate(len(rs) - bad, len(rs)),
                        "fps": fps, "fps_fg": relatorios._per_pc_fg(rs), "fps_pcs": fps_pcs,
                        "best_version": best[0] if best else None,
-                       "best_rate": round(100 * (1 - best[1])) if best else None, "most_used": most}
+                       "best_rate": round(100 * (1 - best[1])) if best else None, "best_sessions": best[2] if best else 0,
+                       "most_used": most, "hours": round(sum(r["minutes"] or 0 for r in rs) / 60)}
     # as placas que mais jogaram (com o FPS em jogo delas, no port em que mais jogaram)
     gpus = {}
     for r in today:
@@ -107,7 +110,7 @@ def message(s, day=None):
     trend = f" ({'+' if delta >= 0 else ''}{delta} que ontem)" if s["pcs_before"] else ""
     hours = s["minutes"] // 60
     lines = [f"🎮 **{s['pcs']}** PCs jogaram pelo launcher{trend}",
-             f"🕹️ **{s['sessions']}** partidas · umas **{hours:,}** horas de jogo".replace(",", ".")]
+             f"🕹️ **{s['sessions']}** partidas · **{f'{hours:,}'.replace(',', '.')}** horas de jogo, somando todo mundo"]
     if s["peak"]["online"]:
         lines.append(f"🟢 Pico de **{s['peak']['online']}** online e de **{s['peak']['playing']}** jogando")
     fields = []
@@ -121,7 +124,7 @@ def message(s, day=None):
         if p["fps"] is not None:
             v.append(f"⚡ ~**{round(p['fps'])} FPS** em jogo" + (f" (~{round(p['fps_fg'])} com frame gen)" if p["fps_fg"] else ""))
         if p["best_version"]:
-            v.append(f"✅ Mais estável: `{p['best_version']}` ({p['best_rate']}%)")
+            v.append(f"✅ Mais estável: **{p['best_version']}** ({p['best_rate']}% de {p['best_sessions']} partidas)")
         fields.append({"name": relatorios.PORT_NAMES[port], "value": "\n".join(v)[:1000], "inline": True})
     if s["top_gpus"]:
         top = "\n".join(f"**{_short_gpu(g['gpu'])}** · {g['pcs']} PCs" + (f" · ~{round(g['fps'])} FPS" if g["fps"] else "")
