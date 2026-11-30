@@ -600,7 +600,7 @@ public partial class MainWindow : Window
                 SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
                 await Task.Delay(1200);
                 SetGameRunning(ModsRunning ? "Jogo aberto. O download do Presente de Natal continua aqui perto do relógio."
-                    : withMods ? T("Jogo aberto com o mod menu: no modo história, aperte F4 para abrir o menu.") : null);
+                    : withMods ? T("Jogo aberto com o mod menu: no modo história, F4 (ou RB + seta esquerda no controle) abre o menu.") : null);
                 GoToBackground();
                 _ = ShowGameSplashAsync();
                 return;

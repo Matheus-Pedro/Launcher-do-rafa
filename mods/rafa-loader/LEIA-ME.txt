@@ -19,6 +19,14 @@ RAZDA4A XEN
   A pasta "shvi" fica na pasta do jogo (igual). O "d3dcompiler_47.dll" vai DENTRO da pasta RAZDA4A-XEN
   (ao lado do RAZDA4A_XEN.exe).
 
+No controle
+  RB + seta para a esquerda   abre / fecha o menu
+  setas cima / baixo          andar pelas opções (segurar repete)
+  setas esquerda / direita    mudar o valor
+  A                           escolher
+  B                           voltar
+  (L3 + R3 continua sendo o menu F1 do Victory.)
+
 Os outros ports (cool_fox, sixmoon) ficam como estão: o carregador só age no port em cuja pasta ele está.
 
 Como tirar

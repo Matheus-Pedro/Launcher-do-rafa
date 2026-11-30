@@ -41,12 +41,16 @@ jobs:
   shvi:
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@v4
+        with: { path: rafa }
       - name: Baixar o ScriptHook VI
         shell: bash
         run: |
           git init -q shvi && cd shvi
           git remote add origin "https://github.com/$SHVI_REPO"
           git fetch -q --depth 1 origin "$SHVI_COMMIT" && git checkout -q FETCH_HEAD
+      - name: Controle no trainer (RB + seta esquerda abre; A escolhe, B volta)
+        run: python rafa/mods/shvi-trainer/aplicar.py shvi
       - name: Compilar
         working-directory: shvi
         run: |
