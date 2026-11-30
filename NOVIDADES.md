@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.34 · 29/11/2026
 - 🎮 Launcher no controle (Xbox, ou qualquer um pelo Steam ou DS4Windows): o direcional anda entre as opções (com destaque rosa), A escolhe e B volta. Na tela principal: ☰ joga, Y abre as configurações, X as versões, ⧉ as pastas e LB/RB trocam o port. A legenda dos botões aparece embaixo quando você usa o controle.
 - 🖥️ Janela do tamanho que você quiser: puxe pelas bordas, maximize (botão ou clique duplo lá em cima) ou F11 para tela cheia. Tudo cresce junto, fica legível de longe (bom para jogar na TV) e abre do jeito que você deixou.
 - 🔤 Textos conferidos em todas as telas e idiomas (português, inglês, espanhol e russo) e em vários tamanhos de janela: nenhum passa do espaço ou fica por cima de um botão.
