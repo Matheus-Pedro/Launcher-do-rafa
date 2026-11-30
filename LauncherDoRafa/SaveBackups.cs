@@ -100,7 +100,13 @@ public static class SaveBackups
 
     /// <summary>O jogo está aberto? Com ele aberto não se restaura (ele grava o save de novo por cima).</summary>
     public static bool GameRunning() =>
-        new[] { "game_scarlett_master", "victory", "sixmoon", "RAZDA4A_XEN" }.Any(n => Process.GetProcessesByName(n).Length > 0);
+        GameNames.Any(n => { var ps = Process.GetProcessesByName(n); foreach (var p in ps) p.Dispose(); return ps.Length > 0; });
+
+    private static readonly string[] GameNames = ["game_scarlett_master", "victory", "sixmoon", "RAZDA4A_XEN"];
+
+    /// <summary>Os processos do jogo e do port abertos agora (quem chama guarda e confere HasExited, que é barato).</summary>
+    public static Process[] GameProcesses() =>
+        GameNames.SelectMany(n => { try { return Process.GetProcessesByName(n); } catch { return []; } }).ToArray();
 
     /// <summary>Faz o zip. Escreve com outro nome primeiro: nunca fica um zip pela metade.</summary>
     public static string Create(string source, string backupDir, bool auto, string? label = null)

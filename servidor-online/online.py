@@ -24,10 +24,19 @@ códigos cada IP pode mandar).
                      "stars": 163}
     GET  /stream?id=<32 hex>  → text/event-stream: "data: <o mesmo JSON do /online>" a cada mudança
 
+Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não, com FPS), num SQLite.
+    POST /report   um erro (com o fim do log)
+    POST /session  uma partida: {"result": "ok|caiu|nao_abriu", "minutes", "fps_avg", "fps_low", "gpu", "cpu", ...}
+    GET  /compat?gpu=<placa>   público: por port, quantos PCs com essa placa rodaram / não abriram, e o FPS médio
+    GET  /painel?key=<ADMIN_KEY>[&dias=30]      o painel (compatibilidade por placa e os erros mais comuns)
+    GET  /api/resumo?key=<ADMIN_KEY>[&dias=30]  o mesmo, em JSON
+    GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
+
 Uso:  python3 online.py [--host 0.0.0.0] [--port 8787]
 """
 
 import argparse
+import hmac
 import json
 import os
 import re
@@ -39,12 +48,16 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import relatorios
+
 WINDOW = 75             # segundos sem "estou aqui" até sair da conta (o launcher novo manda a cada 25, o antigo a cada 60)
 KEEPALIVE = 15          # o /stream manda um comentário vazio a cada 15 s: o proxy não fecha e uma conexão morta aparece
 MAX_IDS = 200_000       # teto de códigos na memória (proteção)
 MAX_IDS_PER_IP = 8      # uma casa com vários PCs passa; alguém inventando códigos para inflar a conta, não
 MAX_STREAMS = 5_000     # teto de conexões abertas no /stream (cada uma é uma thread)
 MAX_BODY = 1024
+MAX_REPORT = 700_000    # um relatório de erro, com o fim do log
+REPORTS_PER_HOUR = 30   # por IP (relatórios de erro + partidas): ninguém enche o banco
 PORTS = {"nvidia", "amd", "sixmoon", "coolfox"}
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 TRUST_PROXY = os.environ.get("TRUST_PROXY") == "1"
@@ -59,6 +72,7 @@ streams = {}            # id -> quantas conexões /stream abertas com esse códi
 open_streams = [0]
 peak = {"online": 0, "playing": 0}
 version = [0]           # sobe a cada mudança na conta
+sent_by_ip = {}         # ip -> [hora, quantos relatórios nessa hora] (só na memória)
 stars = [None]          # estrelas do repositório (None = ainda não deu para saber)
 
 
@@ -113,6 +127,31 @@ def stars_loop():
         time.sleep(STARS_EVERY)
 
 
+def allow_report(ip):
+    """No máximo REPORTS_PER_HOUR relatórios por IP por hora. Chamar com o lock na mão."""
+    hour = int(time.time() // 3600)
+    h, n = sent_by_ip.get(ip, (hour, 0))
+    if h != hour:
+        h, n = hour, 0
+    if n >= REPORTS_PER_HOUR:
+        return False
+    sent_by_ip[ip] = (h, n + 1)
+    if len(sent_by_ip) > 50_000:
+        for k in [k for k, v in sent_by_ip.items() if v[0] != hour]:
+            del sent_by_ip[k]
+    return True
+
+
+def cleaner():
+    """Uma vez por dia: os detalhes velhos dos relatórios saem."""
+    while True:
+        try:
+            relatorios.cleanup()
+        except Exception:
+            pass
+        time.sleep(86400)
+
+
 def pruner():
     """A cada 5 s tira quem sumiu (sem isso, só sairia da conta quando chegasse algum pedido)."""
     while True:
@@ -147,12 +186,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def read_json(self):
+    def read_json(self, limit=MAX_BODY):
         try:
             n = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             return None
-        if n <= 0 or n > MAX_BODY:
+        if n <= 0 or n > limit:
             return None
         try:
             data = json.loads(self.rfile.read(n))
@@ -168,8 +207,37 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, counts())
         elif url.path == "/stream":
             self.stream(parse_qs(url.query).get("id", [""])[0])
+        elif url.path == "/compat":
+            self.reply(200, relatorios.compat(parse_qs(url.query).get("gpu", [""])[0][:200]))
+        elif url.path in ("/painel", "/painel/logs", "/api/resumo", "/api/logs"):
+            self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
+
+    def admin(self, path, q):
+        """Painel e API de leitura: só com a senha (ADMIN_KEY). Sem ADMIN_KEY configurada, não existem."""
+        key = q.get("key", [""])[0]
+        if not relatorios.ADMIN_KEY or not hmac.compare_digest(key.encode(), relatorios.ADMIN_KEY.encode()):
+            self.reply(403, {"erro": "senha errada"})
+            return
+        try:
+            days = max(1, min(365, int(q.get("dias", ["30"])[0])))
+        except ValueError:
+            days = 30
+        if path == "/api/resumo":
+            self.reply(200, relatorios.summary(days))
+        elif path == "/api/logs":
+            self.reply(200, relatorios.error_logs(q.get("sig", [""])[0][:64]))
+        else:
+            page = relatorios.painel(key, days) if path == "/painel" else relatorios.painel_logs(key, q.get("sig", [""])[0][:64])
+            body = page.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")  # a senha vai no endereço: não vaza para links
+            self.end_headers()
+            self.wfile.write(body)
 
     def stream(self, uid):
         """Server-Sent Events: a conta agora e a cada mudança. Fechou, o código dela sai da conta na hora."""
@@ -233,6 +301,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path in ("/report", "/session"):
+            data = self.read_json(MAX_REPORT if path == "/report" else 8192)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            with lock:
+                ok = allow_report(self.client_ip())
+            if not ok:
+                self.reply(429, {"erro": "muitos relatórios nesta hora"})
+                return
+            try:
+                if path == "/report":
+                    self.reply(200, {"novo": relatorios.add_error(data)})
+                else:
+                    relatorios.add_session(data)
+                    self.reply(200, {"ok": True})
+            except Exception:
+                self.reply(500, {"erro": "não deu para guardar"})
+            return
         data = self.read_json()
         if data is None or not ID_RE.match(str(data.get("id", ""))):
             self.reply(400, {"erro": "pedido inválido"})
@@ -268,8 +355,11 @@ def main():
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8787")))
     a = ap.parse_args()
+    relatorios.db()  # cria o banco antes de tudo (e mostra o erro já se a pasta não der para escrever)
     threading.Thread(target=pruner, daemon=True, name="pruner").start()
     threading.Thread(target=stars_loop, daemon=True, name="stars").start()
+    threading.Thread(target=cleaner, daemon=True, name="cleaner").start()
+    print(f"Relatórios em {relatorios.DB_PATH}" + ("" if relatorios.ADMIN_KEY else " (painel desligado: falta ADMIN_KEY)"), flush=True)
     httpd = ThreadingHTTPServer((a.host, a.port), Handler)
     httpd.daemon_threads = True
     print(f"Contador de online ouvindo em {a.host}:{a.port}", flush=True)

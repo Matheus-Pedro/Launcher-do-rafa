@@ -125,6 +125,45 @@ public static class GameSplash
         w.Opacity = to;
     }
 
+    /// <summary>
+    /// O FPS que o port escreve no título da janela do jogo ("... | VIctory 45 fps 22.1 ms/frame": host.rs dos ports
+    /// da família do Victory, a cada segundo). null = sem janela do jogo, ou o port não escreve (aí não tem média).
+    /// </summary>
+    /// <param name="gamePids">Os processos do jogo que o launcher já acompanha (sem listar todos os do PC de novo).</param>
+    public static double? ReadFps(IEnumerable<int> gamePids)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            // GetWindowText numa janela de outro programa lê o texto guardado no Windows: não manda mensagem para o
+            // jogo nem espera por ele (não atrapalha a thread da janela do jogo)
+            var pids = gamePids.Select(p => (uint)p).ToHashSet();
+            if (pids.Count == 0) return null;
+            double? fps = null;
+            var text = new StringBuilder(1024);
+            EnumWindows((hwnd, _) =>
+            {
+                GetWindowThreadProcessId(hwnd, out var pid);
+                if (!pids.Contains(pid) || !IsWindowVisible(hwnd)) return true;
+                text.Clear();
+                GetWindowText(hwnd, text, text.Capacity);
+                var m = FpsInTitle.Match(text.ToString());
+                if (m.Success && double.TryParse(m.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var v) && v is > 0 and < 1000)
+                {
+                    fps = v;
+                    return false;
+                }
+                return true;
+            }, IntPtr.Zero);
+            return fps;
+        }
+        catch { return null; }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex FpsInTitle =
+        new(@"(\d+(?:[.,]\d+)?)\s*fps\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     private static Process[] SafeProcesses(string name)
     {
         try { return Process.GetProcessesByName(name); }
@@ -176,6 +215,7 @@ public static class GameSplash
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);

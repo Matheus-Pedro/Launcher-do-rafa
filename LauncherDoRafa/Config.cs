@@ -27,15 +27,9 @@ public sealed class Config
     public string DiscordInvite { get; set; } = "https://discord.gg/XYz2nQbBRT";
 
     /// <summary>
-    /// Webhook do canal de erros no Discord (ErrorReports). Vazio = não manda nada. Se alguém abusar dele, apague o
-    /// webhook no Discord, crie outro e troque aqui: a próxima versão do launcher já usa o novo.
-    /// </summary>
-    public string ErrorWebhook { get; set; } =
-        "https://discord.com/api/webhooks/1576711974933233837/ZGOA1AHrBCtb3PWTV19gZAVfQgnaunfo66U0ssdJB02BmkEj3vKBWGWVTypbNQifLhN1";
-
-    /// <summary>
-    /// O contador de online (servidor-online/online.py na VPS), ex.: "https://online.seudominio.com". Vazio = não conta
-    /// nem mostra. Com ele, o launcher também fica perto do relógio enquanto o jogo roda, para contar quem está jogando.
+    /// O servidor do launcher (servidor-online, na VPS): o contador de online, os relatórios de erro e a conta de
+    /// compatibilidade (ErrorReports; o alerta no Discord sai de lá, com o webhook só no servidor). Vazio = nada disso.
+    /// Com ele, o launcher também fica perto do relógio enquanto o jogo roda, para contar quem está jogando.
     /// </summary>
     public string OnlineUrl { get; set; } = "https://automate-online.hr91bv.easypanel.host";
 

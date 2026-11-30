@@ -129,6 +129,13 @@ public sealed class Settings
     public bool SendErrorReports { get; set; } = true;
     /// <summary>Código anônimo desta instalação para o contador de online (sorteado; não diz nada sobre a pessoa ou o PC).</summary>
     public string InstallId { get; set; } = "";
+    /// <summary>O que fazer sobre o problema da última partida (um erro conhecido), para mostrar ao abrir. Vazio = nada.</summary>
+    public string PendingTip { get; set; } = "";
+    /// <summary>Como a janela estava ao fechar: "normal", "maximized" ou "fullscreen" (abre do mesmo jeito).</summary>
+    public string WindowMode { get; set; } = "normal";
+    /// <summary>Tamanho da janela normal (0 = o padrão, 980x580).</summary>
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
     /// <summary>Erros já mandados nas últimas 24 h (assinatura → quando): o mesmo erro vai uma vez por dia.</summary>
     public Dictionary<string, DateTimeOffset> ErrorReportsSent { get; set; } = new();
     /// <summary>Até quando o log de cada port já foi conferido atrás de queda (para não mandar a mesma queda de novo).</summary>

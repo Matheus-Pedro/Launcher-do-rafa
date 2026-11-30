@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
@@ -37,6 +38,9 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(autoStart: true) { }
 
+    /// <summary>Ligado pela prévia (imagens e verificador de layout): a janela não lê nem grava as preferências de tamanho.</summary>
+    public static bool PreviewMode { get; set; }
+
     public MainWindow(bool autoStart)
     {
         Tr.Init(_settings.Language);
@@ -70,6 +74,8 @@ public partial class MainWindow : Window
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
         };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
+        SetupWindowSizing(remember: !PreviewMode); // a prévia não lê nem grava o tamanho da janela
+        SetupGamepad();
         CloseBtn.Click += (_, _) => RequestClose();
         Program.BringBack = BringBack;
         GitHub.CleanOldPartials();
@@ -120,6 +126,7 @@ public partial class MainWindow : Window
         WhatsNewOkBtn.Click += (_, _) => WhatsNewOverlay.IsVisible = false;
         VersionsBtn.Click += async (_, _) => await OpenVersionsAsync();
         DiscordBtn.Click += (_, _) => OpenUrl(_cfg.DiscordInvite);
+        if (_settings.InstallId.Length != 32) { _settings.InstallId = Guid.NewGuid().ToString("N"); _settings.Save(); }
         StartOnline();
         Closed += (_, _) => { if (Online.Enabled(_cfg) && _settings.InstallId.Length > 0) Online.Bye(_cfg, _settings.InstallId); };
         ErrorReportsCheck.IsChecked = _settings.SendErrorReports;
@@ -247,7 +254,14 @@ public partial class MainWindow : Window
         RefreshPath();
         RefreshModsButton();
         _ = Task.Run(ReportPendingProblems); // a queda do launcher da última vez e a do jogo, se o log mostrar
+        _ = LoadCompatAsync();
         await CheckAndUpdateAsync();
+        if (_settings.PendingTip.Length > 0)
+        {
+            SetStatus(F("⚠ Da última vez: {0}", _settings.PendingTip), Yellow);
+            _settings.PendingTip = "";
+            _settings.Save();
+        }
         OfferModsIfNew(); // só pergunta; não baixa sozinho
         StartUpdateWatch(); // daqui em diante: só avisa, não troca nada sozinho
     }
@@ -422,6 +436,7 @@ public partial class MainWindow : Window
         _settings.Gpu = gpu;
         _settings.Save();
         OnlineStateChanged();
+        _ = LoadCompatAsync();
         _latest = null;
         _victoryNew = null;
         ChangelogText.Text = "";
@@ -1165,6 +1180,49 @@ public partial class MainWindow : Window
     private Avalonia.Threading.DispatcherTimer? _gameWatch;
     private DateTime _gameStarted;
     private bool _gameSeen;
+    private DateTime _gameSeenAt;
+    private Process[] _gameProcs = [];
+
+    /// <summary>
+    /// O jogo está aberto? Guarda os processos do jogo e confere se ainda estão vivos (barato), em vez de listar todos
+    /// os programas do PC a cada 2 s. Só lista de novo quando nenhum dos guardados está mais aberto.
+    /// </summary>
+    private bool GameRunningCheap()
+    {
+        if (_gameProcs.Any(Alive)) return true;
+        foreach (var p in _gameProcs) p.Dispose();
+        _gameProcs = SaveBackups.GameProcesses();
+        return _gameProcs.Length > 0;
+
+        static bool Alive(Process p)
+        {
+            try { return !p.HasExited; } catch { return false; }
+        }
+    }
+
+    private IEnumerable<int> GamePids() => _gameProcs.Select(p => { try { return p.HasExited ? 0 : p.Id; } catch { return 0; } }).Where(id => id > 0);
+
+    /// <summary>Modo jogo (QuietMode): para as animações e as buscas, e o launcher fica sem tirar nada do jogo.</summary>
+    private void EnterQuietMode()
+    {
+        _starTimer?.Stop();
+        _padTimer?.Stop();
+        _updTimer?.Stop();
+        _eggChance?.Stop();
+        QuietMode.Enter();
+    }
+
+    private void LeaveQuietMode()
+    {
+        if (!QuietMode.Active) return;
+        QuietMode.Leave();
+        _starTimer?.Start();
+        _padTimer?.Start();
+        _updTimer?.Start();
+        _eggChance?.Start();
+    }
+    private readonly List<double> _fpsSamples = new();
+    private int _fpsTick;
 
     /// <summary>
     /// O jogo está abrindo ou aberto: o botão vira CARREGANDO... (até o programa do jogo aparecer) e depois
@@ -1187,16 +1245,22 @@ public partial class MainWindow : Window
         if (restart || _gameWatch is null)
         {
             _gameStarted = DateTime.Now;
-            _gameSeen = SaveBackups.GameRunning();
+            _gameSeen = GameRunningCheap();
         }
         if (_gameWatch is not null) return;
         _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
-            var running = SaveBackups.GameRunning();
+            var running = GameRunningCheap();
             var wasSeen = _gameSeen;
             _gameSeen |= running;
             if (running)
             {
+                if (!wasSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
+                // o FPS do título da janela, a cada 4 s, sem o primeiro minuto (carregando, compilando shaders)
+                if (wasSeen && DateTime.Now - _gameSeenAt > TimeSpan.FromSeconds(60) && (_fpsTick++ & 1) == 0
+                    && GameSplash.ReadFps(GamePids()) is { } fps && _fpsSamples.Count < 20000)
+                    _fpsSamples.Add(fps);
+                if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
                 if (!wasSeen) OnlineStateChanged(); // abriu: conta como "jogando" na hora
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
                 return;
@@ -1205,6 +1269,7 @@ public partial class MainWindow : Window
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
+            LeaveQuietMode();
             CheckGameEnded(_gameSeen, DateTime.Now - _gameStarted);
             OnlineStateChanged(); // fechou: sai de "jogando" na hora
             var busy = _launching || Progress.IsVisible && PrimaryText.Text != T("CARREGANDO..."); // outra coisa rodando: ela cuida da tela
@@ -1217,6 +1282,82 @@ public partial class MainWindow : Window
             }
         });
         _gameWatch.Start();
+    }
+
+    // ------------------------------------------------------------------ tamanho da janela (redimensionar, maximizar, tela cheia)
+
+    private const double DesignW = 980, DesignH = 580;
+
+    /// <summary>
+    /// Janela de qualquer tamanho: o conteúdo (desenhado em 980x580) ganha o formato da janela e o Viewbox amplia por
+    /// igual. Bordas para puxar, MAXIMIZAR (ou clique duplo na barra de cima), F11 para tela cheia; abre como fechou.
+    /// </summary>
+    private void SetupWindowSizing(bool remember)
+    {
+        RootFrame.GetObservable(BoundsProperty).Subscribe(new Avalonia.Reactive.AnonymousObserver<Rect>(_ => FitDesign()));
+        foreach (var grip in ResizeGrips.Children.OfType<Border>())
+        {
+            var edge = grip.Tag switch
+            {
+                "W" => WindowEdge.West, "E" => WindowEdge.East, "N" => WindowEdge.North, "S" => WindowEdge.South,
+                "NW" => WindowEdge.NorthWest, "NE" => WindowEdge.NorthEast, "SW" => WindowEdge.SouthWest, _ => WindowEdge.SouthEast,
+            };
+            grip.PointerPressed += (_, e) =>
+            {
+                if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && WindowState == WindowState.Normal) BeginResizeDrag(edge, e);
+            };
+        }
+        MaxBtn.Click += (_, _) => ToggleMaximize();
+        TopBar.DoubleTapped += (_, e) => { if (e.Source is not Button && !IsInside<Button>(e.Source)) ToggleMaximize(); };
+        KeyDown += (_, e) => { if (e.Key == Key.F11) { ToggleFullScreen(); e.Handled = true; } };
+        this.GetObservable(WindowStateProperty).Subscribe(new Avalonia.Reactive.AnonymousObserver<WindowState>(_ => UpdateFrame()));
+
+        if (!remember) return;
+        // como estava da última vez
+        if (_settings.WindowWidth >= MinWidth && _settings.WindowHeight >= MinHeight)
+        {
+            Width = _settings.WindowWidth;
+            Height = _settings.WindowHeight;
+        }
+        Opened += (_, _) =>
+        {
+            WindowState = _settings.WindowMode switch { "maximized" => WindowState.Maximized, "fullscreen" => WindowState.FullScreen, _ => WindowState.Normal };
+        };
+        Closing += (_, _) =>
+        {
+            _settings.WindowMode = WindowState switch { WindowState.Maximized => "maximized", WindowState.FullScreen => "fullscreen", _ => "normal" };
+            if (WindowState == WindowState.Normal) { _settings.WindowWidth = Width; _settings.WindowHeight = Height; }
+            _settings.Save();
+        };
+    }
+
+    /// <summary>O conteúdo com o formato da janela: 580 de altura (mais largo se a janela for mais larga) ou 980 de largura.</summary>
+    private void FitDesign()
+    {
+        var size = RootFrame.Bounds.Size;
+        if (size.Width < 50 || size.Height < 50) return;
+        var aspect = size.Width / size.Height;
+        if (aspect >= DesignW / DesignH) { DesignRoot.Height = DesignH; DesignRoot.Width = Math.Round(DesignH * aspect); }
+        else { DesignRoot.Width = DesignW; DesignRoot.Height = Math.Round(DesignW / aspect); }
+    }
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState is WindowState.Maximized or WindowState.FullScreen ? WindowState.Normal : WindowState.Maximized;
+
+    private void ToggleFullScreen() =>
+        WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+
+    /// <summary>Cantos redondos e bordas de puxar só na janela normal; o ícone do botão mostra o que ele vai fazer.</summary>
+    private void UpdateFrame()
+    {
+        var full = WindowState is WindowState.Maximized or WindowState.FullScreen;
+        RootFrame.CornerRadius = new CornerRadius(full ? 0 : 16);
+        RootFrame.BorderThickness = new Thickness(full ? 0 : 1);
+        IntroOverlay.CornerRadius = RootFrame.CornerRadius;
+        ResizeGrips.IsVisible = WindowState == WindowState.Normal;
+        MaxIcon.Data = Geometry.Parse(full ? "M2,0 L10,0 L10,8 M0,2 L8,2 L8,10 L0,10 Z" : "M0,0 L10,0 L10,10 L0,10 Z");
+        ToolTip.SetTip(MaxBtn, WindowState == WindowState.FullScreen ? T("Sair da tela cheia (F11)")
+                              : full ? T("Restaurar (F11: tela cheia)") : T("Maximizar (F11: tela cheia)"));
     }
 
     // ------------------------------------------------------------------ online agora (servidor-online, na VPS)
@@ -1257,7 +1398,7 @@ public partial class MainWindow : Window
         _onlinePinging = true;
         try
         {
-            var counts = await Online.PingAsync(_cfg, _settings.InstallId, PortKey, SaveBackups.GameRunning(), _cts.Token);
+            var counts = await Online.PingAsync(_cfg, _settings.InstallId, PortKey, _gameWatch is not null ? _gameSeen : GameRunningCheap(), _cts.Token);
             ShowOnline(counts);
         }
         finally { _onlinePinging = false; }
@@ -1318,9 +1459,69 @@ public partial class MainWindow : Window
         });
     }
 
-    private void ReportLauncherError(string kind, Exception ex) =>
+    private void ReportLauncherError(string kind, Exception ex)
+    {
+        var known = ErrorReports.Classify(ex.Message);
         Report(new ErrorReport(kind, ex.ToString(), PortWithVersion, PortLogDir(PortKey) is { } d ? ErrorReports.NewestLog(d) : null,
-                               Signature: kind + "|" + ex.GetType().Name + "|" + ex.Message));
+                               Signature: kind + "|" + ex.GetType().Name + "|" + ex.Message)
+               { PortKey = PortKey, Version = Installed?.Tag ?? "", Known = known?.Code });
+        if (known is not null) ShowKnownProblem(known);
+    }
+
+    /// <summary>FPS médio e o "mínimo típico" (os 10% piores) das amostras do título da janela. Sem amostras: nada.</summary>
+    private static (double? Avg, double? Low) FpsStats(List<double> samples)
+    {
+        if (samples.Count < 3) return (null, null);
+        var sorted = samples.OrderBy(x => x).ToList();
+        return (samples.Average(), sorted[(int)(sorted.Count * 0.1)]);
+    }
+
+    /// <summary>
+    /// Um erro conhecido: diz o que fazer. Com a janela aberta, já mostra; com ela escondida (o jogo fechou e o launcher
+    /// sai sozinho), guarda para mostrar na próxima vez que abrir.
+    /// </summary>
+    private void ShowKnownProblem(KnownProblem p)
+    {
+        if (IsVisible && !_inBackground) SetStatus("⚠ " + p.Advice, Yellow);
+        else { _settings.PendingTip = p.Advice; _settings.Save(); }
+    }
+
+    // ------------------------------------------------------------------ "na sua placa": a conta de compatibilidade
+
+    private string _compatFor = "";
+
+    /// <summary>
+    /// Embaixo de "Sua placa": quantos PCs com essa placa já jogaram o port escolhido e o FPS médio (do servidor).
+    /// Uma consulta por placa e port; sem servidor ou sem ninguém com essa placa ainda, não mostra nada.
+    /// </summary>
+    private async Task LoadCompatAsync()
+    {
+        var gpu = GpuName();
+        var key = gpu + "|" + PortKey;
+        if (!Online.Enabled(_cfg) || gpu.Length == 0 || key == _compatFor) return;
+        _compatFor = key;
+        CompatHint.IsVisible = false;
+        try
+        {
+            using var doc = await GitHub.Http.GetFromJsonAsync<System.Text.Json.JsonDocument>(
+                _cfg.OnlineUrl.TrimEnd('/') + "/compat?gpu=" + Uri.EscapeDataString(gpu), _cts.Token);
+            if (_compatFor != key || doc is null) return; // trocou de port enquanto isso
+            if (!doc.RootElement.GetProperty("ports").TryGetProperty(PortKey, out var p)) return;
+            int ok = p.GetProperty("pcs_ok").GetInt32(), fail = p.GetProperty("pcs_fail").GetInt32();
+            var fps = p.TryGetProperty("fps", out var f) && f.ValueKind == System.Text.Json.JsonValueKind.Number ? f.GetDouble() : (double?)null;
+            if (ok == 0 && fail == 0) return;
+            CompatHint.Text = ok == 0
+                ? F("⚠ {0} PCs com essa placa não conseguiram abrir", fail)
+                : (fps is { } v ? F("✓ {0} PCs com essa placa já jogaram · ~{1} FPS", ok, Math.Round(v))
+                                : F("✓ {0} PCs com essa placa já jogaram", ok))
+                  + (fail > 0 ? F(" · {0} não abriram", fail) : "");
+            ToolTip.SetTip(CompatHint, F("Nos últimos 60 dias, pelo launcher, com o {0}: {1} PCs com a {2} jogaram, {3} não conseguiram abrir.",
+                EngineName, ok, gpu, fail) + (fps is { } a ? " " + F("FPS médio: {0}.", Math.Round(a)) : ""));
+            CompatHint.Foreground = ok == 0 ? Yellow : new SolidColorBrush(Color.Parse("#993DDC97"));
+            CompatHint.IsVisible = true;
+        }
+        catch { /* sem servidor: não mostra */ }
+    }
 
     /// <summary>
     /// O jogo fechou (ou não abriu). Manda o log quando: não abriu; o log mostra uma queda (panic, falta de memória,
@@ -1331,15 +1532,26 @@ public partial class MainWindow : Window
         var port = PortKey;
         var started = _gameStarted;
         var portName = PortWithVersion;
+        var version = Installed?.Tag ?? "";
         var dir = PortLogDir(port);
+        var played = seen ? DateTime.Now - _gameSeenAt : TimeSpan.Zero;
+        var samples = _fpsSamples.ToList();
+        _fpsSamples.Clear();
         _ = Task.Run(async () =>
         {
             await Task.Delay(3000); // o port termina de escrever o log
             var log = ErrorReports.NewestLog(dir);
             var fresh = log is not null && File.GetLastWriteTime(log) >= started.AddSeconds(-5) ? log : null; // é desta partida
             var crash = fresh is null ? null : ErrorReports.CrashLine(fresh);
+            var known = ErrorReports.Classify(crash);
             _settings.LogCheckedUntil[port] = DateTime.Now;
             _settings.Save();
+
+            // a partida, para a conta de compatibilidade (funcionou ou não, e o FPS)
+            var (avg, low) = FpsStats(samples);
+            var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
+            _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code));
+
             ErrorReport? r =
                 !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,
                                         Signature: $"naoabriu|{portName}|{crash}")
@@ -1348,7 +1560,11 @@ public partial class MainWindow : Window
                                                      $"Fechou {since.TotalSeconds:0} s depois do JOGAR, sem erro no log.", portName, fresh,
                                                      Signature: $"rapido|{portName}")
                 : null;
-            if (r is not null) Avalonia.Threading.Dispatcher.UIThread.Post(() => Report(r));
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code });
+                if (known is not null) ShowKnownProblem(known);
+            });
         });
     }
 
@@ -1385,8 +1601,12 @@ public partial class MainWindow : Window
                 var rec = _settings.InstalledFor(_settings.GamePath, port);
                 var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", _ => "Victory NVIDIA" };
                 var portName = rec?.Tag is { Length: > 0 } t ? $"{name} {t}" : name;
+                var known = ErrorReports.Classify(crash);
+                var session = new SessionReport("caiu", port, rec?.Tag ?? "", 0, null, null, known?.Code);
+                _ = ErrorReports.SendSessionAsync(_settings, _cfg, session); // conta como partida que caiu
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    Report(new ErrorReport("O jogo caiu (visto ao abrir o launcher)", crash, portName, log, Signature: $"caiu|{portName}|{crash}")));
+                    Report(new ErrorReport("O jogo caiu (visto ao abrir o launcher)", crash, portName, log, Signature: $"caiu|{portName}|{crash}")
+                           { PortKey = port, Version = rec?.Tag ?? "", Known = known?.Code }));
             }
             catch { /* esse port fica para a próxima */ }
         }
@@ -2265,7 +2485,8 @@ public partial class MainWindow : Window
         {
             var (name, detail, values) = Presets[i];
             var content = new StackPanel { Spacing = 2 };
-            content.Children.Add(new TextBlock { Text = T(name), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = T(name), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
+                                                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center }); // "Производительность" não cabe numa linha
             content.Children.Add(new TextBlock { Text = T(detail), FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
             var b = new Button { Content = content, Margin = new Thickness(i == 0 ? 0 : 4, 0, i == Presets.Length - 1 ? 0 : 4, 0) };
             b.Classes.Add("preset");
@@ -3565,6 +3786,7 @@ public partial class MainWindow : Window
     private void GoToBackground()
     {
         _inBackground = true;
+        if (_gameWatch is not null) EnterQuietMode(); // escondeu para o jogo: modo jogo já
         // fecha as telas de cima: ao voltar, aparece a tela principal com o andamento
         PreloadOverlay.IsVisible = PreloadOverlay.IsVisible && _preloadRunning;
         ShowTray();
@@ -3575,6 +3797,7 @@ public partial class MainWindow : Window
     public void BringBack()
     {
         _inBackground = false;
+        LeaveQuietMode(); // a janela voltou: animações e buscas de volta
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
@@ -3748,7 +3971,10 @@ public partial class MainWindow : Window
             d.MainWindow = w;
         w.WindowStartupLocation = WindowStartupLocation.Manual;
         w.Position = Position;
+        w.Width = Width;
+        w.Height = Height;
         w.Show();
+        w.WindowState = WindowState; // maximizada ou em tela cheia continua assim
         _ = w.ResumeAfterLanguageChangeAsync();
         Close();
     }
@@ -3818,8 +4044,8 @@ public partial class MainWindow : Window
                 });
             }
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = T(label), FontSize = 13, Foreground = Brushes.White });
-            if (hint.Length > 0) text.Children.Add(new TextBlock { Text = T(hint), FontSize = 10.5, Foreground = hintBrush });
+            text.Children.Add(new TextBlock { Text = T(label), FontSize = 13, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+            if (hint.Length > 0) text.Children.Add(new TextBlock { Text = T(hint), FontSize = 10.5, Foreground = hintBrush, TextWrapping = TextWrapping.Wrap });
             var chips = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             foreach (var k in keys)
                 chips.Children.Add(new Border
@@ -4198,6 +4424,10 @@ public partial class MainWindow : Window
         PathText.Foreground = Brushes.White;
         PathText.Text = @"D:\Jogos\MeuBuild";
         ShowOnline(new OnlineCounts(248, 97, new() { ["nvidia"] = (120, 50), ["amd"] = (80, 31), ["coolfox"] = (30, 10), ["sixmoon"] = (18, 6) }));
+        CompatHint.Text = amd ? F("✓ {0} PCs com essa placa já jogaram · ~{1} FPS", 23, 34)
+                              : F("✓ {0} PCs com essa placa já jogaram · ~{1} FPS", 41, 48) + F(" · {0} não abriram", 2);
+        CompatHint.Foreground = new SolidColorBrush(Color.Parse("#993DDC97"));
+        CompatHint.IsVisible = true;
         switch (state)
         {
             case "download":

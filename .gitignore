@@ -9,3 +9,7 @@ preview-*.png
 # Arquivos extras embutidos no launcher: ficam só no seu PC
 LauncherDoRafa/Extras/
 .avalonia-build-tasks/
+
+# Python (servidor-online)
+__pycache__/
+*.pyc

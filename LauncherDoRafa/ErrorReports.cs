@@ -1,32 +1,49 @@
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace LauncherDoRafa;
 
 /// <summary>Um relatório de erro: o que aconteceu, com qual port e, se tiver, o log dele.</summary>
-/// <param name="Kind">Título curto ("O jogo fechou sozinho", "Erro no launcher"...).</param>
+/// <param name="Kind">Título curto ("O jogo caiu", "Erro ao instalar o Victory"...).</param>
 /// <param name="Message">O que aconteceu, em uma ou poucas linhas.</param>
-/// <param name="Port">Port e versão ("Victory NVIDIA v2026.11.29.01"). Vazio = não se aplica.</param>
+/// <param name="Port">Port e versão para ler ("Victory NVIDIA v2026.11.29.01"). Vazio = não se aplica.</param>
 /// <param name="LogFile">O log para anexar (só o fim dele vai). null = sem log.</param>
-/// <param name="Signature">O que identifica "o mesmo erro" (para não mandar o mesmo várias vezes no dia).</param>
-public sealed record ErrorReport(string Kind, string Message, string Port = "", string? LogFile = null, string? Signature = null);
+/// <param name="Signature">O que identifica "o mesmo erro" (agrupa no servidor e não manda o mesmo várias vezes no dia).</param>
+public sealed record ErrorReport(string Kind, string Message, string Port = "", string? LogFile = null, string? Signature = null)
+{
+    /// <summary>"nvidia", "amd", "sixmoon" ou "coolfox".</summary>
+    public string PortKey { get; init; } = "";
+    /// <summary>A versão do port (tag ou wave).</summary>
+    public string Version { get; init; } = "";
+    /// <summary>Um erro conhecido (KnownProblem.Code): vai sem log, só para a conta.</summary>
+    public string? Known { get; init; }
+}
+
+/// <summary>Um problema que já se sabe o que é, com o que a pessoa pode fazer.</summary>
+public sealed record KnownProblem(string Code, string Advice);
+
+/// <summary>Uma partida, para a conta de compatibilidade: funcionou ou não, em que PC e a que FPS.</summary>
+/// <param name="Result">"ok" (jogou e fechou), "caiu" (caiu no meio) ou "nao_abriu".</param>
+public sealed record SessionReport(string Result, string PortKey, string Version, double Minutes, double? FpsAvg, double? FpsLow, string? Known = null);
 
 /// <summary>
-/// Manda os erros (o launcher que deu erro ou caiu, o jogo que não abriu ou fechou sozinho) para o canal de
-/// erros no Discord da comunidade, por um webhook, com o fim do log do port. Ajuda a ver o que está quebrando sem
-/// depender de cada um mandar o log na mão.
+/// Manda os erros (o launcher que deu erro ou caiu, o jogo que não abriu ou caiu) e o resultado de cada partida para
+/// o servidor do launcher (servidor-online, o mesmo do contador de online). Lá os erros iguais viram uma linha só, com
+/// a conta, e as partidas viram a tabela de compatibilidade por placa (quantos PCs rodaram, FPS médio). O alerta no
+/// Discord sai do servidor, só para erro de um tipo novo: o webhook não fica mais aqui, no código público.
 ///
-/// Privacidade: o nome do usuário do Windows e o nome do PC saem dos caminhos e do log antes de enviar; vai só o
-/// fim do log (o que mostra o erro), a placa, a memória e a versão do Windows. Dá para desligar em PASTAS.
-/// Sem spam: o mesmo erro vai uma vez por dia, e no máximo 6 relatórios por dia em cada PC.
+/// Privacidade: o código do PC é sorteado na instalação (Settings.InstallId); o nome do usuário do Windows e o do PC
+/// saem dos caminhos e do log antes de enviar; vai só o fim do log (o que mostra o erro), a placa, o processador, a
+/// memória e a versão do Windows. Dá para desligar em PASTAS.
+/// Sem spam: o mesmo erro vai uma vez por dia, e no máximo 12 relatórios de erro por dia em cada PC.
 /// </summary>
 public static class ErrorReports
 {
-    private const int MaxPerDay = 6;
-    /// <summary>Quanto do fim do log vai (o Discord aceita até 8 MB por mensagem sem impulso; sobra folga).</summary>
-    private const int LogTailBytes = 1_500_000;
+    private const int MaxPerDay = 12;
+    /// <summary>Quanto do fim do log vai (o servidor aceita até uns 600 KB).</summary>
+    private const int LogTailBytes = 500_000;
 
     /// <summary>Onde o launcher guarda um erro que o derrubou, para mandar quando abrir de novo.</summary>
     public static string PendingCrashFile => Path.Combine(Settings.Dir, "erro-pendente.txt");
@@ -34,15 +51,14 @@ public static class ErrorReports
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
     /// <summary>
-    /// Manda o relatório (em segundo plano; nunca joga erro). true = foi. Não manda se a pessoa desligou, se não
-    /// tem webhook configurado, se o mesmo erro já foi hoje ou se já foram muitos hoje.
+    /// Manda o relatório (em segundo plano; nunca joga erro). true = foi. Não manda se a pessoa desligou, se não tem
+    /// servidor configurado, se o mesmo erro já foi hoje ou se já foram muitos hoje.
     /// </summary>
     public static async Task<bool> SendAsync(Settings settings, Config cfg, ErrorReport report)
     {
         try
         {
-            if (!settings.SendErrorReports || string.IsNullOrWhiteSpace(cfg.ErrorWebhook)) return false;
-            if (!cfg.ErrorWebhook.StartsWith("https://discord.com/api/webhooks/", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!settings.SendErrorReports || !Online.Enabled(cfg)) return false;
 
             var now = DateTimeOffset.UtcNow;
             var sig = Hash(report.Signature ?? report.Kind + "|" + report.Message + "|" + report.Port);
@@ -55,46 +71,115 @@ public static class ErrorReports
             }
             settings.Save();
 
-            using var form = new MultipartFormDataContent();
-            var payload = new
+            var log = report.Known is null && report.LogFile is { } f && File.Exists(f) ? Redact(Tail(f)) : "";
+            var body = Pc(settings, new Dictionary<string, object?>
             {
-                username = "Launcher do Rafa",
-                content = Clip(Redact(Text(report)), 1990),
-                allowed_mentions = new { parse = Array.Empty<string>() }, // um log com "@everyone" não chama ninguém
-            };
-            form.Add(new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"), "payload_json");
-            if (report.LogFile is { } log && File.Exists(log) && Tail(log) is { Length: > 0 } tail)
-            {
-                var file = new ByteArrayContent(Encoding.UTF8.GetBytes(Redact(tail)));
-                file.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
-                form.Add(file, "files[0]", Path.GetFileNameWithoutExtension(log) + ".txt");
-            }
-            using var resp = await Http.PostAsync(cfg.ErrorWebhook, form);
-            return resp.IsSuccessStatusCode;
+                ["sig"] = sig,
+                ["kind"] = report.Kind,
+                ["message"] = Clip(Redact(report.Message), 2000),
+                ["known"] = report.Known,
+                ["port"] = report.PortKey,
+                ["version"] = report.Version.Length > 0 ? report.Version : report.Port,
+                ["log"] = log,
+            });
+            return await PostAsync(cfg, "/report", body);
         }
-        catch { return false; } // sem internet, Discord fora: não atrapalha nada
+        catch { return false; } // sem internet, servidor fora: não atrapalha nada
     }
 
-    /// <summary>A mensagem: o que foi, o port, o PC (sem nada que identifique a pessoa) e um código do PC para agrupar.</summary>
-    private static string Text(ErrorReport r)
+    /// <summary>Manda o resultado de uma partida (para a tabela de compatibilidade). Nunca joga erro.</summary>
+    public static async Task<bool> SendSessionAsync(Settings settings, Config cfg, SessionReport s)
     {
-        var sb = new StringBuilder();
-        sb.Append("**💥 ").Append(r.Kind).Append("**  ·  Launcher v").Append(AppInfo.Version.ToString(3)).Append('\n');
-        if (r.Port.Length > 0) sb.Append("**Port:** ").Append(r.Port).Append('\n');
-        var gpu = GpuInfo.Current;
-        if (gpu.Length > 0)
+        try
         {
-            sb.Append("**Placa:** ").Append(gpu);
-            if (GpuInfo.VideoMemory > 0) sb.Append($" · {GpuInfo.VideoMemory / (1UL << 30)} GB de vídeo");
-            sb.Append('\n');
+            if (!settings.SendErrorReports || !Online.Enabled(cfg)) return false;
+            var body = Pc(settings, new Dictionary<string, object?>
+            {
+                ["result"] = s.Result,
+                ["port"] = s.PortKey,
+                ["version"] = s.Version,
+                ["minutes"] = Math.Round(s.Minutes, 1),
+                ["fps_avg"] = s.FpsAvg is { } a ? Math.Round(a, 1) : null,
+                ["fps_low"] = s.FpsLow is { } l ? Math.Round(l, 1) : null,
+                ["known"] = s.Known,
+            });
+            return await PostAsync(cfg, "/session", body);
         }
-        var ram = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
-        sb.Append("**PC:** ").Append(Environment.OSVersion.VersionString);
-        if (ram > 0) sb.Append($" · {Math.Round(ram / (double)(1L << 30))} GB de RAM");
-        sb.Append(" · id ").Append(Hash(Environment.MachineName + "|" + Environment.UserName)[..8]).Append('\n');
-        sb.Append("```\n").Append(Clip(r.Message.Replace("```", "'''"), 1200)).Append("\n```");
-        return sb.ToString();
+        catch { return false; }
     }
+
+    /// <summary>O que vai em todo relatório: o código do PC (sorteado) e o PC sem nada da pessoa.</summary>
+    private static Dictionary<string, object?> Pc(Settings settings, Dictionary<string, object?> d)
+    {
+        d["pc"] = settings.InstallId;
+        d["launcher"] = AppInfo.Version.ToString(3);
+        d["gpu"] = MainGpu();
+        d["vram"] = GpuInfo.VideoMemory > 0 ? Math.Round(GpuInfo.VideoMemory / (double)(1UL << 30)) : null;
+        var ram = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        d["ram"] = ram > 0 ? Math.Round(ram / (double)(1L << 30)) : null;
+        d["cpu"] = CpuName();
+        d["os"] = Environment.OSVersion.VersionString;
+        return d;
+    }
+
+    private static async Task<bool> PostAsync(Config cfg, string path, Dictionary<string, object?> body)
+    {
+        using var content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+        using var resp = await Http.PostAsync(cfg.OnlineUrl.TrimEnd('/') + path, content);
+        return resp.IsSuccessStatusCode;
+    }
+
+    /// <summary>A placa principal, sem a versão do driver (a de mais memória de vídeo, que é a que roda o jogo).</summary>
+    private static string MainGpu()
+    {
+        var cards = GpuInfo.Current.Split(" | ", StringSplitOptions.RemoveEmptyEntries)
+                                   .Select(c => Regex.Replace(c, @"\s+[\d.]+$", "").Trim()).ToList();
+        return cards.FirstOrDefault(c => !c.Contains("Intel", StringComparison.OrdinalIgnoreCase)
+                                         && !Regex.IsMatch(c, @"Radeon\(TM\) Graphics|Radeon Graphics", RegexOptions.IgnoreCase))
+               ?? cards.FirstOrDefault() ?? "";
+    }
+
+    private static string? _cpu;
+
+    /// <summary>O nome do processador (do registro do Windows), ex.: "AMD Ryzen 5 5600 6-Core Processor".</summary>
+    public static string CpuName()
+    {
+        if (_cpu is not null) return _cpu;
+        _cpu = "";
+        try
+        {
+            if (OperatingSystem.IsWindows())
+                _cpu = (Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+                    "ProcessorNameString", "") as string)?.Trim() ?? "";
+        }
+        catch { /* sem o nome */ }
+        return _cpu;
+    }
+
+    // ------------------------------------------------------------------ problemas conhecidos
+
+    /// <summary>
+    /// Erros que já se sabe o que são: a pessoa recebe o que fazer (em vez de achar que é bug), e o relatório vai sem
+    /// log, só para a conta. Lê o texto do erro (a linha da queda ou a mensagem).
+    /// </summary>
+    public static KnownProblem? Classify(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        var t = text.ToLowerInvariant();
+        if (t.Contains("memory allocation of") || t.Contains("0x8007000e") || t.Contains("recursos de memória insuficientes")
+            || t.Contains("out of memory") || t.Contains("e_outofmemory") || t.Contains("not enough memory"))
+            return new KnownProblem("sem_memoria", Tr.T("O Windows ficou sem memória (RAM + memória virtual). Deixe a memória virtual em \"Gerenciado pelo sistema\" num SSD com uns 30 GB livres e feche o que pesa (navegador, gravação de tela) antes de jogar."));
+        if (t.Contains("no d3d12 mesh shaders") || t.Contains("shader model 6.6") || t.Contains("mesh shader"))
+            return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): o jogo não desenha o mundo nela. Precisa de uma placa mais nova."));
+        if (t.Contains("dxgi_error_device_removed") || t.Contains("device removed") || t.Contains("0x887a0005") || t.Contains("0x887a0006")
+            || t.Contains("device_hung") || t.Contains("0x887a0007"))
+            return new KnownProblem("driver_caiu", Tr.T("O driver de vídeo travou e reiniciou. Atualize o driver da placa e, se usa overclock ou undervolt, volte ao normal."));
+        if (t.Contains("0xc0000135") || t.Contains("dll was not found") || t.Contains("não foi encontrad") || t.Contains("missing dll"))
+            return new KnownProblem("arquivo_faltando", Tr.T("Falta um arquivo do port ou do jogo. Confira se a pasta do jogo está completa e clique em TENTAR NOVAMENTE para o launcher baixar o port de novo."));
+        return null;
+    }
+
+    // ------------------------------------------------------------------ texto
 
     /// <summary>Tira o nome do usuário e do PC (aparecem nos caminhos: C:\Users\&lt;nome&gt;\...).</summary>
     public static string Redact(string text)
@@ -103,8 +188,7 @@ public static class ErrorReports
         if (profile.Length > 3) text = text.Replace(profile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
         foreach (var name in new[] { Environment.UserName, Environment.MachineName })
             if (name.Length >= 3)
-                text = System.Text.RegularExpressions.Regex.Replace(text, $@"(?<![\p{{L}}\p{{N}}]){System.Text.RegularExpressions.Regex.Escape(name)}(?![\p{{L}}\p{{N}}])",
-                    "<oculto>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                text = Regex.Replace(text, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])", "<oculto>", RegexOptions.IgnoreCase);
         return text;
     }
 
@@ -141,14 +225,14 @@ public static class ErrorReports
 
     /// <summary>
     /// O jeito como os ports da família do Victory (Rust) caem: "panicked at", "memory allocation of N bytes failed",
-    /// exceção do Windows (0xC0000005...), breakpoint (0x80000003). Devolve a linha do erro, ou null se o log não mostra queda.
+    /// exceção do Windows (0xC0000005...), breakpoint (0x80000003), driver que caiu. Devolve a linha do erro, ou null.
     /// </summary>
     public static string? CrashLine(string path)
     {
         var tail = Tail(path);
         if (tail.Length == 0) return null;
         string[] marks = ["panicked at", "memory allocation of", "stack overflow", "exception_access_violation", "0xc0000005",
-                          "0x80000003", "0xc0000409", "fatal error", "unhandled exception"];
+                          "0x80000003", "0xc0000409", "fatal error", "unhandled exception", "device removed", "dxgi_error_device"];
         var lines = tail.Replace("\r", "").Split('\n');
         for (var i = lines.Length - 1; i >= 0 && i >= lines.Length - 400; i--)
         {
