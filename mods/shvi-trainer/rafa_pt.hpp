@@ -199,6 +199,8 @@ void Adjust(Features& features) {
         if (f.id == "spawn.vehicle" || f.id == "spawn.vehiclecopy") f.checked = "confirmado pelo ScriptHook VI";
         // chamadas sem efeito no teste (o jogo não deu as armas): ficam atrás de "Opções em teste"
         if (f.id == "weapon.collection" || f.id == "weapon.bestcollection" || f.id == "weapon.equip") f.guess = true;
+        // deram erro dentro do jogo em 2 PCs cada (painel, 30/11/2026), sem derrubar o jogo: também atrás de "Opções em teste"
+        if (f.id == "weapon.fillclip" || f.id == "world.killpeds") f.guess = true;
     }
 }
 

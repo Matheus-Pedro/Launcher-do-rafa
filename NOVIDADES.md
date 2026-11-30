@@ -8,6 +8,10 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: abrir o launcher duas vezes seguidas (dois cliques rápidos no ícone) podia fazer ele fechar sozinho.
+- 🛠️ Corrigido: no RAZDA4A XEN, cool_fox, foxhound e VIctory AMD, quando o jogo demorava mais de 1 minuto para abrir (preparando na primeira vez), o launcher avisava "o jogo não abriu" mesmo com o jogo abrindo logo depois.
+- ⚠️ Embaixo de "Sua placa": se o port escolhido cai muito com a sua placa (pelos dados de quem joga pelo launcher), o launcher avisa antes de você jogar.
+- 🎮 MOD MENU: "Encher o pente da melhor arma" e "Matar os pedestres por perto" deram erro em alguns PCs e foram para Configurações > Opções em teste.
 
 ## v3.0.48 · 30/11/2026
 - 🌴 Tela nova: o banner com o mascote do launcher no lugar do pôr do sol desenhado. Depois da abertura, a cena assenta com um zoom leve e os botões entram um depois do outro.

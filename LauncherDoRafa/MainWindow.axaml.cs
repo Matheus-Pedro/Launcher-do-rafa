@@ -698,7 +698,7 @@ public partial class MainWindow : Window
         var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
         var psi = Xen.BatStartInfo(dir, bat, "--no-gui");
         PortEnv.Clean(psi, "amd"); // nada do Victory NVIDIA nem do sixmoon (ele usa a pasta e as opções dele)
-        Process.Start(psi);
+        TrackStarter(Process.Start(psi));
     }
 
     // ------------------------------------------------------------------ pastas (tudo do port num lugar só)
@@ -1303,6 +1303,20 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>O programa que o JOGAR abriu para o port abrir o jogo (script, launcher do port). null = abriu o jogo direto.</summary>
+    private Process? _starter;
+
+    private void TrackStarter(Process? p)
+    {
+        try { _starter?.Dispose(); } catch { /* já foi */ }
+        _starter = p;
+    }
+
+    private bool StarterAlive()
+    {
+        try { return _starter is { HasExited: false }; } catch { return false; }
+    }
+
     private IEnumerable<int> GamePids() => _gameProcs.Select(p => { try { return p.HasExited ? 0 : p.Id; } catch { return 0; } }).Where(id => id > 0);
 
     /// <summary>Modo jogo (QuietMode): para as animações e as buscas, e o launcher fica sem tirar nada do jogo.</summary>
@@ -1378,7 +1392,11 @@ public partial class MainWindow : Window
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
                 return;
             }
-            if (!_gameSeen && DateTime.Now - _gameStarted < TimeSpan.FromSeconds(60)) return; // ainda abrindo
+            // ainda abrindo: até 60 s, ou enquanto o launcher do port (o script do XEN e do cool_fox, o do foxhound e do
+            // VIctory AMD) estiver aberto preparando o jogo (até 10 minutos). Antes, um XEN que demorava mais de 60 s
+            // para abrir virava "o jogo não abriu" com o jogo abrindo logo depois.
+            var opening = DateTime.Now - _gameStarted;
+            if (!_gameSeen && (opening < TimeSpan.FromSeconds(60) || StarterAlive() && opening < TimeSpan.FromMinutes(10))) return;
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
@@ -1743,14 +1761,19 @@ public partial class MainWindow : Window
             int ok = p.GetProperty("pcs_ok").GetInt32(), fail = p.GetProperty("pcs_fail").GetInt32();
             var fps = p.TryGetProperty("fps", out var f) && f.ValueKind == System.Text.Json.JsonValueKind.Number ? f.GetDouble() : (double?)null;
             if (ok == 0 && fail == 0) return;
+            // cai muito com essa placa (10 partidas ou mais, 30% ou mais caindo no meio): avisa antes de jogar
+            int sessions = p.TryGetProperty("sessions", out var se) ? se.GetInt32() : 0, crashes = p.TryGetProperty("crashes", out var cr) ? cr.GetInt32() : 0;
+            var crashRate = sessions >= 10 ? (double)crashes / sessions : 0;
             CompatHint.Text = ok == 0
                 ? F("⚠ {0} PCs com essa placa não conseguiram abrir", fail)
+                : crashRate >= 0.3
+                    ? F("⚠ Com essa placa, o jogo caiu em {0}% das partidas neste port", Math.Round(crashRate * 100))
                 : (fps is { } v ? F("✓ {0} PCs com essa placa já jogaram · ~{1} FPS", ok, Math.Round(v))
                                 : F("✓ {0} PCs com essa placa já jogaram", ok))
                   + (fail > 0 ? F(" · {0} não abriram", fail) : "");
             ToolTip.SetTip(CompatHint, F("Nos últimos 60 dias, pelo launcher, com o {0}: {1} PCs com a {2} jogaram, {3} não conseguiram abrir.",
                 EngineName, ok, gpu, fail) + (fps is { } a ? " " + F("FPS médio: {0}.", Math.Round(a)) : ""));
-            CompatHint.Foreground = ok == 0 ? Yellow : new SolidColorBrush(Color.Parse("#993DDC97"));
+            CompatHint.Foreground = ok == 0 || crashRate >= 0.3 ? Yellow : new SolidColorBrush(Color.Parse("#993DDC97"));
             CompatHint.IsVisible = true;
         }
         catch { /* sem servidor: não mostra */ }
@@ -1880,7 +1903,7 @@ public partial class MainWindow : Window
         var exe = System.IO.Path.Combine(Foxhound.InstallDir(_settings.GamePath), Foxhound.LauncherExe);
         if (!File.Exists(exe)) throw new InvalidOperationException(F("Não achei o {0} do foxhound. Clique em tentar de novo para baixar outra vez.", Foxhound.LauncherExe));
         Foxhound.EnsureSeparateFolders();
-        Process.Start(Foxhound.StartInfo(_settings.GamePath, mode));
+        TrackStarter(Process.Start(Foxhound.StartInfo(_settings.GamePath, mode)));
     }
 
     /// <summary>
@@ -1893,7 +1916,7 @@ public partial class MainWindow : Window
         if (!File.Exists(System.IO.Path.Combine(dir, VictoryAmd.Script)))
             throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", VictoryAmd.Script));
         VictoryAmd.SetGameDir(dir, _settings.GamePath);
-        Process.Start(VictoryAmd.StartInfo(dir, mode));
+        TrackStarter(Process.Start(VictoryAmd.StartInfo(dir, mode)));
     }
 
     /// <summary>CONFIGURAR, PRÉ-COMPILAR e TECLAS do VIctory AMD: ficam na janela do launcher dele.</summary>
@@ -1930,7 +1953,7 @@ public partial class MainWindow : Window
         var dir = System.IO.Path.Combine(_settings.GamePath, CoolFox.Folder);
         var script = CoolFox.ScriptFor(CoolFoxProfileNow);
         if (!File.Exists(System.IO.Path.Combine(dir, script))) throw new InvalidOperationException(F("Não achei o {0} do cool_fox. Clique em tentar de novo para baixar outra vez.", script));
-        Process.Start(CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings)));
+        TrackStarter(Process.Start(CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings))));
     }
 
     /// <summary>Abre o jogo pelo sixmoon: "sixmoon.exe play &lt;game_scarlett_master.exe&gt;" (sem perguntar onde está o jogo).</summary>

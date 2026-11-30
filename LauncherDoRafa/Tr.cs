@@ -958,5 +958,6 @@ public static class Tr
         ["USAR A {0} E JOGAR"] = ("USE {0} AND PLAY", "USAR LA {0} Y JUGAR", "ВЗЯТЬ {0} И ИГРАТЬ"),
         ["JOGAR COM A MINHA"] = ("PLAY WITH MINE", "JUGAR CON LA MÍA", "ИГРАТЬ НА МОЕЙ"),
         ["Trocar fixa essa versão também no JOGAR normal. Para voltar à mais recente: VERSÕES."] = ("Switching pins this version for regular PLAY too. To go back to the latest: VERSIONS.", "Cambiar fija esta versión también en el JUGAR normal. Para volver a la más reciente: VERSIONES.", "Смена закрепит эту версию и для обычной кнопки ИГРАТЬ. Вернуть последнюю: ВЕРСИИ."),
+        ["⚠ Com essa placa, o jogo caiu em {0}% das partidas neste port"] = ("⚠ With this card, the game crashed in {0}% of sessions on this port", "⚠ Con esta tarjeta, el juego se cayó en el {0}% de las partidas en este port", "⚠ С этой видеокартой игра вылетала в {0}% сессий на этом порте"),
     };
 }
