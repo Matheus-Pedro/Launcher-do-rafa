@@ -20,6 +20,7 @@ import threading
 import time
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data" if os.path.isdir("/data") else os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(DATA_DIR, "relatorios.db")
@@ -415,9 +416,16 @@ def recommend(gpu, port, days=14):
             "best_version": best["version"] if best else None, "config": config}
 
 
+def _today_start():
+    """A meia-noite de hoje em Brasília (sem horário de verão), em segundos."""
+    brt = timezone(timedelta(hours=-3))
+    return datetime.now(brt).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+
+
 def summary(days=30, limit=60):
-    """Tudo para o painel e para a API de leitura: compatibilidade por placa e port, e os erros mais comuns."""
-    since = time.time() - days * 86400
+    """Tudo para o painel e para a API de leitura: compatibilidade por placa e port, e os erros mais comuns.
+    days=1 é "Hoje": desde a meia-noite de Brasília (não as últimas 24 horas), com o dia hora a hora."""
+    since = _today_start() if days == 1 else time.time() - days * 86400
     with _db_lock:
         c = db()
         comp = [dict(r) for r in c.execute("""
@@ -482,6 +490,23 @@ def summary(days=30, limit=60):
             SELECT date(ts, 'unixepoch', '-3 hours') AS day, COUNT(DISTINCT pc) AS pcs, COUNT(*) AS sessions,
                    SUM(CASE WHEN result IN ('caiu','nao_abriu') THEN 1 ELSE 0 END) AS failed
             FROM sessions WHERE ts>=? GROUP BY day ORDER BY day""", (since,))]
+        # Hoje: hora a hora (Brasília), com os ports de cada hora
+        hourly = None
+        if days == 1:
+            hourly = [dict(r) for r in c.execute("""
+                SELECT CAST(strftime('%H', ts, 'unixepoch', '-3 hours') AS INTEGER) AS hour, COUNT(DISTINCT pc) AS pcs,
+                       COUNT(*) AS sessions,
+                       SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashed,
+                       SUM(CASE WHEN result='nao_abriu' THEN 1 ELSE 0 END) AS failed,
+                       ROUND(SUM(COALESCE(minutes, 0)), 0) AS minutes
+                FROM sessions WHERE ts>=? GROUP BY hour ORDER BY hour""", (since,))]
+            ports_by_hour = {}
+            for r in c.execute("""
+                SELECT CAST(strftime('%H', ts, 'unixepoch', '-3 hours') AS INTEGER) AS hour, port, COUNT(DISTINCT pc) AS pcs
+                FROM sessions WHERE ts>=? GROUP BY hour, port""", (since,)):
+                ports_by_hour.setdefault(r["hour"], {})[r["port"]] = r["pcs"]
+            for h in hourly:
+                h["ports"] = ports_by_hour.get(h["hour"], {})
         totals = dict(c.execute("""
             SELECT COUNT(DISTINCT pc) AS pcs, COUNT(*) AS sessions,
                    SUM(CASE WHEN result='ok' THEN 1 ELSE 0 END) AS ok,
@@ -490,7 +515,8 @@ def summary(days=30, limit=60):
             FROM sessions WHERE ts>=?""", (since,)).fetchone())
         modmenu = mod_menu_summary(c, since)
     return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs, "modmenu": modmenu,
-            "versions": versions, "daily": daily, "errors": errs, "closed_early_reports": closed_early, "port_names": PORT_NAMES}
+            "versions": versions, "daily": daily, "hourly": hourly,
+            "now_hour": datetime.now(timezone(timedelta(hours=-3))).hour, "errors": errs, "closed_early_reports": closed_early, "port_names": PORT_NAMES}
 
 
 def error_logs(sig):
