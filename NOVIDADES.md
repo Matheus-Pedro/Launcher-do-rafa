@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.48 · 30/11/2026
 - 🌴 Tela nova: o banner com o mascote do launcher no lugar do pôr do sol desenhado. Depois da abertura, a cena assenta com um zoom leve e os botões entram um depois do outro.
 - ✨ Abertura mais caprichada: o brilho agora passa por dentro da logo e do nome, e o som da sirene só começa quando a imagem já está na tela (antes ele tocava antes de a janela aparecer).
 
