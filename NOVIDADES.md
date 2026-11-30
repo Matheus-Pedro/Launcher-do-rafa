@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.45 · 30/11/2026
 - 🌅 Corrigido: a faixa da Tropa do Juvitando podia tapar o atalho do save e as NOVIDADES. Agora ela fica na parte de cima do sol e sobe sozinha para dar espaço, em qualquer tamanho de janela.
 - 🎮 MOD MENU: quando o jogo carrega, aparece um aviso de como abrir o Menu do Rafa (F4 ou, no controle, RB + seta para a esquerda), e ele lembra mais uma vez se você ainda não abriu.
 
