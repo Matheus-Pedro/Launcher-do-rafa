@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.40 · 30/11/2026
 - 🛠️ Corrigido: o launcher podia fechar sozinho no meio do download do presente.
 - 🛠️ Corrigido: escolher "Este Computador", uma biblioteca ou um celular na janela de pastas fechava o launcher. Agora ele só avisa para escolher uma pasta de um disco.
 - 💬 Windows antigo, ou o launcher rodando por Wine/Proton (Linux, Steam Deck): em vez de fechar sem explicar, ele avisa que precisa do Windows 10 ou 11.
