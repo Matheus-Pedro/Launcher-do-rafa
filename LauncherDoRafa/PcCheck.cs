@@ -45,7 +45,7 @@ public static class PcCheck
         // port certo para a placa
         if (port == "amd" && nvCard && !amdCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("O RAZDA4A XEN é para placas AMD. Com NVIDIA, escolha NVIDIA (Victory), SIXMOON ou COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
-        else if (port is "nvidia" or "sixmoon" && amdCard && !nvCard)
+        else if (port is "nvidia" or "sixmoon" or "foxhound" && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA. Com AMD, o recomendado é o AMD (RAZDA4A XEN) ou o COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
         // memória: RAM + memória virtual

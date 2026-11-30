@@ -75,7 +75,7 @@ public static class Installer
         File.Delete(probe);
 
         // 1. dados dos ports (o que pesa)
-        foreach (var (port, name) in new[] { ("nvidia", "Victory"), ("sixmoon", "sixmoon"), ("coolfox", "cool_fox") })
+        foreach (var (port, name) in new[] { ("nvidia", "Victory"), ("sixmoon", "sixmoon"), ("coolfox", "cool_fox"), ("foxhound", "foxhound") })
         {
             var target = PortData.TargetFor(port, baseDir);
             if (string.Equals(Path.GetFullPath(PortData.Home(port)).TrimEnd('\\', '/'), target, StringComparison.OrdinalIgnoreCase)) continue;

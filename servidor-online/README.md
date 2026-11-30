@@ -116,7 +116,7 @@ E um proxy com HTTPS na frente (Caddy: `online.seudominio.com { reverse_proxy 12
 
 | Pedido | O quê |
 |---|---|
-| `POST /ping` `{"id":"<32 hex>","port":"nvidia\|amd\|sixmoon\|coolfox","playing":true}` | "estou aqui"; devolve as contas |
+| `POST /ping` `{"id":"<32 hex>","port":"nvidia\|amd\|sixmoon\|coolfox\|foxhound","playing":true}` | "estou aqui"; devolve as contas |
 | `POST /bye` `{"id":"<32 hex>"}` | saiu do launcher |
 | `GET /online` | `{"online":248,"playing":97,"ports":{"nvidia":{"online":120,"playing":50},...},"peak":310,"stars":172}` |
 | `GET /stream?id=<32 hex>` | `text/event-stream`: `data: <o mesmo JSON>` a cada mudança (e `: ka` a cada 15 s para manter viva) |

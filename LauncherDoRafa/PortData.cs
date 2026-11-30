@@ -16,14 +16,14 @@ public static class PortData
     /// "nvidia" (Victory), "sixmoon" ou "coolfox". O cool_fox não tem variável própria (VICTORY_DATA_DIR também valeria
     /// para o Victory e o XEN): a pasta dele fica só no launcher, que passa ao abrir (CoolFox.StartInfo).
     /// </summary>
-    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", "coolfox" => null, _ => "VICTORY_HOME" };
+    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", "coolfox" or "foxhound" => null, _ => "VICTORY_HOME" };
 
-    private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", "coolfox" => CoolFox.Folder, _ => "victory" };
+    private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", "coolfox" => CoolFox.Folder, "foxhound" => Foxhound.Folder, _ => "victory" };
 
     public static string DefaultHome(string port) =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName(port));
 
-    public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, "coolfox" => CoolFox.Home, _ => VictorySettings.Home };
+    public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, "coolfox" => CoolFox.Home, "foxhound" => Foxhound.Home, _ => VictorySettings.Home };
 
     /// <summary>
     /// Variáveis a mais, junto com a do port. O sixmoon apaga as SIXMOON_* que não estão na lista KEPT do play.rs

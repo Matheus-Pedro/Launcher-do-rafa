@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🦊 NOVO port (em teste): FOXHOUND, para placas NVIDIA RTX, com DLSS e Frame Generation. O autor mediu 30 FPS estáveis numa RTX 4070 SUPER em 1440p. O launcher baixa, atualiza e guarda as versões como nos outros ports; CONFIGURAR e PRÉ-COMPILAR abrem a janela de opções do próprio foxhound. Os saves e o cache ficam separados dos outros ports. Para DLSS, ele pede o Streamline da NVIDIA (a janela dele explica onde baixar).
 - 🎮 MOD MENU (EM TESTE): o botão agora avisa que ainda está em teste. O Menu do Rafa ganhou categorias de veículos (Supercarros, Motos, Helicópteros...), atalhos (F5 cria veículo, F7 tira o procurado, F8 nunca procurado, F9 invencível), aviso na tela a cada ação, LB/RB para andar rápido nas listas e um Diagnóstico em Configurações, que testa as opções e ajuda a gente a consertar o que falhar.
 
 ## v3.0.41 · 30/11/2026

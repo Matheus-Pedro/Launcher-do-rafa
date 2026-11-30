@@ -22,7 +22,7 @@ try:
 except ValueError:
     HOUR = 21
 BRT = timezone(timedelta(hours=-3))          # Brasília (sem horário de verão)
-PORT_ORDER = ["nvidia", "amd", "sixmoon", "coolfox"]
+PORT_ORDER = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound"]
 MIN_SESSIONS = 5                             # port com menos partidas que isso no dia não entra (número sem sentido)
 
 _peak = {"day": None, "online": 0, "playing": 0}

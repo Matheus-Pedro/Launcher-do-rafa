@@ -1,0 +1,104 @@
+# Backup do foxhound: a cada hora confere as últimas 10 releases do repositório oficial
+# e guarda uma cópia aqui de cada uma que ainda não tem, como release "foxhound-<tag>" (não vira a "latest").
+# Assim, se uma versão nova vier ruim, as anteriores continuam disponíveis no botão VERSÕES do launcher.
+# Limpeza: rode à mão com "manter" = quantos backups guardar (os mais novos); o resto é apagado.
+# O foxhound é GPL-3.0: cada backup leva o código-fonte daquela versão e o link da origem.
+# O backup contém só o que a release oficial publica. Nenhum arquivo do jogo.
+name: Backup do foxhound
+
+on:
+  # também a cada merge no main: o horário do GitHub às vezes atrasa ou pula (e não roda num workflow novo até o próximo horário)
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag específica do foxhound (vazio = a mais recente)'
+        required: false
+      manter:
+        description: 'Limpeza: quantos backups manter (os mais novos). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: write
+
+# um por vez: dois ao mesmo tempo (merge + horário) tentariam criar a mesma release
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: readmet3xt-lab/foxhound
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir e copiar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_IN: ${{ inputs.tag }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          export PREFIX="foxhound-"
+
+          # Um backup: a release "<tag>" da origem vira "$PREFIX<tag>" aqui (se ainda não existir).
+          backup_one() {
+            tag="$1"
+            mine="$PREFIX$tag"
+            work=$(mktemp -d) && cd "$work"
+            if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Backup $mine já existe. Nada a fazer."; return 0
+            fi
+
+            rm -rf dl && mkdir dl
+            gh release download "$tag" -R "$UPSTREAM" -D dl
+            gh api "repos/$UPSTREAM/zipball/$tag" > "dl/foxhound-$tag-source.zip"
+            (cd dl && sha256sum * > SHA256SUMS.txt)
+
+            gh api "repos/$UPSTREAM/releases/tags/$tag" -q .body > upstream-notes.md || true
+            {
+              echo "> **Backup automático** da release [$tag](https://github.com/$UPSTREAM/releases/tag/$tag) do"
+              echo "> [foxhound](https://github.com/$UPSTREAM), feito pelo Launcher do Rafa."
+              echo "> O foxhound é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$tag/LICENSE);"
+              echo "> o código-fonte desta versão está anexado (\`foxhound-$tag-source.zip\`)."
+              echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+              echo
+              echo "---"
+              echo
+              cat upstream-notes.md
+            } > notes.md
+
+            gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" \
+              --title "foxhound $tag (backup)" --notes-file notes.md --latest=false
+          }
+          export -f backup_one
+
+          if [ -n "$TAG_IN" ]; then tags="$TAG_IN"
+          else tags=$(gh api "repos/$UPSTREAM/releases?per_page=10" -q '.[] | select(.draft | not) | .tag_name'); fi
+          echo "Releases da origem: $(echo $tags)"
+          failed=0 first=1
+          for t in $tags; do
+            # cada um no seu bash (com set -e valendo): um que falha não impede os outros.
+            # Só a mais nova falhar deixa o workflow vermelho; uma antiga quebrada (sem arquivos etc.) fica só no aviso.
+            bash -euo pipefail -c 'backup_one "$1"' _ "$t" || { echo "::warning::Backup de $t falhou"; [ "$first" = 1 ] && failed=1; }
+            first=0
+          done
+
+          # Limpeza à mão: guarda os KEEP backups mais novos deste port e apaga o resto
+          if [ -n "$KEEP" ]; then
+            case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+            if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 backups."; exit 1; fi
+            # pela versão (a tag), não pela data: a cópia de uma versão antiga pode ser recente
+            gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+              -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+            sort -V -r | tail -n +$((KEEP + 1)) |
+            while read -r old; do
+              echo "Apagando o backup $old"
+              gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+            done
+          fi
+          exit $failed

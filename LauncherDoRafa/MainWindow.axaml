@@ -184,10 +184,10 @@
       <Setter Property="BorderBrush" Value="#33FFFFFF"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Foreground" Value="#99FFFFFF"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontSize" Value="11.5"/>
       <Setter Property="FontWeight" Value="ExtraBold"/>
       <Setter Property="Padding" Value="0,5"/>
-      <Setter Property="Width" Value="84"/>
+      <Setter Property="Width" Value="80"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="CornerRadius" Value="8"/>
@@ -550,12 +550,13 @@
                          Foreground="White" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
               </StackPanel>
               <!-- qual port: Victory NVIDIA, RAZDA4A XEN (AMD) ou sixmoon -->
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,4,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,4,0,0">
                 <!-- todos do mesmo tamanho e com a mesma letra (Button.vendor) -->
                 <Button x:Name="VendorNvidiaBtn" Classes="vendor" Content="NVIDIA"/>
                 <Button x:Name="VendorAmdBtn" Classes="vendor" Content="AMD"/>
                 <Button x:Name="VendorSixmoonBtn" Classes="vendor" Content="SIXMOON"/>
                 <Button x:Name="VendorCoolFoxBtn" Classes="vendor" Content="COOL FOX"/>
+                <Button x:Name="VendorFoxhoundBtn" Classes="vendor" Content="FOXHOUND"/>
                 <TextBlock Text="EDITION" FontSize="14" FontWeight="ExtraBold" LetterSpacing="6" Foreground="White"
                            VerticalAlignment="Center" Margin="6,0,0,0"/>
               </StackPanel>

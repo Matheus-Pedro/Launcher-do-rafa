@@ -68,6 +68,13 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do cool_fox no repositório do launcher (ex.: coolfox-v2026.11.29.02).</summary>
     public string CoolFoxMirrorTagPrefix { get; set; } = "coolfox-";
 
+    // ---- foxhound: releases do repositório oficial, um zip com o Foxhound.exe (o launcher dele) e o victory.exe
+    public string FoxhoundOwner { get; set; } = "readmet3xt-lab";
+    public string FoxhoundRepo { get; set; } = "foxhound";
+    public string FoxhoundAssetName { get; set; } = "foxhound-windows-x64.zip";
+    /// <summary>Prefixo das tags de backup do foxhound no repositório do launcher (ex.: foxhound-v0.8.1).</summary>
+    public string FoxhoundMirrorTagPrefix { get; set; } = "foxhound-";
+
     // ---- Pasta do jogo
     /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
     public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];

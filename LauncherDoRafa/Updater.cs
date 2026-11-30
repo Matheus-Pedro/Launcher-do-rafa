@@ -305,6 +305,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource CoolFox(Config c) =>
         new(c.CoolFoxOwner, c.CoolFoxRepo, c.CoolFoxAssetName, "victory.exe", c.CoolFoxMirrorTagPrefix, LauncherDoRafa.CoolFox.Folder);
 
+    /// <summary>O foxhound fica em &lt;pasta do jogo&gt;\foxhound (Foxhound.exe e o victory.exe dele).</summary>
+    public static PortSource Foxhound(Config c) =>
+        new(c.FoxhoundOwner, c.FoxhoundRepo, c.FoxhoundAssetName, "victory.exe", c.FoxhoundMirrorTagPrefix, LauncherDoRafa.Foxhound.Folder);
+
     public static PortSource Victory(Config c) => new(c.Owner, c.Repo, c.AssetName, c.ExeName, c.MirrorTagPrefix);
 
     /// <summary>O sixmoon fica em &lt;pasta do jogo&gt;\sixmoon: o que ele baixa ao lado dele (D3D12, FSR) não se mistura com o jogo.</summary>

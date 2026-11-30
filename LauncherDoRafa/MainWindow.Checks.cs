@@ -41,7 +41,7 @@ public partial class MainWindow
         _pcItems.Where(i => i.Level == PcItem.Bad && !_settings.PcCheckIgnored.Contains(PcIgnoreKey(i.Code))).ToList();
 
     /// <summary>A pasta onde o port escolhido grava (shaders, saves): é o disco que precisa de espaço.</summary>
-    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsSixmoon ? Sixmoon.Home : VictorySettings.Home;
+    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsSixmoon ? Sixmoon.Home : VictorySettings.Home;
 
     private async Task RunPcCheckAsync()
     {

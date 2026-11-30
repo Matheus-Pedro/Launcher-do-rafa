@@ -102,7 +102,7 @@ public static class SaveBackups
     public static bool GameRunning() =>
         GameNames.Any(n => { var ps = Process.GetProcessesByName(n); foreach (var p in ps) p.Dispose(); return ps.Length > 0; });
 
-    private static readonly string[] GameNames = ["game_scarlett_master", "victory", "sixmoon", "RAZDA4A_XEN"];
+    private static readonly string[] GameNames = ["game_scarlett_master", "victory", "sixmoon", "RAZDA4A_XEN", "Foxhound"];
 
     /// <summary>Os processos do jogo e do port abertos agora (quem chama guarda e confere HasExited, que é barato).</summary>
     public static Process[] GameProcesses() =>
