@@ -30,9 +30,11 @@ KEEP_DAYS = 120                                      # depois disso, o detalhe s
 PORTS = {"nvidia", "amd", "sixmoon", "coolfox"}
 PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "coolfox": "cool_fox"}
 RESULTS = {"ok", "caiu", "nao_abriu"}
-# O FPS só conta de partidas com pelo menos 15 leituras "em jogo" (1 minuto jogando de verdade: janela do jogo na
-# frente, a pessoa mexendo, o mundo na tela). As partidas de antes dessa medição (samples vazio) não entram no FPS.
-MIN_SAMPLES = 15
+# O FPS só conta de partidas com pelo menos 45 leituras "em jogo" (3 minutos jogando de verdade: janela do jogo na
+# frente, a pessoa mexendo, o mundo na tela). Menos que isso, a partida ainda pegava menu e compilação de shaders.
+# As partidas de antes dessa medição (samples vazio) não entram no FPS. Média acima de 240: não é jogando (menu).
+MIN_SAMPLES = 45
+MAX_FPS = 240
 
 _db_lock = threading.Lock()
 _open_lock = threading.Lock()
@@ -183,7 +185,10 @@ def config_label(port, settings_json):
         cfg = json.loads(settings_json) if settings_json else {}
     except ValueError:
         cfg = {}
-    parts = [f"{name}={cfg[k]}" for k, name in MAIN_SETTINGS.get(port, []) if cfg.get(k)]
+    # a resolução que vale é a do console escolhido (o Series S tem a dele): a do outro não aparece
+    console = cfg.get("VICTORY_MENU_CONSOLE") or cfg.get("SIXMOON_MENU_CONSOLE") or ""
+    skip = {"VICTORY_MENU_RES", "SIXMOON_MENU_RES"} if console == "series-s" else {"VICTORY_MENU_S_RES", "SIXMOON_MENU_S_RES"} if console else set()
+    parts = [f"{name}={cfg[k]}" for k, name in MAIN_SETTINGS.get(port, []) if cfg.get(k) and k not in skip]
     return " · ".join(parts) if parts else "padrão"
 
 
@@ -191,8 +196,8 @@ def _per_pc(rows):
     """Média de cada PC primeiro, depois a média entre os PCs: quem abre o jogo 50 vezes não pesa 50 vezes mais."""
     by_pc = {}
     for r in rows:
-        if r["fps_avg"] is None or r["samples"] is None or r["samples"] < MIN_SAMPLES:
-            continue  # sem 1 minuto jogando de verdade (ou de antes dessa medição): não vale como FPS em jogo
+        if r["fps_avg"] is None or r["samples"] is None or r["samples"] < MIN_SAMPLES or r["fps_avg"] > MAX_FPS:
+            continue  # sem 3 minutos jogando de verdade, de antes dessa medição, ou FPS de menu: não vale como FPS em jogo
         a = by_pc.setdefault(r["pc"], [[], [], []])
         a[0].append(r["fps_avg"])
         if r["fps_low"] is not None:
