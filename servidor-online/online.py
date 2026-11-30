@@ -36,6 +36,8 @@ Uso:  python3 online.py [--host 0.0.0.0] [--port 8787]
 """
 
 import argparse
+import hashlib
+import html
 import hmac
 import json
 import os
@@ -73,6 +75,32 @@ open_streams = [0]
 peak = {"online": 0, "playing": 0}
 version = [0]           # sobe a cada mudança na conta
 sent_by_ip = {}         # ip -> [hora, quantos relatórios nessa hora] (só na memória)
+login_tries = {}        # ip -> (janela de 15 min, tentativas de senha)
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def painel_file(name):
+    """painel.html e painel.js, ao lado deste arquivo (lidos a cada pedido: dá para mexer sem reiniciar)."""
+    with open(os.path.join(HERE, name), "rb") as f:
+        return f.read()
+
+
+def login_page(error):
+    """A tela de entrada do painel (a senha vai num formulário, não no endereço)."""
+    msg = f'<p class="err">{html.escape(error)}</p>' if error else ""
+    return f"""<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel · Launcher do Rafa</title><style>
+:root{{color-scheme:dark}}body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0619;color:#efefef;
+font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}}form{{background:#171026;border:1px solid rgba(255,255,255,.1);
+border-radius:16px;padding:28px;width:min(340px,calc(100vw - 32px));box-sizing:border-box}}h1{{margin:0 0 4px;font-size:16px;
+letter-spacing:2px;color:#ff7aa2}}p{{margin:0 0 18px;color:#9c9c9c;font-size:13px}}label{{display:block;font-size:12px;color:#9c9c9c;
+margin-bottom:6px}}input{{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);
+background:#0d0619;color:#efefef;font:inherit}}input:focus{{outline:2px solid #ff7aa2;outline-offset:1px}}button{{margin-top:14px;width:100%;
+padding:10px;border:0;border-radius:10px;background:linear-gradient(135deg,#ff2a6d,#ff8f3d);color:#fff;font:600 14px system-ui;cursor:pointer}}
+.err{{color:#ff8a8a;margin:10px 0 0}}</style>
+<form method="post" action="/painel/entrar"><h1>PAINEL DO LAUNCHER</h1><p>Compatibilidade, desempenho e erros.</p>
+<label for="s">Senha</label><input id="s" name="senha" type="password" autocomplete="current-password" autofocus required>
+<button type="submit">Entrar</button>{msg}</form></html>"""
 stars = [None]          # estrelas do repositório (None = ainda não deu para saber)
 
 
@@ -209,15 +237,72 @@ class Handler(BaseHTTPRequestHandler):
             self.stream(parse_qs(url.query).get("id", [""])[0])
         elif url.path == "/compat":
             self.reply(200, relatorios.compat(parse_qs(url.query).get("gpu", [""])[0][:200]))
-        elif url.path in ("/painel", "/painel/logs", "/api/resumo", "/api/logs"):
+        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
 
+    # ---- painel: login com senha (cookie), a página e a API de leitura
+
+    def session_token(self):
+        """O cookie do painel: tirado da senha (trocou a ADMIN_KEY, todo mundo sai). Não é a senha."""
+        return hmac.new(relatorios.ADMIN_KEY.encode(), b"painel-v1", hashlib.sha256).hexdigest()
+
+    def authed(self, q):
+        if not relatorios.ADMIN_KEY:
+            return False
+        key = q.get("key", [""])[0]
+        if key and hmac.compare_digest(key.encode(), relatorios.ADMIN_KEY.encode()):
+            return True
+        for part in self.headers.get("Cookie", "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == "painel" and hmac.compare_digest(value.encode(), self.session_token().encode()):
+                return True
+        return False
+
+    def send_page(self, code, body, ctype="text/html; charset=utf-8", cookie=None, location=None):
+        data = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        if location:
+            self.send_header("Location", location)
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def cookie(self, value, max_age):
+        return f"painel={value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={max_age}"
+
     def admin(self, path, q):
         """Painel e API de leitura: só com a senha (ADMIN_KEY). Sem ADMIN_KEY configurada, não existem."""
-        key = q.get("key", [""])[0]
-        if not relatorios.ADMIN_KEY or not hmac.compare_digest(key.encode(), relatorios.ADMIN_KEY.encode()):
+        if path == "/painel/app.js":
+            self.send_page(200, painel_file("painel.js"), "text/javascript; charset=utf-8")
+            return
+        if path == "/painel/logo.png":
+            self.send_page(200, painel_file("logo.png"), "image/png")
+            return
+        if path == "/painel/sair":
+            self.send_page(303, "", cookie=self.cookie("", 0), location="/painel")
+            return
+        ok = self.authed(q)
+        if path == "/painel":
+            if not ok:
+                self.send_page(200 if relatorios.ADMIN_KEY else 503, login_page(None if relatorios.ADMIN_KEY else
+                               "O painel está desligado: falta a variável ADMIN_KEY no servidor."))
+            elif "key" in q:  # entrou com ?key=: guarda no cookie e tira a senha do endereço
+                self.send_page(303, "", cookie=self.cookie(self.session_token(), 30 * 86400), location="/painel")
+            else:
+                self.send_page(200, painel_file("painel.html"))
+            return
+        if not ok:
             self.reply(403, {"erro": "senha errada"})
             return
         try:
@@ -229,15 +314,31 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/logs":
             self.reply(200, relatorios.error_logs(q.get("sig", [""])[0][:64]))
         else:
-            page = relatorios.painel(key, days) if path == "/painel" else relatorios.painel_logs(key, q.get("sig", [""])[0][:64])
-            body = page.encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Referrer-Policy", "no-referrer")  # a senha vai no endereço: não vaza para links
-            self.end_headers()
-            self.wfile.write(body)
+            self.reply(404, {"erro": "não existe"})
+
+    def login(self):
+        """POST /painel/entrar (formulário com a senha). Errou muitas vezes: espera (contra quem tenta adivinhar)."""
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            n = 0
+        body = self.rfile.read(n).decode("utf-8", "replace") if 0 < n <= 4096 else ""
+        senha = parse_qs(body).get("senha", [""])[0]
+        ip = self.client_ip()
+        with lock:
+            window = int(time.time() // 900)
+            w, tries = login_tries.get(ip, (window, 0))
+            if w != window:
+                w, tries = window, 0
+            blocked = tries >= 10
+            login_tries[ip] = (w, tries + 1)
+        if not blocked and relatorios.ADMIN_KEY and hmac.compare_digest(senha.encode(), relatorios.ADMIN_KEY.encode()):
+            with lock:
+                login_tries.pop(ip, None)
+            self.send_page(303, "", cookie=self.cookie(self.session_token(), 30 * 86400), location="/painel")
+        else:
+            self.send_page(429 if blocked else 401, login_page(
+                "Muitas tentativas. Espere 15 minutos." if blocked else "Senha errada."))
 
     def stream(self, uid):
         """Server-Sent Events: a conta agora e a cada mudança. Fechou, o código dela sai da conta na hora."""
@@ -301,6 +402,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path == "/painel/entrar":
+            self.login()
+            return
         if path in ("/report", "/session"):
             data = self.read_json(MAX_REPORT if path == "/report" else 8192)
             if data is None:

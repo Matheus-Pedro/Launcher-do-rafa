@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel · Launcher do Rafa</title>
+<style>
+/* O visual do Launcher do Rafa: roxo da noite, cartões translúcidos, títulos rosa espaçados, o degradê do JOGAR */
+:root {
+  color-scheme: dark;
+  --page: #0d0619;
+  --card: #171026;
+  --card-2: #1f1533;
+  --line: rgba(255,255,255,.10);
+  --text: #efefef;
+  --text-2: #a59cb8;
+  --pink: #ff7aa2;
+  --hot: #ff2a6d;
+  --orange: #ff8f3d;
+  /* ports: categórico validado no fundo dos cartões (azul, laranja, água, amarelo) */
+  --p-nvidia: #338ced; --p-amd: #e76624; --p-sixmoon: #00a888; --p-coolfox: #d28e05;
+  /* status: funcionou, fechou logo, caiu ou não abriu (sempre com ícone e texto) */
+  --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d;
+  --grid: rgba(255,255,255,.08);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--text); }
+body {
+  font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh;
+  /* o pôr do sol do launcher, bem de leve, atrás de tudo */
+  background:
+    radial-gradient(1200px 420px at 75% -120px, rgba(255,42,109,.22), transparent 70%),
+    radial-gradient(900px 360px at 10% -160px, rgba(120,60,200,.25), transparent 70%),
+    var(--page);
+  background-attachment: fixed;
+}
+a { color: var(--orange); }
+button, input, select { font: inherit; color: inherit; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 18px 16px 48px; }
+
+/* topo */
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 14px; }
+header img { height: 34px; width: auto; display: block; }
+header h1 { margin: 0; font-size: 12px; letter-spacing: 3px; color: var(--pink); font-weight: 800; }
+.spacer { flex: 1; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px;
+  background: rgba(255,255,255,.08); font-size: 12.5px; font-weight: 700; white-space: nowrap;
+}
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); }
+.pill.off .dot { background: #777; box-shadow: none; }
+.muted { color: var(--text-2); }
+.small { font-size: 12px; }
+.ghost {
+  border: 1px solid var(--line); background: rgba(255,255,255,.04); border-radius: 10px; padding: 6px 12px; cursor: pointer;
+  font-size: 12px; font-weight: 700; letter-spacing: .5px; text-decoration: none; color: var(--text);
+}
+.ghost:hover { background: rgba(255,255,255,.09); }
+:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+
+/* filtros: uma linha só, acima de tudo, valem para tudo */
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 14px; }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+.seg button {
+  border: 0; background: transparent; padding: 5px 11px; border-radius: 9px; cursor: pointer; font-size: 12.5px;
+  font-weight: 700; color: var(--text-2); white-space: nowrap;
+}
+.seg button[aria-pressed="true"] { background: linear-gradient(135deg, var(--hot), var(--orange)); color: #fff; }
+.seg button .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+.search {
+  flex: 1 1 200px; max-width: 320px; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(0,0,0,.25);
+}
+
+/* abas */
+nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+nav.tabs button {
+  border: 0; background: none; padding: 9px 14px 11px; cursor: pointer; color: var(--text-2); font-weight: 800;
+  font-size: 11.5px; letter-spacing: 2px; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+nav.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--pink); }
+nav.tabs .count { font-size: 10.5px; color: var(--text-2); margin-left: 6px; letter-spacing: 0; }
+
+/* cartões */
+.grid { display: grid; gap: 14px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; }
+.two { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+.two > .grid { align-content: start; }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.card {
+  background: linear-gradient(180deg, rgba(31,21,51,.92), rgba(23,16,38,.92)); border: 1px solid var(--line);
+  border-radius: 16px; padding: 16px 18px; min-width: 0;
+}
+.card h2 { margin: 0 0 2px; font-size: 11px; letter-spacing: 2.5px; color: var(--pink); font-weight: 800; }
+.card .sub { margin: 0 0 12px; color: var(--text-2); font-size: 12px; }
+.kpi .v { font-size: 28px; font-weight: 800; line-height: 1.15; }
+.kpi .l { color: var(--text-2); font-size: 12px; }
+.kpi .d { font-size: 12px; margin-top: 2px; }
+
+/* tabelas */
+.tablewrap { overflow-x: auto; margin: 0 -6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 11px; letter-spacing: 1px; color: var(--text-2); font-weight: 700; white-space: nowrap; user-select: none; }
+th.sort { cursor: pointer; }
+th.sort:hover { color: var(--text); }
+th .arrow { opacity: .8; margin-left: 3px; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tbody tr:hover { background: rgba(255,255,255,.035); }
+.gpu { font-weight: 600; }
+.portdot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: 0; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 6px; background: rgba(255,255,255,.08); color: var(--text-2); white-space: nowrap; }
+.tag.known { background: rgba(10,172,35,.14); color: #7be08b; }
+.tag.new { background: rgba(255,122,162,.16); color: var(--pink); }
+.empty { color: var(--text-2); padding: 24px 0; text-align: center; }
+
+/* barras de status (funcionou / fechou logo / caiu ou não abriu): 100% empilhada, 2px de vão entre as partes */
+.statusbar { display: flex; gap: 2px; height: 10px; min-width: 120px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.06); }
+.statusbar span { display: block; height: 100%; }
+.statusbar span:first-child { border-radius: 4px 0 0 4px; }
+.statusbar span:last-child { border-radius: 0 4px 4px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-2); margin-bottom: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.fpsbar { position: relative; min-width: 90px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); margin-top: 4px; }
+.fpsbar span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--hot), var(--orange)); }
+.rate-good { color: #7be08b; } .rate-warn { color: #ffd166; } .rate-bad { color: #ff8a8a; }
+
+/* gráfico por dia */
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .bar { fill: var(--p-nvidia); transition: opacity .1s; }
+.chart .bar.dim { opacity: .45; }
+.tip {
+  position: fixed; pointer-events: none; z-index: 10; background: #0b0614; border: 1px solid rgba(255,255,255,.16);
+  border-radius: 10px; padding: 8px 10px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: none; max-width: 280px;
+}
+.tip b { font-size: 14px; }
+
+/* erros */
+.err { border-bottom: 1px solid var(--line); padding: 12px 0; }
+.err:last-child { border-bottom: 0; }
+.err-head { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.err-count { min-width: 62px; text-align: right; }
+.err-count b { font-size: 20px; display: block; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.err-main { flex: 1; min-width: 0; }
+.err-kind { font-weight: 700; }
+.err-msg { color: var(--text-2); font-size: 12.5px; overflow-wrap: anywhere; margin-top: 2px; }
+.err-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.err-body { margin: 10px 0 0 74px; display: none; }
+.err.open .err-body { display: block; }
+pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; font: 12px/1.45 ui-monospace, Consolas, monospace; color: #d9d2e6; max-height: 420px; overflow: auto; margin: 8px 0;
+}
+.loading { opacity: .55; transition: opacity .2s; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  .err-body { margin-left: 0; }
+  .search { max-width: none; }
+  header .muted.small { display: none; }
+  .kpi .v { font-size: 24px; }
+  header img { height: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/painel/logo.png" alt="Launcher do Rafa">
+    <h1>PAINEL</h1>
+    <span class="pill off" id="live" title="Agora, ao vivo"><span class="dot"></span><span id="liveText">conectando…</span></span>
+    <span class="spacer"></span>
+    <span class="muted small" id="updated"></span>
+    <button class="ghost" id="refresh" type="button">ATUALIZAR</button>
+    <a class="ghost" href="/painel/sair">SAIR</a>
+  </header>
+
+  <div class="filters" role="toolbar" aria-label="Filtros">
+    <div class="seg" id="period" aria-label="Período">
+      <button type="button" data-days="1">Hoje</button>
+      <button type="button" data-days="7">7 dias</button>
+      <button type="button" data-days="30">30 dias</button>
+      <button type="button" data-days="90">90 dias</button>
+    </div>
+    <div class="seg" id="ports" aria-label="Port"></div>
+    <input class="search" id="search" type="search" placeholder="Procurar placa (ex.: 3060, rx 7600)" aria-label="Procurar placa">
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="geral">VISÃO GERAL</button>
+    <button type="button" role="tab" data-tab="compat">COMPATIBILIDADE<span class="count" id="c-compat"></span></button>
+    <button type="button" role="tab" data-tab="configs">CONFIGURAÇÕES<span class="count" id="c-configs"></span></button>
+    <button type="button" role="tab" data-tab="versoes">VERSÕES<span class="count" id="c-versoes"></span></button>
+    <button type="button" role="tab" data-tab="erros">ERROS<span class="count" id="c-erros"></span></button>
+  </nav>
+
+  <main id="main"></main>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+<script src="/painel/app.js"></script>
+</body>
+</html>
