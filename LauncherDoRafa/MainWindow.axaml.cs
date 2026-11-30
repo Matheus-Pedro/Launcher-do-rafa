@@ -735,6 +735,14 @@ public partial class MainWindow : Window
             }
             Close();
         }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 4551)
+        {
+            // ERROR_SYSTEM_INTEGRITY_POLICY: o Controle Inteligente de Aplicativos (Smart App Control) ou uma política
+            // de controle de aplicativos do Windows bloqueou o .exe do port (programa novo, sem assinatura digital)
+            SetError(F("O Windows bloqueou o {0} (Controle Inteligente de Aplicativos): ele não deixa abrir programas novos sem assinatura digital. Os ports não têm assinatura.", EngineName), LaunchAsync);
+            ShowStatusAction(FixAction.SmartAppControl, T("ABRIR A SEGURANÇA DO WINDOWS"));
+            ReportLauncherError(F("O {0} não abriu", EngineName), ex);
+        }
         catch (Exception ex)
         {
             SetError(F("Não foi possível abrir: {0}", ex.Message), LaunchAsync);
