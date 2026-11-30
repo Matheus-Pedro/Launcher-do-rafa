@@ -10,11 +10,13 @@ public static class GameLocator
         cfg.GameExeNames.Count == 0 || cfg.GameExeNames.Any(n => File.Exists(Path.Combine(path, n)));
 
     /// <summary>
-    /// DLLs do próprio jogo que ficam ao lado do game_scarlett_master.exe no dump e que nenhum port traz:
-    /// sem elas o port para com "the title's own DLLs are missing" (o Victory diz exatamente essas).
+    /// Arquivos do próprio jogo que ficam ao lado do game_scarlett_master.exe no dump e que nenhum port traz: as DLLs
+    /// (sem elas o port para com "the title's own DLLs are missing") e os 4 arquivos de dados .rpf (sem eles o Victory
+    /// para com "N of the game's archives are not beside ...: data.rpf; packs.rpf; script.rpf; shaders.rpf").
     /// </summary>
     public static readonly string[] RequiredFiles =
-        ["XboxBvhBuilder.dll", "amd_fidelityfx_loader_xbox.dll", "libHttpClient.GDK.dll", "Bink2Scarlett.dll"];
+        ["XboxBvhBuilder.dll", "amd_fidelityfx_loader_xbox.dll", "libHttpClient.GDK.dll", "Bink2Scarlett.dll",
+         "data.rpf", "packs.rpf", "script.rpf", "shaders.rpf"];
 
     /// <summary>As DLLs do jogo que faltam na pasta (vazio = está completa, ou nem é a pasta do jogo).</summary>
     public static List<string> MissingFiles(Config cfg, string path) =>
