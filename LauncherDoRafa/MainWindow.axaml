@@ -323,9 +323,20 @@
   <Border x:Name="RootFrame" CornerRadius="16" ClipToBounds="True" BorderBrush="#40FF6B9D" BorderThickness="1">
     <Grid>
 
-      <!-- ===================== CENÁRIO (pôr do sol neon) =====================
-           Desenhado em 980x580 e esticado para cobrir a janela toda (em tela cheia corta um pouco em cima/embaixo) -->
-      <Viewbox Stretch="UniformToFill" IsHitTestVisible="False">
+      <!-- ===================== CENÁRIO: o banner (Assets/banner.jpg) =====================
+           No mesmo desenho 980x580 esticado para cobrir a janela toda. A imagem é maior que o desenho e presa à esquerda:
+           o mascote e a moça ficam no lado direito, livres da coluna da esquerda. Depois da abertura, um zoom leve
+           assenta a cena (SceneZoom, MainWindow.Reveal). -->
+      <Viewbox x:Name="SceneArt" Stretch="UniformToFill" IsHitTestVisible="False" RenderTransformOrigin="50%,50%">
+        <Viewbox.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Viewbox.RenderTransform>
+        <Canvas Width="980" Height="580" ClipToBounds="True">
+          <Image Source="/Assets/banner.jpg" Canvas.Left="0" Canvas.Top="-50" Width="1180" Height="664" Stretch="Fill"
+                 RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        </Canvas>
+      </Viewbox>
+
+      <!-- o cenário desenhado de antes (pôr do sol neon): guardado, desligado -->
+      <Viewbox x:Name="OldScene" Stretch="UniformToFill" IsHitTestVisible="False" IsVisible="False">
       <Canvas Width="980" Height="580">
         <!-- céu -->
         <Rectangle Width="980" Height="380">
@@ -417,8 +428,8 @@
         <Rectangle.Fill>
           <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
             <GradientStop Offset="0" Color="#F2080312"/>
-            <GradientStop Offset="0.36" Color="#D9080312"/>
-            <GradientStop Offset="0.58" Color="#00080312"/>
+            <GradientStop Offset="0.32" Color="#D9080312"/>
+            <GradientStop Offset="0.5" Color="#00080312"/>
           </LinearGradientBrush>
         </Rectangle.Fill>
       </Rectangle>
@@ -1358,26 +1369,35 @@
                      RenderOptions.BitmapInterpolationMode="HighQuality" RenderTransformOrigin="50%,50%">
                 <Image.RenderTransform><ScaleTransform ScaleX="0.55" ScaleY="0.55"/></Image.RenderTransform>
               </Image>
-              <!-- traço de luz -->
-              <Rectangle x:Name="IntroSweep" Width="70" Height="190" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="50%,50%">
+              <!-- brilho que passa por dentro da logo (a faixa clara só aparece onde a logo tem desenho) -->
+              <Rectangle x:Name="IntroMarkShine" Width="150" Height="150" IsHitTestVisible="False" RenderTransformOrigin="50%,50%">
+                <Rectangle.RenderTransform><ScaleTransform ScaleX="0.55" ScaleY="0.55"/></Rectangle.RenderTransform>
                 <Rectangle.Fill>
-                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                    <GradientStop Offset="0" Color="#00FFFFFF"/>
-                    <GradientStop Offset="0.5" Color="#88FFFFFF"/>
-                    <GradientStop Offset="1" Color="#00FFFFFF"/>
+                  <LinearGradientBrush StartPoint="-100%,-100%" EndPoint="0%,0%">
+                    <GradientStop Offset="0.38" Color="#00FFFFFF"/>
+                    <GradientStop Offset="0.5" Color="#E6FFFFFF"/>
+                    <GradientStop Offset="0.62" Color="#00FFFFFF"/>
                   </LinearGradientBrush>
                 </Rectangle.Fill>
-                <Rectangle.RenderTransform>
-                  <TransformGroup>
-                    <RotateTransform Angle="18"/>
-                    <TranslateTransform X="-260"/>
-                  </TransformGroup>
-                </Rectangle.RenderTransform>
+                <Rectangle.OpacityMask><ImageBrush Source="/Assets/icon.png" Stretch="Uniform"/></Rectangle.OpacityMask>
               </Rectangle>
             </Grid>
             <StackPanel x:Name="IntroWord" Opacity="0" HorizontalAlignment="Center" Spacing="8">
               <StackPanel.RenderTransform><TranslateTransform Y="18"/></StackPanel.RenderTransform>
-              <Image Source="/Assets/logo-wordmark.png" Height="46" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              <Grid HorizontalAlignment="Center">
+                <Image Source="/Assets/logo-wordmark.png" Height="46" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <!-- o mesmo brilho, logo depois, passando pelo nome -->
+                <Rectangle x:Name="IntroWordShine" IsHitTestVisible="False">
+                  <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="-100%,-100%" EndPoint="0%,0%">
+                      <GradientStop Offset="0.42" Color="#00FFFFFF"/>
+                      <GradientStop Offset="0.5" Color="#F2FFFFFF"/>
+                      <GradientStop Offset="0.58" Color="#00FFFFFF"/>
+                    </LinearGradientBrush>
+                  </Rectangle.Fill>
+                  <Rectangle.OpacityMask><ImageBrush Source="/Assets/logo-wordmark.png" Stretch="Uniform"/></Rectangle.OpacityMask>
+                </Rectangle>
+              </Grid>
               <Rectangle x:Name="IntroBar" IsVisible="False" Height="3" Width="0" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Center">
                 <Rectangle.Fill>
                   <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">

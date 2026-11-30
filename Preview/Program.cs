@@ -35,6 +35,22 @@ if (args.Length > 0 && args[0] == "--check")
     return;
 }
 
+// --film pasta [fps]: a abertura inteira (abertura + entrada da cena e dos botões), um PNG por quadro
+if (args.Length > 1 && args[0] == "--film")
+{
+    var fps = args.Length > 2 ? int.Parse(args[2]) : 30;
+    var w = new LauncherDoRafa.MainWindow(autoStart: false);
+    w.Show();
+    var n = (int)(5.0 * fps);
+    for (var i = 0; i <= n; i++)
+    {
+        w.DemoOpening(i / (double)fps);
+        for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], $"f{i:D4}.png"));
+    }
+    return;
+}
+
 // --pad: a navegação pelo controle (sem controle de verdade: aperta os botões pelo DemoPad) e as imagens dela
 if (args.Length > 1 && args[0] == "--pad")
 {
