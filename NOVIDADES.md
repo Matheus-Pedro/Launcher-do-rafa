@@ -8,9 +8,6 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
-
-## v3.0.36 · 29/11/2026
-- 📊 FPS da sua placa ainda mais confiável: o launcher espera 3 minutos depois que o jogo abre (passa a abertura, o menu e a primeira compilação de shaders) e ignora menus, pausa e números impossíveis. Nada de "300 FPS" de menu na conta.
 - ✅ "Seu PC está pronto?": ao lado de "Sua placa", o launcher confere a sua máquina para o port escolhido (placa com mesh shaders, memória virtual, espaço livre, pasta do jogo) e mostra o que falta, com um botão que resolve ou leva direto ao lugar certo. Se algo vai impedir o jogo de abrir, ele avisa antes de você clicar em JOGAR.
 - 🔧 Erros com botão de ação: falta de memória abre o ajuste da memória virtual, antivírus abre a tela de liberar o arquivo, driver que travou sugere outra versão. Sem precisar procurar onde fica.
 - 🗂️ Corrigido o erro "inside the VIctory source tree" ao compilar os shaders: acontecia quando o código-fonte de um port ficava extraído na pasta do jogo. O launcher agora encontra o arquivo que causa isso e apaga com um clique.
@@ -18,6 +15,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 - ⚠️ Versão com problema: se muita gente está caindo ou não conseguindo abrir na versão que você tem, o launcher avisa e oferece trocar pela que está funcionando melhor.
 - 🧩 Ports separados de verdade: Victory, sixmoon, cool_fox e RAZDA4A XEN não recebem mais as opções uns dos outros. Uma configuração deixada no Windows para um port não muda mais o outro.
 - 🛟 Launcher incompleto (download que falhou ou arquivo bloqueado pelo antivírus)? Em vez de fechar sem explicar, ele avisa e oferece baixar a versão completa.
+
+## v3.0.36 · 29/11/2026
+- 📊 FPS da sua placa ainda mais confiável: o launcher espera 3 minutos depois que o jogo abre (passa a abertura, o menu e a primeira compilação de shaders) e ignora menus, pausa e números impossíveis. Nada de "300 FPS" de menu na conta.
 
 ## v3.0.35 · 29/11/2026
 - 🛠️ Corrigido: o launcher podia fechar com erro ao ser aberto de novo enquanto ainda estava fechando.
