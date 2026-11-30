@@ -8,12 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
-<<<<<<< Updated upstream
+- 🎮 MOD MENU (EM TESTE) agora em TODOS os ports: além do Victory NVIDIA e do RAZDA4A XEN, também no sixmoon, cool_fox, foxhound e VIctory AMD. Mesmo botão ao lado do JOGAR. Nesses quatro é a primeira vez: se não ligar ou travar, conte no Discord (o launcher já manda o que aconteceu para a gente).
 
 ## v3.0.46 · 30/11/2026
-=======
-- 🎮 MOD MENU (EM TESTE) agora em TODOS os ports: além do Victory NVIDIA e do RAZDA4A XEN, também no sixmoon, cool_fox, foxhound e VIctory AMD. Mesmo botão ao lado do JOGAR. Nesses quatro é a primeira vez: se não ligar ou travar, conte no Discord (o launcher já manda o que aconteceu para a gente).
->>>>>>> Stashed changes
 - 🔄 O mod menu se atualiza sozinho: quando sai um pacote novo, o launcher baixa em segundo plano assim que abre, e o MOD MENU já entra com ele. Ninguém precisa fazer nada.
 - 🎮 MOD MENU na versão mais estável: ao clicar em MOD MENU, se pelos dados de quem joga pelo launcher outra versão do port estiver bem mais estável com o mod menu, o launcher mostra os números e oferece trocar para ela com um clique (ou jogar com a sua, e ele não pergunta mais).
 - 📊 A versão "recomendada" agora leva em conta quantas partidas cada versão tem: uma versão nova com poucas partidas não passa mais na frente de uma testada por milhares de pessoas só por sorte.
