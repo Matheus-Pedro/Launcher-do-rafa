@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.41 · 30/11/2026
 - 🎮 NOVO (em teste): botão MOD MENU ao lado do JOGAR, no Victory NVIDIA e no RAZDA4A XEN. Um clique baixa e liga o mod menu do ScriptHook VI (modo história): no jogo, aperte F4 (no controle: RB + seta para a esquerda). Setas movem, Enter (ou A) escolhe, Backspace (ou B) volta. O JOGAR normal continua sem mods. Algumas opções são experimentais: se algo travar, conta pra gente no Discord.
 
 ## v3.0.40 · 30/11/2026
