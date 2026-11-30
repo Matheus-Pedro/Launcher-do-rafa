@@ -86,7 +86,17 @@ public partial class MainWindow : Window
         SetupGamepad();
         SetupChecks();
         ModMenu.SetForNextLaunch(false); // o port só liga o mod menu no JOGAR COM MOD MENU
-        ModPlayBtn.Click += async (_, _) => await LaunchAsync(withMods: true);
+        // a chavinha do MOD MENU: lembra a escolha; ligada, o JOGAR abre com o mod menu
+        ModToggle.IsChecked = _settings.ModMenuOn;
+        ModPlayBtn.BorderBrush = new SolidColorBrush(Color.Parse(_settings.ModMenuOn ? "#FF2A6D" : "#38FFFFFF"));
+        ModToggle.IsCheckedChanged += (_, _) =>
+        {
+            _settings.ModMenuOn = ModToggle.IsChecked == true;
+            _settings.Save();
+            ModPlayBtn.BorderBrush = new SolidColorBrush(Color.Parse(_settings.ModMenuOn ? "#FF2A6D" : "#38FFFFFF"));
+            if (_primaryIsPlay) SetStatus(_settings.ModMenuOn ? T("Mod menu ligado: o JOGAR abre com ele (no jogo, F4 ou RB + seta esquerda).")
+                                                              : T("Mod menu desligado: o JOGAR abre o jogo normal."), Green);
+        };
         // a versão mais estável para o mod menu (pelos dados): usar e jogar, ou jogar com a instalada (não pergunta mais)
         ModVersionUseBtn.Click += async (_, _) =>
         {
@@ -138,6 +148,11 @@ public partial class MainWindow : Window
         BuildLanguageMenu();
         StartControllerWatch();
         BuildStars();
+        BuildPortCards(); // a lista dos ports na barra lateral e o banner do port (MainWindow.PortPage)
+        NavHomeBtn.Click += (_, _) => { if (SettingsOverlay.IsVisible) CloseSettings(); };
+        NavSavesBtn.Click += (_, _) => OpenSaves();
+        NavFoldersBtn.Click += (_, _) => OpenFolders();
+        NavSettingsBtn.Click += (_, _) => OpenSettings();
         IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button && !IsInside<Button>(e.Source)) EndIntro(); };
         IntroSoundBtn.Click += (_, _) =>
         {
@@ -313,6 +328,7 @@ public partial class MainWindow : Window
         _ = Task.Run(ReportPendingProblems); // a queda do launcher da última vez e a do jogo, se o log mostrar
         _ = LoadCompatAsync();
         _ = LoadRecommendAsync();
+        _ = LoadPortHealthAsync(); // a bolinha de saúde de cada port e a etiqueta da página
         await CheckAndUpdateAsync();
         if (_settings.PendingTip.Length > 0)
         {
@@ -373,6 +389,8 @@ public partial class MainWindow : Window
         void Paint()
         {
             var beta = AppInfo.IsBeta;
+            ChannelClassicBtn.Classes.Set("selected", !beta);
+            ChannelBetaBtn.Classes.Set("selected", beta);
             foreach (var (b, on) in new[] { (ChannelClassicBtn, !beta), (ChannelBetaBtn, beta) })
             {
                 b.Background = on ? new SolidColorBrush(Color.Parse("#55FF2A6D")) : null;
@@ -554,6 +572,7 @@ public partial class MainWindow : Window
     /// <summary>Tudo o que muda na tela entre NVIDIA e AMD (nomes, seletor, dicas).</summary>
     private void ApplyVendorUi()
     {
+        ShowPortPage();
         var amd = IsAmd;
         var six = IsSixmoon;
         var fox = IsCoolFox;
@@ -568,7 +587,7 @@ public partial class MainWindow : Window
         VendorSixmoonBtn.Classes.Set("selected", six);
         VendorCoolFoxBtn.Classes.Set("selected", fox);
         HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : fox ? "COOL FOX" : hound ? "FOXHOUND" : "VICTORY";
-        HeroTitle.FontSize = hound || vamd ? 62 : amd || fox ? 70 : 84;
+        HeroTitle.FontSize = hound || vamd ? 52 : amd || fox ? 56 : 64;
         HeroSub.Text = amd ? "XEN" : vamd ? "AMD" : "";
         HeroSub.IsVisible = amd || vamd;
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : "VICTORY";
@@ -650,7 +669,8 @@ public partial class MainWindow : Window
         return false;
     }
 
-    private Task LaunchAsync() => LaunchAsync(withMods: false);
+    /// <summary>O JOGAR: com o mod menu quando a chavinha está ligada (e o port tem mod menu).</summary>
+    private Task LaunchAsync() => LaunchAsync(withMods: _settings.ModMenuOn && ModPlayBtn.IsVisible);
 
     /// <param name="withMods">JOGAR COM MOD MENU: instala o mod menu se faltar (ou se tem um mais novo) e liga o carregador.</param>
     private async Task LaunchAsync(bool withMods, bool skipVersionCheck = false)
@@ -1534,7 +1554,7 @@ public partial class MainWindow : Window
         // para dentro, em vez de grudar nas bordas da tela
         var extraW = DesignRoot.Width - DesignW; var extraH = DesignRoot.Height - DesignH;
         var side = Math.Round(extraW * 0.1);
-        ContentGrid.Margin = new Thickness(48 + side, 4 + Math.Round(extraH * 0.16), 36 + side, 34 + Math.Round(extraH * 0.3));
+        ContentGrid.Margin = new Thickness(16 + side, 4 + Math.Round(extraH * 0.04), 16 + side, 14 + Math.Round(extraH * 0.08));
     }
 
     /// <summary>
@@ -1543,50 +1563,7 @@ public partial class MainWindow : Window
     /// (atalho do save, NOVIDADES), na coluna da esquerda ou na barra de cima, ela sobe ou anda até caber, e encolhe se
     /// mesmo assim não couber. Nunca tapa nada.
     /// </summary>
-    private void PlaceJuvitando()
-    {
-        var b = JuvitandoBanner;
-        var size = JuvitandoLayer.Bounds.Size;
-        if (size.Width < 50 || size.Height < 50) return;
-        if (b.DesiredSize.Width < 1) { b.IsVisible = true; return; } // mede na próxima passada
-        const double SceneW = 980, SceneH = 580, Gap = 10;
-        var scene = Math.Max(size.Width / SceneW, size.Height / SceneH);
-        double ox = (size.Width - SceneW * scene) / 2, oy = (size.Height - SceneH * scene) / 2;
-        // no céu, logo à direita da cabeça do mascote, na altura de cima do sol do banner (a imagem é 1180x664 no
-        // desenho, a partir de 0,-50: o sol fica em ~741,127 e a cabeça do mascote vai até ~640). O zoom da entrada
-        // (SceneZoom, em volta do meio da janela) entra na conta, para a faixa acompanhar a cena enquanto ela assenta.
-        var zoom = SceneZoom.ScaleX;
-        double cx = ox + 800 * scene, cy = oy + 72 * scene;
-        cx = size.Width / 2 + (cx - size.Width / 2) * zoom;
-        cy = size.Height / 2 + (cy - size.Height / 2) * zoom;
-        scene *= zoom;
-        // de onde até onde ela pode ir: abaixo da barra de cima, à direita da coluna da esquerda, acima da coluna da direita
-        double top = Gap, left = Gap, bottom = size.Height - Gap, right = size.Width - Gap;
-        Rect? Box(Control c) => c.IsVisible && c.TranslatePoint(new Point(0, 0), JuvitandoLayer) is { } p ? new Rect(p, c.Bounds.Size) : null;
-        if (Box(TopBar) is { } bar) top = bar.Bottom + Gap;
-        if (Box(RightColumn) is { } rc) bottom = rc.Top - Gap;
-        if (Box(LeftColumn) is { } lc) left = lc.Right + Gap;
-        // tamanho: o do cenário (mais ou menos a largura do sol), menor se não couber no espaço livre
-        double w = b.DesiredSize.Width, h = b.DesiredSize.Height;
-        const double Sin = 0.1045, Cos = 0.9945; // girada -6°: a caixa que ela ocupa na tela
-        double BoxW(double f) => (w * Cos + h * Sin) * f;
-        double BoxH(double f) => (w * Sin + h * Cos) * f;
-        var k = 0.82 * 300 * scene / BoxW(1); // um pouco menor que a largura do sol
-        k = Math.Min(k, Math.Max(0.3, Math.Min((right - left) / BoxW(1), (bottom - top) / BoxH(1))));
-        // posição: o meio do sol; se tocar em algo, sobe (ou anda) só o necessário
-        double halfW = BoxW(k) / 2, halfH = BoxH(k) / 2;
-        cx = Math.Clamp(cx, left + halfW, Math.Max(left + halfW, right - halfW));
-        cy = Math.Clamp(cy, top + halfH, Math.Max(top + halfH, bottom - halfH));
-        var l = Math.Round(cx - w / 2); var t = Math.Round(cy - h / 2);
-        if (Math.Abs(Canvas.GetLeft(b) - l) > 0.5 || Math.Abs(Canvas.GetTop(b) - t) > 0.5 || b.RenderTransform is not TransformGroup g
-            || Math.Abs(((ScaleTransform)g.Children[0]).ScaleX - k) > 0.005)
-        {
-            Canvas.SetLeft(b, l);
-            Canvas.SetTop(b, t);
-            b.RenderTransform = new TransformGroup { Children = { new ScaleTransform(k, k), new RotateTransform(-6) } };
-        }
-        b.IsVisible = true;
-    }
+    private void PlaceJuvitando() { /* a faixa fica no banner do port (no XAML): não precisa mais posicionar */ }
 
     private void ToggleMaximize() =>
         WindowState = WindowState is WindowState.Maximized or WindowState.FullScreen ? WindowState.Normal : WindowState.Maximized;
@@ -1812,6 +1789,8 @@ public partial class MainWindow : Window
             ToolTip.SetTip(CompatHint, F("Nos últimos 60 dias, pelo launcher, com o {0}: {1} PCs com a {2} jogaram, {3} não conseguiram abrir.",
                 EngineName, ok, gpu, fail) + (fps is { } a ? " " + F("FPS médio: {0}.", Math.Round(a)) : ""));
             CompatHint.Foreground = ok == 0 || crashRate >= 0.3 ? Yellow : new SolidColorBrush(Color.Parse("#993DDC97"));
+            _myCompat = (PortKey, ok, fps);
+            ShowPortPage();
             CompatHint.IsVisible = true;
         }
         catch { /* sem servidor: não mostra */ }
@@ -2075,7 +2054,7 @@ public partial class MainWindow : Window
         var pending = TorrentDownloads.Pending(_settings);
         ModsBtn.IsVisible = pending.Count > 0 || ModsRunning;
         ModsBadge.IsVisible = pending.Count > 0 && !ModsRunning;
-        if (!ModsRunning) ModsBtnText.IsVisible = false;
+        if (!ModsRunning) { ModsBtnText.IsVisible = false; ModsBtnSub.Text = T("Clique para baixar"); }
         ToolTip.SetTip(ModsBtn, ModsRunning ? "Baixando o Presente de Natal (clique para ver os detalhes)"
                               : pending.Count > 1 ? $"Presente de Natal: {pending.Count} itens para baixar" : "Presente de Natal para baixar");
     }
@@ -2384,6 +2363,7 @@ public partial class MainWindow : Window
         ModsStatItem.Text = $"{s.Index} de {s.Count}";
 
         ModsBtnText.IsVisible = true;
+        ModsBtnSub.Text = T("Baixando");
         ModsBtnText.Text = s.HasMetadata ? $"{s.Percent:0}%" : "…";
         UpdateTrayText(); // escondido perto do relógio: o texto do ícone acompanha o download
 
@@ -4385,10 +4365,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void PrepareReveal()
     {
-        var parts = new List<Control> { TopBar };
-        parts.AddRange(LeftColumn.Children.OfType<Control>());
-        parts.Add(RightColumn);
-        parts.Add(JuvitandoLayer);
+        var parts = new List<Control> { Sidebar, TopBar, HeroContent, JuvitandoBanner };
+        parts.AddRange(InfoCards.Children.OfType<Control>());
         _revealParts = parts.Select((c, i) =>
         {
             TranslateTransform? move = null;
@@ -4396,7 +4374,9 @@ public partial class MainWindow : Window
             c.Opacity = 0;
             // primeiro a cena (aparecendo atrás da abertura, que some), depois a barra de cima, a coluna da esquerda de
             // cima para baixo, as novidades e a faixa
-            return (c, move, c == TopBar ? 0.35 : c == JuvitandoLayer ? 0.95 : c == RightColumn ? 0.75 : 0.42 + 0.06 * (i - 1));
+            // primeiro a arte do banner (aparecendo atrás da abertura, que some), depois a barra lateral, a de cima, o
+            // título e os botões, os cartões um depois do outro e a faixa
+            return (c, move, c == Sidebar ? 0.3 : c == TopBar ? 0.38 : c == HeroContent ? 0.46 : c == JuvitandoBanner ? 1.0 : 0.62 + 0.08 * (i - 4));
         }).ToArray();
         SceneZoom.ScaleX = SceneZoom.ScaleY = 1.08;
     }
@@ -5153,6 +5133,11 @@ public partial class MainWindow : Window
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";
+        // a página do port com números de exemplo (a prévia não fala com o servidor)
+        _portHealth["nvidia"] = (0.062, 3104, "v2026.11.30.02"); _portHealth["amd"] = (0.131, 2292, "Wave 15 · 02110f1");
+        _portHealth["sixmoon"] = (0.04, 1456, "v1.0.0"); _portHealth["coolfox"] = (0.51, 1350, null);
+        _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null);
+        _myCompat = (_settings.Gpu, 41, 48);
         BuildSettingsPanel();
         _preloadRows.Clear();
         ApplyVendorUi();
