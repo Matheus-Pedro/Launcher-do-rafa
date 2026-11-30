@@ -618,6 +618,8 @@ public partial class MainWindow : Window
         SetBusy(T("Abrindo o jogo..."), true);
         SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
         if (!await EnsureExtrasAsync()) return;
+        // o carregador do mod menu fica ao lado do .exe do port: não abre o jogo no meio da atualização dele
+        try { await _modMenuUpdate; } catch { /* segue */ }
         if (withMods && !await EnsureModMenuAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
@@ -2560,15 +2562,40 @@ public partial class MainWindow : Window
         ModPlayBtn.IsVisible = _primaryIsPlay && ModMenu.Supported(PortKey)
                                && (PreviewMode || _modMenuAvailable || (HasFolder && ModMenu.Installed(PortKey, _settings.GamePath)));
 
-    /// <summary>Ao abrir: tem mod menu publicado? (o endereço fixo da release "modmenu"; sem ele, a lista de releases)</summary>
+    /// <summary>
+    /// Ao abrir: tem mod menu publicado? (o endereço fixo da release "modmenu"; sem ele, a lista de releases). Se já
+    /// está instalado e saiu um novo, atualiza sozinho. O clique no MOD MENU também confere de novo antes de abrir.
+    /// </summary>
     private async Task CheckModMenuAsync()
     {
         try
         {
-            _modMenuAvailable = await ModMenu.LatestAsync(_cfg, _cts.Token) is not null;
+            var latest = await ModMenu.LatestAsync(_cfg, _cts.Token);
+            _modMenuAvailable = latest is not null;
             UpdateModPlay();
+            // já instalado e saiu um pacote novo: atualiza sozinho, em silêncio, para o MOD MENU já abrir com ele (sem
+            // esperar o download no clique). Com o jogo aberto não mexe (os arquivos estão em uso): o clique atualiza.
+            if (latest is { } l && l.Tag != _settings.ModMenuTag && HasFolder && !SaveBackups.GameRunning() && !_launching)
+                await (_modMenuUpdate = UpdateModMenuQuietlyAsync());
         }
         catch { /* sem internet: aparece só se já estiver instalado */ }
+    }
+
+    /// <summary>A atualização em segundo plano em andamento (o clique no MOD MENU espera ela, para não baixar duas vezes).</summary>
+    private Task _modMenuUpdate = Task.CompletedTask;
+
+    private async Task UpdateModMenuQuietlyAsync()
+    {
+        var game = _settings.GamePath;
+        foreach (var port in new[] { "nvidia", "amd" }.Where(p => ModMenu.Installed(p, game)))
+        {
+            try
+            {
+                _settings.ModMenuTag = await ModMenu.InstallAsync(_cfg, port, game, null, _cts.Token);
+                _settings.Save();
+            }
+            catch (Exception ex) { Debug.WriteLine($"mod menu: atualização em segundo plano falhou ({port}): {ex.Message}"); }
+        }
     }
 
     /// <summary>
@@ -2578,6 +2605,7 @@ public partial class MainWindow : Window
     private async Task<bool> EnsureModMenuAsync()
     {
         if (!HasFolder || !ModMenu.Supported(PortKey)) return true;
+        try { await _modMenuUpdate; } catch { /* falhou: confere de novo abaixo */ }
         var game = _settings.GamePath;
         var have = ModMenu.Installed(PortKey, game);
         string? latest = null;
