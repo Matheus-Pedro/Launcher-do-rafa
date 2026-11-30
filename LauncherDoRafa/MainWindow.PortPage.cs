@@ -1,0 +1,166 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using System.Net.Http.Json;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// Os cartões dos ports (com capa) e a página do port escolhido (no lugar do cartão de novidades): nome, autor,
+/// saúde pelos dados de quem joga pelo launcher, etiquetas, números da placa da pessoa e as abas NOVIDADES / SOBRE.
+/// A capa de cada port fica em Assets/covers/&lt;port&gt;.jpg (ou .png); sem ela, um recorte do banner na cor do port.
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>O que a página mostra de cada port (o que não muda; a saúde e os números vêm do servidor).</summary>
+    private sealed record PortInfo(string Key, string Name, string Owner, string Repo, string? License, string[] Tags, string About, string Color);
+
+    private PortInfo InfoOf(string port) => port switch
+    {
+        "amd" => new("amd", "RAZDA4A XEN", _cfg.AmdOwner, _cfg.AmdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR", "Frame Gen"],
+            T("Para placas AMD Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova), com FSR, geração de quadros e as opções do launcher do XEN."), "#E76624"),
+        "sixmoon" => new("sixmoon", "sixmoon", _cfg.SixmoonOwner, _cfg.SixmoonRepo, "GPL-3.0-or-later", ["NVIDIA RTX", T("Menu F1")],
+            T("Outro port para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#00A888"),
+        "coolfox" => new("coolfox", "cool_fox", _cfg.CoolFoxOwner, _cfg.CoolFoxRepo, "GPL-3.0-or-later", ["NVIDIA", "AMD", T("Perfis")],
+            T("Da família do Victory, para NVIDIA e AMD, com perfis prontos para placas de 4 GB, 8 GB e AMD."), "#D28E05"),
+        "foxhound" => new("foxhound", "foxhound", _cfg.FoxhoundOwner, _cfg.FoxhoundRepo, null, ["NVIDIA RTX", "DLSS", "Frame Gen", T("EM TESTE")],
+            T("Port novo para placas NVIDIA RTX, com DLSS e geração de quadros. As opções ficam na janela dele (CONFIGURAR)."), "#C05AD6"),
+        "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4", T("EM TESTE")],
+            T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro."), "#D8434F"),
+        _ => new("nvidia", "Victory NVIDIA", _cfg.Owner, _cfg.Repo, "GPL-3.0", ["NVIDIA RTX", "GTX 16", "DLSS", "Frame Gen"],
+            T("O port mais usado: feito para placas NVIDIA RTX e GTX 16, com DLSS, geração de quadros e o menu F1 completo."), "#338CED"),
+    };
+
+    private sealed record PortCard(Button Button, Image Cover, Ellipse Dot);
+    private readonly Dictionary<string, PortCard> _cards = [];
+
+    /// <summary>A saúde de cada port (todas as placas, 14 dias): partidas e a parte que caiu ou não abriu.</summary>
+    private readonly Dictionary<string, (double Rate, int Sessions, string? Best)> _portHealth = [];
+    /// <summary>Da placa da pessoa no port escolhido (o /compat): PCs que jogaram e o FPS médio.</summary>
+    private (string Port, int Pcs, double? Fps)? _myCompat;
+
+    private static Bitmap? _banner;
+    private static readonly Dictionary<string, Bitmap?> Covers = [];
+
+    /// <summary>A capa do jogo (Assets/cover.jpg): a mesma para todos os ports, com o nome do port por cima.</summary>
+    private static Bitmap? Cover()
+    {
+        if (_banner is not null) return _banner;
+        try { _banner = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/cover.jpg"))); } catch { }
+        return _banner;
+    }
+
+    /// <summary>A lista dos ports na barra lateral (os botões continuam os mesmos: clique, controle e "selected").</summary>
+    private void BuildPortCards()
+    {
+        var buttons = new (Button B, string Port)[]
+        {
+            (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorFoxhoundBtn, "foxhound"),
+            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"),
+        };
+        foreach (var (b, port) in buttons)
+        {
+            var info = InfoOf(port);
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+            var thumb = new Border
+            {
+                Width = 28, Height = 32, CornerRadius = new CornerRadius(6), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center,
+                BorderBrush = new SolidColorBrush(Color.Parse("#33FFFFFF")), BorderThickness = new Thickness(1),
+            };
+            var cover = new Image { Source = Cover(), Stretch = Stretch.UniformToFill, Opacity = 0.75 };
+            RenderOptions.SetBitmapInterpolationMode(cover, BitmapInterpolationMode.HighQuality);
+            thumb.Child = cover;
+            grid.Children.Add(thumb);
+            var name = new TextBlock
+            {
+                Text = info.Name, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#D9FFFFFF")),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            Grid.SetColumn(name, 1);
+            grid.Children.Add(name);
+            var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(dot, 2);
+            grid.Children.Add(dot);
+            b.Content = grid;
+            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            _cards[port] = new PortCard(b, cover, dot);
+        }
+    }
+
+    private static (string Color, string Label) HealthLook(double rate, int sessions) =>
+        sessions < 20 ? ("#99FFFFFF", T("Poucos dados ainda"))
+        : rate < 0.10 ? ("#3DDC97", F("Estável · {0}% sem cair", Math.Round(100 * (1 - rate))))
+        : rate < 0.25 ? ("#FFC857", F("Com problemas · cai em {0}%", Math.Round(100 * rate)))
+        : ("#FF5A6A", F("Instável · cai em {0}%", Math.Round(100 * rate)));
+
+    /// <summary>Atualiza a lista dos ports (o escolhido acende, as bolinhas de saúde) e o banner do port.</summary>
+    private void ShowPortPage()
+    {
+        if (_cards.Count == 0) return;
+        foreach (var (port, card) in _cards)
+        {
+            card.Cover.Opacity = port == PortKey ? 1 : 0.6;
+            if (_portHealth.TryGetValue(port, out var h) && h.Sessions >= 20)
+            {
+                card.Dot.Fill = new SolidColorBrush(Color.Parse(HealthLook(h.Rate, h.Sessions).Color));
+                ToolTip.SetTip(card.Button, InfoOf(port).Name + " · " + HealthLook(h.Rate, h.Sessions).Label);
+            }
+        }
+        var info = InfoOf(PortKey);
+        PortPageBy.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "");
+        PortPageTags.Children.Clear();
+        foreach (var t in info.Tags)
+        {
+            var test = t == T("EM TESTE");
+            PortPageTags.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse(test ? "#40FFC857" : "#2EFFFFFF")),
+                CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2), Margin = new Thickness(0, 0, 6, 2),
+                Child = new TextBlock { Text = t, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(test ? "#FFD166" : "White")) },
+            });
+        }
+        if (_portHealth.TryGetValue(PortKey, out var health))
+        {
+            var (color, label) = HealthLook(health.Rate, health.Sessions);
+            PortPageHealth.Text = label;
+            PortPageHealthDot.Fill = new SolidColorBrush(Color.Parse(color));
+            PortPageHealthBox.Background = new SolidColorBrush(Color.Parse(color)) { Opacity = 0.16 };
+            PortPageHealthBox.IsVisible = true;
+            ToolTip.SetTip(PortPageHealthBox, F("Nos últimos 14 dias, de quem joga pelo launcher: {0} partidas, {1}% caíram ou não abriram (fechar o jogo cedo não conta).",
+                health.Sessions.ToString("N0", Tr.Culture), Math.Round(100 * health.Rate)));
+        }
+        else PortPageHealthBox.IsVisible = false;
+        PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
+        PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
+    }
+
+    /// <summary>A saúde dos 6 ports (o /recomenda de cada um: todas as placas, 14 dias). Sem servidor: os cartões ficam sem bolinha.</summary>
+    private async Task LoadPortHealthAsync()
+    {
+        if (!Online.Enabled(_cfg)) return;
+        var gpu = Uri.EscapeDataString(GpuName());
+        foreach (var port in ModMenu.Ports)
+        {
+            try
+            {
+                using var doc = await GitHub.Http.GetFromJsonAsync<System.Text.Json.JsonDocument>(
+                    $"{_cfg.OnlineUrl.TrimEnd('/')}/recomenda?gpu={gpu}&port={port}", _cts.Token);
+                if (doc is null) continue;
+                int sessions = 0, failed = 0;
+                foreach (var v in doc.RootElement.GetProperty("versions").EnumerateArray())
+                {
+                    sessions += v.GetProperty("sessions").GetInt32();
+                    failed += v.TryGetProperty("failed", out var f) && f.ValueKind == System.Text.Json.JsonValueKind.Number ? f.GetInt32() : 0;
+                }
+                var best = doc.RootElement.TryGetProperty("best_version", out var b) ? b.GetString() : null;
+                _portHealth[port] = (sessions > 0 ? (double)failed / sessions : 0, sessions, best);
+                ShowPortPage();
+            }
+            catch (OperationCanceledException) { return; }
+            catch { /* sem dados desse port: segue */ }
+        }
+    }
+}

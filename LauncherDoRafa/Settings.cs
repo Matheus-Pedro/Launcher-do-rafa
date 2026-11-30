@@ -137,6 +137,8 @@ public sealed class Settings
     public string PendingTip { get; set; } = "";
     /// <summary>A release do mod menu instalada (ModMenu): uma mais nova é baixada no próximo JOGAR COM MOD MENU.</summary>
     public string ModMenuTag { get; set; } = "";
+    /// <summary>A chavinha do MOD MENU (visual novo): ligada, o JOGAR abre com o mod menu.</summary>
+    public bool ModMenuOn { get; set; }
     /// <summary>O botão que acompanha o PendingTip (FixAction) e o texto dele.</summary>
     public FixAction PendingTipFix { get; set; }
     public string PendingTipFixLabel { get; set; } = "";
