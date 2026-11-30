@@ -138,7 +138,11 @@ public partial class MainWindow : Window
         BuildLanguageMenu();
         StartControllerWatch();
         BuildStars();
-        BuildPortCards(); // os cartões dos ports com capa e a página do port (MainWindow.PortPage)
+        BuildPortCards(); // a lista dos ports na barra lateral e o banner do port (MainWindow.PortPage)
+        NavHomeBtn.Click += (_, _) => { if (SettingsOverlay.IsVisible) CloseSettings(); };
+        NavSavesBtn.Click += (_, _) => OpenSaves();
+        NavFoldersBtn.Click += (_, _) => OpenFolders();
+        NavSettingsBtn.Click += (_, _) => OpenSettings();
         IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button && !IsInside<Button>(e.Source)) EndIntro(); };
         IntroSoundBtn.Click += (_, _) =>
         {
@@ -506,7 +510,7 @@ public partial class MainWindow : Window
         _latest = null;
         _victoryNew = null;
         ChangelogText.Text = "";
-        ChangelogTitle.Text = "";
+        ChangelogTitle.Text = T("NOVIDADES");
         ChangelogDate.Text = "";
         BuildSettingsPanel();
         _preloadRows.Clear();
@@ -534,7 +538,7 @@ public partial class MainWindow : Window
         VendorSixmoonBtn.Classes.Set("selected", six);
         VendorCoolFoxBtn.Classes.Set("selected", fox);
         HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : fox ? "COOL FOX" : hound ? "FOXHOUND" : "VICTORY";
-        HeroTitle.FontSize = hound || vamd ? 62 : amd || fox ? 70 : 84;
+        HeroTitle.FontSize = hound || vamd ? 52 : amd || fox ? 56 : 64;
         HeroSub.Text = amd ? "XEN" : vamd ? "AMD" : "";
         HeroSub.IsVisible = amd || vamd;
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : "VICTORY";
@@ -1500,7 +1504,7 @@ public partial class MainWindow : Window
         // para dentro, em vez de grudar nas bordas da tela
         var extraW = DesignRoot.Width - DesignW; var extraH = DesignRoot.Height - DesignH;
         var side = Math.Round(extraW * 0.1);
-        ContentGrid.Margin = new Thickness(48 + side, 4 + Math.Round(extraH * 0.16), 36 + side, 34 + Math.Round(extraH * 0.3));
+        ContentGrid.Margin = new Thickness(16 + side, 4 + Math.Round(extraH * 0.04), 16 + side, 14 + Math.Round(extraH * 0.08));
     }
 
     /// <summary>
@@ -1509,50 +1513,7 @@ public partial class MainWindow : Window
     /// (atalho do save, NOVIDADES), na coluna da esquerda ou na barra de cima, ela sobe ou anda até caber, e encolhe se
     /// mesmo assim não couber. Nunca tapa nada.
     /// </summary>
-    private void PlaceJuvitando()
-    {
-        var b = JuvitandoBanner;
-        var size = JuvitandoLayer.Bounds.Size;
-        if (size.Width < 50 || size.Height < 50) return;
-        if (b.DesiredSize.Width < 1) { b.IsVisible = true; return; } // mede na próxima passada
-        const double SceneW = 980, SceneH = 580, Gap = 10;
-        var scene = Math.Max(size.Width / SceneW, size.Height / SceneH);
-        double ox = (size.Width - SceneW * scene) / 2, oy = (size.Height - SceneH * scene) / 2;
-        // no céu, logo à direita da cabeça do mascote, na altura de cima do sol do banner (a imagem é 1180x664 no
-        // desenho, a partir de 0,-50: o sol fica em ~741,127 e a cabeça do mascote vai até ~640). O zoom da entrada
-        // (SceneZoom, em volta do meio da janela) entra na conta, para a faixa acompanhar a cena enquanto ela assenta.
-        var zoom = SceneZoom.ScaleX;
-        double cx = ox + 800 * scene, cy = oy + 72 * scene;
-        cx = size.Width / 2 + (cx - size.Width / 2) * zoom;
-        cy = size.Height / 2 + (cy - size.Height / 2) * zoom;
-        scene *= zoom;
-        // de onde até onde ela pode ir: abaixo da barra de cima, à direita da coluna da esquerda, acima da coluna da direita
-        double top = Gap, left = Gap, bottom = size.Height - Gap, right = size.Width - Gap;
-        Rect? Box(Control c) => c.IsVisible && c.TranslatePoint(new Point(0, 0), JuvitandoLayer) is { } p ? new Rect(p, c.Bounds.Size) : null;
-        if (Box(TopBar) is { } bar) top = bar.Bottom + Gap;
-        if (Box(RightColumn) is { } rc) bottom = rc.Top - Gap;
-        if (Box(LeftColumn) is { } lc) left = lc.Right + Gap;
-        // tamanho: o do cenário (mais ou menos a largura do sol), menor se não couber no espaço livre
-        double w = b.DesiredSize.Width, h = b.DesiredSize.Height;
-        const double Sin = 0.1045, Cos = 0.9945; // girada -6°: a caixa que ela ocupa na tela
-        double BoxW(double f) => (w * Cos + h * Sin) * f;
-        double BoxH(double f) => (w * Sin + h * Cos) * f;
-        var k = 0.82 * 300 * scene / BoxW(1); // um pouco menor que a largura do sol
-        k = Math.Min(k, Math.Max(0.3, Math.Min((right - left) / BoxW(1), (bottom - top) / BoxH(1))));
-        // posição: o meio do sol; se tocar em algo, sobe (ou anda) só o necessário
-        double halfW = BoxW(k) / 2, halfH = BoxH(k) / 2;
-        cx = Math.Clamp(cx, left + halfW, Math.Max(left + halfW, right - halfW));
-        cy = Math.Clamp(cy, top + halfH, Math.Max(top + halfH, bottom - halfH));
-        var l = Math.Round(cx - w / 2); var t = Math.Round(cy - h / 2);
-        if (Math.Abs(Canvas.GetLeft(b) - l) > 0.5 || Math.Abs(Canvas.GetTop(b) - t) > 0.5 || b.RenderTransform is not TransformGroup g
-            || Math.Abs(((ScaleTransform)g.Children[0]).ScaleX - k) > 0.005)
-        {
-            Canvas.SetLeft(b, l);
-            Canvas.SetTop(b, t);
-            b.RenderTransform = new TransformGroup { Children = { new ScaleTransform(k, k), new RotateTransform(-6) } };
-        }
-        b.IsVisible = true;
-    }
+    private void PlaceJuvitando() { /* a faixa fica no banner do port (no XAML): não precisa mais posicionar */ }
 
     private void ToggleMaximize() =>
         WindowState = WindowState is WindowState.Maximized or WindowState.FullScreen ? WindowState.Normal : WindowState.Maximized;
@@ -2043,7 +2004,7 @@ public partial class MainWindow : Window
         var pending = TorrentDownloads.Pending(_settings);
         ModsBtn.IsVisible = pending.Count > 0 || ModsRunning;
         ModsBadge.IsVisible = pending.Count > 0 && !ModsRunning;
-        if (!ModsRunning) ModsBtnText.IsVisible = false;
+        if (!ModsRunning) { ModsBtnText.IsVisible = false; ModsBtnSub.Text = T("Clique para baixar"); }
         ToolTip.SetTip(ModsBtn, ModsRunning ? "Baixando o Presente de Natal (clique para ver os detalhes)"
                               : pending.Count > 1 ? $"Presente de Natal: {pending.Count} itens para baixar" : "Presente de Natal para baixar");
     }
@@ -2352,6 +2313,7 @@ public partial class MainWindow : Window
         ModsStatItem.Text = $"{s.Index} de {s.Count}";
 
         ModsBtnText.IsVisible = true;
+        ModsBtnSub.Text = T("Baixando");
         ModsBtnText.Text = s.HasMetadata ? $"{s.Percent:0}%" : "…";
         UpdateTrayText(); // escondido perto do relógio: o texto do ícone acompanha o download
 
@@ -2564,7 +2526,7 @@ public partial class MainWindow : Window
     {
         VersionLatest.Text = rel.Tag;
         UpdateVersionRow();
-        ChangelogTitle.Text = rel.FromMirror ? F("{0}  ·  BACKUP", rel.Tag) : rel.Tag; // a aba já diz NOVIDADES
+        ChangelogTitle.Text = rel.FromMirror ? F("NOVIDADES  ·  {0}  ·  BACKUP", rel.Tag) : F("NOVIDADES  ·  {0}", rel.Tag);
         ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("d", Tr.Culture) ?? "";
         var notes = CleanMarkdown(rel.Notes);
         ChangelogText.Text = string.IsNullOrWhiteSpace(notes) ? T("Sem notas para esta versão.") : notes;
@@ -4353,10 +4315,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void PrepareReveal()
     {
-        var parts = new List<Control> { TopBar };
-        parts.AddRange(LeftColumn.Children.OfType<Control>());
-        parts.Add(RightColumn);
-        parts.Add(JuvitandoLayer);
+        var parts = new List<Control> { Sidebar, TopBar, HeroContent, JuvitandoBanner };
+        parts.AddRange(InfoCards.Children.OfType<Control>());
         _revealParts = parts.Select((c, i) =>
         {
             TranslateTransform? move = null;
@@ -4364,7 +4324,9 @@ public partial class MainWindow : Window
             c.Opacity = 0;
             // primeiro a cena (aparecendo atrás da abertura, que some), depois a barra de cima, a coluna da esquerda de
             // cima para baixo, as novidades e a faixa
-            return (c, move, c == TopBar ? 0.35 : c == JuvitandoLayer ? 0.95 : c == RightColumn ? 0.75 : 0.42 + 0.06 * (i - 1));
+            // primeiro a arte do banner (aparecendo atrás da abertura, que some), depois a barra lateral, a de cima, o
+            // título e os botões, os cartões um depois do outro e a faixa
+            return (c, move, c == Sidebar ? 0.3 : c == TopBar ? 0.38 : c == HeroContent ? 0.46 : c == JuvitandoBanner ? 1.0 : 0.62 + 0.08 * (i - 4));
         }).ToArray();
         SceneZoom.ScaleX = SceneZoom.ScaleY = 1.08;
     }

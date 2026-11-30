@@ -45,90 +45,49 @@ public partial class MainWindow
     private static Bitmap? _banner;
     private static readonly Dictionary<string, Bitmap?> Covers = [];
 
-    /// <summary>A capa do port (Assets/covers), ou null para usar o banner.</summary>
-    private static Bitmap? CoverOf(string port)
-    {
-        if (Covers.TryGetValue(port, out var b)) return b;
-        Bitmap? found = null;
-        foreach (var ext in new[] { "jpg", "png", "webp" })
-        {
-            var uri = new Uri($"avares://LauncherDoRafa/Assets/covers/{port}.{ext}");
-            try { if (Avalonia.Platform.AssetLoader.Exists(uri)) { found = new Bitmap(Avalonia.Platform.AssetLoader.Open(uri)); break; } }
-            catch { /* capa com problema: usa o banner */ }
-        }
-        return Covers[port] = found;
-    }
-
-    private static Bitmap? Banner()
+    /// <summary>A capa do jogo (Assets/cover.jpg): a mesma para todos os ports, com o nome do port por cima.</summary>
+    private static Bitmap? Cover()
     {
         if (_banner is not null) return _banner;
-        try { _banner = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/banner.jpg"))); } catch { }
+        try { _banner = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/cover.jpg"))); } catch { }
         return _banner;
     }
 
-    /// <summary>Monta os 6 cartões (os botões continuam os mesmos: clique, controle e "selected" não mudam).</summary>
+    /// <summary>A lista dos ports na barra lateral (os botões continuam os mesmos: clique, controle e "selected").</summary>
     private void BuildPortCards()
     {
-        var buttons = new (Button B, string Port, string Label)[]
+        var buttons = new (Button B, string Port)[]
         {
-            (VendorNvidiaBtn, "nvidia", "NVIDIA"), (VendorSixmoonBtn, "sixmoon", "SIXMOON"), (VendorFoxhoundBtn, "foxhound", "FOXHOUND"),
-            (VendorAmdBtn, "amd", "AMD (XEN)"), (VendorVamdBtn, "vamd", "VICTORY AMD"), (VendorCoolFoxBtn, "coolfox", "COOL FOX"),
+            (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorFoxhoundBtn, "foxhound"),
+            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"),
         };
-        var i = 0;
-        foreach (var (b, port, label) in buttons)
+        foreach (var (b, port) in buttons)
         {
             var info = InfoOf(port);
-            var own = CoverOf(port);
-            var grid = new Grid();
-            var cover = new Image
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+            var thumb = new Border
             {
-                Source = own ?? Banner(), Stretch = Stretch.UniformToFill, Opacity = 0.5,
-                // sem capa própria: um pedaço diferente do banner para cada cartão (não ficam todos iguais)
-                HorizontalAlignment = own is null ? (i % 3 == 0 ? HorizontalAlignment.Left : i % 3 == 1 ? HorizontalAlignment.Center : HorizontalAlignment.Right) : HorizontalAlignment.Center,
+                Width = 28, Height = 32, CornerRadius = new CornerRadius(6), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center,
+                BorderBrush = new SolidColorBrush(Color.Parse("#33FFFFFF")), BorderThickness = new Thickness(1),
             };
-            RenderOptions.SetBitmapInterpolationMode(cover, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
-            grid.Children.Add(cover);
-            if (own is null) // a cor do port por cima do banner
-                grid.Children.Add(new Rectangle { Fill = new SolidColorBrush(Color.Parse(info.Color)), Opacity = 0.42, IsHitTestVisible = false });
-            grid.Children.Add(new Rectangle
+            var cover = new Image { Source = Cover(), Stretch = Stretch.UniformToFill, Opacity = 0.75 };
+            RenderOptions.SetBitmapInterpolationMode(cover, BitmapInterpolationMode.HighQuality);
+            thumb.Child = cover;
+            grid.Children.Add(thumb);
+            var name = new TextBlock
             {
-                IsHitTestVisible = false,
-                Fill = new LinearGradientBrush
-                {
-                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                    GradientStops = { new GradientStop(Color.Parse("#00000000"), 0), new GradientStop(Color.Parse("#CC07020F"), 1) },
-                },
-            });
-            grid.Children.Add(new TextBlock
-            {
-                Text = label, FontSize = 11, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, LetterSpacing = 0.5,
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 8, 5),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Effect = new DropShadowEffect { BlurRadius = 6, OffsetX = 0, OffsetY = 1, Color = Colors.Black, Opacity = 0.9 },
-            });
-            var dot = new Ellipse
-            {
-                Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#66FFFFFF")), HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 7, 0), IsVisible = false,
+                Text = info.Name, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#D9FFFFFF")),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis,
             };
+            Grid.SetColumn(name, 1);
+            grid.Children.Add(name);
+            var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(dot, 2);
             grid.Children.Add(dot);
             b.Content = grid;
+            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             _cards[port] = new PortCard(b, cover, dot);
-            i++;
         }
-        PortTabNews.Click += (_, _) => ShowPortTab(news: true);
-        PortTabAbout.Click += (_, _) => ShowPortTab(news: false);
-        PortRepoBtn.Click += (_, _) => { var p = InfoOf(PortKey); OpenUrl($"https://github.com/{p.Owner}/{p.Repo}"); };
-        PortIssuesBtn.Click += (_, _) => { var p = InfoOf(PortKey); OpenUrl($"https://github.com/{p.Owner}/{p.Repo}/issues"); };
-        ShowPortTab(news: true);
-    }
-
-    private void ShowPortTab(bool news)
-    {
-        PortNewsView.IsVisible = news;
-        PortAboutView.IsVisible = !news;
-        PortTabNews.Classes.Set("selected", news);
-        PortTabAbout.Classes.Set("selected", !news);
     }
 
     private static (string Color, string Label) HealthLook(double rate, int sessions) =>
@@ -137,54 +96,45 @@ public partial class MainWindow
         : rate < 0.25 ? ("#FFC857", F("Com problemas · cai em {0}%", Math.Round(100 * rate)))
         : ("#FF5A6A", F("Instável · cai em {0}%", Math.Round(100 * rate)));
 
-    /// <summary>Atualiza os cartões (a capa do escolhido acende, as bolinhas de saúde) e a página do port.</summary>
+    /// <summary>Atualiza a lista dos ports (o escolhido acende, as bolinhas de saúde) e o banner do port.</summary>
     private void ShowPortPage()
     {
         if (_cards.Count == 0) return;
         foreach (var (port, card) in _cards)
         {
-            card.Cover.Opacity = port == PortKey ? 1 : 0.5;
+            card.Cover.Opacity = port == PortKey ? 1 : 0.6;
             if (_portHealth.TryGetValue(port, out var h) && h.Sessions >= 20)
             {
                 card.Dot.Fill = new SolidColorBrush(Color.Parse(HealthLook(h.Rate, h.Sessions).Color));
-                card.Dot.IsVisible = true;
                 ToolTip.SetTip(card.Button, InfoOf(port).Name + " · " + HealthLook(h.Rate, h.Sessions).Label);
             }
         }
         var info = InfoOf(PortKey);
-        PortPageName.Text = info.Name;
-        PortPageBy.Text = F("por {0}", info.Owner) + (info.License is { } l ? "  ·  " + l : "");
+        PortPageBy.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "");
         PortPageTags.Children.Clear();
-        foreach (var tag in info.Tags)
+        foreach (var t in info.Tags)
+        {
+            var test = t == T("EM TESTE");
             PortPageTags.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse(tag == T("EM TESTE") ? "#33FFC857" : "#1AFFFFFF")),
-                BorderBrush = new SolidColorBrush(Color.Parse(tag == T("EM TESTE") ? "#88FFC857" : "#33FFFFFF")), BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 1), Margin = new Thickness(0, 0, 5, 3),
-                Child = new TextBlock { Text = tag, FontSize = 9.5, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(tag == T("EM TESTE") ? "#FFD166" : "#D9FFFFFF")) },
+                Background = new SolidColorBrush(Color.Parse(test ? "#40FFC857" : "#2EFFFFFF")),
+                CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2), Margin = new Thickness(0, 0, 6, 2),
+                Child = new TextBlock { Text = t, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(test ? "#FFD166" : "White")) },
             });
-        PortAboutText.Text = info.About;
-        // saúde: a etiqueta no canto
+        }
         if (_portHealth.TryGetValue(PortKey, out var health))
         {
             var (color, label) = HealthLook(health.Rate, health.Sessions);
             PortPageHealth.Text = label;
             PortPageHealthDot.Fill = new SolidColorBrush(Color.Parse(color));
+            PortPageHealthBox.Background = new SolidColorBrush(Color.Parse(color)) { Opacity = 0.16 };
             PortPageHealthBox.IsVisible = true;
             ToolTip.SetTip(PortPageHealthBox, F("Nos últimos 14 dias, de quem joga pelo launcher: {0} partidas, {1}% caíram ou não abriram (fechar o jogo cedo não conta).",
                 health.Sessions.ToString("N0", Tr.Culture), Math.Round(100 * health.Rate)));
         }
         else PortPageHealthBox.IsVisible = false;
-        // números da placa da pessoa
-        var parts = new List<string>();
-        if (_myCompat is { } c && c.Port == PortKey && c.Pcs > 0)
-        {
-            parts.Add(F("{0} PCs com a sua placa jogaram", c.Pcs));
-            if (c.Fps is { } fps) parts.Add(F("~{0} FPS", Math.Round(fps)));
-        }
-        if (_portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best) parts.Add(F("mais estável: {0}", best));
-        PortPageStats.Text = string.Join("  ·  ", parts);
-        PortPageStats.IsVisible = parts.Count > 0;
+        PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
+        PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
     }
 
     /// <summary>A saúde dos 6 ports (o /recomenda de cada um: todas as placas, 14 dias). Sem servidor: os cartões ficam sem bolinha.</summary>
