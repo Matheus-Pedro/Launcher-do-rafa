@@ -175,7 +175,8 @@ def add_session(d):
 def _mod_menu_json(v):
     """
     A partida com o mod menu (botão MOD MENU do launcher): {"tag", "started", "opened", "faults": ["opção|native", ...],
-    "diag": {"ran", "refused"}}. Limpo: textos curtos, até 12 falhas. Sem mod menu: None.
+    "diag": {"ran", "refused"}, "loader", "shvi", "note", "hint"}. loader e shvi: até onde o carregador e o ScriptHook VI
+    chegaram (para saber por que não ligou); note: o motivo, curto. Limpo: textos curtos, até 12 falhas. Sem mod menu: None.
     """
     if not isinstance(v, dict):
         return None
@@ -183,7 +184,9 @@ def _mod_menu_json(v):
     diag = v.get("diag") if isinstance(v.get("diag"), dict) else {}
     clean = {"tag": _s(v.get("tag"), 40), "started": bool(v.get("started")), "opened": bool(v.get("opened")),
              "used": int(_f(v.get("used"), 0, 100000) or 0), "faults": faults,
-             "diag_ran": int(_f(diag.get("ran"), 0, 1000) or 0), "diag_refused": int(_f(diag.get("refused"), 0, 1000) or 0)}
+             "diag_ran": int(_f(diag.get("ran"), 0, 1000) or 0), "diag_refused": int(_f(diag.get("refused"), 0, 1000) or 0),
+             "loader": _s(v.get("loader"), 24), "shvi": _s(v.get("shvi"), 24), "note": _s(v.get("note"), 100),
+             "hint": bool(v.get("hint"))}
     return json.dumps(clean, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -191,7 +194,7 @@ def mod_menu_summary(c, since):
     """O mod menu no período: por port e versão do pacote, quantos abriram o jogo com ele, em quantos ligou e abriu, e as falhas."""
     rows = c.execute("""SELECT pc, port, version, result, minutes, mod_menu FROM sessions
                         WHERE ts>=? AND mod_menu IS NOT NULL""", (since,)).fetchall()
-    groups, faults = {}, {}
+    groups, faults, stages, notes, pcs_port, pcs_all = {}, {}, {}, {}, {}, set()
     for r in rows:
         try:
             m = json.loads(r["mod_menu"])
@@ -199,9 +202,26 @@ def mod_menu_summary(c, since):
             continue
         g = groups.setdefault((r["port"], m.get("tag") or "?"), {"port": r["port"], "tag": m.get("tag") or "?", "pcs": set(),
                               "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
-                              "diag": 0, "used": 0})
+                              "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0})
         g["pcs"].add(r["pc"])
+        pcs_all.add(r["pc"])
+        pcs_port.setdefault(r["port"], set()).add(r["pc"])
         g["sessions"] += 1
+        # partidas de 3 minutos ou mais: dá tempo de o jogo carregar (as curtas não dizem se o menu ligaria)
+        if (r["minutes"] or 0) >= 3:
+            g["long"] += 1
+            g["started_long"] += 1 if m.get("started") else 0
+        g["hint"] += 1 if m.get("hint") else 0
+        if not m.get("started") and m.get("loader"):
+            # onde parou: no carregador, ou (se ele ligou) no ScriptHook VI
+            stage = m["loader"] if m["loader"] != "ligou" else "shvi:" + (m.get("shvi") or "?")
+            short = (r["minutes"] or 0) < 3
+            x = stages.setdefault((r["port"], stage), {"port": r["port"], "stage": stage, "count": 0, "short": 0})
+            x["count"] += 1
+            x["short"] += 1 if short else 0
+            if m.get("note"):
+                n = notes.setdefault((r["port"], m["note"]), {"port": r["port"], "note": m["note"], "count": 0})
+                n["count"] += 1
         g["started"] += 1 if m.get("started") else 0
         g["opened"] += 1 if m.get("opened") else 0
         g["used"] += m.get("used") or 0
@@ -223,7 +243,10 @@ def mod_menu_summary(c, since):
     for x in faults.values():
         x["pcs"] = len(x["pcs"])
         fl.append(x)
-    return {"groups": sorted(out, key=lambda g: -g["sessions"]), "faults": sorted(fl, key=lambda x: (-x["pcs"], -x["count"]))[:60]}
+    return {"groups": sorted(out, key=lambda g: -g["sessions"]), "faults": sorted(fl, key=lambda x: (-x["pcs"], -x["count"]))[:60],
+            "stages": sorted(stages.values(), key=lambda x: -x["count"]), "notes": sorted(notes.values(), key=lambda x: -x["count"])[:20],
+            # PCs diferentes (somar os grupos contaria duas vezes quem jogou com duas versões do menu)
+            "pcs": len(pcs_all), "pcs_port": {p: len(v) for p, v in pcs_port.items()}}
 
 
 def _settings_json(v):

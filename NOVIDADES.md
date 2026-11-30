@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🌅 Corrigido: a faixa da Tropa do Juvitando podia tapar o atalho do save e as NOVIDADES. Agora ela fica na parte de cima do sol e sobe sozinha para dar espaço, em qualquer tamanho de janela.
+- 🎮 MOD MENU: quando o jogo carrega, aparece um aviso de como abrir o Menu do Rafa (F4 ou, no controle, RB + seta para a esquerda), e ele lembra mais uma vez se você ainda não abriu.
 
 ## v3.0.44 · 30/11/2026
 - 🔴 NOVO port (em teste): VICTORY AMD, para placas AMD RX 6000 ou mais novas. É uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a sua placa e mouse e teclado no carro. O launcher baixa, atualiza e guarda as versões como nos outros ports; CONFIGURAR e PRÉ-COMPILAR abrem a janela de opções do próprio VIctory AMD. Os saves e o cache ficam na pasta dele, separados dos outros ports.
