@@ -127,6 +127,14 @@ public partial class MainWindow
     private sealed record RecommendedConfig(string Port, string Label, double Fps, int Pcs, Dictionary<string, string> Settings);
 
     private VersionAdvice? _versionAdvice;
+
+    /// <summary>
+    /// A versão do port em que o mod menu está mais estável pelos dados do servidor (mod_best_version): quedas e "não
+    /// abriu" de todas as partidas, entre as versões em que o mod menu liga. Rate = taxa de falha; Sessions = partidas.
+    /// Mine* = a instalada (Sessions 0 = sem dados).
+    /// </summary>
+    private sealed record ModVersionAdvice(string Port, string Best, double BestRate, int BestSessions, double MineRate, int MineSessions);
+    private ModVersionAdvice? _modVersion;
     private RecommendedConfig? _recommended;
 
     /// <summary>
@@ -149,6 +157,13 @@ public partial class MainWindow
                               Rate: v.TryGetProperty("fail_rate", out var r) && r.ValueKind == System.Text.Json.JsonValueKind.Number ? r.GetDouble() : 0))
                 .ToList();
             var best = root.TryGetProperty("best_version", out var b) ? b.GetString() : null;
+            _modVersion = null;
+            if (root.TryGetProperty("mod_best_version", out var mb) && mb.GetString() is { Length: > 0 } modBest
+                && versions.FirstOrDefault(v => v.Version == modBest) is { Sessions: > 0 } mbv)
+            {
+                var cur = versions.FirstOrDefault(v => v.Version == Installed?.Tag);
+                _modVersion = new ModVersionAdvice(port, modBest, mbv.Rate, mbv.Sessions, cur.Rate, cur.Sessions);
+            }
             _versionAdvice = null;
             if (Installed?.Tag is { Length: > 0 } mine && best is not null && best != mine
                 && versions.FirstOrDefault(v => v.Version == mine) is { Sessions: >= 10 } bad && bad.Rate >= 0.30

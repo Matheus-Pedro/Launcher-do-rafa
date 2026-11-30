@@ -399,11 +399,33 @@ def compat(gpu, days=60):
     return {"gpu": gpu, "ports": out}
 
 
+def _fail_upper(failed, sessions, z=1.96):
+    """
+    O pior que a taxa de falha pode ser, com 95% de confiança (limite de cima de Wilson). Assim, 0 quedas em 38
+    partidas (até ~9%) não passa na frente de 6% em 3.000 partidas (até ~7%): versão com poucas partidas não ganha
+    por sorte.
+    """
+    if not sessions:
+        return 1.0
+    p = failed / sessions
+    d = 1 + z * z / sessions
+    c = p + z * z / (2 * sessions)
+    m = z * ((p * (1 - p) + z * z / (4 * sessions)) / sessions) ** 0.5
+    return (c + m) / d
+
+
+MOD_PORTS = {"nvidia", "amd"}   # os ports com mod menu
+
+
 def recommend(gpu, port, days=14):
     """
     Público (o launcher mostra e aplica): para um port, a saúde de cada versão (todas as placas: quedas e "não abriu"
     por partida; fechar cedo sem erro não conta) e, para a placa, a configuração com mais FPS em jogo (de pelo menos
     2 PCs). Só números juntos.
+    best_version: a mais estável (o menor "pior caso" da taxa de falha, com 10 partidas ou mais).
+    mod_best_version (ports com mod menu): a mais estável entre as versões em que o mod menu funciona. Versão com 5
+    ou mais partidas longas com o mod menu e que liga em menos de 40% delas fica de fora; se alguma versão já tem o
+    mod menu ligando em 2 partidas longas ou mais, a escolha fica só entre essas.
     """
     port = port_of(port)
     since = time.time() - days * 86400
@@ -418,8 +440,35 @@ def recommend(gpu, port, days=14):
                               WHERE port=? AND gpu_key=? AND ts>=? AND result IN ('ok','caiu')""", (port, key, since)).fetchall() if key else []
     for v in vers:
         v["fail_rate"] = round(v["failed"] / v["sessions"], 3) if v["sessions"] else None
+        v["fail_upper"] = round(_fail_upper(v["failed"], v["sessions"]), 3)
     solid = [v for v in vers if v["sessions"] >= 10]
-    best = min(solid, key=lambda v: (v["fail_rate"], -v["sessions"]), default=None)
+    best = min(solid, key=lambda v: (v["fail_upper"], -v["sessions"]), default=None)
+    mod_best = None
+    if port in MOD_PORTS:
+        # o mod menu em cada versão: partidas, as de 3 min ou mais, em quantas dessas ligou, e as que caíram
+        with _db_lock:
+            mrows = db().execute("""SELECT version, result, minutes, mod_menu FROM sessions
+                                    WHERE port=? AND ts>=? AND version != '' AND mod_menu IS NOT NULL""", (port, since)).fetchall()
+        mm = {}
+        for r in mrows:
+            try:
+                m = json.loads(r["mod_menu"])
+            except ValueError:
+                continue
+            x = mm.setdefault(r["version"], {"sessions": 0, "long": 0, "started_long": 0, "failed": 0})
+            x["sessions"] += 1
+            x["failed"] += 1 if r["result"] in ("caiu", "nao_abriu") else 0
+            if (r["minutes"] or 0) >= 3:
+                x["long"] += 1
+                x["started_long"] += 1 if m.get("started") else 0
+        for v in vers:
+            x = mm.get(v["version"])
+            if x:
+                v["mod"] = {**x, "started_rate": round(x["started_long"] / x["long"], 3) if x["long"] else None}
+        ok = [v for v in solid if not (v.get("mod", {}).get("long", 0) >= 5 and v["mod"]["started_long"] / v["mod"]["long"] < 0.4)]
+        proven = [v for v in ok if v.get("mod", {}).get("started_long", 0) >= 2]
+        pick = min(proven or ok, key=lambda v: (v["fail_upper"], -v["sessions"]), default=None)
+        mod_best = pick["version"] if pick else None
     by_cfg = {}
     for p in played:
         by_cfg.setdefault(config_label(port, p["settings"]), []).append(p)
@@ -436,7 +485,7 @@ def recommend(gpu, port, days=14):
             main = main_settings(port, cfg)
             config = {"label": label, "fps": fps, "fps_low": low, "pcs": pcs, "settings": main}
     return {"port": port, "gpu": gpu, "versions": sorted(vers, key=lambda v: -v["sessions"]),
-            "best_version": best["version"] if best else None, "config": config}
+            "best_version": best["version"] if best else None, "mod_best_version": mod_best, "config": config}
 
 
 def _today_start():

@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 MOD MENU na versão mais estável: ao clicar em MOD MENU, se pelos dados de quem joga pelo launcher outra versão do port estiver bem mais estável com o mod menu, o launcher mostra os números e oferece trocar para ela com um clique (ou jogar com a sua, e ele não pergunta mais).
+- 📊 A versão "recomendada" agora leva em conta quantas partidas cada versão tem: uma versão nova com poucas partidas não passa mais na frente de uma testada por milhares de pessoas só por sorte.
 - 🛠️ Corrigido: o botão MOD MENU podia sumir do launcher quando saíam muitas versões novas dos ports de uma vez. Agora ele acha o mod menu sempre.
 
 ## v3.0.45 · 30/11/2026

@@ -87,6 +87,21 @@ public partial class MainWindow : Window
         SetupChecks();
         ModMenu.SetForNextLaunch(false); // o port só liga o mod menu no JOGAR COM MOD MENU
         ModPlayBtn.Click += async (_, _) => await LaunchAsync(withMods: true);
+        // a versão mais estável para o mod menu (pelos dados): usar e jogar, ou jogar com a instalada (não pergunta mais)
+        ModVersionUseBtn.Click += async (_, _) =>
+        {
+            ModVersionOverlay.IsVisible = false;
+            if (_modVersion is not { } adv) return;
+            await ChooseVersionAsync(adv.Best); // fixa e instala (VERSÕES volta para a mais recente quando quiser)
+            if (Installed?.Tag == adv.Best) await LaunchAsync(withMods: true, skipVersionCheck: true);
+        };
+        ModVersionKeepBtn.Click += async (_, _) =>
+        {
+            ModVersionOverlay.IsVisible = false;
+            if (_modVersion is { } adv && Installed?.Tag is { } mine) { _settings.AdviceDismissed.Add($"mod|{adv.Port}|{mine}|{adv.Best}"); _settings.Save(); }
+            await LaunchAsync(withMods: true, skipVersionCheck: true);
+        };
+        ModVersionCloseBtn.Click += (_, _) => ModVersionOverlay.IsVisible = false;
         if (!PreviewMode) _ = CheckModMenuAsync();
         CloseBtn.Click += (_, _) => RequestClose();
         Program.BringBack = BringBack;
@@ -585,13 +600,14 @@ public partial class MainWindow : Window
     private Task LaunchAsync() => LaunchAsync(withMods: false);
 
     /// <param name="withMods">JOGAR COM MOD MENU: instala o mod menu se faltar (ou se tem um mais novo) e liga o carregador.</param>
-    private async Task LaunchAsync(bool withMods)
+    private async Task LaunchAsync(bool withMods, bool skipVersionCheck = false)
     {
         if (_launching) return; // já está abrindo: o segundo clique não abre outro jogo
         if (!HasGame) { SetNeedGame(); return; }
         if (_preloadRunning) { OpenPreload(); return; } // os dois juntos disputariam os mesmos arquivos
         if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
         if (PcBlockers().Count > 0) { OpenPcCheck(beforePlay: true); return; } // algo vermelho: avisa antes (dá para jogar mesmo assim)
+        if (withMods && !skipVersionCheck && ShowModVersionAdvice()) return; // tem uma versão mais estável para o mod menu
         _launching = true;
         try { await LaunchCoreAsync(withMods); }
         finally { _launching = false; ModMenu.SetForNextLaunch(false); }
@@ -2511,6 +2527,27 @@ public partial class MainWindow : Window
         var isPlay = action is not null ? action == (Func<Task>)LaunchAsync : PreviewMode && text == T("JOGAR"); // a prévia não tem ação
         _primaryIsPlay = enabled && isPlay;
         UpdateModPlay();
+    }
+
+    /// <summary>
+    /// MOD MENU com uma versão do port mais estável para o mod menu (pelos dados do servidor) que a instalada: pergunta
+    /// antes de abrir. Não pergunta se a pessoa já escolheu ficar com a dela para essa dupla de versões, nem se a
+    /// instalada é tão boa quanto (até 1 ponto de diferença na taxa de falha). true = a pergunta está aberta.
+    /// </summary>
+    private bool ShowModVersionAdvice()
+    {
+        if (_modVersion is not { } adv || adv.Port != PortKey || Installed?.Tag is not { Length: > 0 } mine || mine == adv.Best) return false;
+        if (_settings.AdviceDismissed.Contains($"mod|{adv.Port}|{mine}|{adv.Best}")) return false;
+        if (adv.MineSessions >= 30 && adv.MineRate <= adv.BestRate + 0.01) return false;
+        string Pct(double r) => (r * 100).ToString(r < 0.1 ? "0.0" : "0", Tr.Culture) + "%";
+        ModVersionText.Text = F("Pelos dados de quem joga pelo launcher, o mod menu está mais estável na {0}: o jogo caiu ou não abriu em {1} das partidas ({2} partidas nos últimos 14 dias).",
+            adv.Best, Pct(adv.BestRate), adv.BestSessions.ToString("N0", Tr.Culture));
+        ModVersionMine.Text = adv.MineSessions >= 10
+            ? F("Na sua ({0}): {1} das partidas.", mine, Pct(adv.MineRate))
+            : F("A sua ({0}) ainda tem poucas partidas para comparar.", mine);
+        ModVersionUseBtn.Content = F("USAR A {0} E JOGAR", adv.Best);
+        ModVersionOverlay.IsVisible = true;
+        return true;
     }
 
     private bool _primaryIsPlay;
@@ -4956,6 +4993,19 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenWhatsNew(Changelog.All().Take(1).ToList(), updated: true);
+                break;
+            case "modversion":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _modVersion = new ModVersionAdvice(PortKey, "v2026.11.30.02", 0.047, 516, 0.101, 544);
+                if (!ShowModVersionAdvice())
+                {   // a prévia não tem versão instalada: os mesmos textos
+                    ModVersionText.Text = F("Pelos dados de quem joga pelo launcher, o mod menu está mais estável na {0}: o jogo caiu ou não abriu em {1} das partidas ({2} partidas nos últimos 14 dias).", "v2026.11.30.02", "4.7%", "516");
+                    ModVersionMine.Text = F("Na sua ({0}): {1} das partidas.", "v2026.11.30.01", "10%");
+                    ModVersionUseBtn.Content = F("USAR A {0} E JOGAR", "v2026.11.30.02");
+                    ModVersionOverlay.IsVisible = true;
+                }
                 break;
             case "readytip":
                 VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
