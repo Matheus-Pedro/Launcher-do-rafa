@@ -139,8 +139,8 @@ jobs:
           SHA: ${{ needs.check.outputs.sha }}
         run: |
           set -euo pipefail
-          gh api "repos/$UPSTREAM/zipball/$SHA" > "mandy-$TAG-source.zip"
-          sha256sum mandy-win64.zip "mandy-$TAG-source.zip" > SHA256SUMS.txt
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "$TAG-source.zip"
+          sha256sum mandy-win64.zip "$TAG-source.zip" > SHA256SUMS.txt
           # o que mudou desde a versão compilada antes (os commits do mandy, sem os de merge): vira o NOVIDADES do launcher
           prev=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
                  grep -v "^$TAG\$" | sort -V -r | head -n 1 || true)
@@ -165,9 +165,9 @@ jobs:
             echo "> o código-fonte deste commit está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
           } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" mandy-win64.zip "mandy-$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" mandy-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" mandy-win64.zip "mandy-$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+            gh release create "$TAG" mandy-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
               --title "mandy ${TAG#$PREFIX}" --notes-file notes.md --latest=false
           fi
 
