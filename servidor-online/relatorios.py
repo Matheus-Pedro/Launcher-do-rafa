@@ -11,7 +11,6 @@ que nunca tinha acontecido, com o log. Os repetidos só somam na conta.
 """
 
 import hashlib
-import html
 import json
 import os
 import re
@@ -325,88 +324,32 @@ def summary(days=30, limit=60):
                 "SELECT version, COUNT(*) FROM error_hits WHERE sig=? AND ts>=? GROUP BY version ORDER BY 2 DESC LIMIT 5", (r["sig"], since))}
             e["logs"] = c.execute("SELECT COUNT(*) FROM error_logs WHERE sig=?", (r["sig"],)).fetchone()[0]
             errs.append(e)
+        # saúde de cada versão de cada port: funcionou (3 min ou mais), fechou logo (menos de 3 min), caiu, não abriu
+        versions = [dict(r) for r in c.execute("""
+            SELECT port, version, COUNT(DISTINCT pc) AS pcs, COUNT(*) AS sessions,
+                   SUM(CASE WHEN result='ok' AND (minutes IS NULL OR minutes >= 3) THEN 1 ELSE 0 END) AS ok,
+                   SUM(CASE WHEN result='ok' AND minutes < 3 THEN 1 ELSE 0 END) AS short,
+                   SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashed,
+                   SUM(CASE WHEN result='nao_abriu' THEN 1 ELSE 0 END) AS failed,
+                   MAX(ts) AS last
+            FROM sessions WHERE ts>=? AND version != '' GROUP BY port, version
+            ORDER BY sessions DESC LIMIT 60""", (since,))]
+        # por dia (horário de Brasília): PCs diferentes e partidas
+        daily = [dict(r) for r in c.execute("""
+            SELECT date(ts, 'unixepoch', '-3 hours') AS day, COUNT(DISTINCT pc) AS pcs, COUNT(*) AS sessions,
+                   SUM(CASE WHEN result IN ('caiu','nao_abriu') THEN 1 ELSE 0 END) AS failed
+            FROM sessions WHERE ts>=? GROUP BY day ORDER BY day""", (since,))]
         totals = dict(c.execute("""
             SELECT COUNT(DISTINCT pc) AS pcs, COUNT(*) AS sessions,
                    SUM(CASE WHEN result='ok' THEN 1 ELSE 0 END) AS ok,
                    SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashed,
                    SUM(CASE WHEN result='nao_abriu' THEN 1 ELSE 0 END) AS failed
             FROM sessions WHERE ts>=?""", (since,)).fetchone())
-    return {"days": days, "totals": totals, "compat": comp, "configs": configs, "errors": errs}
+    return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs,
+            "versions": versions, "daily": daily, "errors": errs, "port_names": PORT_NAMES}
 
 
 def error_logs(sig):
     with _db_lock:
         return [dict(r) for r in db().execute(
             "SELECT ts, port, version, gpu, message, log FROM error_logs WHERE sig=? ORDER BY ts DESC", (sig,))]
-
-
-# ------------------------------------------------------------------ painel (HTML simples, com a senha)
-
-_CSS = """
-:root{color-scheme:dark}body{background:#0d0619;color:#eee;font:14px/1.45 system-ui,Segoe UI,sans-serif;margin:0;padding:20px}
-h1{font-size:18px;color:#ff7aa2;letter-spacing:2px}h2{font-size:14px;color:#ff7aa2;letter-spacing:1.5px;margin-top:28px}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid #2a1d40;text-align:left;vertical-align:top}
-th{color:#aaa;font-weight:600;position:sticky;top:0;background:#0d0619}.n{text-align:right;font-variant-numeric:tabular-nums}
-.ok{color:#3ddc97}.bad{color:#ff5c7a}.warn{color:#ffd166}.dim{color:#888}code{white-space:pre-wrap;color:#ccc;font-size:12px}
-.cards{display:flex;gap:12px;flex-wrap:wrap}.card{background:#1a1030;border-radius:10px;padding:10px 14px}.card b{font-size:20px;display:block}
-a{color:#ffb36b}nav a{margin-right:14px}
-"""
-
-
-def _ago(ts):
-    s = time.time() - ts
-    return f"{int(s // 60)} min" if s < 3600 else f"{int(s // 3600)} h" if s < 86400 else f"{int(s // 86400)} d"
-
-
-def painel(key, days):
-    data = summary(days)
-    e = html.escape
-    t = data["totals"]
-    q = f"key={e(key)}"
-    out = [f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Painel do Launcher</title>",
-           f"<style>{_CSS}</style><h1>PAINEL DO LAUNCHER DO RAFA</h1>",
-           f"<nav>Últimos: <a href='?{q}&dias=1'>1 dia</a><a href='?{q}&dias=7'>7 dias</a><a href='?{q}&dias=30'>30 dias</a>"
-           f"<a href='?{q}&dias=120'>120 dias</a> · <a href='/api/resumo?{q}&dias={days}'>JSON</a></nav>",
-           f"<div class=cards><div class=card><b>{t['pcs'] or 0}</b>PCs</div><div class=card><b>{t['sessions'] or 0}</b>partidas</div>"
-           f"<div class=card><b class=ok>{t['ok'] or 0}</b>funcionaram</div><div class=card><b class=warn>{t['crashed'] or 0}</b>caíram no meio</div>"
-           f"<div class=card><b class=bad>{t['failed'] or 0}</b>não abriram</div></div>",
-           "<p class=dim>FPS em jogo: medido a cada 4 s só com a pessoa jogando de verdade (janela do jogo na frente, mexendo no "
-           "teclado, mouse ou controle, e com o mundo na tela: menus, pausa e telas de carregamento ficam de fora), sem o "
-           "primeiro minuto. Média de cada PC, depois entre os PCs; só partidas com pelo menos 1 minuto jogando. FPS mínimo: "
-           "os 10% piores. No RAZDA4A XEN não tem (ele não mostra o FPS no título da janela).</p>"
-           "<h2>COMPATIBILIDADE POR PLACA</h2><table><tr><th>Placa</th><th>Port</th><th class=n>PCs</th><th class=n>rodaram</th>"
-           "<th class=n>não abriram</th><th class=n>partidas</th><th class=n>caíram</th><th class=n>FPS em jogo</th><th class=n>FPS mínimo</th>"
-           "<th class=n>min jogando</th><th class=n>VRAM</th><th class=n>RAM</th></tr>"]
-    for r in data["compat"]:
-        out.append(f"<tr><td>{e(r['gpu'] or '?')}</td><td>{e(PORT_NAMES.get(r['port'], r['port']))}</td><td class=n>{r['pcs']}</td>"
-                   f"<td class='n ok'>{r['pcs_ok']}</td><td class='n bad'>{r['pcs_fail']}</td><td class=n>{r['sessions']}</td>"
-                   f"<td class='n warn'>{r['crashes']}</td><td class=n>{r['fps'] or '–'}</td><td class=n>{r['fps_low'] or '–'}</td>"
-                   f"<td class=n>{r['minutes'] or '–'}</td><td class=n>{r['vram'] or '–'}</td><td class=n>{r['ram'] or '–'}</td></tr>")
-    out.append("</table><h2>CONFIGURAÇÕES POR PLACA (FPS EM JOGO DE CADA UMA)</h2><table><tr><th>Placa</th><th>Port</th><th>Configuração</th>"
-               "<th class=n>PCs</th><th class=n>partidas</th><th class=n>FPS em jogo</th><th class=n>FPS mínimo</th><th class=n>min jogando</th></tr>")
-    for r in data["configs"]:
-        out.append(f"<tr><td>{e(r['gpu'] or '?')}</td><td>{e(PORT_NAMES.get(r['port'], r['port']))}</td><td>{e(r['config'])}</td>"
-                   f"<td class=n>{r['pcs']}</td><td class=n>{r['sessions']}</td><td class=n>{r['fps'] or '–'}</td>"
-                   f"<td class=n>{r['fps_low'] or '–'}</td><td class=n>{r['minutes'] or '–'}</td></tr>")
-    out.append("</table><h2>ERROS (MAIS COMUNS PRIMEIRO)</h2><table><tr><th class=n>vezes</th><th class=n>PCs</th><th>Erro</th>"
-               "<th>Ports</th><th>Placas</th><th>Versões</th><th>Último</th></tr>")
-    for r in data["errors"]:
-        tag = f" <span class=dim>[conhecido: {e(r['known'])}]</span>" if r["known"] else ""
-        logs = f" · <a href='/painel/logs?{q}&sig={e(r['sig'])}'>{r['logs']} log(s)</a>" if r["logs"] else ""
-        out.append(f"<tr><td class=n>{r['recent']}</td><td class=n>{r['pcs']}</td><td><b>{e(r['kind'] or '')}</b>{tag}{logs}<br>"
-                   f"<code>{e((r['message'] or '')[:400])}</code></td>"
-                   f"<td>{'<br>'.join(f'{e(PORT_NAMES.get(p, p))}: {n}' for p, n in r['ports'].items())}</td>"
-                   f"<td>{'<br>'.join(f'{e(g or chr(63))}: {n}' for g, n in r['gpus'].items())}</td>"
-                   f"<td>{'<br>'.join(f'{e(v or chr(63))}: {n}' for v, n in r['versions'].items())}</td><td>{_ago(r['last'])}</td></tr>")
-    out.append("</table>")
-    return "".join(out)
-
-
-def painel_logs(key, sig):
-    e = html.escape
-    out = [f"<!doctype html><meta charset=utf-8><title>Logs</title><style>{_CSS}</style>",
-           f"<p><a href='/painel?key={e(key)}'>← voltar</a></p>"]
-    for r in error_logs(sig):
-        out.append(f"<h2>{e(PORT_NAMES.get(r['port'], r['port']))} {e(r['version'] or '')} · {e(r['gpu'] or '')} · há {_ago(r['ts'])}</h2>"
-                   f"<code>{e(r['message'] or '')}</code><details><summary>log</summary><code>{e(r['log'] or '')}</code></details>")
-    return "".join(out)

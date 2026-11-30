@@ -1,0 +1,425 @@
+// Painel do Launcher do Rafa: lê /api/resumo (com o cookie do login) e monta as abas. Os textos que vêm dos
+// launchers (mensagens de erro, nomes de placa) entram sempre como texto (textContent), nunca como HTML.
+"use strict";
+
+const PORTS = [
+  { key: "all", name: "Todos" },
+  { key: "nvidia", name: "Victory NVIDIA", color: "var(--p-nvidia)" },
+  { key: "amd", name: "RAZDA4A XEN", color: "var(--p-amd)" },
+  { key: "sixmoon", name: "sixmoon", color: "var(--p-sixmoon)" },
+  { key: "coolfox", name: "cool_fox", color: "var(--p-coolfox)" },
+];
+const PORT = Object.fromEntries(PORTS.map(p => [p.key, p]));
+const KNOWN = {
+  sem_memoria: "falta de memória", sem_mesh_shaders: "placa sem mesh shaders", driver_caiu: "placa parou (device removed)",
+  arquivo_faltando: "arquivo faltando", antivirus: "antivírus",
+};
+
+const store = {
+  get(k, d) { try { return localStorage.getItem("painel." + k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("painel." + k, v); } catch { /* sem armazenamento: só não lembra */ } },
+};
+const state = {
+  days: Number(store.get("days", "7")),
+  port: store.get("port", "all"),
+  q: "",
+  tab: (location.hash || "#geral").slice(1),
+  data: null,
+  sort: {},
+  showKnown: store.get("showKnown", "1") === "1",
+  open: new Set(),
+};
+
+// ------------------------------------------------------------------ pequenas ajudas
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "text") e.textContent = v;
+    else if (k === "class") e.className = v;
+    else if (k === "style") e.setAttribute("style", v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return e;
+}
+const fmt = n => n == null ? "–" : Number(n).toLocaleString("pt-BR");
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+const norm = s => String(s || "").toLowerCase().replace(/nvidia|geforce|amd|radeon|\(tm\)|graphics/g, " ").replace(/\s+/g, " ").trim();
+const inPort = r => state.port === "all" || r.port === state.port;
+const matchGpu = r => !state.q || norm(r.gpu).includes(norm(state.q));
+function ago(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 90) return "agora";
+  if (s < 3600) return `há ${Math.round(s / 60)} min`;
+  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
+  return `há ${Math.round(s / 86400)} d`;
+}
+function portCell(key) {
+  const p = PORT[key] || { name: key, color: "#888" };
+  return el("span", {}, el("span", { class: "portdot", style: `background:${p.color}` }), p.name);
+}
+function rateClass(okRate) { return okRate >= 75 ? "rate-good" : okRate >= 50 ? "rate-warn" : "rate-bad"; }
+
+// tooltip único (o mesmo para barras do gráfico e barras de status)
+const tip = document.getElementById("tip");
+function showTip(ev, nodes) {
+  tip.replaceChildren(...nodes);
+  tip.style.display = "block";
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+// barra 100% empilhada: funcionou / fechou logo / caiu ou não abriu (+ números no tooltip e na tabela)
+function statusBar(ok, short, failed, label) {
+  const total = ok + short + failed;
+  const bar = el("div", { class: "statusbar", role: "img", "aria-label": `${label}: ${pct(ok, total)}% funcionou, ${pct(short, total)}% fechou logo, ${pct(failed, total)}% caiu ou não abriu` });
+  for (const [n, color] of [[ok, "var(--good)"], [short, "var(--warn)"], [failed, "var(--bad)"]])
+    if (n > 0) bar.append(el("span", { style: `width:${100 * n / total}%;background:${color}` }));
+  const tipNodes = () => [el("div", {}, el("b", { text: `${pct(ok, total)}%` }), " funcionou"),
+    el("div", { class: "muted" }, `✓ ${fmt(ok)} funcionou · ⚡ ${fmt(short)} fechou logo · ✕ ${fmt(failed)} caiu ou não abriu`),
+    el("div", { class: "muted small", text: label })];
+  bar.addEventListener("pointermove", ev => showTip(ev, tipNodes()));
+  bar.addEventListener("pointerleave", hideTip);
+  return bar;
+}
+const statusLegend = () => el("div", { class: "legend" },
+  el("span", {}, el("i", { style: "background:var(--good)" }), "✓ funcionou (3 min ou mais)"),
+  el("span", {}, el("i", { style: "background:var(--warn)" }), "⚡ fechou logo (menos de 3 min)"),
+  el("span", {}, el("i", { style: "background:var(--bad)" }), "✕ caiu ou não abriu"));
+
+// tabela que ordena ao clicar no cabeçalho
+function sortTable(id, columns, rows, defaultSort) {
+  const s = state.sort[id] || defaultSort;
+  const col = columns.find(c => c.key === s.key) || columns[0];
+  const sorted = [...rows].sort((a, b) => {
+    const va = col.value ? col.value(a) : a[col.key], vb = col.value ? col.value(b) : b[col.key];
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    return (typeof va === "string" ? va.localeCompare(vb, "pt-BR") : va - vb) * (s.dir === "asc" ? 1 : -1);
+  });
+  const head = el("tr", {}, columns.map(c => {
+    const active = c.key === s.key;
+    return el("th", {
+      class: (c.num ? "n " : "") + (c.sortable === false ? "" : "sort"), scope: "col",
+      "aria-sort": active ? (s.dir === "asc" ? "ascending" : "descending") : null,
+      onclick: c.sortable === false ? null : () => {
+        state.sort[id] = { key: c.key, dir: active && s.dir === "desc" ? "asc" : "desc" };
+        render();
+      },
+    }, c.title, active ? el("span", { class: "arrow", text: s.dir === "asc" ? "▲" : "▼" }) : null);
+  }));
+  const body = el("tbody", {}, sorted.map(r => el("tr", {}, columns.map(c => el("td", { class: c.num ? "n" : null }, c.cell ? c.cell(r) : fmt(r[c.key]))))));
+  return el("div", { class: "tablewrap" }, el("table", {}, el("thead", {}, head), body));
+}
+
+// ------------------------------------------------------------------ dados
+
+async function load() {
+  const main = document.getElementById("main");
+  main.classList.add("loading"); // mantém o que estava, mais apagado, enquanto recarrega
+  try {
+    const r = await fetch(`/api/resumo?dias=${state.days}`, { credentials: "same-origin", cache: "no-store" });
+    if (r.status === 403) { location.href = "/painel"; return; }
+    state.data = await r.json();
+    render();
+  } catch {
+    document.getElementById("updated").textContent = "sem conexão com o servidor";
+  } finally {
+    main.classList.remove("loading");
+  }
+}
+
+// online agora, ao vivo (o mesmo canal que os launchers ouvem)
+function live() {
+  const pill = document.getElementById("live"), text = document.getElementById("liveText");
+  let es;
+  const connect = () => {
+    es = new EventSource("/stream");
+    es.onmessage = ev => {
+      try {
+        const d = JSON.parse(ev.data);
+        pill.classList.remove("off");
+        text.textContent = `${fmt(d.online)} online · ${fmt(d.playing)} jogando`;
+        pill.title = PORTS.slice(1).map(p => `${p.name}: ${fmt(d.ports?.[p.key]?.online ?? 0)} online, ${fmt(d.ports?.[p.key]?.playing ?? 0)} jogando`).join("\n");
+      } catch { /* ignora */ }
+    };
+    es.onerror = () => { pill.classList.add("off"); text.textContent = "sem conexão ao vivo"; };
+  };
+  connect();
+}
+
+// ------------------------------------------------------------------ montar
+
+function render() {
+  const d = state.data;
+  if (!d) return;
+  document.querySelectorAll("#period button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === state.days)));
+  document.querySelectorAll("#ports button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.port === state.port)));
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
+  document.getElementById("updated").textContent = `atualizado ${ago(d.generated)}`;
+
+  const compat = d.compat.filter(inPort).filter(matchGpu);
+  const configs = (d.configs || []).filter(inPort).filter(matchGpu);
+  const versions = (d.versions || []).filter(inPort);
+  const errors = d.errors.filter(e => state.port === "all" || e.ports[state.port]).filter(e => state.showKnown || !e.known);
+  document.getElementById("c-compat").textContent = compat.length;
+  document.getElementById("c-configs").textContent = configs.length;
+  document.getElementById("c-versoes").textContent = versions.length;
+  document.getElementById("c-erros").textContent = errors.length;
+
+  const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
+                  versoes: () => viewVersions(versions), erros: () => viewErrors(errors) };
+  document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
+}
+
+function totalsOf(versions) {
+  const t = { sessions: 0, ok: 0, short: 0, crashed: 0, failed: 0 };
+  for (const v of versions) for (const k in t) t[k] += v[k] || 0;
+  return t;
+}
+
+function viewGeral(d, versions, errors) {
+  const t = totalsOf(versions);
+  const pcs = state.port === "all" ? d.totals.pcs : d.compat.filter(inPort).reduce((a, r) => a + r.pcs, 0);
+  const sessions = state.port === "all" ? d.totals.sessions : t.sessions;
+  const okRate = pct(t.ok, t.sessions);
+  const kpi = (v, l, extra, cls) => el("div", { class: "card kpi" }, el("div", { class: "v " + (cls || ""), text: v }), el("div", { class: "l", text: l }), extra ? el("div", { class: "d muted", text: extra }) : null);
+  const kpis = el("div", { class: "grid kpis" },
+    kpi(fmt(pcs), "PCs"),
+    kpi(fmt(sessions), "partidas"),
+    kpi(`${okRate}%`, "funcionaram", `✓ ${fmt(t.ok)} partidas de 3 min ou mais`, rateClass(okRate)),
+    kpi(fmt(t.short), "fecharam logo", "⚡ menos de 3 min, sem erro no log"),
+    kpi(fmt(t.crashed), "caíram", "✕ no meio da partida"),
+    kpi(fmt(t.failed), "não abriram", "✕ o jogo não apareceu"));
+
+  // saúde por port
+  const byPort = PORTS.slice(1).map(p => ({ p, t: totalsOf((d.versions || []).filter(v => v.port === p.key)) })).filter(x => x.t.sessions && (state.port === "all" || x.p.key === state.port));
+  const health = el("div", { class: "card" }, el("h2", { text: "SAÚDE POR PORT" }), el("p", { class: "sub", text: "Como terminaram as partidas de cada port no período." }), statusLegend(),
+    byPort.length ? el("div", { class: "tablewrap" }, el("table", {}, el("tbody", {}, byPort.map(({ p, t }) => el("tr", {},
+      el("td", {}, portCell(p.key)),
+      el("td", { style: "width:45%" }, statusBar(t.ok, t.short, t.crashed + t.failed, p.name)),
+      el("td", { class: "n " + rateClass(pct(t.ok, t.sessions)), text: `${pct(t.ok, t.sessions)}%` }),
+      el("td", { class: "n muted", text: `${fmt(t.sessions)} partidas` })))))) : el("div", { class: "empty", text: "Sem partidas no período." }));
+
+  // versões que mais falham
+  const worst = versions.filter(v => v.sessions >= 5).map(v => ({ ...v, bad: (v.short + v.crashed + v.failed) / v.sessions }))
+    .sort((a, b) => b.bad - a.bad).slice(0, 6);
+  const worstCard = el("div", { class: "card" }, el("h2", { text: "VERSÕES QUE MAIS FALHAM" }),
+    el("p", { class: "sub", text: "Com 5 partidas ou mais. Uma versão com muito vermelho ou amarelo: avise para usar uma anterior em VERSÕES." }),
+    worst.length ? el("div", { class: "tablewrap" }, el("table", {}, el("tbody", {}, worst.map(v => el("tr", {},
+      el("td", {}, portCell(v.port), el("div", { class: "small muted", text: v.version })),
+      el("td", { style: "width:40%" }, statusBar(v.ok, v.short, v.crashed + v.failed, `${PORT[v.port]?.name} ${v.version}`)),
+      el("td", { class: "n " + rateClass(100 - 100 * v.bad), text: `${Math.round(100 * v.bad)}% falha` })))))) : el("div", { class: "empty", text: "Sem versões com 5 partidas ou mais." }));
+
+  // por dia
+  const daily = el("div", { class: "card" }, el("h2", { text: "PCS POR DIA" }),
+    el("p", { class: "sub", text: state.port === "all" ? "PCs diferentes que jogaram em cada dia (horário de Brasília)." : "PCs por dia, de todos os ports (o filtro de port não vale aqui)." }),
+    dailyChart(d.daily || []));
+
+  // erros mais comuns
+  const topErr = errors.filter(e => !e.known).slice(0, 5);
+  const errCard = el("div", { class: "card" }, el("h2", { text: "ERROS MAIS COMUNS" }), el("p", { class: "sub", text: "Os que o launcher ainda não reconhece. Todos na aba ERROS." }),
+    topErr.length ? topErr.map(e => el("div", { class: "err" }, el("div", { class: "err-head", onclick: () => { state.tab = "erros"; state.open.add(e.sig); location.hash = "erros"; render(); } },
+      el("div", { class: "err-count" }, el("b", { text: fmt(e.recent) }), el("span", { class: "small muted", text: `${fmt(e.pcs)} PCs` })),
+      el("div", { class: "err-main" }, el("div", { class: "err-kind", text: e.kind }), el("div", { class: "err-msg", text: firstLine(e.message) }))))) : el("div", { class: "empty", text: "Nenhum erro desconhecido no período. 🎉" }));
+
+  return [kpis, el("div", { class: "grid two" }, el("div", { class: "grid" }, health, daily), el("div", { class: "grid" }, worstCard, errCard))];
+}
+
+function dailyChart(days) {
+  if (!days.length) return el("div", { class: "empty", text: "Sem partidas no período." });
+  const W = 640, H = 200, padL = 34, padB = 22, padT = 8;
+  const max = Math.max(...days.map(d => d.pcs), 1);
+  const step = niceStep(max), top = Math.ceil(max / step) * step;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "PCs por dia");
+  const s = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  const y = v => padT + (H - padT - padB) * (1 - v / top);
+  for (let v = 0; v <= top; v += step) {
+    svg.append(s("line", { x1: padL, x2: W, y1: y(v), y2: y(v), stroke: v === 0 ? "rgba(255,255,255,.22)" : "var(--grid)", "stroke-width": 1 }));
+    const t = s("text", { x: padL - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--text-2)" });
+    t.textContent = fmt(v);
+    svg.append(t);
+  }
+  const slot = (W - padL) / days.length, bw = Math.max(3, Math.min(34, slot - 2)); // 2px de vão entre as barras
+  const every = Math.ceil(days.length / 10);
+  days.forEach((d, i) => {
+    const x = padL + i * slot + (slot - bw) / 2, h = y(0) - y(d.pcs);
+    // barra com a ponta arredondada (4px) presa na base
+    const r = Math.min(4, bw / 2, h);
+    const path = `M${x},${y(0)} V${y(d.pcs) + r} Q${x},${y(d.pcs)} ${x + r},${y(d.pcs)} H${x + bw - r} Q${x + bw},${y(d.pcs)} ${x + bw},${y(d.pcs) + r} V${y(0)} Z`;
+    const bar = s("path", { d: h > 0 ? path : `M${x},${y(0)} h${bw}`, class: "bar" });
+    svg.append(bar);
+    const hit = s("rect", { x: padL + i * slot, y: padT, width: slot, height: H - padT - padB, fill: "transparent", tabindex: 0 });
+    const label = d.day.slice(8, 10) + "/" + d.day.slice(5, 7);
+    const show = ev => { bar.classList.remove("dim"); showTip(ev, [el("div", {}, el("b", { text: fmt(d.pcs) }), " PCs"), el("div", { class: "muted", text: `${fmt(d.sessions)} partidas · ${fmt(d.failed)} caíram ou não abriram` }), el("div", { class: "muted small", text: label })]); };
+    hit.addEventListener("pointermove", show);
+    hit.addEventListener("focus", ev => { const b = hit.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }); });
+    hit.addEventListener("pointerleave", hideTip);
+    hit.addEventListener("blur", hideTip);
+    svg.append(hit);
+    if (i % every === 0) {
+      const t = s("text", { x: padL + i * slot + slot / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" });
+      t.textContent = label;
+      svg.append(t);
+    }
+  });
+  return el("div", { class: "chart" }, svg);
+}
+function niceStep(max) {
+  const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / mag;
+  return Math.max(1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag);
+}
+const firstLine = m => String(m || "").split("\n").find(l => l.trim() && !/^\d{4}-\d\d-\d\dT/.test(l.trim()) && !/^Launcher v/.test(l)) || String(m || "");
+
+function viewCompat(rows) {
+  const maxFps = Math.max(...rows.map(r => r.fps || 0), 1);
+  const card = el("div", { class: "card" }, el("h2", { text: "COMPATIBILIDADE POR PLACA" }),
+    el("p", { class: "sub", text: "FPS em jogo: medido só com a pessoa jogando de verdade (janela do jogo na frente, mexendo, fora de menus e telas de carregamento), média por PC. O RAZDA4A XEN não mostra FPS no título da janela, então fica sem." }));
+  if (!rows.length) { card.append(el("div", { class: "empty", text: "Nenhuma placa com esse filtro." })); return card; }
+  card.append(sortTable("compat", [
+    { key: "gpu", title: "PLACA", cell: r => el("span", { class: "gpu", text: r.gpu || "?" }) },
+    { key: "port", title: "PORT", cell: r => portCell(r.port) },
+    { key: "pcs", title: "PCS", num: true },
+    { key: "pcs_ok", title: "RODARAM", num: true, cell: r => el("span", { class: r.pcs_ok ? "rate-good" : "muted", text: fmt(r.pcs_ok) }) },
+    { key: "pcs_fail", title: "NÃO ABRIRAM", num: true, cell: r => el("span", { class: r.pcs_fail ? "rate-bad" : "muted", text: fmt(r.pcs_fail) }) },
+    { key: "crashes", title: "CAÍRAM", num: true, cell: r => el("span", { class: r.crashes ? "rate-warn" : "muted", text: fmt(r.crashes) }) },
+    { key: "fps", title: "FPS EM JOGO", num: true, cell: r => r.fps == null ? el("span", { class: "muted", text: "–" }) :
+        el("div", {}, el("b", { text: fmt(Math.round(r.fps)) }), el("div", { class: "fpsbar" }, el("span", { style: `width:${100 * r.fps / maxFps}%` }))) },
+    { key: "fps_low", title: "FPS MÍNIMO", num: true, cell: r => fmt(r.fps_low == null ? null : Math.round(r.fps_low)) },
+    { key: "minutes", title: "MIN JOGANDO", num: true },
+    { key: "vram", title: "VRAM", num: true, cell: r => r.vram ? `${r.vram} GB` : "–" },
+    { key: "ram", title: "RAM", num: true, cell: r => r.ram ? `${r.ram} GB` : "–" },
+  ], rows, { key: "pcs", dir: "desc" }));
+  return card;
+}
+
+function viewConfigs(rows) {
+  const card = el("div", { class: "card" }, el("h2", { text: "CONFIGURAÇÕES POR PLACA" }),
+    el("p", { class: "sub", text: "O FPS em jogo de cada configuração (as opções principais do port na partida), por placa. A melhor de cada placa vem primeiro." }));
+  if (!rows.length) { card.append(el("div", { class: "empty", text: "Ainda sem configurações com FPS em jogo nesse filtro (só partidas da versão nova do launcher, com 1 minuto ou mais jogando)." })); return card; }
+  const groups = new Map();
+  for (const r of rows) {
+    const k = r.gpu_key + "|" + r.port;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const sorted = [...groups.values()].sort((a, b) => b.reduce((s, r) => s + r.pcs, 0) - a.reduce((s, r) => s + r.pcs, 0));
+  const maxFps = Math.max(...rows.map(r => r.fps || 0), 1);
+  const body = el("tbody", {});
+  for (const g of sorted) {
+    g.sort((a, b) => (b.fps || 0) - (a.fps || 0));
+    body.append(el("tr", {}, el("td", { colspan: 6, style: "padding-top:14px" }, el("span", { class: "gpu", text: g[0].gpu || "?" }), "  ", portCell(g[0].port))));
+    g.forEach((r, i) => body.append(el("tr", {},
+      el("td", { style: "padding-left:18px" }, i === 0 && g.length > 1 ? el("span", { class: "tag known", text: "melhor" }) : null, " ",
+        ...r.config.split(" · ").map(part => el("span", { class: "tag", style: "margin:2px 4px 2px 0", text: part }))),
+      el("td", { class: "n", text: fmt(r.pcs) }), el("td", { class: "n muted", text: fmt(r.sessions) }),
+      el("td", { class: "n" }, el("b", { text: fmt(r.fps == null ? null : Math.round(r.fps)) }), el("div", { class: "fpsbar" }, el("span", { style: `width:${100 * (r.fps || 0) / maxFps}%` }))),
+      el("td", { class: "n", text: fmt(r.fps_low == null ? null : Math.round(r.fps_low)) }),
+      el("td", { class: "n muted", text: fmt(r.minutes) }))));
+  }
+  card.append(el("div", { class: "tablewrap" }, el("table", {},
+    el("thead", {}, el("tr", {}, ["CONFIGURAÇÃO", "PCS", "PARTIDAS", "FPS EM JOGO", "FPS MÍNIMO", "MIN JOGANDO"].map((t, i) => el("th", { class: i ? "n" : null, text: t })))), body)));
+  return card;
+}
+
+function viewVersions(rows) {
+  const card = el("div", { class: "card" }, el("h2", { text: "SAÚDE DE CADA VERSÃO" }),
+    el("p", { class: "sub", text: "Como terminaram as partidas em cada versão de cada port. Use para saber qual versão indicar (botão VERSÕES do launcher)." }), statusLegend());
+  if (!rows.length) { card.append(el("div", { class: "empty", text: "Sem partidas nesse filtro." })); return card; }
+  card.append(sortTable("versions", [
+    { key: "port", title: "PORT", cell: r => portCell(r.port) },
+    { key: "version", title: "VERSÃO", cell: r => el("span", { class: "gpu", text: r.version }) },
+    { key: "pcs", title: "PCS", num: true },
+    { key: "sessions", title: "PARTIDAS", num: true },
+    { key: "bar", title: "COMO TERMINARAM", sortable: false, cell: r => statusBar(r.ok, r.short, r.crashed + r.failed, `${PORT[r.port]?.name} ${r.version}`) },
+    { key: "okrate", title: "FUNCIONOU", num: true, value: r => r.ok / r.sessions, cell: r => el("span", { class: rateClass(pct(r.ok, r.sessions)), text: `${pct(r.ok, r.sessions)}%` }) },
+    { key: "short", title: "FECHOU LOGO", num: true },
+    { key: "crashed", title: "CAIU", num: true },
+    { key: "failed", title: "NÃO ABRIU", num: true },
+    { key: "last", title: "ÚLTIMA", num: true, cell: r => el("span", { class: "muted", text: ago(r.last) }) },
+  ], rows, { key: "sessions", dir: "desc" }));
+  return card;
+}
+
+function viewErrors(rows) {
+  const toggle = el("label", { class: "small muted", style: "display:inline-flex;gap:6px;align-items:center;cursor:pointer" },
+    el("input", { type: "checkbox", checked: state.showKnown, onchange: ev => { state.showKnown = ev.target.checked; store.set("showKnown", state.showKnown ? "1" : "0"); render(); } }),
+    "mostrar os que o launcher já reconhece (e já explica para a pessoa)");
+  const card = el("div", { class: "card" }, el("h2", { text: "ERROS" }),
+    el("p", { class: "sub", text: "Iguais viram uma linha só. Clique para ver a mensagem inteira e os logs de exemplo." }), toggle);
+  if (!rows.length) { card.append(el("div", { class: "empty", text: "Nenhum erro nesse filtro." })); return card; }
+  for (const e of rows) {
+    const item = el("div", { class: "err" + (state.open.has(e.sig) ? " open" : "") });
+    const body = el("div", { class: "err-body" });
+    const head = el("div", { class: "err-head", role: "button", tabindex: 0, "aria-expanded": String(state.open.has(e.sig)) },
+      el("div", { class: "err-count" }, el("b", { text: fmt(e.recent) }), el("span", { class: "small muted", text: `${fmt(e.pcs)} PCs` })),
+      el("div", { class: "err-main" },
+        el("div", {}, el("span", { class: "err-kind", text: e.kind }), " ",
+          e.known ? el("span", { class: "tag known", text: "✓ conhecido: " + (KNOWN[e.known] || e.known) }) : null, " ",
+          Date.now() / 1000 - e.first < 86400 ? el("span", { class: "tag new", text: "novo" }) : null),
+        el("div", { class: "err-msg", text: firstLine(e.message) }),
+        el("div", { class: "err-meta" },
+          ...Object.entries(e.ports).map(([p, n]) => el("span", { class: "tag" }, el("span", { class: "portdot", style: `background:${PORT[p]?.color || "#888"}` }), `${PORT[p]?.name || p}: ${n}`)),
+          ...Object.entries(e.versions).slice(0, 3).map(([v, n]) => el("span", { class: "tag", text: `${v || "?"}: ${n}` })),
+          el("span", { class: "tag", text: `último ${ago(e.last)}` }))));
+    const toggleOpen = () => {
+      const open = !state.open.has(e.sig);
+      open ? state.open.add(e.sig) : state.open.delete(e.sig);
+      item.classList.toggle("open", open);
+      head.setAttribute("aria-expanded", String(open));
+      if (open && !body.dataset.loaded) fillError(body, e);
+    };
+    head.addEventListener("click", toggleOpen);
+    head.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleOpen(); } });
+    if (state.open.has(e.sig)) fillError(body, e);
+    item.append(head, body);
+    card.append(item);
+  }
+  return card;
+}
+
+async function fillError(body, e) {
+  body.dataset.loaded = "1";
+  body.replaceChildren(
+    el("div", { class: "small muted", text: "Placas: " + Object.entries(e.gpus).map(([g, n]) => `${g || "?"} (${n})`).join(" · ") }),
+    el("pre", { text: e.message }),
+    el("div", { class: "small muted", text: e.logs ? "Carregando os logs…" : "Sem log guardado (erro conhecido, ou sem log naquela partida)." }));
+  if (!e.logs) return;
+  try {
+    const r = await fetch(`/api/logs?sig=${encodeURIComponent(e.sig)}`, { credentials: "same-origin" });
+    const logs = await r.json();
+    body.lastChild.remove();
+    for (const l of logs) {
+      const det = el("details", {}, el("summary", { class: "small", style: "cursor:pointer;margin-top:6px" },
+        `${PORT[l.port]?.name || l.port} ${l.version || ""} · ${l.gpu || "?"} · ${ago(l.ts)}`), el("pre", { text: l.log || "(vazio)" }));
+      body.append(det);
+    }
+  } catch {
+    body.lastChild.textContent = "Não deu para carregar os logs.";
+  }
+}
+
+// ------------------------------------------------------------------ começo
+
+document.getElementById("ports").append(...PORTS.map(p => el("button", { type: "button", "data-port": p.key, onclick: () => { state.port = p.key; store.set("port", p.key); render(); } },
+  p.color ? el("span", { class: "sw", style: `background:${p.color}` }) : null, p.name)));
+document.querySelectorAll("#period button").forEach(b => b.addEventListener("click", () => { state.days = Number(b.dataset.days); store.set("days", String(state.days)); load(); }));
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => { state.tab = b.dataset.tab; history.replaceState(null, "", "#" + state.tab); render(); }));
+let typing;
+document.getElementById("search").addEventListener("input", ev => { clearTimeout(typing); typing = setTimeout(() => { state.q = ev.target.value; render(); }, 150); });
+document.getElementById("refresh").addEventListener("click", load);
+addEventListener("hashchange", () => { state.tab = (location.hash || "#geral").slice(1); render(); });
+setInterval(load, 60000); // a cada minuto, sozinho
+setInterval(() => { if (state.data) document.getElementById("updated").textContent = `atualizado ${ago(state.data.generated)}`; }, 15000);
+live();
+load();

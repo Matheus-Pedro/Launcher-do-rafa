@@ -31,9 +31,13 @@ O mesmo servidor guarda, num SQLite:
 
 E mostra:
 
-- **`/painel?key=SUA_SENHA`**: compatibilidade por placa e port (quantos PCs rodaram, quantos não abriram, FPS) e os
-  erros mais comuns primeiro, com filtro de 1, 7, 30 ou 120 dias;
-- **`/api/resumo?key=SUA_SENHA`**: o mesmo em JSON (para analisar);
+- **`/painel`**: entra com a senha (fica guardada num cookie seguro por 30 dias; **SAIR** apaga). Abas:
+  **VISÃO GERAL** (números do período, saúde de cada port, versões que mais falham, PCs por dia, erros mais comuns),
+  **COMPATIBILIDADE** (por placa: quantos rodaram, não abriram, caíram, FPS em jogo), **CONFIGURAÇÕES** (o FPS de
+  cada configuração em cada placa, a melhor primeiro), **VERSÕES** (como terminaram as partidas em cada versão) e
+  **ERROS** (iguais agrupados, com a mensagem e os logs). Filtros de período, port e placa valem para tudo; o
+  "online agora" no topo é ao vivo. Funciona no celular. Errou a senha 10 vezes: espera 15 minutos;
+- **`/api/resumo?key=SUA_SENHA`** (ou com o cookie do painel): o mesmo em JSON (para analisar);
 - **`/compat?gpu=...`** (público, só números juntos): o launcher mostra embaixo de "Sua placa".
 
 Alerta no Discord só quando aparece um **tipo de erro novo** (os repetidos só somam no painel).
