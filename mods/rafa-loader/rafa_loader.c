@@ -186,6 +186,8 @@ static void StartHook(HMODULE title) {
     Log("jogo mapeado em %p (%lu bytes, data do PE %08lX)", (void *)title, (unsigned long)nt->OptionalHeader.SizeOfImage,
         (unsigned long)nt->FileHeader.TimeDateStamp);
 
+    // criar veículos: no ScriptHook VI fica atrás desta variável (confirmado no jogo pelo autor em 27/11/2026)
+    SetEnvironmentVariableW(L"SHVI_EXPERIMENTAL_VEHICLE", L"1");
     HMODULE core = LoadLibraryW(g_corePath);
     if (!core) {
         Log("shvi_core.dll não carregou (erro %lu): o jogo segue sem mods", GetLastError());

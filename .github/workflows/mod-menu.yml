@@ -49,7 +49,7 @@ jobs:
           git init -q shvi && cd shvi
           git remote add origin "https://github.com/$SHVI_REPO"
           git fetch -q --depth 1 origin "$SHVI_COMMIT" && git checkout -q FETCH_HEAD
-      - name: Controle no trainer (RB + seta esquerda abre; A escolhe, B volta)
+      - name: Menu do Rafa (controle, português, só o que funciona)
         run: python rafa/mods/shvi-trainer/aplicar.py shvi
       - name: Compilar
         working-directory: shvi
@@ -60,7 +60,10 @@ jobs:
       - name: Tabela completa de natives (todas as opções do trainer)
         working-directory: shvi
         shell: bash
-        run: cp nativedb/db/1794606036/native_table_full.json dist/game/shvi/natives/1794606036.json
+        run: |
+          cp nativedb/db/1794606036/native_table_full.json dist/game/shvi/natives/1794606036.json
+          # a lista de veículos para o CRIAR (327 modelos, com nome)
+          cp samples/trainer/trainer_models_vehicles.txt dist/game/shvi/trainer_models.txt
       - uses: actions/upload-artifact@v4
         with:
           name: shvi
@@ -68,6 +71,7 @@ jobs:
             shvi/dist/game/shvi/shvi_core.dll
             shvi/dist/game/shvi/plugins/trainer.asi
             shvi/dist/game/shvi/natives/1794606036.json
+            shvi/dist/game/shvi/trainer_models.txt
           if-no-files-found: error
 
   pacote:
@@ -86,6 +90,7 @@ jobs:
           cp "$(find shvi-out -name shvi_core.dll)" pkg/shvi/
           cp "$(find shvi-out -name trainer.asi)" pkg/shvi/plugins/
           cp "$(find shvi-out -name 1794606036.json)" pkg/shvi/natives/
+          cp "$(find shvi-out -name trainer_models.txt)" pkg/shvi/
           cp mods/rafa-loader/LEIA-ME.txt pkg/
           # teste à mão (sem o launcher): o carregador só liga com este arquivo. O launcher apaga e liga pela variável.
           echo "mod menu ligado sem o launcher (apague para desligar)" > pkg/shvi/mods.on
