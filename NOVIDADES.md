@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.35 · 29/11/2026
 - 🛠️ Corrigido: o launcher podia fechar com erro ao ser aberto de novo enquanto ainda estava fechando.
 - 🛡️ Antivírus bloqueou um arquivo do port? O launcher agora explica como liberar (é falso positivo comum). E quando a placa "para de responder" (device removed), sugere testar uma versão anterior em VERSÕES.
 - 📊 O FPS da sua placa ("~48 FPS" embaixo de "Sua placa") agora é medido só com você jogando de verdade: janela do jogo na frente, mexendo no teclado, mouse ou controle, e fora de menus e telas de carregamento.
