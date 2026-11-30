@@ -191,6 +191,14 @@ public partial class MainWindow : Window
         ReadySaveTipUseBtn.Click += async (_, _) => await UseReadySaveFromTipAsync();
         ReadySaveTipHideBtn.Click += (_, _) => HideReadySaveTip();
         SetupPortSaveTip();
+        StreamlineTipUseBtn.Click += async (_, _) => await InstallStreamlineAsync();
+        StreamlineTipHideBtn.Click += (_, _) =>
+        {
+            _settings.AdviceDismissed.Add("streamline");
+            _settings.Save();
+            StreamlineTip.IsVisible = false;
+            SetStatus(T("Ok! Sem o Streamline o foxhound roda sem DLSS."), Green);
+        };
         InstallPickBtn.Click += async (_, _) => await PickInstallFolderAsync();
         InstallLaterBtn.Click += (_, _) => CloseInstall();
         InstallBtn.Click += async (_, _) => await RunInstallAsync();
@@ -2471,6 +2479,7 @@ public partial class MainWindow : Window
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
         RefreshReadySaveTip();
         RefreshPortSaveTip();
+        RefreshStreamlineTip();
         UpdateVersionRow();
         RefreshPreloadStatus();
         _ = RunPcCheckAsync(); // pasta, port ou placa podem ter mudado
@@ -3816,6 +3825,45 @@ public partial class MainWindow : Window
         ShowPortSaveTip(newest, mine is null);
     }
 
+    /// <summary>
+    /// foxhound numa placa NVIDIA, instalado, sem o Streamline: o aviso "DLSS e Frame Generation (opcional)" com BAIXAR.
+    /// Depois do ×, não aparece mais.
+    /// </summary>
+    private void RefreshStreamlineTip()
+    {
+        var gpu = GpuName();
+        StreamlineTip.IsVisible = IsFoxhound && HasGame && !PreviewMode && !_settings.AdviceDismissed.Contains("streamline")
+            && (gpu.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || gpu.Contains("GeForce", StringComparison.OrdinalIgnoreCase))
+            && Streamline.FoxhoundExeDir(_settings.GamePath) is not null && !Streamline.Installed(_settings.GamePath);
+    }
+
+    /// <summary>BAIXAR: o Streamline da NVIDIA (só os arquivos que o foxhound usa) para a pasta dele.</summary>
+    private async Task InstallStreamlineAsync()
+    {
+        if (!HasGame || UpdateBusy) return;
+        if (SaveBackups.GameRunning()) { SetStatus(T("Feche o jogo antes."), Yellow); return; }
+        StreamlineTip.IsVisible = false;
+        SetBusy(T("Baixando o Streamline da NVIDIA (para o DLSS do foxhound)..."), indeterminate: false);
+        try
+        {
+            var progress = new Progress<(long done, long total)>(p =>
+            {
+                if (p.total <= 0) return;
+                Progress.IsIndeterminate = false;
+                Progress.Value = 100.0 * p.done / p.total;
+                StatusText.Text = F("Baixando o Streamline da NVIDIA  ·  {0} de {1} MB", Mb(p.done), Mb(p.total));
+            });
+            await Streamline.InstallAsync(_settings.GamePath, progress, _cts.Token);
+            SetReady(T("✓ Streamline instalado: o DLSS e o Frame Generation (RTX 40 ou mais nova) ficam liberados no CONFIGURAR do foxhound."));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            SetError(F("Não deu para baixar o Streamline da NVIDIA: {0}", ex.Message), InstallStreamlineAsync);
+            RefreshStreamlineTip();
+        }
+    }
+
     private static string PortSaveKey(PortSave ps) => $"save|{ps.Port}|{ps.When.Ticks}";
     private PortSave? _portSaveTip;
 
@@ -5137,7 +5185,7 @@ public partial class MainWindow : Window
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
         var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon escolhido
         var fox = state.StartsWith("coolfox", StringComparison.Ordinal); // "coolfox": a tela com o cool_fox escolhido
-        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : fox ? "coolfox" : state == "foxhound" ? "foxhound" : state == "vamd" ? "vamd" : "nvidia";
+        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : fox ? "coolfox" : state is "foxhound" or "streamline" ? "foxhound" : state == "vamd" ? "vamd" : "nvidia";
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";
@@ -5354,6 +5402,12 @@ public partial class MainWindow : Window
                     ModVersionUseBtn.Content = F("USAR A {0} E JOGAR", "v2026.11.30.02");
                     ModVersionOverlay.IsVisible = true;
                 }
+                break;
+            case "streamline":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                StreamlineTip.IsVisible = true;
                 break;
             case "portsave":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

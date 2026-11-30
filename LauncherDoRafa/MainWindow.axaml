@@ -821,17 +821,32 @@
               <Border Classes="infocard">
                 <DockPanel>
                   <StackPanel x:Name="RightColumn" DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
+                    <!-- foxhound: o DLSS e o Frame Generation precisam do Streamline da NVIDIA (opcional): BAIXAR pega da NVIDIA -->
+                    <Border x:Name="StreamlineTip" IsVisible="False" Background="#F00B0517" BorderBrush="#6676B900" BorderThickness="1"
+                            CornerRadius="10" Padding="12,6,6,6">
+                      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+                        <StackPanel Grid.ColumnSpan="2" VerticalAlignment="Center" Spacing="0">
+                          <TextBlock Text="DLSS e Frame Generation (opcional)" FontSize="12" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                          <TextBlock Text="Falta o Streamline da NVIDIA · ~70 MB" FontSize="10" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" x:Name="StreamlineTipUseBtn" Classes="ghost" Content="BAIXAR" Padding="12,4" FontSize="10.5" Margin="0,6,0,0"
+                                ToolTip.Tip="Baixa direto da página oficial da NVIDIA (github.com/NVIDIA-RTX/Streamline, licença NVIDIA RTX SDK) e põe na pasta do foxhound. Ele usa para o DLSS e o Frame Generation."/>
+                        <Button Grid.Column="2" VerticalAlignment="Top" x:Name="StreamlineTipHideBtn" Classes="win close" Width="26" Height="24" ToolTip.Tip="Não mostrar mais">
+                          <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
+                        </Button>
+                      </Grid>
+                    </Border>
                     <!-- o save mais novo da pessoa está em outro port: TRAZER abre o 💾 com ele pronto para confirmar; × não mostra mais (para esse save) -->
                     <Border x:Name="PortSaveTip" IsVisible="False" Background="#F00B0517" BorderBrush="#663DB5FF" BorderThickness="1"
                             CornerRadius="10" Padding="12,6,6,6">
-                      <Grid ColumnDefinitions="*,Auto,Auto">
-                        <StackPanel VerticalAlignment="Center" Spacing="0">
-                          <TextBlock x:Name="PortSaveTipTitle" FontSize="12" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock x:Name="PortSaveTipText" FontSize="10" Foreground="#A6FFFFFF" TextTrimming="CharacterEllipsis"/>
+                      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+                        <StackPanel Grid.ColumnSpan="2" VerticalAlignment="Center" Spacing="0">
+                          <TextBlock x:Name="PortSaveTipTitle" FontSize="12" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                          <TextBlock x:Name="PortSaveTipText" FontSize="10" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="1" x:Name="PortSaveTipUseBtn" Classes="ghost" Content="TRAZER" Padding="12,5" FontSize="10.5" Margin="8,0,4,0"
+                        <Button Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" x:Name="PortSaveTipUseBtn" Classes="ghost" Content="TRAZER" Padding="12,4" FontSize="10.5" Margin="0,6,0,0"
                                 ToolTip.Tip="Abre o Backup dos saves com esse save pronto para confirmar (o save deste port é guardado antes)"/>
-                        <Button Grid.Column="2" x:Name="PortSaveTipHideBtn" Classes="win close" Width="28" Height="26" ToolTip.Tip="Não mostrar mais para este save">
+                        <Button Grid.Column="2" VerticalAlignment="Top" x:Name="PortSaveTipHideBtn" Classes="win close" Width="26" Height="24" ToolTip.Tip="Não mostrar mais para este save">
                           <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
                         </Button>
                       </Grid>
@@ -839,14 +854,14 @@
                     <!-- atalho do save pronto (70% da história): USAR abre o 💾 com ele pronto para confirmar; × não mostra mais -->
                     <Border x:Name="ReadySaveTip" IsVisible="False" Background="#F00B0517" BorderBrush="#66FF2A6D" BorderThickness="1"
                             CornerRadius="10" Padding="12,6,6,6">
-                      <Grid ColumnDefinitions="*,Auto,Auto">
-                        <StackPanel VerticalAlignment="Center" Spacing="0">
-                          <TextBlock x:Name="ReadySaveTipTitle" Text="Começar com 70% da história?" FontSize="12" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock Text="Save pronto. O seu fica guardado antes." FontSize="10" Foreground="#A6FFFFFF" TextTrimming="CharacterEllipsis"/>
+                      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+                        <StackPanel Grid.ColumnSpan="2" VerticalAlignment="Center" Spacing="0">
+                          <TextBlock x:Name="ReadySaveTipTitle" Text="Começar com 70% da história?" FontSize="12" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                          <TextBlock Text="Save pronto. O seu fica guardado antes." FontSize="10" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="1" x:Name="ReadySaveTipUseBtn" Classes="ghost" Content="USAR" Padding="12,5" FontSize="10.5" Margin="8,0,4,0"
+                        <Button Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" x:Name="ReadySaveTipUseBtn" Classes="ghost" Content="USAR" Padding="12,4" FontSize="10.5" Margin="0,6,0,0"
                                 ToolTip.Tip="Abre o Backup dos saves com esse save pronto para confirmar"/>
-                        <Button Grid.Column="2" x:Name="ReadySaveTipHideBtn" Classes="win close" Width="28" Height="26"
+                        <Button Grid.Column="2" VerticalAlignment="Top" x:Name="ReadySaveTipHideBtn" Classes="win close" Width="26" Height="24"
                                 ToolTip.Tip="Não mostrar mais (o save continua no 💾 Backup dos saves, em SAVES PRONTOS)">
                           <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
                         </Button>
