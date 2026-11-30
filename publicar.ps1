@@ -12,8 +12,9 @@
 # Ou dê dois cliques no publicar.cmd.
 #
 # Precisa (uma vez só): .NET 8 SDK  e  GitHub CLI logado ("gh auth login").
-# Deploy: na primeira vez ele pede o "Deploy Webhook" do serviço no Easypanel (serviço online > Deployments >
-# Deploy Webhook) e guarda em publicar.local.txt, só no seu PC (fica fora do git: é uma senha).
+# Deploy: o "Deploy Webhook" do serviço no Easypanel (serviço online > Deployments > Deploy Webhook) fica num
+# deploy.txt na pasta do projeto, só com o endereço. Sem ele, na primeira vez o script pede e guarda nesse arquivo.
+# Fica só no seu PC (o .gitignore deixa o deploy.txt fora do git: é uma senha).
 
 param([string]$Versao = "", [switch]$SoDeploy, [switch]$SempreDeploy)
 
@@ -29,16 +30,19 @@ $Out = Join-Path $Raiz "out"
 
 function Falha($msg) { Write-Host ""; Write-Host "ERRO: $msg" -ForegroundColor Red; exit 1 }
 
-# --- deploy do servidor no Easypanel (webhook guardado em publicar.local.txt, fora do git)
-$LocalFile = Join-Path $Raiz "publicar.local.txt"
+# --- deploy do servidor no Easypanel (webhook no deploy.txt, fora do git; o publicar.local.txt antigo também vale)
+$LocalFile = Join-Path $Raiz "deploy.txt"
+$LocalFileAntigo = Join-Path $Raiz "publicar.local.txt"
 $OnlineUrl = "https://automate-online.hr91bv.easypanel.host"
 function Deploy {
     $hook = ""
-    if (Test-Path $LocalFile) { $hook = (Get-Content $LocalFile -Encoding UTF8 | Where-Object { $_ -match '^https?://' } | Select-Object -First 1) }
+    foreach ($f in @($LocalFile, $LocalFileAntigo)) {
+        if (-not $hook -and (Test-Path $f)) { $hook = (Get-Content $f -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^https?://' } | Select-Object -First 1) }
+    }
     if (-not $hook) {
         Write-Host ""
         Write-Host "Para o deploy automático, cole o Deploy Webhook do serviço no Easypanel" -ForegroundColor Cyan
-        Write-Host "(serviço online > Deployments > Deploy Webhook). Fica só neste PC, em publicar.local.txt." -ForegroundColor Cyan
+        Write-Host "(serviço online > Deployments > Deploy Webhook). Fica só neste PC, em deploy.txt." -ForegroundColor Cyan
         $hook = (Read-Host "Deploy Webhook (Enter para pular)").Trim()
         if (-not $hook) { Write-Host "Deploy pulado: faça no Easypanel." -ForegroundColor Yellow; return }
         if ($hook -notmatch '^https?://') { Write-Host "Isso não parece um endereço. Deploy pulado." -ForegroundColor Yellow; return }
@@ -48,7 +52,7 @@ function Deploy {
     try { Invoke-WebRequest -Uri $hook -Method Post -UseBasicParsing -TimeoutSec 60 | Out-Null }
     catch {
         try { Invoke-WebRequest -Uri $hook -Method Get -UseBasicParsing -TimeoutSec 60 | Out-Null }
-        catch { Write-Host "O Easypanel não aceitou o deploy ($($_.Exception.Message)). Faça no painel, ou apague publicar.local.txt para colar outro webhook." -ForegroundColor Yellow; return }
+        catch { Write-Host "O Easypanel não aceitou o deploy ($($_.Exception.Message)). Faça no painel, ou corrija o endereço no deploy.txt." -ForegroundColor Yellow; return }
     }
     # espera o servidor voltar (o deploy reinicia ele)
     Start-Sleep -Seconds 15
@@ -141,7 +145,9 @@ if ($PodeGit -and $Anterior) {
     } else { $MudouServidor = $true } # sem a tag para comparar: faz o deploy por garantia
 }
 # mod menu: compara com o commit do último pacote publicado (release "modmenu-...")
-$ultimoMods = gh release list -R $Repo --limit 200 --json tagName,createdAt -q '[.[] | select(.tagName | startswith("modmenu-"))] | sort_by(.createdAt) | last | .tagName'
+# (o filtro fica no PowerShell: o Windows PowerShell 5.1 tira as aspas de dentro de um jq passado ao gh)
+$ultimoMods = (gh release list -R $Repo --limit 200 --json tagName,createdAt | ConvertFrom-Json |
+    Where-Object { $_.tagName -like "modmenu-*" } | Sort-Object createdAt | Select-Object -Last 1).tagName
 if ($PodeGit -and $ultimoMods) {
     $commitMods = gh api "repos/$Repo/git/ref/tags/$ultimoMods" -q .object.sha 2>$null
     if ($commitMods) {
