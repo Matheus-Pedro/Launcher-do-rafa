@@ -79,6 +79,9 @@ public partial class MainWindow : Window
         SetupWindowSizing(remember: !PreviewMode); // a prévia não lê nem grava o tamanho da janela
         SetupGamepad();
         SetupChecks();
+        ModMenu.SetForNextLaunch(false); // o port só liga o mod menu no JOGAR COM MOD MENU
+        ModPlayBtn.Click += async (_, _) => await LaunchAsync(withMods: true);
+        if (!PreviewMode) _ = CheckModMenuAsync();
         CloseBtn.Click += (_, _) => RequestClose();
         Program.BringBack = BringBack;
         Closed += (_, _) =>
@@ -555,7 +558,10 @@ public partial class MainWindow : Window
         return false;
     }
 
-    private async Task LaunchAsync()
+    private Task LaunchAsync() => LaunchAsync(withMods: false);
+
+    /// <param name="withMods">JOGAR COM MOD MENU: instala o mod menu se faltar (ou se tem um mais novo) e liga o carregador.</param>
+    private async Task LaunchAsync(bool withMods)
     {
         if (_launching) return; // já está abrindo: o segundo clique não abre outro jogo
         if (!HasGame) { SetNeedGame(); return; }
@@ -563,25 +569,29 @@ public partial class MainWindow : Window
         if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
         if (PcBlockers().Count > 0) { OpenPcCheck(beforePlay: true); return; } // algo vermelho: avisa antes (dá para jogar mesmo assim)
         _launching = true;
-        try { await LaunchCoreAsync(); }
-        finally { _launching = false; }
+        try { await LaunchCoreAsync(withMods); }
+        finally { _launching = false; ModMenu.SetForNextLaunch(false); }
     }
 
-    private async Task LaunchCoreAsync()
+    private async Task LaunchCoreAsync(bool withMods)
     {
         SetBusy(T("Abrindo o jogo..."), true);
         SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
         if (!await EnsureExtrasAsync()) return;
+        if (withMods && !await EnsureModMenuAsync()) return;
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
         if (IsVictory) ApplyControllerMnk();
         await AutoBackupSavesAsync();
         try
         {
+            // o port herda a variável do launcher na hora em que abre: "1" só durante esse Start
+            ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey));
             if (IsAmd) StartXen();
             else if (IsSixmoon) StartSixmoon(exe);
             else if (IsCoolFox) StartCoolFox();
             else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
+            ModMenu.SetForNextLaunch(false);
             WatchGame();
             if (ModsRunning || _settings.ReturnAfterGame || Online.Enabled(_cfg)) // com o contador: fica para contar "jogando"
             {
@@ -589,7 +599,8 @@ public partial class MainWindow : Window
                 SetBusy(T("Iniciando... bom jogo!"), true);
                 SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
                 await Task.Delay(1200);
-                SetGameRunning(ModsRunning ? "Jogo aberto. O download do Presente de Natal continua aqui perto do relógio." : null);
+                SetGameRunning(ModsRunning ? "Jogo aberto. O download do Presente de Natal continua aqui perto do relógio."
+                    : withMods ? T("Jogo aberto com o mod menu: no modo história, aperte F4 para abrir o menu.") : null);
                 GoToBackground();
                 _ = ShowGameSplashAsync();
                 return;
@@ -2340,6 +2351,75 @@ public partial class MainWindow : Window
         PrimaryIcon.IsVisible = enabled;
         _primaryAction = action;
         PrimaryBtn.IsEnabled = enabled;
+        // JOGAR COM MOD MENU: só quando o botão principal é o JOGAR, e no Victory NVIDIA ou no RAZDA4A XEN
+        var isPlay = action is not null ? action == (Func<Task>)LaunchAsync : PreviewMode && text == T("JOGAR"); // a prévia não tem ação
+        _primaryIsPlay = enabled && isPlay;
+        UpdateModPlay();
+    }
+
+    private bool _primaryIsPlay;
+    /// <summary>Já existe uma release do mod menu para baixar (ou ele já está instalado): só então o botão aparece.</summary>
+    private bool _modMenuAvailable;
+
+    private void UpdateModPlay() =>
+        ModPlayBtn.IsVisible = _primaryIsPlay && ModMenu.Supported(PortKey)
+                               && (PreviewMode || _modMenuAvailable || (HasFolder && ModMenu.Installed(PortKey, _settings.GamePath)));
+
+    /// <summary>Ao abrir: tem mod menu publicado? (uma consulta à lista de releases, a mesma que o launcher já usa)</summary>
+    private async Task CheckModMenuAsync()
+    {
+        try
+        {
+            var tags = await GitHub.ReleaseTagsAsync(_cfg.LauncherOwner, _cfg.LauncherRepo, _cts.Token);
+            _modMenuAvailable = tags.Any(t => t.StartsWith(ModMenu.ReleasePrefix, StringComparison.OrdinalIgnoreCase));
+            UpdateModPlay();
+        }
+        catch { /* sem internet: aparece só se já estiver instalado */ }
+    }
+
+    /// <summary>
+    /// O mod menu no lugar antes de abrir: baixa se falta ou se saiu uma versão nova (sem internet, usa o que tem).
+    /// false = não deu (o erro já está na tela).
+    /// </summary>
+    private async Task<bool> EnsureModMenuAsync()
+    {
+        if (!HasFolder || !ModMenu.Supported(PortKey)) return true;
+        var game = _settings.GamePath;
+        var have = ModMenu.Installed(PortKey, game);
+        string? latest = null;
+        try
+        {
+            latest = (await GitHub.ReleaseTagsAsync(_cfg.LauncherOwner, _cfg.LauncherRepo, _cts.Token))
+                .FirstOrDefault(t => t.StartsWith(ModMenu.ReleasePrefix, StringComparison.OrdinalIgnoreCase));
+        }
+        catch { /* sem internet: fica com o instalado */ }
+        if (have && (latest is null || latest == _settings.ModMenuTag)) return true;
+        if (!have && latest is null)
+        {
+            SetError(T("O mod menu ainda não está disponível para baixar. Tente de novo mais tarde."), LaunchAsync);
+            return false;
+        }
+        try
+        {
+            SetBusy(T("Baixando o mod menu..."), false);
+            var progress = new Progress<(long done, long total)>(p =>
+            {
+                if (p.total > 0) { Progress.IsIndeterminate = false; Progress.Value = 100.0 * p.done / p.total; }
+            });
+            _settings.ModMenuTag = await ModMenu.InstallAsync(_cfg, PortKey, game, progress, _cts.Token);
+            _settings.Save();
+            return true;
+        }
+        catch (Exception ex) when (have)
+        {
+            Debug.WriteLine($"mod menu: atualização falhou, usando o instalado: {ex.Message}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            SetError(F("Não foi possível instalar o mod menu: {0}", T(ex.Message)), () => LaunchAsync(withMods: true));
+            return false;
+        }
     }
 
     private void SetStatus(string text, IBrush dot)

@@ -1,0 +1,35 @@
+MOD MENU DO LAUNCHER DO RAFA (TESTE) - só modo história
+========================================================
+
+O que tem aqui
+  d3dcompiler_47.dll   o Carregador do Rafa (liga o ScriptHook VI no port, sem mudar o port)
+  shvi\                o ScriptHook VI (modpapi/scripthook-vi) com o trainer de exemplo
+
+Pelo launcher (o jeito fácil)
+  O botão MOD MENU, ao lado do JOGAR (Victory NVIDIA e RAZDA4A XEN), baixa e põe tudo no lugar sozinho e abre o jogo
+  com o menu. O JOGAR normal abre sem o menu.
+
+Teste à mão (Victory NVIDIA)
+  1. Copie a pasta "shvi" para a pasta do jogo (onde fica o game_scarlett_master.exe).
+  2. Copie o "d3dcompiler_47.dll" para a pasta do jogo também (ao lado do victory.exe).
+  3. Abra o jogo pelo JOGAR do launcher, como sempre (o arquivo shvi\mods.on liga o menu). No modo história, aperte
+     F4 para abrir o menu. Setas movem, Enter escolhe, Backspace volta.
+
+RAZDA4A XEN
+  A pasta "shvi" fica na pasta do jogo (igual). O "d3dcompiler_47.dll" vai DENTRO da pasta RAZDA4A-XEN
+  (ao lado do RAZDA4A_XEN.exe).
+
+Os outros ports (cool_fox, sixmoon) ficam como estão: o carregador só age no port em cuja pasta ele está.
+
+Como tirar
+  Apague o shvi\mods.on (desliga sem tirar nada) ou o d3dcompiler_47.dll que você copiou (o da pasta do jogo e/ou o
+  da pasta RAZDA4A-XEN). A pasta shvi pode ficar: sem o carregador, nada dela é usado.
+
+Se não abrir o menu, mande estes arquivos:
+  shvi\rafa_loader.log   o que o carregador viu
+  shvi\shvi.log          o que o ScriptHook VI fez
+
+Avisos
+  - Só modo história. O ScriptHook VI se desliga sozinho em modo online ou com anti-cheat.
+  - Algumas opções são experimentais (marcadas LOCKED / EXP): podem não fazer nada ou travar o jogo.
+  - Feito para o jogo 1.0.2.1 (o mesmo dos ports). Em outra versão, o ScriptHook VI fica desligado.

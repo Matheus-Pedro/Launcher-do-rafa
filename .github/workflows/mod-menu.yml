@@ -1,0 +1,104 @@
+# Pacote do mod menu (modo história): o Carregador do Rafa (mods/rafa-loader) e o ScriptHook VI com o trainer de
+# exemplo, compilados do código-fonte. Sempre sai como artefato do Actions (para testar à mão). Rodado à mão com
+# "publicar" marcado, vira também a release "modmenu-<data>" (não é a latest), de onde o JOGAR COM MOD MENU do
+# launcher baixa o LauncherDoRafa-ModMenu.zip. Nenhum arquivo do jogo.
+name: Mod menu
+
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar como release (o launcher passa a baixar esta versão)'
+        type: boolean
+        default: false
+  push:
+    branches: [main, 'claude/**']
+    paths: ['mods/**', '.github/workflows/mod-menu.yml']
+
+env:
+  # ScriptHook VI (modpapi/scripthook-vi), fixo num commit conferido
+  SHVI_REPO: modpapi/scripthook-vi
+  SHVI_COMMIT: 175ae3132df8c9bc337ac4d8ef3c2ed260bc280a
+
+permissions:
+  contents: write
+
+jobs:
+  loader:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: MinGW
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64
+      - name: Compilar o Carregador do Rafa (d3dcompiler_47.dll)
+        run: make -C mods/rafa-loader
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rafa-loader
+          path: mods/rafa-loader/d3dcompiler_47.dll
+          if-no-files-found: error
+
+  shvi:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o ScriptHook VI
+        shell: bash
+        run: |
+          git init -q shvi && cd shvi
+          git remote add origin "https://github.com/$SHVI_REPO"
+          git fetch -q --depth 1 origin "$SHVI_COMMIT" && git checkout -q FETCH_HEAD
+      - name: Compilar
+        working-directory: shvi
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --parallel
+          cmake --install build --config Release --prefix dist
+      - name: Tabela completa de natives (todas as opções do trainer)
+        working-directory: shvi
+        shell: bash
+        run: cp nativedb/db/1794606036/native_table_full.json dist/game/shvi/natives/1794606036.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shvi
+          path: |
+            shvi/dist/game/shvi/shvi_core.dll
+            shvi/dist/game/shvi/plugins/trainer.asi
+            shvi/dist/game/shvi/natives/1794606036.json
+          if-no-files-found: error
+
+  pacote:
+    needs: [loader, shvi]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: rafa-loader, path: pkg }
+      - uses: actions/download-artifact@v4
+        with: { name: shvi, path: shvi-out }
+      - name: Montar a pasta
+        run: |
+          set -e
+          mkdir -p pkg/shvi/plugins pkg/shvi/natives
+          cp "$(find shvi-out -name shvi_core.dll)" pkg/shvi/
+          cp "$(find shvi-out -name trainer.asi)" pkg/shvi/plugins/
+          cp "$(find shvi-out -name 1794606036.json)" pkg/shvi/natives/
+          cp mods/rafa-loader/LEIA-ME.txt pkg/
+          # teste à mão (sem o launcher): o carregador só liga com este arquivo. O launcher apaga e liga pela variável.
+          echo "mod menu ligado sem o launcher (apague para desligar)" > pkg/shvi/mods.on
+          (cd pkg && find . -type f | sort && sha256sum $(find . -type f | sort) > SHA256SUMS.txt)
+          (cd pkg && zip -qr ../LauncherDoRafa-ModMenu.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LauncherDoRafa-ModMenu-TESTE
+          path: pkg
+          if-no-files-found: error
+      - name: Publicar a release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publicar }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          tag="modmenu-$(date -u +%Y.%m.%d-%H%M)"
+          gh release create "$tag" LauncherDoRafa-ModMenu.zip -R "$GITHUB_REPOSITORY" --latest=false \
+            --title "Mod menu $(date -u +%d/%m/%Y)" \
+            --notes "Mod menu do Launcher do Rafa (modo história): Carregador do Rafa + ScriptHook VI (modpapi/scripthook-vi @ ${SHVI_COMMIT:0:7}) com o trainer de exemplo. Baixado pelo botão JOGAR COM MOD MENU. Nenhum arquivo do jogo."
