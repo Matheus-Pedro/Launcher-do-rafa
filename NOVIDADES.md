@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: o botão MOD MENU podia sumir do launcher quando saíam muitas versões novas dos ports de uma vez. Agora ele acha o mod menu sempre.
 
 ## v3.0.45 · 30/11/2026
 - 🌅 Corrigido: a faixa da Tropa do Juvitando podia tapar o atalho do save e as NOVIDADES. Agora ela fica na parte de cima do sol e sobe sozinha para dar espaço, em qualquer tamanho de janela.

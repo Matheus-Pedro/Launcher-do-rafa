@@ -58,8 +58,12 @@ public sealed class SelfUpdater(Config cfg)
     /// </summary>
     private async Task<LauncherRelease?> FromPageAsync(CancellationToken ct)
     {
-        var tag = (await GitHub.ReleaseTagsAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct))
-            .FirstOrDefault(t => t.StartsWith(cfg.LauncherTagPrefix, StringComparison.OrdinalIgnoreCase));
+        // a release do launcher é a "latest" (os backups dos ports saem com --latest=false): o releases/latest acha
+        // ela mesmo depois de muitas releases de backup novas, que tiram ela da lista curta do releases.atom
+        var tag = await GitHub.LatestReleaseTagAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct) is { } l
+                  && l.StartsWith(cfg.LauncherTagPrefix, StringComparison.OrdinalIgnoreCase) ? l
+            : (await GitHub.ReleaseTagsAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct))
+                .FirstOrDefault(t => t.StartsWith(cfg.LauncherTagPrefix, StringComparison.OrdinalIgnoreCase));
         if (tag is null || !Version.TryParse(tag[cfg.LauncherTagPrefix.Length..], out var v) || Normalize(v) <= Normalize(AppInfo.Version))
             return null;
         var baseUrl = $"https://github.com/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/download/{Uri.EscapeDataString(tag)}/";

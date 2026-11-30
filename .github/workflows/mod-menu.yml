@@ -1,7 +1,8 @@
 # Pacote do mod menu (modo história): o Carregador do Rafa (mods/rafa-loader) e o ScriptHook VI com o trainer de
 # exemplo, compilados do código-fonte. Sempre sai como artefato do Actions (para testar à mão). Rodado à mão com
 # "publicar" marcado, vira também a release "modmenu-<data>" (não é a latest), de onde o JOGAR COM MOD MENU do
-# launcher baixa o LauncherDoRafa-ModMenu.zip. Nenhum arquivo do jogo.
+# launcher baixa o LauncherDoRafa-ModMenu.zip, e atualiza a release de tag fixa "modmenu" (o endereço que o launcher
+# confere primeiro). Nenhum arquivo do jogo.
 name: Mod menu
 
 on:
@@ -111,3 +112,11 @@ jobs:
           gh release create "$tag" LauncherDoRafa-ModMenu.zip -R "$GITHUB_REPOSITORY" --latest=false \
             --title "Mod menu $(date -u +%d/%m/%Y)" \
             --notes "Mod menu do Launcher do Rafa (modo história): Carregador do Rafa + ScriptHook VI (modpapi/scripthook-vi @ ${SHVI_COMMIT:0:7}) com o trainer de exemplo. Baixado pelo botão JOGAR COM MOD MENU. Nenhum arquivo do jogo."
+          # a release de tag fixa "modmenu", sempre com o pacote mais novo e o modmenu-atual.txt (tag e SHA-256): o
+          # launcher acha o mod menu por esse endereço fixo, que não some atrás das releases de backup dos ports
+          printf '%s\n%s\n' "$tag" "$(sha256sum LauncherDoRafa-ModMenu.zip | cut -d' ' -f1)" > modmenu-atual.txt
+          if ! gh release view modmenu -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create modmenu -R "$GITHUB_REPOSITORY" --latest=false --title "Mod menu (sempre o mais novo)" \
+              --notes "Endereço fixo do mod menu para o launcher: sempre o pacote da última release modmenu-<data>. Nenhum arquivo do jogo."
+          fi
+          gh release upload modmenu LauncherDoRafa-ModMenu.zip modmenu-atual.txt -R "$GITHUB_REPOSITORY" --clobber
