@@ -151,6 +151,9 @@ public sealed class Settings
     public HashSet<string> PcCheckIgnored { get; set; } = new();
     /// <summary>Avisos de "versão caindo muito" que a pessoa dispensou: "port|versão".</summary>
     public HashSet<string> AdviceDismissed { get; set; } = new();
+    /// <summary>Campanha das estrelas: a pessoa disse que já deu estrela (não mostra mais) e quando a tela apareceu por último.</summary>
+    public bool StarsNagDone { get; set; }
+    public DateTime? StarsNagLast { get; set; }
     /// <summary>Como a janela estava ao fechar: "normal", "maximized" ou "fullscreen" (abre do mesmo jeito).</summary>
     public string WindowMode { get; set; } = "normal";
     /// <summary>Tamanho da janela normal (0 = o padrão, 980x580).</summary>

@@ -92,6 +92,10 @@ public sealed class Config
     /// <summary>Prefixo das releases do mandy compiladas pelo launcher (ex.: mandy-v2026.11.30-eec86d0).</summary>
     public string MandyMirrorTagPrefix { get; set; } = "mandy-";
 
+    // ---- Campanha das estrelas: a tela depois da abertura pedindo uma estrela no GitHub, até esse dia (aaaa-mm-dd) ou a meta
+    public string StarsCampaignUntil { get; set; } = "2027-01-15";
+    public int StarsGoal { get; set; } = 1000;
+
     // ---- Pasta do jogo
     /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
     public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];
