@@ -156,39 +156,9 @@ public partial class MainWindow
             return;
         }
         if (Center(current, layer) is not { } from) return;
-        // tela principal: a barra lateral (os ports) é uma coluna à parte. Para cima e para baixo fica na mesma coluna;
-        // para a esquerda, do lado do jogo, entra no port escolhido; para a direita, da barra lateral, volta ao JOGAR.
-        if (layer == DesignRoot)
-        {
-            var inSide = InSidebar(current);
-            // do banner para baixo: entra nos cartões pelo de cima (a pasta do jogo)
-            if (dir == PadButton.Down && !inSide && current.GetVisualAncestors().Contains(HeroContent) && ChangeFolderBtn.IsEffectivelyVisible
-                && ChangeFolderBtn.IsEffectivelyEnabled && targets.Contains(ChangeFolderBtn))
-            {
-                PadFocus(ChangeFolderBtn);
-                return;
-            }
-            if (dir is PadButton.Up or PadButton.Down)
-            {
-                var same = targets.Where(t => t == current || InSidebar(t) == inSide).ToList();
-                if (same.Count > 1) targets = same;
-            }
-            else if (dir == PadButton.Right && inSide)
-            {
-                if (PrimaryBtn.IsEffectivelyVisible && PrimaryBtn.IsEffectivelyEnabled && targets.Contains(PrimaryBtn))
-                {
-                    PadFocus(PrimaryBtn);
-                    return;
-                }
-            }
-        }
         // dentro de uma lista com rolagem: fica nela enquanto houver o que escolher naquela direção (só sai no fim)
         var list = current.FindAncestorOfType<ScrollViewer>();
         var best = (list is null ? null : Nearest(list)) ?? Nearest(null);
-        if (best is null && layer == DesignRoot && dir == PadButton.Left && !InSidebar(current))
-            best = SelectedPortButton(); // não tem mais nada à esquerda: entra na lista dos ports, no escolhido
-        else if (best is not null && layer == DesignRoot && dir == PadButton.Left && !InSidebar(current) && InSidebar(best))
-            best = SelectedPortButton() ?? best; // entra sempre pelo port escolhido
         if (best is not null) PadFocus(best);
 
         Control? Nearest(ScrollViewer? only)
@@ -208,12 +178,6 @@ public partial class MainWindow
             return found;
         }
     }
-
-    private bool InSidebar(Control c) => c.GetVisualAncestors().Contains(Sidebar);
-
-    private Button? SelectedPortButton() =>
-        new[] { VendorNvidiaBtn, VendorSixmoonBtn, VendorFoxhoundBtn, VendorAmdBtn, VendorVamdBtn, VendorCoolFoxBtn }
-            .FirstOrDefault(b => b.Classes.Contains("selected") && b.IsEffectivelyVisible);
 
     private static Control PadDefault(List<Control> targets, Visual layer) =>
         targets.Where(t => t.Name?.EndsWith("CloseBtn", StringComparison.Ordinal) != true)

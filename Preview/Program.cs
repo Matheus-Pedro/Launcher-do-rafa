@@ -35,24 +35,6 @@ if (args.Length > 0 && args[0] == "--check")
     return;
 }
 
-// --padseq pasta A,Left,Up...: aperta os botões do controle um por um e salva a tela depois de cada um
-if (args.Length > 2 && args[0] == "--padseq")
-{
-    var w = new LauncherDoRafa.MainWindow(autoStart: false);
-    w.Show(); w.DemoState("ready");
-    var i = 0;
-    foreach (var name in args[2].Split(','))
-    {
-        var b = Enum.Parse<LauncherDoRafa.PadButton>(name);
-        var got = w.DemoPad(b);
-        for (var k = 0; k < 4; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
-        w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], $"p{i:D2}-{name}.png"));
-        Console.WriteLine($"{i:D2} {name} -> {got}");
-        i++;
-    }
-    return;
-}
-
 // --film pasta [fps]: a abertura inteira (abertura + entrada da cena e dos botões), um PNG por quadro
 if (args.Length > 1 && args[0] == "--film")
 {
