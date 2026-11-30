@@ -129,12 +129,16 @@ public sealed class Settings
     public bool ReadySaveTipHidden { get; set; }
     /// <summary>Mandar os erros e quedas (com o fim do log) para o canal de erros no Discord (ErrorReports). Desliga em PASTAS.</summary>
     public bool SendErrorReports { get; set; } = true;
+    /// <summary>"beta": o visual novo (a versão beta do launcher); vazio: o clássico (a estável). Escolhido em PASTAS.</summary>
+    public string LauncherChannel { get; set; } = "";
     /// <summary>Código anônimo desta instalação para o contador de online (sorteado; não diz nada sobre a pessoa ou o PC).</summary>
     public string InstallId { get; set; } = "";
     /// <summary>O que fazer sobre o problema da última partida (um erro conhecido), para mostrar ao abrir. Vazio = nada.</summary>
     public string PendingTip { get; set; } = "";
     /// <summary>A release do mod menu instalada (ModMenu): uma mais nova é baixada no próximo JOGAR COM MOD MENU.</summary>
     public string ModMenuTag { get; set; } = "";
+    /// <summary>A chavinha do MOD MENU (visual novo): ligada, o JOGAR abre com o mod menu.</summary>
+    public bool ModMenuOn { get; set; }
     /// <summary>O botão que acompanha o PendingTip (FixAction) e o texto dele.</summary>
     public FixAction PendingTipFix { get; set; }
     public string PendingTipFixLabel { get; set; } = "";

@@ -8,6 +8,13 @@ public static class AppInfo
 {
     public static Version Version { get; } =
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
+
+    /// <summary>
+    /// Esta é a versão beta (o visual novo, publicada com publicar.ps1 -Beta, release "launcher-beta-v*")? Vem do
+    /// AssemblyMetadata "LauncherChannel" que o publicar põe no build.
+    /// </summary>
+    public static bool IsBeta { get; } = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Any(a => a.Key == "LauncherChannel" && a.Value == "beta");
 }
 
 public sealed record LauncherRelease(Version Version, string Tag, ReleaseAsset Asset);
@@ -29,34 +36,40 @@ public sealed class SelfUpdater(Config cfg)
         try { if (File.Exists(OldPath(exe))) File.Delete(OldPath(exe)); } catch { /* ainda em uso: fica pra próxima */ }
     }
 
-    /// <summary>Retorna a release nova, ou null se já está na mais recente.</summary>
-    public async Task<LauncherRelease?> CheckAsync(CancellationToken ct)
+    /// <summary>
+    /// Retorna a release nova, ou null se já está na mais recente. <paramref name="beta"/>: a pessoa escolheu o visual
+    /// novo (beta) em PASTAS. Trocou de canal (está na estável e quer a beta, ou o contrário): vale a mais nova do outro
+    /// canal mesmo que o número seja menor (voltar da beta para a estável).
+    /// </summary>
+    public async Task<LauncherRelease?> CheckAsync(bool beta, CancellationToken ct)
     {
+        var prefix = beta ? cfg.LauncherBetaTagPrefix : cfg.LauncherTagPrefix;
+        var switching = beta != AppInfo.IsBeta;
         if (!cfg.SelfUpdate || !OperatingSystem.IsWindows()) return null;
         // Rodando pelo "dotnet run" (dll) não há .exe para trocar.
         if (ExePath is not { } exe || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
             || Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) return null;
 
         JsonElement? r = null;
-        try { r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, cfg.LauncherTagPrefix, ct); }
+        try { r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, prefix, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { /* API no limite e nada guardado: tenta pela página abaixo */ }
 
         if (r is { } rel)
         {
             var tag = GitHub.Str(rel, "tag_name");
-            if (Version.TryParse(tag[cfg.LauncherTagPrefix.Length..], out var v) && Normalize(v) > Normalize(AppInfo.Version)
+            if (Version.TryParse(tag[prefix.Length..], out var v) && (switching || Normalize(v) > Normalize(AppInfo.Version))
                 && GitHub.Assets(rel).FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) is { } asset)
                 return new LauncherRelease(v, tag, asset);
         }
-        return await FromPageAsync(ct);
+        return beta ? null : await FromPageAsync(switching, ct); // sem a API, só a estável tem endereço fixo (releases/latest)
     }
 
     /// <summary>
     /// Sem a API (limite de 60 por hora): a lista de releases da página diz a versão mais nova, e o .exe e o
     /// .sha256 dela têm endereço fixo. O SHA-256 vem do .sha256 publicado junto; sem ele, não atualiza.
     /// </summary>
-    private async Task<LauncherRelease?> FromPageAsync(CancellationToken ct)
+    private async Task<LauncherRelease?> FromPageAsync(bool switching, CancellationToken ct)
     {
         // a release do launcher é a "latest" (os backups dos ports saem com --latest=false): o releases/latest acha
         // ela mesmo depois de muitas releases de backup novas, que tiram ela da lista curta do releases.atom
@@ -64,7 +77,7 @@ public sealed class SelfUpdater(Config cfg)
                   && l.StartsWith(cfg.LauncherTagPrefix, StringComparison.OrdinalIgnoreCase) ? l
             : (await GitHub.ReleaseTagsAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct))
                 .FirstOrDefault(t => t.StartsWith(cfg.LauncherTagPrefix, StringComparison.OrdinalIgnoreCase));
-        if (tag is null || !Version.TryParse(tag[cfg.LauncherTagPrefix.Length..], out var v) || Normalize(v) <= Normalize(AppInfo.Version))
+        if (tag is null || !Version.TryParse(tag[cfg.LauncherTagPrefix.Length..], out var v) || (!switching && Normalize(v) <= Normalize(AppInfo.Version)))
             return null;
         var baseUrl = $"https://github.com/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/download/{Uri.EscapeDataString(tag)}/";
         try

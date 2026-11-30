@@ -250,6 +250,14 @@
     <Style Selector="Button.portrow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#14FFFFFF"/>
     </Style>
+    <!-- a chavinha do mod menu: ligada no rosa do JOGAR -->
+    <Style Selector="ToggleSwitch.modtoggle:checked /template/ Border#SwitchKnobBounds">
+      <Setter Property="Background" Value="#FF2A6D"/>
+      <Setter Property="BorderBrush" Value="#FF2A6D"/>
+    </Style>
+    <Style Selector="ToggleSwitch.modtoggle:checked:pointerover /template/ Border#SwitchKnobBounds">
+      <Setter Property="Background" Value="#FF4D86"/>
+    </Style>
     <!-- botões do banner (MOD MENU, CONFIGURAR): mesma altura do JOGAR -->
     <Style Selector="Button.herobtn">
       <Setter Property="Height" Value="50"/>
@@ -766,17 +774,20 @@
                         </StackPanel>
                       </Button>
                     </Border>
-                    <Button x:Name="ModPlayBtn" Grid.Column="1" Classes="modplay" IsVisible="False" Margin="10,0,0,0" Height="50" Width="NaN" Padding="16,0"
-                            ToolTip.Tip="Jogar com mod menu (EM TESTE, modo história): no jogo, F4 ou RB + seta esquerda no controle abre o menu. Pode travar o jogo: se acontecer, conte no Discord.">
-                      <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Path Width="20" Height="14" Stretch="Uniform" HorizontalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"
+                    <!-- MOD MENU: a chavinha (bolinha à esquerda desligado, à direita ligado); ligada, o JOGAR abre com o mod menu -->
+                    <Border x:Name="ModPlayBtn" Grid.Column="1" IsVisible="False" Margin="10,0,0,0" Height="50" Padding="14,0,6,0" CornerRadius="12"
+                            Background="#1FFFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1"
+                            ToolTip.Tip="Ligado, o JOGAR abre com o mod menu (EM TESTE, modo história): no jogo, F4 ou RB + seta esquerda no controle abre o menu. Pode travar o jogo: se acontecer, conte no Discord.">
+                      <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                        <Path Width="20" Height="14" Stretch="Uniform" VerticalAlignment="Center" Fill="#FFD0DE"
                               Data="M5,0 L17,0 C20,0 22,2.5 22,6 L22,9 C22,12.5 20,15 17.5,15 C16,15 15,14 14,12.5 L13.2,11 L8.8,11 L8,12.5 C7,14 6,15 4.5,15 C2,15 0,12.5 0,9 L0,6 C0,2.5 2,0 5,0 Z M5.5,4 L5.5,5.5 L4,5.5 L4,7.5 L5.5,7.5 L5.5,9 L7.5,9 L7.5,7.5 L9,7.5 L9,5.5 L7.5,5.5 L7.5,4 Z M16,4 A1.2,1.2 0 1 0 16,6.4 A1.2,1.2 0 1 0 16,4 Z M18,6.6 A1.2,1.2 0 1 0 18,9 A1.2,1.2 0 1 0 18,6.6 Z"/>
-                        <TextBlock x:Name="ModPlayText" Text="MOD MENU" FontSize="9" FontWeight="Black" LetterSpacing="1" HorizontalAlignment="Center"
-                                   Foreground="{Binding $parent[Button].Foreground}"/>
-                        <!-- ainda em teste: no amarelo dos avisos do launcher -->
-                        <TextBlock Text="EM TESTE" FontSize="7.5" FontWeight="Bold" LetterSpacing="1" HorizontalAlignment="Center" Foreground="#FFD166"/>
+                        <StackPanel VerticalAlignment="Center" Spacing="0">
+                          <TextBlock x:Name="ModPlayText" Text="MOD MENU" FontSize="11" FontWeight="Black" Foreground="White"/>
+                          <TextBlock Text="EM TESTE" FontSize="8" FontWeight="Bold" LetterSpacing="1" Foreground="#FFD166"/>
+                        </StackPanel>
+                        <ToggleSwitch x:Name="ModToggle" Classes="modtoggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center"/>
                       </StackPanel>
-                    </Button>
+                    </Border>
                     <Button Grid.Column="2" x:Name="SettingsHintBtn" Classes="ghost herobtn" Margin="10,0,0,0"
                             ToolTip.Tip="Abre as mesmas opções do F1 (também na engrenagem lá em cima)">
                       <StackPanel Orientation="Horizontal" Spacing="7">
@@ -1149,6 +1160,16 @@
               <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                          Text="Onde fica cada coisa do port escolhido. O launcher não move nada: são as pastas que o próprio port usa. Para pedir ajuda com um erro, mande os arquivos da pasta de logs."/>
             </StackPanel>
+            <!-- o visual do launcher: o clássico (a versão estável) ou o novo (a versão beta); trocar baixa a outra e reabre -->
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
+              <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
+                <TextBlock Text="VISUAL DO LAUNCHER" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#FF7AA2"/>
+                <TextBlock x:Name="ChannelNote" FontSize="10.5" Foreground="#99FFFFFF" TextWrapping="Wrap"
+                           Text="O novo ainda está em teste (beta). Trocar baixa a outra versão e reabre o launcher."/>
+              </StackPanel>
+              <Button Grid.Column="1" x:Name="ChannelClassicBtn" Classes="ghost" Content="CLÁSSICO" Padding="12,6" FontSize="10.5"/>
+              <Button Grid.Column="2" x:Name="ChannelBetaBtn" Classes="ghost" Content="NOVO (BETA)" Padding="12,6" FontSize="10.5" Margin="6,0,0,0"/>
+            </Grid>
             <CheckBox DockPanel.Dock="Bottom" x:Name="ErrorReportsCheck" Margin="0,12,0,0" FontSize="11.5" Foreground="#CCFFFFFF"
                       Content="Mandar os erros e quedas para a equipe (com o fim do log, sem o seu nome)"
                       ToolTip.Tip="Quando o jogo não abre, cai, ou o launcher dá erro, o fim do log vai para o canal de erros no Discord do Launcher do Rafa. Ajuda a consertar mais rápido."/>

@@ -18,6 +18,10 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
+  <!-- o canal do launcher (publicar.ps1 -Beta põe "beta"): AppInfo.IsBeta -->
+  <ItemGroup>
+    <AssemblyMetadata Include="LauncherChannel" Value="$(LauncherChannel)" />
+  </ItemGroup>
   <!-- Pasta Extras (só no seu PC, fora do git): tudo que estiver nela vai embutido no .exe
        e o launcher copia para a pasta do jogo se faltar. Sem a pasta, o build funciona igual. -->
   <ItemGroup>

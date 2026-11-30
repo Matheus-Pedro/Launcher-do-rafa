@@ -86,7 +86,17 @@ public partial class MainWindow : Window
         SetupGamepad();
         SetupChecks();
         ModMenu.SetForNextLaunch(false); // o port só liga o mod menu no JOGAR COM MOD MENU
-        ModPlayBtn.Click += async (_, _) => await LaunchAsync(withMods: true);
+        // a chavinha do MOD MENU: lembra a escolha; ligada, o JOGAR abre com o mod menu
+        ModToggle.IsChecked = _settings.ModMenuOn;
+        ModPlayBtn.BorderBrush = new SolidColorBrush(Color.Parse(_settings.ModMenuOn ? "#FF2A6D" : "#38FFFFFF"));
+        ModToggle.IsCheckedChanged += (_, _) =>
+        {
+            _settings.ModMenuOn = ModToggle.IsChecked == true;
+            _settings.Save();
+            ModPlayBtn.BorderBrush = new SolidColorBrush(Color.Parse(_settings.ModMenuOn ? "#FF2A6D" : "#38FFFFFF"));
+            if (_primaryIsPlay) SetStatus(_settings.ModMenuOn ? T("Mod menu ligado: o JOGAR abre com ele (no jogo, F4 ou RB + seta esquerda).")
+                                                              : T("Mod menu desligado: o JOGAR abre o jogo normal."), Green);
+        };
         // a versão mais estável para o mod menu (pelos dados): usar e jogar, ou jogar com a instalada (não pergunta mais)
         ModVersionUseBtn.Click += async (_, _) =>
         {
@@ -174,6 +184,7 @@ public partial class MainWindow : Window
             _settings.SendErrorReports = ErrorReportsCheck.IsChecked == true;
             _settings.Save();
         };
+        SetupChannelPicker();
         VersionsCloseBtn.Click += (_, _) => VersionsOverlay.IsVisible = false;
         VersionsLatestBtn.Click += async (_, _) => await ChooseVersionAsync(null);
         LauncherVersion.PointerPressed += (_, e) => { e.Handled = true; OpenWhatsNew(Changelog.All().Take(6).ToList(), updated: false); };
@@ -368,12 +379,50 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Atualiza o próprio launcher. true = vai reabrir na versão nova (esta janela fecha).</summary>
+    /// <summary>
+    /// VISUAL DO LAUNCHER, em PASTAS: o clássico (versão estável) ou o novo (versão beta). Trocar guarda a escolha e já
+    /// procura a versão do outro canal: baixa, troca o .exe e reabre (TrySelfUpdateAsync). Sem a outra publicada ou sem
+    /// internet, avisa e fica como está (a escolha vale na próxima vez que abrir).
+    /// </summary>
+    private void SetupChannelPicker()
+    {
+        void Paint()
+        {
+            var beta = AppInfo.IsBeta;
+            ChannelClassicBtn.Classes.Set("selected", !beta);
+            ChannelBetaBtn.Classes.Set("selected", beta);
+            foreach (var (b, on) in new[] { (ChannelClassicBtn, !beta), (ChannelBetaBtn, beta) })
+            {
+                b.Background = on ? new SolidColorBrush(Color.Parse("#55FF2A6D")) : null;
+                b.BorderBrush = on ? Pink : null;
+            }
+        }
+        async Task Choose(bool beta)
+        {
+            if (beta == AppInfo.IsBeta && (_settings.LauncherChannel == "beta") == beta) return;
+            _settings.LauncherChannel = beta ? "beta" : "";
+            _settings.Save();
+            if (beta == AppInfo.IsBeta) { Paint(); return; } // já está nela
+            if (SaveBackups.GameRunning()) { ChannelNote.Text = T("Feche o jogo antes de trocar o visual."); return; }
+            ChannelNote.Text = beta ? T("Baixando o visual novo (beta)...") : T("Voltando para o visual clássico...");
+            FoldersOverlay.IsVisible = false;
+            if (!await TrySelfUpdateAsync())
+            {
+                SetReady(beta ? T("O visual novo (beta) ainda não está disponível para baixar. Tente mais tarde.")
+                              : T("Não deu para baixar o visual clássico agora (sem internet?). Ele volta na próxima vez que o launcher abrir."), warn: true);
+            }
+        }
+        Paint();
+        ChannelClassicBtn.Click += async (_, _) => await Choose(false);
+        ChannelBetaBtn.Click += async (_, _) => await Choose(true);
+    }
+
     private async Task<bool> TrySelfUpdateAsync()
     {
         SetBusy(T("Conferindo se há um Launcher do Rafa mais novo..."), indeterminate: true);
         try
         {
-            var rel = await _selfUpdater.CheckAsync(_cts.Token);
+            var rel = await _selfUpdater.CheckAsync(_settings.LauncherChannel == "beta", _cts.Token);
             if (rel is null) return false;
 
             var progress = new Progress<(long done, long total)>(p =>
@@ -620,7 +669,8 @@ public partial class MainWindow : Window
         return false;
     }
 
-    private Task LaunchAsync() => LaunchAsync(withMods: false);
+    /// <summary>O JOGAR: com o mod menu quando a chavinha está ligada (e o port tem mod menu).</summary>
+    private Task LaunchAsync() => LaunchAsync(withMods: _settings.ModMenuOn && ModPlayBtn.IsVisible);
 
     /// <param name="withMods">JOGAR COM MOD MENU: instala o mod menu se faltar (ou se tem um mais novo) e liga o carregador.</param>
     private async Task LaunchAsync(bool withMods, bool skipVersionCheck = false)
@@ -3116,7 +3166,7 @@ public partial class MainWindow : Window
         _lastUpdCheck = DateTime.Now;
         try
         {
-            try { _launcherNew = await _selfUpdater.CheckAsync(_cts.Token); } catch { /* sem internet: tenta depois */ }
+            try { _launcherNew = await _selfUpdater.CheckAsync(_settings.LauncherChannel == "beta", _cts.Token); } catch { /* sem internet: tenta depois */ }
             try
             {
                 var latest = await LatestAsync(_cts.Token);

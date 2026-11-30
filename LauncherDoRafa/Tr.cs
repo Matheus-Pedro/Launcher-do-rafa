@@ -990,5 +990,16 @@ public static class Tr
         ["Com problemas · cai em {0}%"] = ("Some problems · crashes in {0}%", "Con problemas · se cae en el {0}%", "Есть проблемы · вылеты в {0}%"),
         ["Instável · cai em {0}%"] = ("Unstable · crashes in {0}%", "Inestable · se cae en el {0}%", "Нестабильно · вылеты в {0}%"),
         ["Nos últimos 14 dias, de quem joga pelo launcher: {0} partidas, {1}% caíram ou não abriram (fechar o jogo cedo não conta)."] = ("In the last 14 days, from people playing through the launcher: {0} sessions, {1}% crashed or didn't open (closing the game early doesn't count).", "En los últimos 14 días, de quienes juegan por el launcher: {0} partidas, el {1}% se cayó o no abrió (cerrar el juego pronto no cuenta).", "За последние 14 дней у игроков лаунчера: {0} сессий, {1}% вылетели или не запустились (раннее закрытие не считается)."),
+        ["VISUAL DO LAUNCHER"] = ("LAUNCHER LOOK", "ASPECTO DEL LAUNCHER", "ВИД ЛАУНЧЕРА"),
+        ["O novo ainda está em teste (beta). Trocar baixa a outra versão e reabre o launcher."] = ("The new one is still in testing (beta). Switching downloads the other version and reopens the launcher.", "El nuevo todavía está en pruebas (beta). Cambiar descarga la otra versión y reabre el launcher.", "Новый пока в тесте (бета). Переключение скачает другую версию и перезапустит лаунчер."),
+        ["CLÁSSICO"] = ("CLASSIC", "CLÁSICO", "КЛАССИКА"),
+        ["NOVO (BETA)"] = ("NEW (BETA)", "NUEVO (BETA)", "НОВЫЙ (БЕТА)"),
+        ["Feche o jogo antes de trocar o visual."] = ("Close the game before switching the look.", "Cierra el juego antes de cambiar el aspecto.", "Закройте игру перед сменой вида."),
+        ["Baixando o visual novo (beta)..."] = ("Downloading the new look (beta)...", "Descargando el aspecto nuevo (beta)...", "Загрузка нового вида (бета)..."),
+        ["Voltando para o visual clássico..."] = ("Going back to the classic look...", "Volviendo al aspecto clásico...", "Возврат к классическому виду..."),
+        ["O visual novo (beta) ainda não está disponível para baixar. Tente mais tarde."] = ("The new look (beta) isn't available to download yet. Try later.", "El aspecto nuevo (beta) todavía no está disponible. Intenta más tarde.", "Новый вид (бета) пока недоступен. Попробуйте позже."),
+        ["Não deu para baixar o visual clássico agora (sem internet?). Ele volta na próxima vez que o launcher abrir."] = ("Couldn't download the classic look now (no internet?). It comes back the next time the launcher opens.", "No se pudo descargar el aspecto clásico ahora (¿sin internet?). Vuelve la próxima vez que abras el launcher.", "Не удалось скачать классический вид (нет интернета?). Он вернётся при следующем запуске."),
+        ["Mod menu ligado: o JOGAR abre com ele (no jogo, F4 ou RB + seta esquerda)."] = ("Mod menu on: PLAY opens with it (in the game, F4 or RB + left arrow).", "Mod menu activado: JUGAR abre con él (en el juego, F4 o RB + flecha izquierda).", "Мод-меню включено: ИГРАТЬ запускает с ним (в игре F4 или RB + стрелка влево)."),
+        ["Mod menu desligado: o JOGAR abre o jogo normal."] = ("Mod menu off: PLAY opens the normal game.", "Mod menu desactivado: JUGAR abre el juego normal.", "Мод-меню выключено: ИГРАТЬ запускает обычную игру."),
     };
 }
