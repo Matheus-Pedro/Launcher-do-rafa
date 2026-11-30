@@ -75,6 +75,14 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do foxhound no repositório do launcher (ex.: foxhound-v0.8.1).</summary>
     public string FoxhoundMirrorTagPrefix { get; set; } = "foxhound-";
 
+    // ---- VIctory AMD: releases do repositório oficial, um zip com o victory.exe e o launcher dele (VIctory.ps1)
+    public string VamdOwner { get; set; } = "eikkapine";
+    public string VamdRepo { get; set; } = "victory-amd";
+    /// <summary>Parte do nome do zip da release (o primeiro .zip que não é o código-fonte, se não achar).</summary>
+    public string VamdAssetName { get; set; } = ".zip";
+    /// <summary>Prefixo das tags de backup do VIctory AMD no repositório do launcher (ex.: vamd-v2026.11.30.5).</summary>
+    public string VamdMirrorTagPrefix { get; set; } = "vamd-";
+
     // ---- Pasta do jogo
     /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
     public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];

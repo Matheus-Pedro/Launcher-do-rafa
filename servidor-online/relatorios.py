@@ -29,8 +29,9 @@ DISCORD_ALERTS_WEBHOOK = os.environ.get("DISCORD_ALERTS_WEBHOOK", "")
 LOGS_PER_ERROR = 5                                   # logs de exemplo guardados por tipo de erro (os mais novos)
 MAX_LOG = 600_000                                    # bytes de log aceitos por relatório
 KEEP_DAYS = 120                                      # depois disso, o detalhe sai (a conta do tipo de erro fica)
-PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound"}
-PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "coolfox": "cool_fox", "foxhound": "foxhound"}
+PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd"}
+PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "coolfox": "cool_fox", "foxhound": "foxhound",
+              "vamd": "VIctory AMD"}
 RESULTS = {"ok", "caiu", "nao_abriu"}
 # O FPS só conta de partidas com pelo menos 45 leituras "em jogo" (3 minutos jogando de verdade: janela do jogo na
 # frente, a pessoa mexendo, o mundo na tela). Menos que isso, a partida ainda pegava menu e compilação de shaders.
@@ -245,6 +246,7 @@ MAIN_SETTINGS = {
                 ("SIXMOON_MENU_DLSS", "DLSS"), ("SIXMOON_MENU_FRAMEGEN", "FG"), ("SIXMOON_MENU_FG_TYPE", "tipo de FG")],
     "amd": [("XEN_PROFILE", "perfil"), ("XEN_FRAMEGEN", "FSR FG")],
     "foxhound": [("FOXHOUND_RES", "resolução"), ("FOXHOUND_DLSS", "DLSS"), ("FOXHOUND_FRAMEGEN", "FG"), ("FOXHOUND_FPS", "FPS alvo")],
+    "vamd": [("VAMD_QUALITY", "qualidade"), ("VAMD_CONSOLE", "console"), ("VAMD_UPSCALER", "upscaler"), ("VAMD_FRAMEGEN", "FG")],
     "coolfox": [("COOLFOX_PROFILE_RESOLVED", "perfil"), ("VICTORY_FRAME_INTERVAL_MS", "limite (ms/quadro)"),
                 ("VICTORY_RENDER_SCALE", "escala"), ("VICTORY_OUTPUT", "saída")],
 }
