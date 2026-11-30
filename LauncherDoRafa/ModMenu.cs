@@ -10,9 +10,10 @@ namespace LauncherDoRafa;
 ///   &lt;jogo&gt;\shvi\                       o ScriptHook VI e o menu, um só para todos os ports
 ///   &lt;jogo&gt;\d3dcompiler_47.dll            o carregador do Victory NVIDIA (ao lado do victory.exe)
 ///   &lt;jogo&gt;\RAZDA4A-XEN\d3dcompiler_47.dll o carregador do RAZDA4A XEN (ao lado do RAZDA4A_XEN.exe)
+///   &lt;jogo&gt;\sixmoon, cool_fox, foxhound, victory-amd: o carregador ao lado do .exe de cada um (veja PortDir)
 /// O carregador só age no port da pasta em que está, e só quando o port abre com LAUNCHERDORAFA_MODS=1 (o botão MOD
 /// MENU) ou, sem a variável, com um shvi\mods.on (teste à mão; o launcher apaga ao instalar). O JOGAR normal abre sem
-/// a variável e sem o mods.on: sem mods. O cool_fox e o sixmoon não mudam.
+/// a variável e sem o mods.on: sem mods.
 ///
 /// O pacote vem da release "modmenu-..." deste repositório (workflow "Mod menu"): LauncherDoRafa-ModMenu.zip.
 /// </summary>
@@ -34,8 +35,15 @@ public static class ModMenu
     /// <summary>Texto que só o carregador tem (para não confundir com um d3dcompiler_47.dll de verdade).</summary>
     private static readonly byte[] LoaderMarker = Encoding.ASCII.GetBytes("Carregador do Rafa");
 
-    /// <summary>Os ports em que o mod menu funciona (os que importam d3dcompiler_47.dll e mapeiam o jogo com LoadLibraryExW).</summary>
-    public static bool Supported(string port) => port is "nvidia" or "amd";
+    /// <summary>
+    /// Os ports com mod menu: todos. Conferido nos .exe de cada um (30/11/2026): todos importam o d3dcompiler_47.dll
+    /// (o carregador entra no lugar dele, ao lado do .exe) e carregam o jogo preparado ("victory-image-..." ou
+    /// "sixmoon-image-...") pelo LoadLibraryExW, que o carregador troca. O cool_fox, o foxhound e o VIctory AMD abrem
+    /// pelo launcher deles (script ou .exe próprio), que passa a variável LAUNCHERDORAFA_MODS para o jogo.
+    /// </summary>
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd"];
+
+    public static bool Supported(string port) => Ports.Contains(port);
 
     public static string ShviDir(string game) => Path.Combine(game, "shvi");
 
@@ -44,8 +52,25 @@ public static class ModMenu
     {
         "nvidia" => game,
         "amd" => Xen.Dir(game),
+        "sixmoon" => ExeDir(Path.Combine(game, "sixmoon"), "sixmoon.exe"),
+        "coolfox" => ExeDir(Path.Combine(game, CoolFox.Folder), "victory.exe"),
+        "foxhound" => ExeDir(Path.Combine(game, Foxhound.Folder), "victory.exe"),
+        "vamd" => ExeDir(Path.Combine(game, VictoryAmd.Folder), "victory.exe"),
         _ => null,
     };
+
+    /// <summary>A pasta do .exe do port dentro da pasta dele (o zip de alguns ports traz subpastas). Sem achar: a própria pasta.</summary>
+    private static string ExeDir(string root, string exe)
+    {
+        try
+        {
+            if (File.Exists(Path.Combine(root, exe)) || !Directory.Exists(root)) return root;
+            var found = Directory.EnumerateFiles(root, exe, new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3 })
+                .OrderBy(f => f.Length).FirstOrDefault();
+            return found is null ? root : Path.GetDirectoryName(found)!;
+        }
+        catch { return root; }
+    }
 
     public static bool IsLoader(string path)
     {

@@ -6,8 +6,8 @@ O que tem aqui
   shvi\                o ScriptHook VI (modpapi/scripthook-vi) com o trainer de exemplo
 
 Pelo launcher (o jeito fácil)
-  O botão MOD MENU, ao lado do JOGAR (Victory NVIDIA e RAZDA4A XEN), baixa e põe tudo no lugar sozinho e abre o jogo
-  com o menu. O JOGAR normal abre sem o menu.
+  O botão MOD MENU, ao lado do JOGAR (em todos os ports), baixa e põe tudo no lugar sozinho e abre o jogo com o
+  menu. O JOGAR normal abre sem o menu. O launcher também atualiza o mod menu sozinho quando sai um novo.
 
 Teste à mão (Victory NVIDIA)
   1. Copie a pasta "shvi" para a pasta do jogo (onde fica o game_scarlett_master.exe).
@@ -36,7 +36,8 @@ Atalhos no teclado (com o menu aberto ou fechado)
   F8  nunca procurado (liga / desliga)
   F9  invencível (liga / desliga)
 
-Os outros ports (cool_fox, sixmoon) ficam como estão: o carregador só age no port em cuja pasta ele está.
+Outros ports: o "d3dcompiler_47.dll" vai ao lado do .exe de cada um (sixmoon\sixmoon.exe, cool_fox\...\victory.exe,
+foxhound\victory.exe, victory-amd\victory.exe). O carregador só age no port em cuja pasta ele está.
 
 Como tirar
   Apague o shvi\mods.on (desliga sem tirar nada) ou o d3dcompiler_47.dll que você copiou (o da pasta do jogo e/ou o
