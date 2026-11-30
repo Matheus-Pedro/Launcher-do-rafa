@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.36 · 29/11/2026
 - 📊 FPS da sua placa ainda mais confiável: o launcher espera 3 minutos depois que o jogo abre (passa a abertura, o menu e a primeira compilação de shaders) e ignora menus, pausa e números impossíveis. Nada de "300 FPS" de menu na conta.
 
 ## v3.0.35 · 29/11/2026
