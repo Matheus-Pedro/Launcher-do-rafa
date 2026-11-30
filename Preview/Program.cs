@@ -69,7 +69,9 @@ if (args.Length > 1 && args[0] == "--pad")
 
 // [pasta] [largura altura]: as imagens num tamanho de janela (padrão 980x580)
 var shotSize = args.Length >= 3 ? new Size(double.Parse(args[1]), double.Parse(args[2])) : (Size?)null;
-foreach (var state in states)
+// LAUNCHERDORAFA_STATES=ready,settings: só esses
+var only = Environment.GetEnvironmentVariable("LAUNCHERDORAFA_STATES")?.Split(',', StringSplitOptions.RemoveEmptyEntries);
+foreach (var state in states.Where(s => only is null || only.Contains(s)))
 {
     var w = new LauncherDoRafa.MainWindow(autoStart: false);
     if (shotSize is { } ss) { w.Width = ss.Width; w.Height = ss.Height; }

@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🧭 Barra de cima mais limpa: as ferramentas ficam num grupo só e minimizar, maximizar e fechar ficam sempre no mesmo lugar (o X não anda mais quando muda o número de online).
+- 🖥️ Tela cheia sem zoom gigante: o launcher cresce um pouco para ficar confortável de ler e usa o resto da tela como espaço, com tudo bem posicionado.
 
 ## v3.0.37 · 29/11/2026
 - ✅ "Seu PC está pronto?": ao lado de "Sua placa", o launcher confere a sua máquina para o port escolhido (placa com mesh shaders, memória virtual, espaço livre, pasta do jogo) e mostra o que falta, com um botão que resolve ou leva direto ao lugar certo. Se algo vai impedir o jogo de abrir, ele avisa antes de você clicar em JOGAR.
