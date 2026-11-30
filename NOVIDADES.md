@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⚡ foxhound: o DLSS e o Frame Generation precisam do Streamline da NVIDIA. Agora, numa placa NVIDIA, o launcher oferece baixar com um clique (opcional, uns 70 MB, direto da NVIDIA) e já põe na pasta certa.
+- 🛡️ Quando o Windows bloqueia o port (Controle Inteligente de Aplicativos), o launcher agora explica o que aconteceu e abre a tela certa da Segurança do Windows, em vez de só mostrar um erro.
 - 🎮 O MOD MENU virou uma chavinha ao lado do JOGAR. Ligada, o JOGAR abre com o mod menu; desligada, o jogo normal.
 - 🎨 Visual novo, no estilo das lojas de jogos: barra lateral com os ports (capa, nome e a bolinha de saúde de cada um), o PRESENTE DE NATAL em destaque, o banner do port com o JOGAR, o MOD MENU e o CONFIGURAR, e embaixo as novidades, os números da sua placa e o que falta para jogar. A abertura, as 6 estrelas e a faixa da Tropa do Juvitando continuam.
 - 💾 Leve seu save de um port para outro: no 💾 Backup dos saves aparece "SEUS SAVES NOS OUTROS PORTS", com a data de cada um e um botão TRAZER PARA CÁ. E se o seu save mais novo estiver em outro port, o launcher avisa perto do JOGAR. O save do port atual é guardado antes, e as configurações do jogo dele ficam.

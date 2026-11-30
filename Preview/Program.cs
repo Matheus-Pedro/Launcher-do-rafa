@@ -10,7 +10,7 @@ AppBuilder.Configure<LauncherDoRafa.App>()
     .SetupWithoutStarting();
 LauncherDoRafa.MainWindow.PreviewMode = true;
 
-var states = new[] { "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave" };
+var states = new[] { "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave", "streamline" };
 
 // --check [largura altura]: verificador de layout (textos que vazam ou ficam por cima de botões), sem gerar imagens
 if (args.Length > 0 && args[0] == "--check")
@@ -50,6 +50,16 @@ if (args.Length > 2 && args[0] == "--padseq")
         Console.WriteLine($"{i:D2} {name} -> {got}");
         i++;
     }
+    return;
+}
+
+// --streamline pasta-do-jogo-de-teste: baixa o Streamline da NVIDIA como o launcher faz (para conferir)
+if (args.Length > 1 && args[0] == "--streamline")
+{
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    // fora do dispatcher do Avalonia (bloquear a thread dele aqui travaria os "await")
+    Task.Run(() => LauncherDoRafa.Streamline.InstallAsync(args[1], null, CancellationToken.None)).GetAwaiter().GetResult();
+    Console.WriteLine($"ok em {sw.Elapsed.TotalSeconds:0}s · instalado: {LauncherDoRafa.Streamline.Installed(args[1])}");
     return;
 }
 

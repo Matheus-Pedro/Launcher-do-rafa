@@ -268,6 +268,10 @@ public partial class MainWindow
                 StartTool("SystemPropertiesPerformance.exe");
                 SetStatus(T("Na janela que abriu: aba Avançado → Memória virtual → Alterar → \"Gerenciar automaticamente\". Depois reinicie o PC."), Yellow);
                 break;
+            case FixAction.SmartAppControl:
+                StartTool("windowsdefender://appbrowser");
+                SetStatus(T("Em \"Controle de aplicativos e do navegador\" → \"Controle Inteligente de Aplicativos\". Atenção: desligado, o Windows só deixa ligar de novo reinstalando o Windows."), Yellow);
+                break;
             case FixAction.Antivirus:
                 StartTool("windowsdefender://threatsettings");
                 SetStatus(T("Em \"Configurações de proteção contra vírus e ameaças\" → Exclusões → Adicionar: a pasta do jogo e a pasta Temp\\LauncherDoRafa."), Yellow);
