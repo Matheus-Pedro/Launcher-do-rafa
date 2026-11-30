@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 💾 Leve seu save de um port para outro: no 💾 Backup dos saves aparece "SEUS SAVES NOS OUTROS PORTS", com a data de cada um e um botão TRAZER PARA CÁ. E se o seu save mais novo estiver em outro port, o launcher avisa perto do JOGAR. O save do port atual é guardado antes, e as configurações do jogo dele ficam.
 
 ## v3.0.49 · 30/11/2026
 - 🛠️ Corrigido: abrir o launcher duas vezes seguidas (dois cliques rápidos no ícone) podia fazer ele fechar sozinho.

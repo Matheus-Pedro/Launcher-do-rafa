@@ -685,6 +685,21 @@
 
           <!-- coluna direita: atalho do save pronto + novidades -->
           <StackPanel x:Name="RightColumn" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="330" Spacing="10">
+            <!-- o save mais novo da pessoa está em outro port: TRAZER abre o 💾 com ele pronto para confirmar; × não mostra mais (para esse save) -->
+            <Border x:Name="PortSaveTip" IsVisible="False" Background="#F00B0517" BorderBrush="#663DB5FF" BorderThickness="1"
+                    CornerRadius="10" Padding="12,6,6,6">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel VerticalAlignment="Center" Spacing="0">
+                  <TextBlock x:Name="PortSaveTipTitle" FontSize="12" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="PortSaveTipText" FontSize="10" Foreground="#A6FFFFFF" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="PortSaveTipUseBtn" Classes="ghost" Content="TRAZER" Padding="12,5" FontSize="10.5" Margin="8,0,4,0"
+                        ToolTip.Tip="Abre o Backup dos saves com esse save pronto para confirmar (o save deste port é guardado antes)"/>
+                <Button Grid.Column="2" x:Name="PortSaveTipHideBtn" Classes="win close" Width="28" Height="26" ToolTip.Tip="Não mostrar mais para este save">
+                  <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
+                </Button>
+              </Grid>
+            </Border>
             <!-- atalho do save pronto (70% da história): USAR abre o 💾 com ele pronto para confirmar; × não mostra mais -->
             <Border x:Name="ReadySaveTip" IsVisible="False" Background="#F00B0517" BorderBrush="#66FF2A6D" BorderThickness="1"
                     CornerRadius="10" Padding="12,6,6,6">
@@ -951,6 +966,10 @@
                 </Border>
                 <CheckBox x:Name="SavesAutoCheck" Foreground="White" FontSize="12.5"
                           Content="Backup automático ao clicar em JOGAR (guarda os 10 últimos)"/>
+                <!-- os saves que a pessoa tem nos outros ports (todos guardam no mesmo formato): trazer para o port escolhido -->
+                <TextBlock x:Name="OtherSavesTitle" Text="SEUS SAVES NOS OUTROS PORTS" FontSize="10" FontWeight="Bold" LetterSpacing="2"
+                           Foreground="#FF7AA2" Margin="0,4,0,0" IsVisible="False"/>
+                <StackPanel x:Name="OtherSavesList" Spacing="6"/>
                 <TextBlock Text="SAVES PRONTOS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
                 <StackPanel x:Name="ReadySavesList" Spacing="6"/>
                 <TextBlock Text="BACKUPS" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,4,0,0"/>
