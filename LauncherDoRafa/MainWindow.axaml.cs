@@ -156,6 +156,7 @@ public partial class MainWindow : Window
         NavSavesBtn.Click += (_, _) => OpenSaves();
         NavFoldersBtn.Click += (_, _) => OpenFolders();
         NavReportsBtn.Click += (_, _) => OpenReports();
+        InitStarsNag();
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         NavSettingsBtn.Click += (_, _) => OpenSettings();
@@ -246,6 +247,7 @@ public partial class MainWindow : Window
             else if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
             else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ReportsOverlay.IsVisible) ReportsOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && StarsNagOverlay.IsVisible) CloseStarsNag();
             else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
@@ -1678,11 +1680,14 @@ public partial class MainWindow : Window
     {
         if (c is null) { if (!_onlineStreamAlive) OnlineBox.IsVisible = false; return; } // servidor fora: some, sem aviso
         _onlineStreamAlive = true;
+        _nagOnline = c.Online;
         if (c.Stars is { } stars) // as estrelas que o servidor acompanha: iguais para todo mundo e sempre em dia
         {
+            _nagStars = stars;
             StarsCount.Text = stars.ToString("N0", Tr.Culture);
             StarsCount.IsVisible = true;
         }
+        if (StarsNagOverlay.IsVisible) UpdateStarsNag(); // os números chegaram com a tela aberta
         OnlineText.Text = c.Playing > 0 ? F("{0} online · {1} jogando", c.Online.ToString("N0", Tr.Culture), c.Playing.ToString("N0", Tr.Culture))
                                         : F("{0} online", c.Online.ToString("N0", Tr.Culture));
         string Name(string p) => p switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", _ => "Victory NVIDIA" };
@@ -4190,7 +4195,7 @@ public partial class MainWindow : Window
     {
         if (_eggBitmap is null || _eggTimer is not null) return;
         // não atrapalha: nem com uma tela aberta por cima, nem durante a introdução
-        if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible || ReportsOverlay.IsVisible
+        if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible || ReportsOverlay.IsVisible || StarsNagOverlay.IsVisible
             || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible || VersionsOverlay.IsVisible || PcCheckOverlay.IsVisible) return;
         EasterEggBox.IsVisible = true;
         _eggStart = DateTime.Now;
@@ -4444,6 +4449,7 @@ public partial class MainWindow : Window
             if (doc.RootElement.TryGetProperty("stargazers_count", out var n))
             {
                 StarsCount.Text = n.GetInt32().ToString("N0", Tr.Culture);
+                _nagStars = n.GetInt32();
                 StarsCount.IsVisible = true;
             }
         }
@@ -4538,6 +4544,7 @@ public partial class MainWindow : Window
         {
             var done = SetRevealAt((DateTime.Now - _revealStart).TotalSeconds);
             if (!done) RequestAnimationFrame(Frame);
+            else { var nag = MaybeShowStarsNagAsync(); } // a campanha das estrelas, depois da entrada
         }
         RequestAnimationFrame(Frame);
     }
@@ -5558,6 +5565,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 IntroOverlay.IsVisible = true;
                 SetIntroAt(Environment.GetEnvironmentVariable("LAUNCHERDORAFA_INTRO_T") is { } it && double.TryParse(it, System.Globalization.CultureInfo.InvariantCulture, out var itv) ? itv : 1.55); // um instante do meio (com o vermelho do giroflex aceso): logo assentada, nome entrando, barra crescendo
+                break;
+            case "starsnag":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoStarsNag();
                 break;
             case "stars":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

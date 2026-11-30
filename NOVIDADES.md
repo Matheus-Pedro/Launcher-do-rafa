@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⭐ Campanha das estrelas: depois da abertura, uma tela pedindo uma estrela no GitHub, com quantas pessoas estão online e quantas estrelas o projeto tem. "JÁ DEI ESTRELA" faz ela sumir de vez.
 - 🆕 Port novo (em teste): **mandy** (Leonida Continued), para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. O mandy não publica o programa pronto, então o launcher compila a partir do código deles: cada versão nova aparece em VERSÕES. As opções ficam no CONFIGURAR, e a logo deles está na capa.
 - 📊 Aba nova "Relatórios" na barra lateral: os problemas mais comuns de cada port nos últimos 7 dias (quantas vezes, em quantos PCs, em quais placas, drivers e versões), de quem joga pelo launcher, tudo junto e anônimo. Dá para ver se o seu problema é só seu.
 - ✅ "Seu PC está pronto?": com o Frame Generation ligado, o launcher confere se o "Agendamento de GPU acelerado por hardware" do Windows está ligado (sem ele a geração de quadros não funciona) e leva direto para a tela onde liga.

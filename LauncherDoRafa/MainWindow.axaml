@@ -1112,6 +1112,69 @@
         </Border>
       </Border>
       <!-- ===================== BACKUP DOS SAVES ===================== -->
+      <!-- ===================== CAMPANHA DAS ESTRELAS (depois da abertura, por um tempo) ===================== -->
+      <Border x:Name="StarsNagOverlay" IsVisible="False" Background="#E605010C">
+        <Border Width="600" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FA0E0620" BorderBrush="#FFC857"
+                BorderThickness="1.5" CornerRadius="18" Padding="30,24,30,22" BoxShadow="0 0 60 0 #66FF2A6D">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="ALERTA DE PROCURADO" FontSize="11" FontWeight="Black" LetterSpacing="3" Foreground="#FF7AA2" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" x:Name="StarsNagCloseBtn" Classes="win close" Width="32" Height="28" IsEnabled="False" ToolTip.Tip="Fechar">
+                <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+              </Button>
+            </Grid>
+            <StackPanel x:Name="StarsNagStars" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+            <TextBlock x:Name="StarsNagTitle" Text="O LAUNCHER PRECISA DE VOCÊ!" FontSize="30" FontWeight="Black" FontStyle="Italic"
+                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" LetterSpacing="-0.5">
+              <TextBlock.Foreground>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Offset="0" Color="#FF3D8B"/>
+                  <GradientStop Offset="0.55" Color="#FF8A3D"/>
+                  <GradientStop Offset="1" Color="#FFD45C"/>
+                </LinearGradientBrush>
+              </TextBlock.Foreground>
+              <TextBlock.Effect>
+                <DropShadowEffect BlurRadius="30" OffsetX="0" OffsetY="0" Color="#FF2A6D" Opacity="0.5"/>
+              </TextBlock.Effect>
+            </TextBlock>
+            <TextBlock x:Name="StarsNagFact" FontSize="15" FontWeight="Bold" Foreground="White" TextAlignment="Center" TextWrapping="Wrap"
+                       HorizontalAlignment="Center"/>
+            <StackPanel Spacing="5" Margin="0,2,0,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="StarsNagProgressText" FontSize="11" FontWeight="Bold" Foreground="#FFD166"/>
+                <TextBlock Grid.Column="1" x:Name="StarsNagGoalText" FontSize="11" FontWeight="Bold" Foreground="#99FFFFFF"/>
+              </Grid>
+              <ProgressBar x:Name="StarsNagBar" Height="10" Minimum="0" Maximum="100" Value="30" CornerRadius="5" Background="#26FFFFFF">
+                <ProgressBar.Foreground>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#FF3D8B"/>
+                    <GradientStop Offset="0.6" Color="#FF8A3D"/>
+                    <GradientStop Offset="1" Color="#FFD45C"/>
+                  </LinearGradientBrush>
+                </ProgressBar.Foreground>
+              </ProgressBar>
+            </StackPanel>
+            <TextBlock FontSize="12" Foreground="#CCFFFFFF" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
+                       Text="O launcher é de graça e feito na raça. Cada estrela faz ele aparecer pra mais gente no GitHub e dá gás pra quem faz os ports continuar. É grátis e leva 10 segundos."/>
+            <TextBlock FontSize="11" Foreground="#99FFFFFF" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
+                       Text="1. Clique no botão  ·  2. Entre no GitHub (criar conta é grátis)  ·  3. Clique em &quot;Star&quot;"/>
+            <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D" HorizontalAlignment="Center" Margin="0,4,0,0">
+              <Button x:Name="StarsNagGoBtn" Classes="primary" Height="52" MinWidth="320" RenderTransformOrigin="50%,50%">
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                  <Path Width="18" Height="18" Stretch="Uniform" Fill="#FFE27A" VerticalAlignment="Center"
+                        Data="M8,0 L10.4,5.2 L16,5.8 L11.8,9.6 L13,15.2 L8,12.3 L3,15.2 L4.2,9.6 L0,5.8 L5.6,5.2 Z"/>
+                  <TextBlock x:Name="StarsNagGoText" Text="DAR MINHA ESTRELA" FontSize="19" FontWeight="Black" FontStyle="Italic" LetterSpacing="2"
+                             VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </Border>
+            <Grid ColumnDefinitions="*,*" Margin="0,2,0,0">
+              <Button x:Name="StarsNagDoneBtn" Classes="ghost" Content="JÁ DEI ESTRELA ✓" HorizontalAlignment="Center" Padding="14,7"/>
+              <Button Grid.Column="1" x:Name="StarsNagLaterBtn" Classes="ghost" Content="Agora não" HorizontalAlignment="Center" Padding="14,7" IsEnabled="False"/>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Border>
       <!-- ===================== RELATÓRIOS (os problemas mais comuns do port, juntos e anônimos) ===================== -->
       <Border x:Name="ReportsOverlay" IsVisible="False" Background="#CC05010C">
         <Border Width="680" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
