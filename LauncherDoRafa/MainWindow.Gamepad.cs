@@ -212,7 +212,7 @@ public partial class MainWindow
     private bool InSidebar(Control c) => c.GetVisualAncestors().Contains(Sidebar);
 
     private Button? SelectedPortButton() =>
-        new[] { VendorNvidiaBtn, VendorSixmoonBtn, VendorFoxhoundBtn, VendorAmdBtn, VendorVamdBtn, VendorCoolFoxBtn }
+        new[] { VendorNvidiaBtn, VendorSixmoonBtn, VendorFoxhoundBtn, VendorAmdBtn, VendorVamdBtn, VendorCoolFoxBtn, VendorMandyBtn }
             .FirstOrDefault(b => b.Classes.Contains("selected") && b.IsEffectivelyVisible);
 
     private static Control PadDefault(List<Control> targets, Visual layer) =>
@@ -285,7 +285,7 @@ public partial class MainWindow
     /// <summary>LB/RB na tela principal: o port anterior ou o próximo (NVIDIA, AMD, SIXMOON, COOL FOX).</summary>
     private void PadSwitchPort(int step)
     {
-        Button[] ports = [VendorNvidiaBtn, VendorAmdBtn, VendorSixmoonBtn, VendorCoolFoxBtn, VendorFoxhoundBtn, VendorVamdBtn];
+        Button[] ports = [VendorNvidiaBtn, VendorAmdBtn, VendorSixmoonBtn, VendorCoolFoxBtn, VendorFoxhoundBtn, VendorVamdBtn, VendorMandyBtn];
         var now = Array.FindIndex(ports, p => p.Classes.Contains("selected"));
         var next = ports[((now < 0 ? 0 : now) + step + ports.Length) % ports.Length];
         PadActivate(next);

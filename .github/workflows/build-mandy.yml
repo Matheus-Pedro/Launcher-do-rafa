@@ -1,0 +1,192 @@
+# Compila o mandy (Leonida Continued, github.com/ProjectLeonida/mandy) para o launcher.
+#
+# O mandy não publica o programa pronto: cada pessoa compila no próprio PC (Rust + Visual Studio Build Tools). Aqui o
+# GitHub compila no lugar dela, do mesmo jeito que o d3d12\scripts\build-nvidia.ps1 deles (perfil diag, com o menu F1
+# e o painel F3), e publica uma release "mandy-v<data do commit>-<commit>" (não vira a "latest" do launcher). Assim
+# cada versão do mandy fica na tela VERSÕES do launcher.
+#
+# - Sem o DLSS que melhora a imagem: ele liga a biblioteca da NVIDIA (nvsdk_ngx_d.lib) dentro do programa, e o
+#   próprio mandy diz que esse programa é para uso próprio, não para repassar. O Frame Generation (Streamline) é
+#   carregado na hora de jogar e funciona: o launcher baixa o Streamline da NVIDIA, a pedido da pessoa.
+# - O pacote tem a estrutura do repositório deles (só o que o scripts\play-d3d12.ps1 usa) com o leonida.exe pronto;
+#   o launcher abre o jogo pelo script deles. Sem o target\diag\built-with.txt: com ele o script tentaria recompilar.
+# - O mandy é GPL-3.0: cada release leva o código-fonte daquele commit e o link da origem. Nenhum arquivo do jogo.
+#
+# Roda a cada 3 horas e à mão; só compila quando o main do mandy tem um commit que ainda não virou release.
+# Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
+name: Compilar o mandy
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, tag ou branch do mandy (vazio = o main de agora)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se esse commit já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: ProjectLeonida/mandy
+  PREFIX: mandy-
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-main}"
+          json=$(gh api "repos/$UPSTREAM/commits/$ref")
+          sha=$(echo "$json" | jq -r .sha)
+          date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+          short=${sha:0:7}
+          tag="${PREFIX}v$date-$short"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Baixar o mandy
+        uses: actions/checkout@v4
+        with:
+          repository: ProjectLeonida/mandy
+          ref: ${{ needs.check.outputs.sha }}
+          path: mandy
+          persist-credentials: false
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            mandy/d3d12/target
+          key: mandy-cargo-${{ hashFiles('mandy/d3d12/Cargo.lock', 'mandy/d3d12/rust-toolchain.toml') }}
+          restore-keys: mandy-cargo-
+
+      - name: Compilar (perfil diag, sem DLSS)
+        shell: pwsh
+        working-directory: mandy/d3d12
+        run: |
+          rustup show active-toolchain
+          cargo build --locked --profile diag -p leonida --features 'diagnostics,mimalloc'
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $src = "mandy"; $out = "pkg"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          function Put([string]$rel) {
+            $from = Join-Path $src $rel; $to = Join-Path $out $rel
+            if (-not (Test-Path $from)) { Write-Host "(não tem $rel)"; return }
+            New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+            Copy-Item $from $to -Recurse -Force
+          }
+          'LICENSE', 'README.md', 'assets\logo.svg', 'mods', 'scripts\play-d3d12.ps1',
+          'tools\prompt_glyph_movies.py', 'tools\pc_prompt_glyphs.py', 'tools\ps_prompt_glyphs.py',
+          'd3d12\scripts', 'd3d12\LICENSE', 'd3d12\README.md', 'd3d12\leonida.example.toml', 'd3d12\Get-D3D12.cmd' |
+            ForEach-Object { Put $_ }
+          New-Item -ItemType Directory -Force "$out\d3d12\target\diag" | Out-Null
+          Copy-Item "$src\d3d12\target\diag\leonida.exe" "$out\d3d12\target\diag\leonida.exe"
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
+          github.com/ProjectLeonida/mandy, commit ${{ needs.check.outputs.sha }}.
+          Perfil diag com diagnostics e mimalloc, sem DLSS (o DLSS liga a biblioteca da NVIDIA, que não pode ser repassada).
+          O mandy é GPL-3.0 (LICENSE). O código-fonte deste commit está na release.
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "mandy-win64.zip" -CompressionLevel Optimal
+          Get-Item mandy-win64.zip | Format-List Name, Length
+
+      - name: Publicar a release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "mandy-$TAG-source.zip"
+          sha256sum mandy-win64.zip "mandy-$TAG-source.zip" > SHA256SUMS.txt
+          # o que mudou desde a versão compilada antes (os commits do mandy, sem os de merge): vira o NOVIDADES do launcher
+          prev=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+                 grep -v "^$TAG\$" | sort -V -r | head -n 1 || true)
+          changes=""
+          if [ -n "$prev" ]; then
+            base="${prev##*-}"
+            changes=$(gh api "repos/$UPSTREAM/compare/$base...$SHA" \
+              -q '.commits | reverse | .[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' 2>/dev/null | head -n 15 || true)
+          fi
+          if [ -z "$changes" ]; then
+            changes=$(gh api "repos/$UPSTREAM/commits?sha=$SHA&per_page=20" \
+              -q '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' | head -n 8)
+          fi
+          {
+            echo "## O que mudou no mandy"
+            echo "$changes" | sed 's/^/- /'
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
+            echo "> do [mandy (Leonida Continued)](https://github.com/$UPSTREAM). O mandy não publica o programa pronto;"
+            echo "> esta é a compilação do código deles, sem mudanças (perfil diag, sem o DLSS de imagem da NVIDIA)."
+            echo "> O mandy é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
+            echo "> o código-fonte deste commit está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" mandy-win64.zip "mandy-$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" mandy-win64.zip "mandy-$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              --title "mandy ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  cleanup:
+    needs: [check, build]
+    if: always() && inputs.manter != ''
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+          sort -V -r | tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done

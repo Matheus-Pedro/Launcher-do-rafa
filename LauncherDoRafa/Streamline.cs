@@ -45,10 +45,17 @@ public static class Streamline
     public static bool Installed(string game) =>
         TargetDir(game) is { } d && Files.All(f => File.Exists(Path.Combine(d, f)));
 
+    /// <summary>Os arquivos estão nessa pasta (a do foxhound ou a do mandy).</summary>
+    public static bool InstalledIn(string dir) => Files.All(f => File.Exists(Path.Combine(dir, f)));
+
     /// <summary>Baixa da NVIDIA e põe na pasta "streamline" do foxhound. Junto vai o license.txt da NVIDIA.</summary>
-    public static async Task InstallAsync(string game, IProgress<(long done, long total)>? progress, CancellationToken ct)
+    public static Task InstallAsync(string game, IProgress<(long done, long total)>? progress, CancellationToken ct) =>
+        InstallToAsync(TargetDir(game) ?? throw new InvalidOperationException("Instale o foxhound antes."), progress, ct);
+
+    /// <summary>Baixa da NVIDIA e põe os arquivos nessa pasta (a do foxhound, ou o nvidia-sdk\Streamline\bin\x64 do mandy).</summary>
+    public static async Task InstallToAsync(string target, IProgress<(long done, long total)>? progress, CancellationToken ct)
     {
-        var target = TargetDir(game) ?? throw new InvalidOperationException("Instale o foxhound antes.");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var temp = target + ".download";
         if (Directory.Exists(temp)) Directory.Delete(temp, true);
         Directory.CreateDirectory(temp);

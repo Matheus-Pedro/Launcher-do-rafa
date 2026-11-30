@@ -18,7 +18,7 @@ namespace LauncherDoRafa;
 public static class GameSplash
 {
     /// <summary>Os programas que abrem a janela do jogo: Victory, sixmoon, XEN, ou o próprio jogo.</summary>
-    private static readonly string[] GameProcesses = ["victory", "sixmoon", "RAZDA4A_XEN", "game_scarlett_master"];
+    private static readonly string[] GameProcesses = ["victory", "sixmoon", "RAZDA4A_XEN", "game_scarlett_master", "leonida", "leonida_sm"];
 
     /// <summary>Janela menor que isso é outra coisa (console, pergunta, barra de progresso), não o jogo.</summary>
     private const int MinWidth = 960, MinHeight = 540;

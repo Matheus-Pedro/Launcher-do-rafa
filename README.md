@@ -12,6 +12,7 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **NVIDIA e AMD** | [cool_fox](https://github.com/DoubleGhosty/cool_fox) | releases do repositório oficial |
 | **NVIDIA** (em teste) | [foxhound](https://github.com/readmet3xt-lab/foxhound) | releases do repositório oficial |
 | **AMD** (em teste) | [VIctory AMD](https://github.com/eikkapine/victory-amd) | releases do repositório oficial |
+| **NVIDIA e AMD** (em teste) | [mandy (Leonida Continued)](https://github.com/ProjectLeonida/mandy) | compilado pelo launcher (o mandy não publica o programa pronto) |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.
 
@@ -51,6 +52,7 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
    - **SIXMOON:** o `sixmoon.exe` fica em `<pasta do jogo>\sixmoon`. As principais opções do F1 dele dão para mudar no ⚙ do launcher (gravadas no mesmo `sixmoon-settings.txt`) e a linha **SHADERS** pré-traduz os shaders como o F1 faz; as teclas mudam no F1, em CONTROLES. Saves, logs e cache ficam em `%LOCALAPPDATA%\sixmoon`.
    - **FOXHOUND (em teste):** fica em `<pasta do jogo>\foxhound`. O launcher abre o `Foxhound.exe` dele, e CONFIGURAR e PRÉ-COMPILAR abrem a janela de opções dele.
    - **VICTORY AMD (em teste):** fica em `<pasta do jogo>\victory-amd`. O launcher abre o `VIctory.ps1` dele (com `-NoGui` para jogar e `-Warm` para pré-compilar); saves, cache, logs e o `victory.ini` ficam nessa pasta. CONFIGURAR abre a janela de opções dele.
+   - **MANDY (em teste):** fica em `<pasta do jogo>\mandy`, com a estrutura do repositório dele e o `leonida.exe` compilado pelo workflow `build-mandy.yml` (sem o DLSS de imagem, que liga uma biblioteca da NVIDIA que não pode ser repassada; o Frame Generation funciona com o Streamline que o launcher baixa). O launcher abre o `scripts\play-d3d12.ps1` dele com as opções do CONFIGURAR; ele prepara os shaders que faltam antes de abrir. Saves e cache em `%LOCALAPPDATA%\Leonida\d3d12`, logs em `%LOCALAPPDATA%\Leonida\logs`. No Windows 10, baixa antes o Direct3D 12 novo da Microsoft (o `get-d3d12.ps1` dele).
 
 Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o port mesmo assim, mas avisa e não deixa jogar até você apontar a pasta certa.
 
@@ -99,6 +101,7 @@ O Action **Release do launcher** ficou só como reserva, manual, e gera o `.exe`
 - **Backup do Victory NVIDIA:** roda sozinho a cada 3 horas; cada backup leva o `victory.exe`, o código-fonte daquela versão (o Victory é GPL-3.0), um `SHA256SUMS.txt` e o link da release original.
 - **Backup do cool_fox:** igual ao do sixmoon, como `coolfox-<tag>`, com o código-fonte (GPL-3.0-or-later).
 - **Backup do VIctory AMD:** a cada hora, como `vamd-<tag>`, com o código-fonte (GPL-3.0) e o link da origem.
+- **Compilação do mandy:** a cada 3 horas, se o `main` do mandy tem commit novo, o GitHub compila e publica `mandy-v<data>-<commit>`, com o código-fonte (GPL-3.0), o link da origem e a lista do que mudou.
 - **Backup do sixmoon:** roda a cada 3 horas, igual ao do Victory, e guarda cada versão nova como `sixmoon-<tag>`, com o código-fonte (GPL-3.0-or-later) e o link da origem.
 - **Backup do RAZDA4A XEN:** roda a cada 3 horas, confere o `main` do XEN e, se mudou, guarda a versão como `xen-<commit>`, com o código-fonte (o XEN também é GPL-3.0) e o link da origem.
 

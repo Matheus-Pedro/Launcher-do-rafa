@@ -28,11 +28,25 @@ public partial class MainWindow
             T("Da família do Victory, para NVIDIA e AMD, com perfis prontos para placas de 4 GB, 8 GB e AMD."), "#D28E05"),
         "foxhound" => new("foxhound", "foxhound", _cfg.FoxhoundOwner, _cfg.FoxhoundRepo, null, ["NVIDIA RTX", "DLSS", "Frame Gen", T("EM TESTE")],
             T("Port novo para placas NVIDIA RTX, com DLSS e geração de quadros. As opções ficam na janela dele (CONFIGURAR)."), "#C05AD6"),
+        "mandy" => new("mandy", "mandy", _cfg.MandyOwner, _cfg.MandyRepo, "GPL-3.0", ["NVIDIA", "AMD", "Frame Gen", T("EM TESTE")],
+            T("A continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."), "#E236AA"),
         "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4", T("EM TESTE")],
             T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro."), "#D8434F"),
         _ => new("nvidia", "Victory NVIDIA", _cfg.Owner, _cfg.Repo, "GPL-3.0", ["NVIDIA RTX", "GTX 16", "DLSS", "Frame Gen"],
             T("O port mais usado: feito para placas NVIDIA RTX e GTX 16, com DLSS, geração de quadros e o menu F1 completo."), "#338CED"),
     };
+
+    /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
+    internal static readonly string[] AllPorts = [.. ModMenu.Ports, "mandy"];
+
+    private static Bitmap? _mandyLogo;
+    /// <summary>A logo do mandy (do README deles): no banner e na miniatura da barra lateral.</summary>
+    private static Bitmap? MandyLogo()
+    {
+        if (_mandyLogo is not null) return _mandyLogo;
+        try { _mandyLogo = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/mandy-logo.png"))); } catch { }
+        return _mandyLogo;
+    }
 
     private sealed record PortCard(Button Button, Image Cover, Ellipse Dot);
     private readonly Dictionary<string, PortCard> _cards = [];
@@ -59,7 +73,7 @@ public partial class MainWindow
         var buttons = new (Button B, string Port)[]
         {
             (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorFoxhoundBtn, "foxhound"),
-            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"),
+            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"),
         };
         foreach (var (b, port) in buttons)
         {
@@ -67,12 +81,19 @@ public partial class MainWindow
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
             var thumb = new Border
             {
-                Width = 28, Height = 32, CornerRadius = new CornerRadius(6), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center,
+                Width = 26, Height = 30, CornerRadius = new CornerRadius(6), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center,
                 BorderBrush = new SolidColorBrush(Color.Parse("#33FFFFFF")), BorderThickness = new Thickness(1),
             };
             var cover = new Image { Source = Cover(), Stretch = Stretch.UniformToFill, Opacity = 0.75 };
             RenderOptions.SetBitmapInterpolationMode(cover, BitmapInterpolationMode.HighQuality);
-            thumb.Child = cover;
+            if (port == "mandy" && MandyLogo() is { } logo)
+            {
+                // a capa com a logo do mandy por cima
+                var logoImg = new Image { Source = logo, Stretch = Stretch.Uniform, Margin = new Thickness(2) };
+                RenderOptions.SetBitmapInterpolationMode(logoImg, BitmapInterpolationMode.HighQuality);
+                thumb.Child = new Grid { Children = { cover, new Border { Background = new SolidColorBrush(Color.Parse("#8C0B0912")) }, logoImg } };
+            }
+            else thumb.Child = cover;
             grid.Children.Add(thumb);
             var name = new TextBlock
             {
@@ -142,7 +163,7 @@ public partial class MainWindow
     {
         if (!Online.Enabled(_cfg)) return;
         var gpu = Uri.EscapeDataString(GpuName());
-        foreach (var port in ModMenu.Ports)
+        foreach (var port in AllPorts)
         {
             try
             {

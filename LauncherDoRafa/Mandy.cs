@@ -1,0 +1,132 @@
+using System.Diagnostics;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// mandy (Leonida Continued, github.com/ProjectLeonida/mandy): a continuação do Leonida, da família do Victory, para
+/// NVIDIA e AMD (Direct3D 12 com shader model 6.6 e mesh shaders). Código aberto (GPL-3.0).
+///
+/// O mandy não publica o programa pronto (cada um compila no próprio PC): o workflow build-mandy.yml do Launcher do
+/// Rafa compila o código deles, sem mudanças, e publica as releases "mandy-v&lt;data&gt;-&lt;commit&gt;" aqui (sem o DLSS de
+/// imagem, que liga uma biblioteca da NVIDIA que não pode ser repassada; o Frame Generation funciona). O pacote tem a
+/// estrutura do repositório deles com o leonida.exe pronto e fica em &lt;pasta do jogo&gt;\mandy.
+///
+/// O jogo abre pelo script deles (scripts\play-d3d12.ps1): ele traduz os shaders que faltam antes de abrir (minutos na
+/// primeira vez, segundos depois), acerta as opções do jogo e abre o leonida.exe. Os dados (cache, saves) ficam em
+/// %LOCALAPPDATA%\Leonida\d3d12, os mesmos do launcher deles; os logs em %LOCALAPPDATA%\Leonida\logs.
+/// No jogo: F1 opções, F3 painel, F4 o menu de trainer dele.
+/// </summary>
+public static class Mandy
+{
+    public const string Folder = "mandy";
+    public const string Script = @"scripts\play-d3d12.ps1";
+    public const string ExeName = "leonida.exe";
+
+    private static string Leonida => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Leonida");
+    /// <summary>A pasta de dados do script deles (o -Data padrão).</summary>
+    public static string Home => Path.Combine(Leonida, "d3d12");
+    public static string DataDir => Path.Combine(Home, "data");
+    public static string CacheDir => Path.Combine(Home, "cache-2");
+    public static string LogDir => Path.Combine(Leonida, "logs");
+
+    /// <summary>A pasta do pacote (a que tem o scripts\play-d3d12.ps1): &lt;pasta do jogo&gt;\mandy, ou uma pasta dentro dela.</summary>
+    public static string Dir(string game)
+    {
+        var root = Path.Combine(game, Folder);
+        try
+        {
+            if (File.Exists(Path.Combine(root, Script)) || !Directory.Exists(root)) return root;
+            var found = Directory.EnumerateFiles(root, "play-d3d12.ps1", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3 })
+                .Select(f => Path.GetDirectoryName(Path.GetDirectoryName(f))!)
+                .FirstOrDefault(d => File.Exists(Path.Combine(d, Script)));
+            return found ?? root;
+        }
+        catch { return root; }
+    }
+
+    /// <summary>Onde o script deles procura o Streamline da NVIDIA (o Frame Generation).</summary>
+    public static string StreamlineDir(string dir) => Path.Combine(dir, "d3d12", "nvidia-sdk", "Streamline", "bin", "x64");
+
+    // ---- as opções do CONFIGURAR: guardadas no launcher e passadas ao script deles a cada JOGAR
+
+    private static readonly (string, string)[] OffOn = [("", "Desligado"), ("1", "Ligado")];
+
+    public static readonly VictoryOption[] Options =
+    [
+        new("MANDY_PROFILE", "Perfil do console", "Series X é o padrão do mandy (de 1080 a 1440 linhas). Series S renderiza em 720p: bem mais leve, imagem mais mole.",
+            [("", "Series X (padrão)"), ("S", "Series S (mais leve)")], Section: "IMAGEM"),
+        new("MANDY_RESOLUTION", "Resolução renderizada", "Automática deixa o próprio jogo escolher entre a mínima e 1440 linhas pelo peso da cena. Fixar em 1440 deixa mais nítido e mais lento.",
+            [("", "Automática (pelo jogo)"), ("1080", "Fixa em 1080"), ("1440", "Fixa em 1440 (mais lento)")], OnlyWhenVar: "MANDY_PROFILE", OnlyWhenValue: ""),
+        new("MANDY_LOWEST", "Resolução mínima", "A menor altura que a resolução automática pode usar. 720 alivia a placa nas cenas pesadas.",
+            [("", "1080 (padrão)"), ("720", "720 (mais leve)")], OnlyWhenVar: "MANDY_RESOLUTION", OnlyWhenValue: ""),
+        new("MANDY_FRAMEGEN", "Geração de quadros", "Automática liga o Frame Generation da NVIDIA nas RTX 40 e 50 (precisa do Streamline, que o launcher baixa). Mostra o dobro de quadros; o jogo responde no ritmo de antes.",
+            [("", "Automática"), ("0", "Desligada")]),
+        new("MANDY_MOTIONBLUR", "Desfoque de movimento", "O desfoque do próprio jogo. Desligado por padrão: com o FPS de hoje ele borra em blocos ao girar a câmera.", OffOn),
+        new("MANDY_RAYTRACING", "Ray tracing do jogo", "A luz do próprio jogo: mais bonita e bem mais lenta, os shaders demoram minutos na primeira vez e desliga a geração de quadros.",
+            [("", "Desligado"), ("1", "Ligado (mais lento)")], Section: "LUZ"),
+        new("MANDY_PRECOMPILE", "Preparar os shaders antes", "Antes de abrir, o mandy traduz os shaders que faltam (minutos na primeira vez, segundos depois). Desligado abre na hora, mas o jogo trava montando eles.",
+            [("", "Ligado (recomendado)"), ("0", "Desligado")], Section: "AVANÇADO"),
+    ];
+
+    /// <summary>As escolhas do CONFIGURAR (vazio = o padrão do mandy).</summary>
+    public static Dictionary<string, string> Current(Settings s) =>
+        Options.ToDictionary(o => o.Var, o => s.MandyOptions.GetValueOrDefault(o.Var, ""));
+
+    /// <summary>Os parâmetros do scripts\play-d3d12.ps1 para as escolhas.</summary>
+    public static List<string> ArgsFor(IReadOnlyDictionary<string, string> o)
+    {
+        var a = new List<string>();
+        string V(string k) => o.GetValueOrDefault(k, "");
+        var seriesS = V("MANDY_PROFILE") == "S";
+        if (seriesS) a.Add("-SeriesS");
+        else if (V("MANDY_RESOLUTION") is "1080" or "1440") a.AddRange(["-Resolution", V("MANDY_RESOLUTION")]);
+        else if (V("MANDY_LOWEST") == "720") a.AddRange(["-Lowest", "720"]);
+        if (V("MANDY_FRAMEGEN") == "0" || V("MANDY_RAYTRACING") == "1") a.Add("-NoFrameGen");
+        if (V("MANDY_MOTIONBLUR") == "1") a.Add("-MotionBlur");
+        if (V("MANDY_RAYTRACING") == "1") a.Add("-RayTracing");
+        if (V("MANDY_PRECOMPILE") == "0") a.Add("-NoPrecompile");
+        return a;
+    }
+
+    /// <summary>
+    /// O script deles: abre o jogo (antes prepara os shaders que faltam, numa janela com o progresso). Com -Log, o log
+    /// do jogo vai para %LOCALAPPDATA%\Leonida\logs (para o relatório de erro e para pedir ajuda).
+    /// </summary>
+    public static ProcessStartInfo StartInfo(string dir, string game, IReadOnlyDictionary<string, string> options)
+    {
+        var psi = new ProcessStartInfo("powershell.exe")
+        {
+            WorkingDirectory = dir,
+            UseShellExecute = false,
+            CreateNoWindow = false, // a janela mostra a preparação dos shaders (pode levar minutos na primeira vez)
+        };
+        var args = new List<string> { "-Game", game.TrimEnd('\\', '/'), "-Log" };
+        args.AddRange(ArgsFor(options));
+        var getD3d12 = Path.Combine(dir, "d3d12", "scripts", "get-d3d12.ps1");
+        if (NeedsAgility(dir) && File.Exists(getD3d12))
+        {
+            // Windows 10: o Direct3D 12 dele não aceita os shaders do mandy (shader model 6.6). O get-d3d12.ps1 deles
+            // baixa o novo da Microsoft (nuget.org, ~22 MB, conferido pela assinatura) uma vez, antes de abrir.
+            static string Q(string v) => "'" + v.Replace("'", "''") + "'";
+            psi.ArgumentList.Add("-NoProfile"); psi.ArgumentList.Add("-ExecutionPolicy"); psi.ArgumentList.Add("Bypass");
+            psi.ArgumentList.Add("-Command");
+            psi.ArgumentList.Add($"& {Q(getD3d12)}; & {Q(Path.Combine(dir, Script))} {string.Join(' ', args.Select(x => x.StartsWith('-') ? x : Q(x)))}"); // os nomes (-Game) sem aspas: com aspas viram texto
+        }
+        else
+        {
+            foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(dir, Script) }) psi.ArgumentList.Add(a);
+            foreach (var a in args) psi.ArgumentList.Add(a);
+        }
+        PortEnv.Clean(psi, "mandy"); // nada dos outros ports
+        return psi;
+    }
+
+    /// <summary>Windows 10 sem o Direct3D 12 novo ao lado do leonida.exe (o Windows 11 já tem).</summary>
+    public static bool NeedsAgility(string dir) =>
+        OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000
+        && !File.Exists(Path.Combine(dir, "d3d12", "target", "diag", "D3D12", "D3D12Core.dll"));
+
+    /// <summary>As opções principais (para o painel ligar FPS e configuração).</summary>
+    public static Dictionary<string, string> MainSettings(Settings s) =>
+        Current(s).ToDictionary(p => p.Key, p => p.Value.Length > 0 ? p.Value : "padrão");
+}

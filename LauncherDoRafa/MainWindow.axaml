@@ -239,9 +239,9 @@
     </Style>
     <!-- a lista dos ports na barra lateral (capa pequena, nome, saúde) -->
     <Style Selector="Button.portrow">
-      <Setter Property="Height" Value="40"/>
+      <Setter Property="Height" Value="34"/>
       <Setter Property="Margin" Value="0"/>
-      <Setter Property="Padding" Value="5,4,8,4"/>
+      <Setter Property="Padding" Value="5,3,8,3"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="CornerRadius" Value="9"/>
@@ -568,7 +568,9 @@
           <DockPanel x:Name="LeftColumn" Margin="12,10,12,10">
             <TextBlock x:Name="LauncherVersion" DockPanel.Dock="Bottom" Text="v3.0.0" FontSize="10" Foreground="#66FFFFFF" Margin="8,0,0,2" Cursor="Hand"
                        ToolTip.Tip="O que mudou nas últimas versões"/>
-            <StackPanel DockPanel.Dock="Top" Spacing="2">
+            <!-- rola se um dia não couber (a tela tem tamanho fixo: mais ports ou o presente aparecendo) -->
+            <ScrollViewer x:Name="SidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="2">
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,2,0,10">
                 <Image x:Name="TopLogo" Source="/Assets/logo-horizontal.png" Height="34" Stretch="Uniform" Margin="0"
                        RenderOptions.BitmapInterpolationMode="HighQuality"/>
@@ -621,15 +623,17 @@
                 </Grid>
               </Button>
               <TextBlock Text="SEUS PORTS" FontSize="9.5" FontWeight="Black" LetterSpacing="2" Foreground="#806F6780" Margin="8,10,0,4"/>
-              <StackPanel Spacing="3">
+              <StackPanel Spacing="2">
                 <Button x:Name="VendorNvidiaBtn" Classes="vendor portrow" Content="NVIDIA"/>
                 <Button x:Name="VendorSixmoonBtn" Classes="vendor portrow" Content="SIXMOON"/>
                 <Button x:Name="VendorFoxhoundBtn" Classes="vendor portrow" Content="FOXHOUND"/>
                 <Button x:Name="VendorAmdBtn" Classes="vendor portrow" Content="AMD (XEN)"/>
                 <Button x:Name="VendorVamdBtn" Classes="vendor portrow" Content="VICTORY AMD"/>
                 <Button x:Name="VendorCoolFoxBtn" Classes="vendor portrow" Content="COOL FOX"/>
+                <Button x:Name="VendorMandyBtn" Classes="vendor portrow" Content="MANDY"/>
               </StackPanel>
             </StackPanel>
+            </ScrollViewer>
           </DockPanel>
         </Border>
 
@@ -754,6 +758,13 @@
                 <StackPanel x:Name="HeroContent" VerticalAlignment="Bottom" Margin="24,0,22,18" Spacing="6">
                   <WrapPanel x:Name="PortPageTags"/>
                   <StackPanel Orientation="Horizontal" Spacing="10">
+                    <!-- a logo do port, quando ele tem uma (o mandy) -->
+                    <Image x:Name="HeroLogo" IsVisible="False" Height="62" Stretch="Uniform" VerticalAlignment="Bottom" Margin="0,0,2,-6"
+                           RenderOptions.BitmapInterpolationMode="HighQuality">
+                      <Image.Effect>
+                        <DropShadowEffect BlurRadius="30" OffsetX="0" OffsetY="0" Color="#E236AA" Opacity="0.55"/>
+                      </Image.Effect>
+                    </Image>
                     <TextBlock x:Name="HeroTitle" Text="VICTORY" FontSize="64" FontWeight="Black" FontStyle="Italic" LetterSpacing="-3"
                                Margin="-3,0,0,-10" VerticalAlignment="Bottom">
                       <TextBlock.Foreground>
@@ -832,7 +843,7 @@
                             CornerRadius="10" Padding="12,6,6,6">
                       <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
                         <StackPanel Grid.ColumnSpan="2" VerticalAlignment="Center" Spacing="0">
-                          <TextBlock Text="DLSS e Frame Generation (opcional)" FontSize="12" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                          <TextBlock x:Name="StreamlineTipTitle" Text="DLSS e Frame Generation (opcional)" FontSize="12" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
                           <TextBlock Text="Falta o Streamline da NVIDIA · ~70 MB" FontSize="10" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
                         </StackPanel>
                         <Button Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" x:Name="StreamlineTipUseBtn" Classes="ghost" Content="BAIXAR" Padding="12,4" FontSize="10.5" Margin="0,6,0,0"

@@ -17,7 +17,7 @@ namespace LauncherDoRafa;
 /// </summary>
 public static class PortEnv
 {
-    private static readonly string[] Prefixes = ["VICTORY_", "SIXMOON_", "XEN_", "COOLFOX_"];
+    private static readonly string[] Prefixes = ["VICTORY_", "SIXMOON_", "XEN_", "COOLFOX_", "LEONIDA_"]; // LEONIDA_: o mandy
 
     public static void Clean(ProcessStartInfo psi, string port)
     {

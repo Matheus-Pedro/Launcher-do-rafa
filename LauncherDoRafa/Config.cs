@@ -85,6 +85,13 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do VIctory AMD no repositório do launcher (ex.: vamd-v2026.11.30.5).</summary>
     public string VamdMirrorTagPrefix { get; set; } = "vamd-";
 
+    // ---- mandy (Leonida Continued): não publica o programa pronto; o build-mandy.yml compila e publica aqui
+    public string MandyOwner { get; set; } = "ProjectLeonida";
+    public string MandyRepo { get; set; } = "mandy";
+    public string MandyAssetName { get; set; } = "mandy-win64.zip";
+    /// <summary>Prefixo das releases do mandy compiladas pelo launcher (ex.: mandy-v2026.11.30-eec86d0).</summary>
+    public string MandyMirrorTagPrefix { get; set; } = "mandy-";
+
     // ---- Pasta do jogo
     /// <summary>Arquivos que identificam a pasta do build (o seu próprio dump).</summary>
     public List<string> GameExeNames { get; set; } = ["game_scarlett_master.exe"];
