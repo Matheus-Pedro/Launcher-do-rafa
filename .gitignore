@@ -5,6 +5,7 @@ out/
 .vs/
 launcher.json
 # o webhook de deploy do Easypanel (publicar.ps1): é uma senha, fica só no seu PC
+deploy.txt
 publicar.local.txt
 preview-*.png
 
