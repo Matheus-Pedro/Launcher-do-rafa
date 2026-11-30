@@ -145,7 +145,9 @@ if ($PodeGit -and $Anterior) {
     } else { $MudouServidor = $true } # sem a tag para comparar: faz o deploy por garantia
 }
 # mod menu: compara com o commit do último pacote publicado (release "modmenu-...")
-$ultimoMods = gh release list -R $Repo --limit 200 --json tagName,createdAt -q '[.[] | select(.tagName | startswith("modmenu-"))] | sort_by(.createdAt) | last | .tagName'
+# (o filtro fica no PowerShell: o Windows PowerShell 5.1 tira as aspas de dentro de um jq passado ao gh)
+$ultimoMods = (gh release list -R $Repo --limit 200 --json tagName,createdAt | ConvertFrom-Json |
+    Where-Object { $_.tagName -like "modmenu-*" } | Sort-Object createdAt | Select-Object -Last 1).tagName
 if ($PodeGit -and $ultimoMods) {
     $commitMods = gh api "repos/$Repo/git/ref/tags/$ultimoMods" -q .object.sha 2>$null
     if ($commitMods) {
