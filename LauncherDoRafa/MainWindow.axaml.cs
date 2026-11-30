@@ -728,7 +728,7 @@ public partial class MainWindow : Window
 
     private async Task PickPortHomeAsync(string port)
     {
-        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var result = await PickFoldersAsync(new FolderPickerOpenOptions
         {
             Title = T("Escolha onde guardar os dados do port (de preferência outro disco, com espaço)"),
             AllowMultiple = false,
@@ -905,7 +905,7 @@ public partial class MainWindow : Window
     private async Task PickInstallFolderAsync()
     {
         if (_installing) return;
-        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var result = await PickFoldersAsync(new FolderPickerOpenOptions
         {
             Title = T("Escolha onde instalar o Launcher do Rafa"),
             AllowMultiple = false,
@@ -1309,6 +1309,21 @@ public partial class MainWindow : Window
     }
 
     // ------------------------------------------------------------------ tamanho da janela (redimensionar, maximizar, tela cheia)
+
+    /// <summary>
+    /// A janela de escolher pasta do Windows. Escolher algo que não é uma pasta de disco ("Este Computador", uma
+    /// biblioteca, um celular conectado, um disco que sumiu) fazia o Avalonia lançar ArgumentException ("Directory must
+    /// exist") e derrubava o launcher: agora só avisa e deixa escolher de novo.
+    /// </summary>
+    private async Task<IReadOnlyList<IStorageFolder>> PickFoldersAsync(FolderPickerOpenOptions options)
+    {
+        try { return await StorageProvider.OpenFolderPickerAsync(options); }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            SetStatus("⚠ " + T("Essa pasta não pode ser usada. Escolha uma pasta de um disco (por exemplo, C:\\Jogos)."), Yellow);
+            return [];
+        }
+    }
 
     private const double DesignW = 980, DesignH = 580;
 
@@ -1758,7 +1773,7 @@ public partial class MainWindow : Window
         IStorageFolder? start = null;
         if (HasFolder) start = await StorageProvider.TryGetFolderFromPathAsync(_settings.GamePath);
 
-        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var result = await PickFoldersAsync(new FolderPickerOpenOptions
         {
             Title = T("Selecione a pasta onde o jogo está instalado"),
             AllowMultiple = false,
@@ -1894,7 +1909,7 @@ public partial class MainWindow : Window
     {
         IStorageFolder? start = null;
         if (Directory.Exists(_modsPath)) start = await StorageProvider.TryGetFolderFromPathAsync(_modsPath);
-        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var result = await PickFoldersAsync(new FolderPickerOpenOptions
         {
             Title = "Onde salvar o Presente de Natal?",
             AllowMultiple = false,
@@ -3658,7 +3673,7 @@ public partial class MainWindow : Window
     {
         var start = source ? SaveSource : SaveDest;
         IStorageFolder? at = start is not null && Directory.Exists(start) ? await StorageProvider.TryGetFolderFromPathAsync(start) : null;
-        var result = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var result = await PickFoldersAsync(new FolderPickerOpenOptions
         {
             Title = source ? T("Escolha a pasta dos saves") : T("Escolha onde guardar os backups"),
             AllowMultiple = false,

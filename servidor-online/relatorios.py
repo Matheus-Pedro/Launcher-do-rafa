@@ -6,8 +6,9 @@ Guardado num SQLite (DATA_DIR/relatorios.db; no Easypanel, monte um volume em /d
 Nada que identifique a pessoa: o código do PC chega sorteado pelo launcher e ainda passa por um hash aqui; IP não
 é guardado; o launcher já tira o nome do usuário e do PC dos logs.
 
-Alerta no Discord (DISCORD_WEBHOOK, variável do servidor, nunca no launcher): só quando aparece um tipo de erro
-que nunca tinha acontecido, com o log. Os repetidos só somam na conta.
+Alerta de erro no Discord (DISCORD_ALERTS_WEBHOOK, opcional, num canal só da equipe; variável do servidor, nunca no
+launcher): só quando aparece um tipo de erro que nunca tinha acontecido, com o log. Os repetidos só somam na conta.
+O DISCORD_WEBHOOK (o canal da comunidade) recebe só o boletim do dia (boletim.py), sem erro nem log.
 """
 
 import hashlib
@@ -23,7 +24,8 @@ import uuid
 DATA_DIR = os.environ.get("DATA_DIR", "/data" if os.path.isdir("/data") else os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(DATA_DIR, "relatorios.db")
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")          # senha do painel e da API de leitura (vazio = painel desligado)
-DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK", "")
+# os alertas de erro novo vão para um canal só da equipe (têm log e mensagem técnica); o da comunidade fica com o boletim
+DISCORD_ALERTS_WEBHOOK = os.environ.get("DISCORD_ALERTS_WEBHOOK", "")
 LOGS_PER_ERROR = 5                                   # logs de exemplo guardados por tipo de erro (os mais novos)
 MAX_LOG = 600_000                                    # bytes de log aceitos por relatório
 KEEP_DAYS = 120                                      # depois disso, o detalhe sai (a conta do tipo de erro fica)
@@ -258,7 +260,7 @@ def cleanup():
 
 def _alert(sig, d, log):
     """Tipo de erro novo: avisa no Discord (com o log). Uma vez por tipo."""
-    if not DISCORD_WEBHOOK.startswith("https://discord.com/api/webhooks/"):
+    if not DISCORD_ALERTS_WEBHOOK.startswith("https://discord.com/api/webhooks/"):
         return
     try:
         text = (f"**🆕 Erro novo: {_s(d.get('kind'), 120)}**\n"
@@ -277,7 +279,7 @@ def _alert(sig, d, log):
             body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"{extra}\r\n"
                      f"Content-Type: {ctype}\r\n\r\n").encode() + data + b"\r\n"
         body += f"--{boundary}--\r\n".encode()
-        req = urllib.request.Request(DISCORD_WEBHOOK, data=body, method="POST", headers={
+        req = urllib.request.Request(DISCORD_ALERTS_WEBHOOK, data=body, method="POST", headers={
             "Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": "LauncherDoRafaOnline"})
         urllib.request.urlopen(req, timeout=20).close()
         with _db_lock:

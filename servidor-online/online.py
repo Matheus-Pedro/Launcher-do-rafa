@@ -31,6 +31,7 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /painel?key=<ADMIN_KEY>[&dias=30]      o painel (compatibilidade por placa e os erros mais comuns)
     GET  /api/resumo?key=<ADMIN_KEY>[&dias=30]  o mesmo, em JSON
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
+    GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
 
 Uso:  python3 online.py [--host 0.0.0.0] [--port 8787]
 """
@@ -50,6 +51,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import boletim
 import relatorios
 
 WINDOW = 75             # segundos sem "estou aqui" até sair da conta (o launcher novo manda a cada 25, o antigo a cada 60)
@@ -130,6 +132,7 @@ def counts():
             ports[port]["playing"] += 1
     peak["online"] = max(peak["online"], online)
     peak["playing"] = max(peak["playing"], playing)
+    boletim.note_counts(online, playing)
     out = {"online": online, "playing": playing, "ports": ports, "peak": peak["online"]}
     if stars[0] is not None:
         out["stars"] = stars[0]
@@ -240,7 +243,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/recomenda":
             q = parse_qs(url.query)
             self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))
-        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs"):
+        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
@@ -316,6 +319,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, relatorios.summary(days))
         elif path == "/api/logs":
             self.reply(200, relatorios.error_logs(q.get("sig", [""])[0][:64]))
+        elif path == "/api/boletim":
+            # o boletim de agora (para conferir); com &enviar=1, manda no Discord também (não conta como o do dia)
+            msg = boletim.message(boletim.stats())
+            sent = q.get("enviar", [""])[0] == "1" and boletim.post(msg)
+            self.reply(200, {"enviado": bool(sent), "mensagem": msg})
         else:
             self.reply(404, {"erro": "não existe"})
 
@@ -466,6 +474,7 @@ def main():
     threading.Thread(target=pruner, daemon=True, name="pruner").start()
     threading.Thread(target=stars_loop, daemon=True, name="stars").start()
     threading.Thread(target=cleaner, daemon=True, name="cleaner").start()
+    threading.Thread(target=boletim.loop, daemon=True, name="boletim").start()
     print(f"Relatórios em {relatorios.DB_PATH}" + ("" if relatorios.ADMIN_KEY else " (painel desligado: falta ADMIN_KEY)"), flush=True)
     httpd = ThreadingHTTPServer((a.host, a.port), Handler)
     httpd.daemon_threads = True

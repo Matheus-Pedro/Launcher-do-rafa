@@ -40,7 +40,16 @@ E mostra:
 - **`/api/resumo?key=SUA_SENHA`** (ou com o cookie do painel): o mesmo em JSON (para analisar);
 - **`/compat?gpu=...`** (público, só números juntos): o launcher mostra embaixo de "Sua placa".
 
-Alerta no Discord só quando aparece um **tipo de erro novo** (os repetidos só somam no painel).
+## Discord
+
+- **Boletim do dia** (`DISCORD_WEBHOOK`, o canal da comunidade): uma mensagem por dia, às 21h de Brasília
+  (`BOLETIM_HORA` muda a hora), com as últimas 24 horas: quantos PCs jogaram, partidas e horas de jogo, o pico de
+  online, e para cada port quantas partidas rodaram sem cair, o FPS em jogo (e com frame gen) e a versão mais
+  estável, mais as placas que mais jogaram. Só números juntos: nada de erro, log ou dado de alguém. Reiniciar ou
+  fazer deploy não manda de novo. Para ver como está agora: `/api/boletim?key=SUA_SENHA` (com `&enviar=1`, manda
+  no Discord na hora).
+- **Alerta de erro novo** (`DISCORD_ALERTS_WEBHOOK`, opcional, num canal **só da equipe**): só quando aparece um
+  **tipo de erro novo**, com o log (os repetidos só somam no painel). Sem essa variável, não sai alerta.
 
 ### Configurar no Easypanel (uma vez)
 
@@ -48,8 +57,11 @@ No app `online`:
 
 1. **Environment** (variáveis):
    - `ADMIN_KEY` = uma senha comprida, só sua (é a do painel). Sem ela, o painel fica desligado.
-   - `DISCORD_WEBHOOK` = o webhook do canal de erros. **Crie um novo** no Discord (Configurações do canal →
-     Integrações → Webhooks) e apague o antigo: o antigo ficou no código público do launcher. Este fica só aqui.
+   - `DISCORD_WEBHOOK` = o webhook do canal da comunidade (boletim do dia). **Crie um novo** no Discord
+     (Configurações do canal → Integrações → Webhooks) e apague o antigo: o antigo ficou no código público do
+     launcher. Este fica só aqui.
+   - (opcional) `DISCORD_ALERTS_WEBHOOK` = o webhook de um canal só da equipe, para os alertas de erro novo.
+   - (opcional) `BOLETIM_HORA` = a hora do boletim, de 0 a 23, horário de Brasília (padrão 21).
    - (opcional) `GITHUB_TOKEN` = um token sem nenhuma permissão, para as estrelas nunca baterem no limite do GitHub.
 2. **Mounts** → **Add Volume**: nome `dados`, **Mount Path `/data`**. Sem isso, o banco some a cada deploy.
 3. **Deploy**.

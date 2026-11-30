@@ -863,6 +863,7 @@ public static class Tr
         ["CONFERIR DE NOVO"] = ("CHECK AGAIN", "REVISAR DE NUEVO", "ПРОВЕРИТЬ СНОВА"),
         ["Abre o jogo mesmo assim (e não pergunta de novo sobre estes avisos nesta placa e neste port)"] = ("Opens the game anyway (and won't ask again about these warnings on this card and this port)", "Abre el juego igual (y no vuelve a preguntar por estos avisos en esta tarjeta y este port)", "Запускает игру всё равно (и больше не спрашивает об этих предупреждениях для этой видеокарты и порта)"),
         ["Seu PC está pronto? O que mais derruba o jogo, conferido no seu PC"] = ("Is your PC ready? What most often breaks the game, checked on your PC", "¿Tu PC está lista? Lo que más rompe el juego, revisado en tu PC", "Ваш ПК готов? То, что чаще всего ломает игру, проверено на вашем ПК"),
+        ["Essa pasta não pode ser usada. Escolha uma pasta de um disco (por exemplo, C:\\Jogos)."] = ("That folder can't be used. Pick a folder on a drive (for example, C:\\Games).", "Esa carpeta no se puede usar. Elige una carpeta de un disco (por ejemplo, C:\\Juegos).", "Эту папку нельзя использовать. Выберите папку на диске (например, C:\\Games)."),
         ["essa placa"] = ("this card", "esta tarjeta", "эта видеокарта"),
         ["Principal (recomendado)"] = ("Main (recommended)", "Principal (recomendado)", "Основной (рекомендуется)"),
         ["Desligada (padrão)"] = ("Off (default)", "Desactivada (por defecto)", "Выключена (по умолчанию)"),

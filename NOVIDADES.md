@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: o launcher podia fechar sozinho no meio do download do presente.
+- 🛠️ Corrigido: escolher "Este Computador", uma biblioteca ou um celular na janela de pastas fechava o launcher. Agora ele só avisa para escolher uma pasta de um disco.
+- 💬 Windows antigo, ou o launcher rodando por Wine/Proton (Linux, Steam Deck): em vez de fechar sem explicar, ele avisa que precisa do Windows 10 ou 11.
 
 ## v3.0.38 · 30/11/2026
 - 🧭 Barra de cima mais limpa: as ferramentas ficam num grupo só e minimizar, maximizar e fechar ficam sempre no mesmo lugar (o X não anda mais quando muda o número de online).

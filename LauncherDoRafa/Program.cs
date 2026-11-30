@@ -44,6 +44,12 @@ internal static class Program
             SaveCrash(ex);
             ShowBrokenLauncher();
         }
+        catch (PlatformNotSupportedException ex)
+        {
+            // a janela não consegue rodar nesse sistema (Windows antigo, ou Wine/Proton no Linux e no Steam Deck)
+            SaveCrash(ex);
+            ShowUnsupportedSystem();
+        }
         catch (Exception ex) { SaveCrash(ex); throw; }
         finally { try { mutex.ReleaseMutex(); } catch { /* já liberado */ } }
     }
@@ -75,6 +81,20 @@ internal static class Program
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(DownloadPage) { UseShellExecute = true });
         }
         catch { /* sem nem isso: o erro fica guardado e vai no próximo relatório */ }
+    }
+
+    private static void ShowUnsupportedSystem()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            MessageBoxW(IntPtr.Zero,
+                "O Launcher do Rafa não consegue abrir neste sistema.\n\n" +
+                "Ele precisa do Windows 10 ou 11 (64 bits). Em Windows mais antigo, ou rodando por Wine/Proton (Linux, " +
+                "Steam Deck), a janela do launcher não funciona.",
+                "Launcher do Rafa", 0x30 /* MB_ICONWARNING */);
+        }
+        catch { /* o erro fica guardado e vai no próximo relatório */ }
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
