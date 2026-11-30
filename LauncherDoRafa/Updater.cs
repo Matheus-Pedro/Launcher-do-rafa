@@ -298,6 +298,12 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// </summary>
     public string AssetFile { get; init; } = "";
 
+    /// <summary>
+    /// A origem não publica releases (o mandy): as versões são só as compiladas pelo launcher, no repositório dele.
+    /// Não pergunta nada à origem (não gasta a cota da API do GitHub à toa).
+    /// </summary>
+    public bool MirrorOnly { get; init; }
+
     public string AssetFileFor(string tag) =>
         AssetFile.Length > 0 ? AssetFile.Replace("{version}", tag.TrimStart('v', 'V')) : AssetName;
 
@@ -312,6 +318,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// <summary>O VIctory AMD fica em &lt;pasta do jogo&gt;\victory-amd (o victory.exe e o VIctory.ps1 dele).</summary>
     public static PortSource Vamd(Config c) =>
         new(c.VamdOwner, c.VamdRepo, c.VamdAssetName, "victory.exe", c.VamdMirrorTagPrefix, LauncherDoRafa.VictoryAmd.Folder);
+
+    /// <summary>O mandy fica em &lt;pasta do jogo&gt;\mandy (a estrutura do repositório dele, com o leonida.exe compilado).</summary>
+    public static PortSource Mandy(Config c) =>
+        new(c.MandyOwner, c.MandyRepo, c.MandyAssetName, LauncherDoRafa.Mandy.ExeName, c.MandyMirrorTagPrefix, LauncherDoRafa.Mandy.Folder) { MirrorOnly = true };
 
     public static PortSource Victory(Config c) => new(c.Owner, c.Repo, c.AssetName, c.ExeName, c.MirrorTagPrefix);
 
@@ -329,6 +339,7 @@ public sealed class Updater(Config cfg, PortSource src)
     /// <summary>Origem oficial primeiro; se o GitHub dele falhar, o backup no repositório do launcher.</summary>
     public async Task<ReleaseInfo> GetLatestAsync(CancellationToken ct)
     {
+        if (src.MirrorOnly) return await GetMirrorAsync(ct) ?? throw new HttpRequestException("Ainda não tem versão compilada");
         try { return await GetUpstreamAsync(ct); }
         catch (OperationCanceledException) { throw; }
         catch (Exception upstreamError)
@@ -385,6 +396,7 @@ public sealed class Updater(Config cfg, PortSource src)
                 .Select(r => (GitHub.Str(r, "tag_name"),
                               DateTimeOffset.TryParse(GitHub.Str(r, "published_at"), out var p) ? (DateTimeOffset?)p : null));
 
+        if (!src.MirrorOnly)
         try
         {
             using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(src.Owner, src.Repo), ct, maxAge: TimeSpan.FromMinutes(10));
@@ -412,6 +424,7 @@ public sealed class Updater(Config cfg, PortSource src)
     /// <summary>Uma versão escolhida na tela VERSÕES: da origem; se ela não tiver mais (ou não responder), do backup.</summary>
     public async Task<ReleaseInfo> GetVersionAsync(string tag, CancellationToken ct)
     {
+        if (src.MirrorOnly) return await GetMirrorOfAsync(tag, ct) ?? throw new HttpRequestException(Tr.F("A versão {0} não está mais disponível", tag));
         try
         {
             using var doc = await GitHub.GetJsonAsync(

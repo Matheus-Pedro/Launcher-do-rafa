@@ -27,7 +27,7 @@ public partial class MainWindow
     private void BuildReportsPorts()
     {
         ReportsPorts.Children.Clear();
-        foreach (var port in ModMenu.Ports)
+        foreach (var port in AllPorts)
         {
             var info = InfoOf(port);
             var on = port == _reportsPort;
