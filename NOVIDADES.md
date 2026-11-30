@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.49 · 30/11/2026
 - 🛠️ Corrigido: abrir o launcher duas vezes seguidas (dois cliques rápidos no ícone) podia fazer ele fechar sozinho.
 - 🛠️ Corrigido: no RAZDA4A XEN, cool_fox, foxhound e VIctory AMD, quando o jogo demorava mais de 1 minuto para abrir (preparando na primeira vez), o launcher avisava "o jogo não abriu" mesmo com o jogo abrindo logo depois.
 - ⚠️ Embaixo de "Sua placa": se o port escolhido cai muito com a sua placa (pelos dados de quem joga pelo launcher), o launcher avisa antes de você jogar.
