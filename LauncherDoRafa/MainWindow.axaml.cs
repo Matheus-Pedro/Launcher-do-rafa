@@ -1390,6 +1390,8 @@ public partial class MainWindow : Window
     private void SetupWindowSizing(bool remember)
     {
         RootFrame.GetObservable(BoundsProperty).Subscribe(new Avalonia.Reactive.AnonymousObserver<Rect>(_ => FitDesign()));
+        // a faixa do Juvitando: a cada layout (janela, atalho do save aparecendo, NOVIDADES maiores), confere o lugar
+        LayoutUpdated += (_, _) => PlaceJuvitando();
         foreach (var grip in ResizeGrips.Children.OfType<Border>())
         {
             var edge = grip.Tag switch
@@ -1444,6 +1446,50 @@ public partial class MainWindow : Window
         var extraW = DesignRoot.Width - DesignW; var extraH = DesignRoot.Height - DesignH;
         var side = Math.Round(extraW * 0.1);
         ContentGrid.Margin = new Thickness(48 + side, 4 + Math.Round(extraH * 0.16), 36 + side, 34 + Math.Round(extraH * 0.3));
+    }
+
+    /// <summary>
+    /// A faixa da Tropa do Juvitando: centrada no sol, na parte de cima dele (o cenário é o desenho 980x580 esticado para cobrir a janela, então
+    /// o sol muda de lugar com o formato da janela), do tamanho do cenário. Se ali ela tocaria na coluna da direita
+    /// (atalho do save, NOVIDADES), na coluna da esquerda ou na barra de cima, ela sobe ou anda até caber, e encolhe se
+    /// mesmo assim não couber. Nunca tapa nada.
+    /// </summary>
+    private void PlaceJuvitando()
+    {
+        var b = JuvitandoBanner;
+        var size = JuvitandoLayer.Bounds.Size;
+        if (size.Width < 50 || size.Height < 50) return;
+        if (b.DesiredSize.Width < 1) { b.IsVisible = true; return; } // mede na próxima passada
+        const double SceneW = 980, SceneH = 580, Gap = 10;
+        var scene = Math.Max(size.Width / SceneW, size.Height / SceneH);
+        double ox = (size.Width - SceneW * scene) / 2, oy = (size.Height - SceneH * scene) / 2;
+        double cx = ox + 720 * scene, cy = oy + 205 * scene; // no sol (Canvas 570,120 · 300x300): no meio, na parte de cima
+        // de onde até onde ela pode ir: abaixo da barra de cima, à direita da coluna da esquerda, acima da coluna da direita
+        double top = Gap, left = Gap, bottom = size.Height - Gap, right = size.Width - Gap;
+        Rect? Box(Control c) => c.IsVisible && c.TranslatePoint(new Point(0, 0), JuvitandoLayer) is { } p ? new Rect(p, c.Bounds.Size) : null;
+        if (Box(TopBar) is { } bar) top = bar.Bottom + Gap;
+        if (Box(RightColumn) is { } rc) bottom = rc.Top - Gap;
+        if (Box(LeftColumn) is { } lc) left = lc.Right + Gap;
+        // tamanho: o do cenário (mais ou menos a largura do sol), menor se não couber no espaço livre
+        double w = b.DesiredSize.Width, h = b.DesiredSize.Height;
+        const double Sin = 0.1045, Cos = 0.9945; // girada -6°: a caixa que ela ocupa na tela
+        double BoxW(double f) => (w * Cos + h * Sin) * f;
+        double BoxH(double f) => (w * Sin + h * Cos) * f;
+        var k = 0.95 * 300 * scene / BoxW(1); // quase a largura do sol
+        k = Math.Min(k, Math.Max(0.3, Math.Min((right - left) / BoxW(1), (bottom - top) / BoxH(1))));
+        // posição: o meio do sol; se tocar em algo, sobe (ou anda) só o necessário
+        double halfW = BoxW(k) / 2, halfH = BoxH(k) / 2;
+        cx = Math.Clamp(cx, left + halfW, Math.Max(left + halfW, right - halfW));
+        cy = Math.Clamp(cy, top + halfH, Math.Max(top + halfH, bottom - halfH));
+        var l = Math.Round(cx - w / 2); var t = Math.Round(cy - h / 2);
+        if (Math.Abs(Canvas.GetLeft(b) - l) > 0.5 || Math.Abs(Canvas.GetTop(b) - t) > 0.5 || b.RenderTransform is not TransformGroup g
+            || Math.Abs(((ScaleTransform)g.Children[0]).ScaleX - k) > 0.005)
+        {
+            Canvas.SetLeft(b, l);
+            Canvas.SetTop(b, t);
+            b.RenderTransform = new TransformGroup { Children = { new ScaleTransform(k, k), new RotateTransform(-6) } };
+        }
+        b.IsVisible = true;
     }
 
     private void ToggleMaximize() =>

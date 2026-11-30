@@ -176,11 +176,13 @@ function render() {
   document.getElementById("c-erros").textContent = errors.length;
   const mm = d.modmenu || { groups: [], faults: [] };
   const mmGroups = mm.groups.filter(inPort), mmFaults = mm.faults.filter(inPort);
+  const mmExtra = { stages: (mm.stages || []).filter(inPort), notes: (mm.notes || []).filter(inPort),
+                    pcs: state.port === "all" ? mm.pcs : mm.pcs_port?.[state.port] };
   document.getElementById("c-modmenu").textContent = mmGroups.reduce((a, g) => a + g.sessions, 0) || "";
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
-                  modmenu: () => viewModMenu(mmGroups, mmFaults) };
+                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra) };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
 }
 
@@ -407,16 +409,33 @@ function viewVersions(rows) {
 }
 
 // O mod menu (em teste): quem abriu o jogo pelo botão MOD MENU, se o menu ligou e abriu, e as opções que deram erro.
-function viewModMenu(groups, faults) {
+// onde o mod menu parou, quando não ligou (o que o launcher leu do rafa_loader.log e do shvi.log)
+const MM_STAGES = {
+  nao_rodou: ["O carregador não rodou", "O port abriu sem o Carregador do Rafa (o d3dcompiler_47.dll do mod menu não foi usado). Pode ser outro arquivo no lugar dele, antivírus ou o port mudou."],
+  sem_import: ["Port não serve", "Esta versão do port não carrega o jogo do jeito que o carregador espera."],
+  esperando: ["Fechou antes do jogo", "O carregador esperou, mas o jogo não chegou a ser carregado (fechou antes, ou o port mudou o jeito de carregar)."],
+  core_falhou: ["ScriptHook VI não carregou", "O shvi_core.dll não abriu (arquivo faltando ou bloqueado)."],
+  "shvi:inerte": ["ScriptHook VI parado", "Entrou no jogo, mas ficou parado: versão do jogo diferente ou funções não encontradas (veja os motivos)."],
+  "shvi:recusado": ["ScriptHook VI recusou", "A checagem antes de começar recusou (veja os motivos)."],
+  "shvi:pronto": ["Não chegou ao modo história", "O ScriptHook VI ficou pronto, mas o jogo não chegou ao modo história (fechou no menu, ou online)."],
+  "shvi:comecou": ["ScriptHook VI começou e parou", "Começou e não terminou de ligar."],
+  "shvi:nao_rodou": ["Sem log do ScriptHook VI", "O carregador ligou, mas não há shvi.log desta partida."],
+};
+const mmStage = k => MM_STAGES[k] || (k.startsWith("recusou_") ? [`ScriptHook VI recusou (${k.slice(8)})`, "O ScriptHook VI recusou o jogo com esse código."] : [k, ""]);
+
+function viewModMenu(groups, faults, extra) {
   const t = groups.reduce((a, g) => ({ sessions: a.sessions + g.sessions, started: a.started + g.started, opened: a.opened + g.opened,
-    crashed: a.crashed + g.crashed, diag: a.diag + g.diag, pcs: a.pcs + g.pcs }), { sessions: 0, started: 0, opened: 0, crashed: 0, diag: 0, pcs: 0 });
+    crashed: a.crashed + g.crashed, diag: a.diag + g.diag, long: a.long + (g.long || 0), startedLong: a.startedLong + (g.started_long || 0) }),
+    { sessions: 0, started: 0, opened: 0, crashed: 0, diag: 0, long: 0, startedLong: 0 });
+  t.pcs = extra.pcs ?? 0;
   const kpi = (label, value, sub) => el("div", { class: "card kpi" }, el("div", { class: "v", text: value }), el("div", { class: "l", text: label }), sub ? el("div", { class: "d muted", text: sub }) : null);
   const top = el("div", { class: "card" }, el("h2", { text: "MOD MENU (EM TESTE)" }),
     el("p", { class: "sub", text: "Partidas abertas pelo botão MOD MENU do launcher. LIGOU: o ScriptHook VI entrou no jogo. ABRIU O MENU: a pessoa abriu o menu pelo menos uma vez. COM ERRO: alguma opção falhou dentro do jogo (lista embaixo). DIAGNÓSTICO: rodaram o teste automático do menu." }));
   if (!groups.length) { top.append(el("div", { class: "empty", text: "Ninguém jogou com o mod menu nesse filtro ainda (só partidas da versão nova do launcher)." })); return top; }
   const kpis = el("div", { class: "grid kpis" },
     kpi("partidas com o mod menu", fmt(t.sessions), `${fmt(t.pcs)} PCs`),
-    kpi("ligou no jogo", `${pct(t.started, t.sessions)}%`, `${fmt(t.started)} de ${fmt(t.sessions)}`),
+    kpi("ligou no jogo", `${pct(t.started, t.sessions)}%`, `${fmt(t.started)} de ${fmt(t.sessions)}` +
+      (t.long ? ` · ${pct(t.startedLong, t.long)}% nas de 3 min ou mais` : "")),
     kpi("abriram o menu", `${pct(t.opened, t.sessions)}%`, `${fmt(t.opened)} partidas`),
     kpi("caíram", `${pct(t.crashed, t.sessions)}%`, `${fmt(t.crashed)} partidas`),
     kpi("rodaram o diagnóstico", fmt(t.diag)));
@@ -444,7 +463,25 @@ function viewModMenu(groups, faults) {
     { key: "count", title: "VEZES", num: true },
     { key: "crashed", title: "O JOGO CAIU", num: true, cell: r => el("span", { class: r.crashed ? "rate-bad" : "muted", text: fmt(r.crashed) }) },
   ], faults, { key: "pcs", dir: "desc" }));
-  return [kpis, top, bad];
+  // por que não ligou (só das partidas com o launcher novo, que manda até onde chegou)
+  const why = el("div", { class: "card" }, el("h2", { text: "POR QUE NÃO LIGOU" }),
+    el("p", { class: "sub", text: "Nas partidas em que o mod menu não ligou: até onde o Carregador do Rafa e o ScriptHook VI chegaram. CURTAS: menos de 3 minutos (muitas vezes a pessoa só fechou antes do jogo carregar)." }));
+  if (!extra.stages.length) why.append(el("div", { class: "empty", text: "Ainda sem esse dado (chega com a versão nova do launcher)." }));
+  else {
+    why.append(sortTable("modmenustages", [
+      { key: "port", title: "PORT", cell: r => portCell(r.port) },
+      { key: "stage", title: "ONDE PAROU", cell: r => el("div", {}, el("b", { text: mmStage(r.stage)[0] }), el("div", { class: "small muted", text: mmStage(r.stage)[1] })) },
+      { key: "count", title: "PARTIDAS", num: true },
+      { key: "short", title: "CURTAS", num: true, cell: r => el("span", { class: "muted", text: fmt(r.short) }) },
+    ], extra.stages, { key: "count", dir: "desc" }));
+    if (extra.notes.length) why.append(el("h2", { text: "MOTIVOS QUE O SCRIPTHOOK VI ESCREVEU", style: "margin-top:16px" }),
+      sortTable("modmenunotes", [
+        { key: "port", title: "PORT", cell: r => portCell(r.port) },
+        { key: "note", title: "MOTIVO", cell: r => el("span", { class: "gpu", text: r.note }) },
+        { key: "count", title: "PARTIDAS", num: true },
+      ], extra.notes, { key: "count", dir: "desc" }));
+  }
+  return [kpis, top, why, bad];
 }
 
 function viewErrors(rows) {

@@ -131,6 +131,9 @@ public static class ModMenu
     public static Dictionary<string, object?> Report(string game, string tag, DateTime gameStarted)
     {
         var report = new Dictionary<string, object?> { ["tag"] = tag, ["started"] = false, ["opened"] = false, ["used"] = 0 };
+        // até onde chegou, para o painel saber por que o menu não ligou: o carregador e o ScriptHook VI
+        report["loader"] = LoaderStage(game, gameStarted);
+        report["shvi"] = "nao_rodou"; // sem shvi.log novo: o ScriptHook VI não começou nesta partida
         try
         {
             var log = Path.Combine(ShviDir(game), "shvi.log");
@@ -150,9 +153,16 @@ public static class ModMenu
                 var entry = $"{(option.Length > 60 ? option[..60] : option)}|{native}";
                 if (!faults.Contains(entry) && faults.Count < 12) faults.Add(entry);
             }
+            string shvi = "comecou", note = "";
             foreach (var raw in lines)
             {
                 var line = raw.TrimEnd('\r');
+                // o ScriptHook VI: parado (versão do jogo, assinaturas), recusado, pronto, ou ligado no modo história
+                if (line.Contains("staying inert")) { shvi = "inerte"; note = Note(line); }
+                else if (line.Contains("preflight refused")) { shvi = "recusado"; note = Note(line); }
+                else if (line.Contains("ready: ") && line.Contains("plugin") && shvi == "comecou") shvi = "pronto";
+                else if (line.Contains("game-ready gate open")) shvi = "ligado";
+                if (line.Contains("trainer: hint shown")) report["hint"] = true;
                 if (line.Contains("game-ready gate open") || line.Contains("trainer: started")) report["started"] = true;
                 if (line.Contains("-> menu open")) report["opened"] = true;
                 var at = TimeOf(line);
@@ -175,12 +185,54 @@ public static class ModMenu
                 last = option;
             }
             foreach (var w in waiting) Add(last.Length > 0 ? last + " (ligada)" : "?", w.Native); // opção ligada que falhou depois
+            report["shvi"] = shvi;
+            if (note.Length > 0) report["note"] = note;
             report["used"] = used;
             report["faults"] = faults;
             report["diag"] = new Dictionary<string, object?> { ["ran"] = diagRan, ["refused"] = diagRefused };
         }
         catch { /* sem log, vai só o básico */ }
         return report;
+    }
+
+    /// <summary>
+    /// O que o Carregador do Rafa fez nesta partida (o rafa_loader.log ganha um bloco a cada jogo aberto com ele):
+    /// "nao_rodou" (sem bloco novo: o port não carregou o d3dcompiler_47.dll dele, ou abriu sem a variável),
+    /// "sem_import" (esta versão do port não serve), "esperando" (o jogo não chegou a ser mapeado: fechou antes ou
+    /// mudou o jeito de carregar), "core_falhou", "ligou" (o ScriptHook VI aceitou) ou "recusou_N".
+    /// </summary>
+    private static string LoaderStage(string game, DateTime gameStarted)
+    {
+        try
+        {
+            var log = new FileInfo(Path.Combine(ShviDir(game), "rafa_loader.log"));
+            if (!log.Exists || log.LastWriteTime < gameStarted.AddSeconds(-5)) return "nao_rodou";
+            string text;
+            using (var fs = new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (fs.Length > 256 * 1024) fs.Seek(-256 * 1024, SeekOrigin.End); // só o fim (o log só cresce)
+                using var reader = new StreamReader(fs, Encoding.UTF8);
+                text = reader.ReadToEnd();
+            }
+            var start = text.LastIndexOf("---- Carregador do Rafa", StringComparison.Ordinal);
+            if (start < 0) return "nao_rodou";
+            var block = text[start..];
+            var rc = System.Text.RegularExpressions.Regex.Match(block, @"victory_on_title_mapped devolveu (-?\d+)");
+            if (rc.Success) return rc.Groups[1].Value == "0" ? "ligou" : "recusou_" + rc.Groups[1].Value;
+            if (block.Contains("shvi_core.dll")) return "core_falhou";
+            if (block.Contains("importa LoadLibraryExW")) return "sem_import";
+            return "esperando";
+        }
+        catch { return "?"; }
+    }
+
+    /// <summary>O motivo, curto e sem caminhos de pasta (pode ter o nome da pessoa).</summary>
+    private static string Note(string line)
+    {
+        var i = line.IndexOf("] ", StringComparison.Ordinal);
+        var s = i >= 0 && i < 20 ? line[(i + 2)..] : line;
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"[A-Za-z]:\\[^ ;,)]*", "<pasta>");
+        return s.Length > 100 ? s[..100] : s;
     }
 
     private static readonly System.Text.RegularExpressions.Regex FaultLine = new(@"invoker: native (0x[0-9A-Fa-f]+) faulted");

@@ -35,6 +35,28 @@ patch(tdir / "trainer_main.cpp", [
      '#include "rafa_hotkeys.hpp"  // atalhos F5 a F9\n'),
     ("shvi::ui::InputQueue g_input;\n", "shvi::ui::InputQueue g_input;\n#ifdef _WIN32\nrafa::Pad g_pad;\n#endif\nrafa::Hotkeys g_hot;\n"),
     ("void OnKey(std::uint32_t vk, int isDown, void* user) {\n", "void OnKey(std::uint32_t vk, int isDown, void* user) {\n    g_hot.OnKey(vk, isDown);  // Menu do Rafa: F5 a F9\n"),
+    # quando o jogo carrega, avisa como abrir o menu (muita gente ligava o mod menu e nunca abria); se em 4 minutos
+    # ninguém abriu, lembra uma vez
+    ("        t.Tick();\n",
+     "        t.Tick();\n"
+     "        {  // Menu do Rafa: aviso de como abrir\n"
+     "            static std::uint32_t pedSince = 0;\n"
+     "            static int hint = 0;\n"
+     "            static bool everOpen = false;\n"
+     "            everOpen = everOpen || (built && menu->IsOpen());\n"
+     "            if (trainer::Valid(t.Context().ped)) {\n"
+     "                if (!pedSince) pedSince = now;\n"
+     "                if (hint == 0 && now - pedSince > 5000) {\n"
+     "                    hint = 1;\n"
+     "                    Toast(\"Menu do Rafa pronto: F4 ou, no controle, RB + seta para a esquerda\", 10000);\n"
+     "                    api()->log(\"trainer: hint shown\");\n"
+     "                } else if (hint == 1 && !everOpen && now - pedSince > 240000) {\n"
+     "                    hint = 2;\n"
+     "                    Toast(\"Dica: F4 (ou RB + seta para a esquerda) abre o Menu do Rafa\", 8000);\n"
+     "                    api()->log(\"trainer: hint repeated\");\n"
+     "                }\n"
+     "            }\n"
+     "        }\n"),
     ("        for (ui::Action a; (a = g_input.Pop()) != ui::Action::None;) {\n",
      "#ifdef _WIN32\n        g_pad.Poll(g_input, menu->IsOpen(), NowMs());  // controle: RB + seta esquerda abre\n#endif\n"
      "        for (unsigned m = g_hot.Take(), k = 0; m; m >>= 1, ++k)  // atalhos F5 a F9\n"
@@ -45,7 +67,7 @@ patch(tdir / "trainer_main.cpp", [
      '// Menu do Rafa: atalhos F5 a F9. Roda a opção como o menu (só se ela estiver disponível) e mostra um aviso.\n'
      'std::string g_toast;\n'
      'std::uint32_t g_toastUntil = 0;\n'
-     'void Toast(std::string s) { g_toast = std::move(s); g_toastUntil = NowMs() + 2500; }\n'
+     'void Toast(std::string s, std::uint32_t ms = 2500) { g_toast = std::move(s); g_toastUntil = NowMs() + ms; }\n'
      'void RunHotkey(trainer::Trainer& t, int k) {\n'
      '    struct Hot { const char* id; const char* name; };\n'
      '    static const Hot kHot[] = {{"spawn.vehicle", "Criar veículo"}, {nullptr, nullptr}, {"player.clearwanted", "Procurado tirado"},\n'
