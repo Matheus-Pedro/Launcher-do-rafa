@@ -974,5 +974,14 @@ public static class Tr
         ["O save deste port é guardado antes."] = ("This port's save is backed up first.", "El save de este port se guarda antes.", "Сохранение этого порта копируется заранее."),
         ["Não foi possível copiar o save do {0}: {1}"] = ("Couldn't copy the {0} save: {1}", "No se pudo copiar el save de {0}: {1}", "Не удалось скопировать сохранение {0}: {1}"),
         ["✓ O save do {0} agora está no {1}. No jogo, carregue o último save."] = ("✓ The {0} save is now on {1}. In the game, load the latest save.", "✓ El save de {0} ahora está en {1}. En el juego, carga el último save.", "✓ Сохранение из {0} теперь в {1}. В игре загрузите последнее сохранение."),
+        ["VISUAL DO LAUNCHER"] = ("LAUNCHER LOOK", "ASPECTO DEL LAUNCHER", "ВИД ЛАУНЧЕРА"),
+        ["O novo ainda está em teste (beta). Trocar baixa a outra versão e reabre o launcher."] = ("The new one is still in testing (beta). Switching downloads the other version and reopens the launcher.", "El nuevo todavía está en pruebas (beta). Cambiar descarga la otra versión y reabre el launcher.", "Новый пока в тесте (бета). Переключение скачает другую версию и перезапустит лаунчер."),
+        ["CLÁSSICO"] = ("CLASSIC", "CLÁSICO", "КЛАССИКА"),
+        ["NOVO (BETA)"] = ("NEW (BETA)", "NUEVO (BETA)", "НОВЫЙ (БЕТА)"),
+        ["Feche o jogo antes de trocar o visual."] = ("Close the game before switching the look.", "Cierra el juego antes de cambiar el aspecto.", "Закройте игру перед сменой вида."),
+        ["Baixando o visual novo (beta)..."] = ("Downloading the new look (beta)...", "Descargando el aspecto nuevo (beta)...", "Загрузка нового вида (бета)..."),
+        ["Voltando para o visual clássico..."] = ("Going back to the classic look...", "Volviendo al aspecto clásico...", "Возврат к классическому виду..."),
+        ["O visual novo (beta) ainda não está disponível para baixar. Tente mais tarde."] = ("The new look (beta) isn't available to download yet. Try later.", "El aspecto nuevo (beta) todavía no está disponible. Intenta más tarde.", "Новый вид (бета) пока недоступен. Попробуйте позже."),
+        ["Não deu para baixar o visual clássico agora (sem internet?). Ele volta na próxima vez que o launcher abrir."] = ("Couldn't download the classic look now (no internet?). It comes back the next time the launcher opens.", "No se pudo descargar el aspecto clásico ahora (¿sin internet?). Vuelve la próxima vez que abras el launcher.", "Не удалось скачать классический вид (нет интернета?). Он вернётся при следующем запуске."),
     };
 }

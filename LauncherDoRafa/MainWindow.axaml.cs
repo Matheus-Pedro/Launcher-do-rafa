@@ -169,6 +169,7 @@ public partial class MainWindow : Window
             _settings.SendErrorReports = ErrorReportsCheck.IsChecked == true;
             _settings.Save();
         };
+        SetupChannelPicker();
         VersionsCloseBtn.Click += (_, _) => VersionsOverlay.IsVisible = false;
         VersionsLatestBtn.Click += async (_, _) => await ChooseVersionAsync(null);
         LauncherVersion.PointerPressed += (_, e) => { e.Handled = true; OpenWhatsNew(Changelog.All().Take(6).ToList(), updated: false); };
@@ -362,12 +363,48 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Atualiza o próprio launcher. true = vai reabrir na versão nova (esta janela fecha).</summary>
+    /// <summary>
+    /// VISUAL DO LAUNCHER, em PASTAS: o clássico (versão estável) ou o novo (versão beta). Trocar guarda a escolha e já
+    /// procura a versão do outro canal: baixa, troca o .exe e reabre (TrySelfUpdateAsync). Sem a outra publicada ou sem
+    /// internet, avisa e fica como está (a escolha vale na próxima vez que abrir).
+    /// </summary>
+    private void SetupChannelPicker()
+    {
+        void Paint()
+        {
+            var beta = AppInfo.IsBeta;
+            foreach (var (b, on) in new[] { (ChannelClassicBtn, !beta), (ChannelBetaBtn, beta) })
+            {
+                b.Background = on ? new SolidColorBrush(Color.Parse("#55FF2A6D")) : null;
+                b.BorderBrush = on ? Pink : null;
+            }
+        }
+        async Task Choose(bool beta)
+        {
+            if (beta == AppInfo.IsBeta && (_settings.LauncherChannel == "beta") == beta) return;
+            _settings.LauncherChannel = beta ? "beta" : "";
+            _settings.Save();
+            if (beta == AppInfo.IsBeta) { Paint(); return; } // já está nela
+            if (SaveBackups.GameRunning()) { ChannelNote.Text = T("Feche o jogo antes de trocar o visual."); return; }
+            ChannelNote.Text = beta ? T("Baixando o visual novo (beta)...") : T("Voltando para o visual clássico...");
+            FoldersOverlay.IsVisible = false;
+            if (!await TrySelfUpdateAsync())
+            {
+                SetReady(beta ? T("O visual novo (beta) ainda não está disponível para baixar. Tente mais tarde.")
+                              : T("Não deu para baixar o visual clássico agora (sem internet?). Ele volta na próxima vez que o launcher abrir."), warn: true);
+            }
+        }
+        Paint();
+        ChannelClassicBtn.Click += async (_, _) => await Choose(false);
+        ChannelBetaBtn.Click += async (_, _) => await Choose(true);
+    }
+
     private async Task<bool> TrySelfUpdateAsync()
     {
         SetBusy(T("Conferindo se há um Launcher do Rafa mais novo..."), indeterminate: true);
         try
         {
-            var rel = await _selfUpdater.CheckAsync(_cts.Token);
+            var rel = await _selfUpdater.CheckAsync(_settings.LauncherChannel == "beta", _cts.Token);
             if (rel is null) return false;
 
             var progress = new Progress<(long done, long total)>(p =>
@@ -3149,7 +3186,7 @@ public partial class MainWindow : Window
         _lastUpdCheck = DateTime.Now;
         try
         {
-            try { _launcherNew = await _selfUpdater.CheckAsync(_cts.Token); } catch { /* sem internet: tenta depois */ }
+            try { _launcherNew = await _selfUpdater.CheckAsync(_settings.LauncherChannel == "beta", _cts.Token); } catch { /* sem internet: tenta depois */ }
             try
             {
                 var latest = await LatestAsync(_cts.Token);

@@ -39,6 +39,8 @@ public sealed class Config
 
     /// <summary>Prefixo das tags de release do launcher (ex.: launcher-v3.0.1).</summary>
     public string LauncherTagPrefix { get; set; } = "launcher-v";
+    /// <summary>A versão beta do launcher (o visual novo): releases "launcher-beta-v*", marcadas como pré-lançamento.</summary>
+    public string LauncherBetaTagPrefix { get; set; } = "launcher-beta-v";
 
     /// <summary>Prefixo das tags de backup do Victory (ex.: victory-v2026.11.28.01).</summary>
     public string MirrorTagPrefix { get; set; } = "victory-";
