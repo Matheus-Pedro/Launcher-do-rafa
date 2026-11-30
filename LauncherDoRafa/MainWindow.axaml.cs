@@ -2299,6 +2299,9 @@ public partial class MainWindow : Window
         HeroTagline.Text = PinnedTag is { } pin ? F("Fixado na {0} (VERSÕES).", pin) : T("Sempre na última versão.");
         if (installed is { Length: > 0 } && latest == installed)
             VersionInstalled.Text = PinnedTag == installed ? F("{0} · fixada 📌", installed) : F("{0} · a mais recente ✓", installed);
+        else if (newer) VersionInstalled.Text = installed!; // sem o "a mais recente ✓" de antes: tem uma nova
+        ToolTip.SetTip(VersionInstalled, VersionInstalled.Text);
+        ToolTip.SetTip(VersionLatest, newer ? VersionLatest.Text : null);
     }
 
     // ------------------------------------------------------------------ VERSÕES (escolher e fixar uma versão)
@@ -4760,6 +4763,13 @@ public partial class MainWindow : Window
                 }
                 ShowUpdateBanner();
                 if (state == "updatevictory") UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", "v2026.11.28.01");
+                if (state == "updatevictory")
+                {
+                    // a linha VICTORY com uma versão nova (a nova embaixo da instalada, sem passar por cima do botão)
+                    VersionInstalled.Text = "v2026.11.29.05";
+                    VersionLatest.Text = F("→ {0} disponível", "v2026.11.30.01");
+                    VersionLatest.IsVisible = true;
+                }
                 break;
             case "language":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
