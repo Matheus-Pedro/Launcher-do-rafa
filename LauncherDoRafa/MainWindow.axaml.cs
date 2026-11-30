@@ -1266,9 +1266,10 @@ public partial class MainWindow : Window
             {
                 if (!wasSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
                 // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
-                // controle nos últimos 5 s), e sem o primeiro minuto (carregando, compilando shaders). Os de menu e de
-                // tela de carregamento (poucos desenhos) saem no fim (FpsStats).
-                if (wasSeen && DateTime.Now - _gameSeenAt > TimeSpan.FromSeconds(60) && (_fpsTick++ & 1) == 0 && _fpsSamples.Count < 20000)
+                // controle nos últimos 5 s), e sem os 3 primeiros minutos (abertura, menu principal, a primeira
+                // compilação de shaders: dão FPS de 300 no menu ou de 10 compilando). Os de menu e de tela de
+                // carregamento (poucos desenhos) saem no fim (FpsStats).
+                if (wasSeen && DateTime.Now - _gameSeenAt > FpsWarmup && (_fpsTick++ & 1) == 0 && _fpsSamples.Count < 20000)
                 {
                     var pids = GamePids().ToList();
                     if (GameSplash.GameInFront(pids)
@@ -1498,6 +1499,13 @@ public partial class MainWindow : Window
         catch { return new Dictionary<string, string>(); }
     }
 
+    /// <summary>Quanto esperar depois que o jogo abre para começar a medir o FPS em jogo.</summary>
+    private static readonly TimeSpan FpsWarmup = TimeSpan.FromMinutes(3);
+    /// <summary>Acima disso não é jogando (os ports rodam o jogo bem abaixo; o menu passa de 300).</summary>
+    private const double MaxPlausibleFps = 240;
+    /// <summary>Desenhos por quadro de uma cena do jogo, no mínimo (menu e carregamento ficam em dezenas ou poucas centenas).</summary>
+    private const double MinWorldDraws = 300;
+
     /// <summary>
     /// FPS médio e o "mínimo típico" (os 10% piores) das amostras em jogo, e quantas valeram. Tira as de menu e de
     /// tela de carregamento: com o mundo na tela o jogo faz muitos desenhos por quadro; abaixo da metade do normal
@@ -1505,12 +1513,16 @@ public partial class MainWindow : Window
     /// </summary>
     private static (double? Avg, double? Low, int Used) FpsStats(List<(double Fps, double? Draws)> samples)
     {
-        var draws = samples.Where(s => s.Draws is > 0).Select(s => s.Draws!.Value).OrderBy(x => x).ToList();
-        var kept = samples;
-        if (draws.Count >= samples.Count / 2 && draws.Count >= 5)
+        // impossível jogando esses ports hoje (é menu, pausa ou tela preta)
+        var kept = samples.Where(s => s.Fps <= MaxPlausibleFps).ToList();
+        var draws = kept.Where(s => s.Draws is > 0).Select(s => s.Draws!.Value).OrderBy(x => x).ToList();
+        if (draws.Count >= kept.Count / 2 && draws.Count >= 5)
         {
+            // o mundo na tela: pelo menos 60% do normal daquela partida (percentil 75) e nunca menos que o mínimo de uma
+            // cena do jogo (menu e tela de carregamento desenham bem menos que isso)
             var normal = draws[(int)(draws.Count * 0.75)];
-            kept = samples.Where(s => s.Draws is not { } d || d >= normal * 0.5).ToList();
+            var floor = Math.Max(normal * 0.6, MinWorldDraws);
+            kept = kept.Where(s => s.Draws is not { } d || d >= floor).ToList();
         }
         if (kept.Count < 3) return (null, null, kept.Count);
         var sorted = kept.Select(s => s.Fps).OrderBy(x => x).ToList();

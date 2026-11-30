@@ -284,7 +284,7 @@ const firstLine = m => String(m || "").split("\n").find(l => l.trim() && !/^\d{4
 function viewCompat(rows) {
   const maxFps = Math.max(...rows.map(r => r.fps || 0), 1);
   const card = el("div", { class: "card" }, el("h2", { text: "COMPATIBILIDADE POR PLACA" }),
-    el("p", { class: "sub", text: "FPS em jogo: medido só com a pessoa jogando de verdade (janela do jogo na frente, mexendo, fora de menus e telas de carregamento), média por PC. O RAZDA4A XEN não mostra FPS no título da janela, então fica sem." }));
+    el("p", { class: "sub", text: "FPS em jogo: medido só com a pessoa jogando de verdade (depois dos 3 primeiros minutos, janela do jogo na frente, mexendo, fora de menus e telas de carregamento), com pelo menos 3 minutos medidos por partida; média por PC. O RAZDA4A XEN não mostra FPS no título da janela, então fica sem." }));
   if (!rows.length) { card.append(el("div", { class: "empty", text: "Nenhuma placa com esse filtro." })); return card; }
   card.append(sortTable("compat", [
     { key: "gpu", title: "PLACA", cell: r => el("span", { class: "gpu", text: r.gpu || "?" }) },
@@ -306,7 +306,7 @@ function viewCompat(rows) {
 function viewConfigs(rows) {
   const card = el("div", { class: "card" }, el("h2", { text: "CONFIGURAÇÕES POR PLACA" }),
     el("p", { class: "sub", text: "O FPS em jogo de cada configuração (as opções principais do port na partida), por placa. A melhor de cada placa vem primeiro." }));
-  if (!rows.length) { card.append(el("div", { class: "empty", text: "Ainda sem configurações com FPS em jogo nesse filtro (só partidas da versão nova do launcher, com 1 minuto ou mais jogando)." })); return card; }
+  if (!rows.length) { card.append(el("div", { class: "empty", text: "Ainda sem configurações com FPS em jogo nesse filtro (só partidas da versão nova do launcher, com 3 minutos ou mais medidos jogando)." })); return card; }
   const groups = new Map();
   for (const r of rows) {
     const k = r.gpu_key + "|" + r.port;
