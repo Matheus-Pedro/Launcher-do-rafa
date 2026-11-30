@@ -59,12 +59,25 @@ public partial class MainWindow
         var game = HasFolder ? _settings.GamePath : null;
         var data = PortDataDir();
         List<PcItem> items;
-        try { items = await Task.Run(() => PcCheck.Run(port, game, data, gpu, mesh)); }
+        var frameGen = FrameGenOn();
+        try { items = await Task.Run(() => PcCheck.Run(port, game, data, gpu, mesh, frameGen)); }
         catch { return; }
         if (run != _pcCheckRun) return; // trocou de port ou de pasta enquanto isso
         _pcItems = items;
         ShowPcCheckButton();
         if (PcCheckOverlay.IsVisible) FillPcCheck();
+    }
+
+    /// <summary>O Frame Generation está ligado nas opções do port escolhido (um FRAMEGEN/FRAME_GEN com valor de ligado)?</summary>
+    private bool FrameGenOn()
+    {
+        try
+        {
+            return PortSettingsNow().Any(kv =>
+                (kv.Key.Contains("FRAMEGEN", StringComparison.OrdinalIgnoreCase) || kv.Key.Contains("FRAME_GEN", StringComparison.OrdinalIgnoreCase))
+                && kv.Value.Trim().ToLowerInvariant() is { Length: > 0 } v && v is not ("0" or "off" or "false" or "no" or "auto" or "none" or "desligado"));
+        }
+        catch { return false; }
     }
 
     private void ShowPcCheckButton()
@@ -267,6 +280,10 @@ public partial class MainWindow
                 // Opções de desempenho do Windows: aba Avançado → Memória virtual → Alterar
                 StartTool("SystemPropertiesPerformance.exe");
                 SetStatus(T("Na janela que abriu: aba Avançado → Memória virtual → Alterar → \"Gerenciar automaticamente\". Depois reinicie o PC."), Yellow);
+                break;
+            case FixAction.Hags:
+                StartTool("ms-settings:display-advancedgraphics");
+                SetStatus(T("Ligue \"Agendamento de GPU acelerado por hardware\" e reinicie o PC. Depois o Frame Generation liga."), Yellow);
                 break;
             case FixAction.SmartAppControl:
                 StartTool("windowsdefender://appbrowser");
