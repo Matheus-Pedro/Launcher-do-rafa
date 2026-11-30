@@ -19,6 +19,13 @@ namespace LauncherDoRafa;
 public static class ModMenu
 {
     public const string ReleasePrefix = "modmenu-";
+    /// <summary>
+    /// A release de tag fixa "modmenu" (o workflow atualiza a cada publicação): o pacote mais novo e o modmenu-atual.txt
+    /// (tag datada e SHA-256). Endereço fixo do github.com, fora da API: nunca some, por mais releases de backup que
+    /// saiam depois (a lista curta de releases mais novas já escondeu o mod menu e o botão sumiu do launcher).
+    /// </summary>
+    public const string FixedTag = "modmenu";
+    private const string CurrentFile = "modmenu-atual.txt";
     public const string AssetName = "LauncherDoRafa-ModMenu.zip";
     public const string LoaderFile = "d3dcompiler_47.dll";
     public const string EnvVar = "LAUNCHERDORAFA_MODS";
@@ -62,6 +69,36 @@ public static class ModMenu
     }
 
     /// <summary>
+    /// O pacote mais novo: pelo endereço fixo (sem cota da API) e, se ainda não houver, pela lista de releases
+    /// (as 100 mais novas, pela API, guardada em cache). null = não publicado (ou sem internet).
+    /// </summary>
+    public static async Task<(string Tag, ReleaseAsset Asset)?> LatestAsync(Config cfg, CancellationToken ct)
+    {
+        var baseUrl = $"https://github.com/{cfg.LauncherOwner}/{cfg.LauncherRepo}/releases/download/{FixedTag}/";
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, baseUrl + CurrentFile);
+            req.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(20));
+            using var resp = await GitHub.Http.SendAsync(req, cts.Token);
+            if (resp.IsSuccessStatusCode)
+            {
+                var lines = (await resp.Content.ReadAsStringAsync(cts.Token)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var sha = lines.Length > 1 ? lines[1].ToLowerInvariant() : null;
+                if (lines.Length > 0 && lines[0].StartsWith(ReleasePrefix, StringComparison.Ordinal) && lines[0].Length < 60)
+                    return (lines[0], new ReleaseAsset(AssetName, baseUrl + AssetName, 0, sha is { Length: 64 } && sha.All(Uri.IsHexDigit) ? sha : null));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* tenta pela lista */ }
+        var release = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, ReleasePrefix, ct);
+        if (release is not { } rel) return null;
+        var asset = GitHub.Assets(rel).FirstOrDefault(a => a.Name.Equals(AssetName, StringComparison.OrdinalIgnoreCase));
+        return asset is null ? null : (GitHub.Str(rel, "tag_name"), asset);
+    }
+
+    /// <summary>
     /// Baixa a release mais nova do mod menu e põe cada arquivo no lugar (o shvi na pasta do jogo, o carregador ao lado
     /// do .exe do port). Devolve a tag instalada.
     /// </summary>
@@ -69,11 +106,7 @@ public static class ModMenu
     {
         var dir = PortDir(port, game) ?? throw new InvalidOperationException("Este port não tem mod menu.");
         if (!Directory.Exists(dir)) throw new InvalidOperationException("Instale o port antes de ligar o mod menu.");
-        var release = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, ReleasePrefix, ct)
-                      ?? throw new InvalidOperationException("O mod menu ainda não foi publicado.");
-        var tag = GitHub.Str(release, "tag_name");
-        var asset = GitHub.Assets(release).FirstOrDefault(a => a.Name.Equals(AssetName, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new InvalidOperationException("A release do mod menu está sem o pacote.");
+        var (tag, asset) = await LatestAsync(cfg, ct) ?? throw new InvalidOperationException("O mod menu ainda não foi publicado.");
 
         Directory.CreateDirectory(GitHub.PartialDir);
         var zip = Path.Combine(GitHub.PartialDir, AssetName);

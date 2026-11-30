@@ -2523,13 +2523,12 @@ public partial class MainWindow : Window
         ModPlayBtn.IsVisible = _primaryIsPlay && ModMenu.Supported(PortKey)
                                && (PreviewMode || _modMenuAvailable || (HasFolder && ModMenu.Installed(PortKey, _settings.GamePath)));
 
-    /// <summary>Ao abrir: tem mod menu publicado? (uma consulta à lista de releases, a mesma que o launcher já usa)</summary>
+    /// <summary>Ao abrir: tem mod menu publicado? (o endereço fixo da release "modmenu"; sem ele, a lista de releases)</summary>
     private async Task CheckModMenuAsync()
     {
         try
         {
-            var tags = await GitHub.ReleaseTagsAsync(_cfg.LauncherOwner, _cfg.LauncherRepo, _cts.Token);
-            _modMenuAvailable = tags.Any(t => t.StartsWith(ModMenu.ReleasePrefix, StringComparison.OrdinalIgnoreCase));
+            _modMenuAvailable = await ModMenu.LatestAsync(_cfg, _cts.Token) is not null;
             UpdateModPlay();
         }
         catch { /* sem internet: aparece só se já estiver instalado */ }
@@ -2547,8 +2546,7 @@ public partial class MainWindow : Window
         string? latest = null;
         try
         {
-            latest = (await GitHub.ReleaseTagsAsync(_cfg.LauncherOwner, _cfg.LauncherRepo, _cts.Token))
-                .FirstOrDefault(t => t.StartsWith(ModMenu.ReleasePrefix, StringComparison.OrdinalIgnoreCase));
+            latest = (await ModMenu.LatestAsync(_cfg, _cts.Token))?.Tag;
         }
         catch { /* sem internet: fica com o instalado */ }
         if (have && (latest is null || latest == _settings.ModMenuTag)) return true;
