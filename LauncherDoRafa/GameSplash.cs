@@ -130,7 +130,13 @@ public static class GameSplash
     /// da família do Victory, a cada segundo). null = sem janela do jogo, ou o port não escreve (aí não tem média).
     /// </summary>
     /// <param name="gamePids">Os processos do jogo que o launcher já acompanha (sem listar todos os do PC de novo).</param>
-    public static double? ReadFps(IEnumerable<int> gamePids)
+    public static double? ReadFps(IEnumerable<int> gamePids) => ReadCaption(gamePids)?.Fps;
+
+    /// <summary>
+    /// O FPS e quantos desenhos por quadro ("... 45 fps 22.1 ms/frame 1830 draws/frame") do título da janela do jogo.
+    /// Os desenhos dizem se o mundo está na tela: menu e tela de carregamento desenham bem menos. null = sem título.
+    /// </summary>
+    public static (double Fps, double? Draws)? ReadCaption(IEnumerable<int> gamePids)
     {
         if (!OperatingSystem.IsWindows()) return null;
         try
@@ -139,7 +145,7 @@ public static class GameSplash
             // jogo nem espera por ele (não atrapalha a thread da janela do jogo)
             var pids = gamePids.Select(p => (uint)p).ToHashSet();
             if (pids.Count == 0) return null;
-            double? fps = null;
+            (double, double?)? found = null;
             var text = new StringBuilder(1024);
             EnumWindows((hwnd, _) =>
             {
@@ -151,15 +157,57 @@ public static class GameSplash
                 if (m.Success && double.TryParse(m.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var v) && v is > 0 and < 1000)
                 {
-                    fps = v;
+                    var d = DrawsInTitle.Match(text.ToString());
+                    found = (v, d.Success && double.TryParse(d.Groups[1].Value, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var dv) ? dv : null);
                     return false;
                 }
                 return true;
             }, IntPtr.Zero);
-            return fps;
+            return found;
         }
         catch { return null; }
     }
+
+    private static readonly System.Text.RegularExpressions.Regex DrawsInTitle =
+        new(@"(\d+(?:\.\d+)?)\s*draws", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>A janela da frente é do jogo? (com Alt+Tab ou minimizado, o FPS não vale como "jogando")</summary>
+    public static bool GameInFront(IEnumerable<int> gamePids)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            var fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero) return false;
+            GetWindowThreadProcessId(fg, out var pid);
+            return gamePids.Any(p => (uint)p == pid);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// A pessoa mexeu no teclado ou no mouse nos últimos <paramref name="within"/>? (GetLastInputInfo: só a hora da
+    /// última entrada no Windows, não quais teclas.)
+    /// </summary>
+    public static bool InputRecently(TimeSpan within)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            var info = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
+            if (!GetLastInputInfo(ref info)) return false;
+            var idle = (uint)Environment.TickCount - info.Time;
+            return idle <= within.TotalMilliseconds;
+        }
+        catch { return false; }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInputInfo { public uint Size; public uint Time; }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInputInfo info);
 
     private static readonly System.Text.RegularExpressions.Regex FpsInTitle =
         new(@"(\d+(?:[.,]\d+)?)\s*fps\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);

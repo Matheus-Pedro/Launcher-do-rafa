@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     /// <summary>Ligado pela prévia (imagens e verificador de layout): a janela não lê nem grava as preferências de tamanho.</summary>
     public static bool PreviewMode { get; set; }
 
+    private bool _closed;
+
     public MainWindow(bool autoStart)
     {
         Tr.Init(_settings.Language);
@@ -78,6 +80,11 @@ public partial class MainWindow : Window
         SetupGamepad();
         CloseBtn.Click += (_, _) => RequestClose();
         Program.BringBack = BringBack;
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            if (Program.BringBack == BringBack) Program.BringBack = null; // a próxima janela (troca de idioma) põe a dela
+        };
         GitHub.CleanOldPartials();
         ChangeFolderBtn.Click += async (_, _) => await PickFolderAsync();
         PrimaryBtn.Click += async (_, _) => { if (_primaryAction != null) await _primaryAction(); };
@@ -1221,7 +1228,7 @@ public partial class MainWindow : Window
         _updTimer?.Start();
         _eggChance?.Start();
     }
-    private readonly List<double> _fpsSamples = new();
+    private readonly List<(double Fps, double? Draws)> _fpsSamples = new();
     private int _fpsTick;
 
     /// <summary>
@@ -1246,6 +1253,8 @@ public partial class MainWindow : Window
         {
             _gameStarted = DateTime.Now;
             _gameSeen = GameRunningCheap();
+            // o programa do port já abre no JOGAR (Victory, sixmoon): a partida começa agora, não "quando aparecer"
+            if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
         }
         if (_gameWatch is not null) return;
         _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
@@ -1256,10 +1265,17 @@ public partial class MainWindow : Window
             if (running)
             {
                 if (!wasSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
-                // o FPS do título da janela, a cada 4 s, sem o primeiro minuto (carregando, compilando shaders)
-                if (wasSeen && DateTime.Now - _gameSeenAt > TimeSpan.FromSeconds(60) && (_fpsTick++ & 1) == 0
-                    && GameSplash.ReadFps(GamePids()) is { } fps && _fpsSamples.Count < 20000)
-                    _fpsSamples.Add(fps);
+                // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
+                // controle nos últimos 5 s), e sem o primeiro minuto (carregando, compilando shaders). Os de menu e de
+                // tela de carregamento (poucos desenhos) saem no fim (FpsStats).
+                if (wasSeen && DateTime.Now - _gameSeenAt > TimeSpan.FromSeconds(60) && (_fpsTick++ & 1) == 0 && _fpsSamples.Count < 20000)
+                {
+                    var pids = GamePids().ToList();
+                    if (GameSplash.GameInFront(pids)
+                        && (GameSplash.InputRecently(TimeSpan.FromSeconds(5)) || Gamepad.ControllerActiveRecently(TimeSpan.FromSeconds(5)))
+                        && GameSplash.ReadCaption(pids) is { } cap)
+                        _fpsSamples.Add(cap);
+                }
                 if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
                 if (!wasSeen) OnlineStateChanged(); // abriu: conta como "jogando" na hora
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
@@ -1482,12 +1498,23 @@ public partial class MainWindow : Window
         catch { return new Dictionary<string, string>(); }
     }
 
-    /// <summary>FPS médio e o "mínimo típico" (os 10% piores) das amostras do título da janela. Sem amostras: nada.</summary>
-    private static (double? Avg, double? Low) FpsStats(List<double> samples)
+    /// <summary>
+    /// FPS médio e o "mínimo típico" (os 10% piores) das amostras em jogo, e quantas valeram. Tira as de menu e de
+    /// tela de carregamento: com o mundo na tela o jogo faz muitos desenhos por quadro; abaixo da metade do normal
+    /// daquela partida (o percentil 75), não é o jogo de verdade. Sem amostras suficientes: nada.
+    /// </summary>
+    private static (double? Avg, double? Low, int Used) FpsStats(List<(double Fps, double? Draws)> samples)
     {
-        if (samples.Count < 3) return (null, null);
-        var sorted = samples.OrderBy(x => x).ToList();
-        return (samples.Average(), sorted[(int)(sorted.Count * 0.1)]);
+        var draws = samples.Where(s => s.Draws is > 0).Select(s => s.Draws!.Value).OrderBy(x => x).ToList();
+        var kept = samples;
+        if (draws.Count >= samples.Count / 2 && draws.Count >= 5)
+        {
+            var normal = draws[(int)(draws.Count * 0.75)];
+            kept = samples.Where(s => s.Draws is not { } d || d >= normal * 0.5).ToList();
+        }
+        if (kept.Count < 3) return (null, null, kept.Count);
+        var sorted = kept.Select(s => s.Fps).OrderBy(x => x).ToList();
+        return (kept.Average(s => s.Fps), sorted[(int)(sorted.Count * 0.1)], kept.Count);
     }
 
     /// <summary>
@@ -1563,9 +1590,10 @@ public partial class MainWindow : Window
             _settings.Save();
 
             // a partida, para a conta de compatibilidade (funcionou ou não, e o FPS)
-            var (avg, low) = FpsStats(samples);
+            var (avg, low, used) = FpsStats(samples);
             var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
-            _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow));
+            _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
+                { Samples = used, ActiveMinutes = used * 4 / 60.0 });
 
             ErrorReport? r =
                 !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,
@@ -3811,6 +3839,9 @@ public partial class MainWindow : Window
     /// <summary>Volta da bandeja (clique no ícone ou abrir o launcher de novo): a mesma janela, no mesmo ponto.</summary>
     public void BringBack()
     {
+        // abriram o launcher de novo enquanto esta janela já fechava (ou era trocada pela do idioma novo): não há o que
+        // mostrar aqui ("Cannot re-show a closed window")
+        if (_closed) return;
         _inBackground = false;
         LeaveQuietMode(); // a janela voltou: animações e buscas de volta
         Show();
