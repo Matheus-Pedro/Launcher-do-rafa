@@ -174,6 +174,7 @@ public partial class MainWindow : Window
         LauncherVersion.PointerPressed += (_, e) => { e.Handled = true; OpenWhatsNew(Changelog.All().Take(6).ToList(), updated: false); };
         ReadySaveTipUseBtn.Click += async (_, _) => await UseReadySaveFromTipAsync();
         ReadySaveTipHideBtn.Click += (_, _) => HideReadySaveTip();
+        SetupPortSaveTip();
         InstallPickBtn.Click += async (_, _) => await PickInstallFolderAsync();
         InstallLaterBtn.Click += (_, _) => CloseInstall();
         InstallBtn.Click += async (_, _) => await RunInstallAsync();
@@ -2444,6 +2445,7 @@ public partial class MainWindow : Window
         PathHint.IsVisible = false;
         VersionInstalled.Text = Installed?.Tag is { Length: > 0 } t ? t : "—";
         RefreshReadySaveTip();
+        RefreshPortSaveTip();
         UpdateVersionRow();
         RefreshPreloadStatus();
         _ = RunPcCheckAsync(); // pasta, port ou placa podem ter mudado
@@ -3705,13 +3707,119 @@ public partial class MainWindow : Window
             : SaveBackups.FindIn(PortDataRoot);
 
     /// <summary>A pasta "data" do port escolhido (Victory/sixmoon: na pasta deles; XEN: dentro da pasta dele).</summary>
-    private string? PortDataRoot =>
-        IsAmd ? (XenDir is { } x ? System.IO.Path.Combine(x, "data") : null)
-        : IsSixmoon ? Sixmoon.DataDir
-        : IsCoolFox ? CoolFox.DataDir
-        : IsFoxhound ? Foxhound.DataDir
-        : IsVamd ? VictoryAmd.DataDir(VamdDir)
-        : System.IO.Path.Combine(VictorySettings.Home, "data");
+    private string? PortDataRoot => DataRootFor(PortKey);
+
+    /// <summary>A pasta "data" de um port qualquer (para achar o save dele mesmo com outro port escolhido).</summary>
+    private string? DataRootFor(string port) => port switch
+    {
+        "amd" => HasFolder ? System.IO.Path.Combine(Xen.Dir(_settings.GamePath), "data") : null,
+        "sixmoon" => Sixmoon.DataDir,
+        "coolfox" => CoolFox.DataDir,
+        "foxhound" => Foxhound.DataDir,
+        "vamd" => HasFolder ? VictoryAmd.DataDir(VictoryAmd.Dir(_settings.GamePath, _settings.InstalledFor(_settings.GamePath, "vamd")?.Exe)) : null,
+        _ => System.IO.Path.Combine(VictorySettings.Home, "data"),
+    };
+
+    /// <summary>A pasta do save de um port (a escolhida à mão, a deste dump ou a mexida por último), se tiver save.</summary>
+    private string? SaveFolderOf(string port)
+    {
+        if (_settings.CustomSaveDir(port) is { Length: > 0 } custom) return custom;
+        var root = DataRootFor(port);
+        if (root is not null && HasFolder && System.IO.Path.Combine(root, SaveBackups.TitleFolderFor(_settings.GamePath)) is var exact
+            && Directory.Exists(System.IO.Path.Combine(exact, "saves"))) return exact;
+        return SaveBackups.FindIn(root);
+    }
+
+    /// <summary>Um save que a pessoa tem em outro port: de qual port, a pasta e quando ela salvou por último.</summary>
+    private sealed record PortSave(string Port, string Folder, DateTime When);
+
+    /// <summary>
+    /// Os saves da pessoa nos outros ports, do mais novo para o mais velho. Todos os ports guardam no mesmo formato
+    /// (saves\ e storage\ dentro de data\&lt;id do jogo&gt;, a base do Victory), então dá para levar de um para o outro.
+    /// </summary>
+    private List<PortSave> OtherPortSaves()
+    {
+        var mine = SaveSource is { } m ? System.IO.Path.GetFullPath(m).TrimEnd('\\', '/') : "";
+        var list = new List<PortSave>();
+        foreach (var port in ModMenu.Ports.Where(p => p != PortKey))
+        {
+            try
+            {
+                if (SaveFolderOf(port) is not { } folder || SaveBackups.LastSaved(folder) is not { } when) continue;
+                if (string.Equals(System.IO.Path.GetFullPath(folder).TrimEnd('\\', '/'), mine, StringComparison.OrdinalIgnoreCase)) continue; // a mesma pasta
+                list.Add(new PortSave(port, folder, when));
+            }
+            catch { /* uma pasta que não dá para ler: pula */ }
+        }
+        return list.OrderByDescending(x => x.When).ToList();
+    }
+
+    private string PortName(string port) => port switch
+    {
+        "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", _ => "Victory NVIDIA",
+    };
+
+    /// <summary>
+    /// Traz o save de outro port para o escolhido. Primeiro clique arma (CONFIRMAR), o segundo: guarda o save do outro
+    /// port num backup ("do ..."), guarda o deste port ("antes de restaurar") e põe o do outro no lugar. As
+    /// configurações do jogo deste port ficam (cada port tem as suas).
+    /// </summary>
+    private async Task BringSaveAsync(PortSave ps)
+    {
+        var key = "port:" + ps.Port;
+        if (_restoreArmed != key) { await RestoreZipAsync("", key, null); return; } // só arma e explica
+        string zip;
+        try { zip = await Task.Run(() => SaveBackups.Create(ps.Folder, SaveDest, auto: false, label: $"do {PortName(ps.Port)} ")); }
+        catch (Exception ex) { SavesNote.Foreground = Red; SavesNote.Text = F("Não foi possível copiar o save do {0}: {1}", PortName(ps.Port), ex.Message); return; }
+        await RestoreZipAsync(zip, key, null, F("✓ O save do {0} agora está no {1}. No jogo, carregue o último save.", PortName(ps.Port), PortName(PortKey)));
+        RefreshPortSaveTip();
+    }
+
+    /// <summary>
+    /// O aviso perto do JOGAR: o save mais novo da pessoa está em outro port (ou este port ainda não tem save). Só com
+    /// 2 minutos ou mais de diferença, e não volta para o mesmo save depois do ×.
+    /// </summary>
+    private void RefreshPortSaveTip()
+    {
+        PortSaveTip.IsVisible = false;
+        if (!HasGame || PreviewMode) return;
+        var newest = OtherPortSaves().FirstOrDefault();
+        if (newest is null) return;
+        var mine = SaveSource is { } src ? SaveBackups.LastSaved(src) : null;
+        if (mine is { } m && newest.When - m < TimeSpan.FromMinutes(2)) return;
+        if (_settings.AdviceDismissed.Contains(PortSaveKey(newest))) return;
+        ShowPortSaveTip(newest, mine is null);
+    }
+
+    private static string PortSaveKey(PortSave ps) => $"save|{ps.Port}|{ps.When.Ticks}";
+    private PortSave? _portSaveTip;
+
+    private void ShowPortSaveTip(PortSave ps, bool noSaveHere)
+    {
+        _portSaveTip = ps;
+        PortSaveTipTitle.Text = noSaveHere ? F("Seu save do {0} pode vir para cá", PortName(ps.Port)) : F("Save mais novo: {0}", PortName(ps.Port));
+        PortSaveTipText.Text = F("Salvo {0} · trazer para cá?", ps.When.ToString(Tr.Lang == "en" ? "MM/dd HH:mm" : "dd/MM HH:mm", Tr.Culture));
+        ToolTip.SetTip(PortSaveTip, F("O save do {0} (salvo em {1}) pode vir para o {2}. O save do {2} é guardado antes.",
+            PortName(ps.Port), ps.When.ToString("g", Tr.Culture), PortName(PortKey)));
+        PortSaveTip.IsVisible = true;
+        ReadySaveTip.IsVisible = false; // um aviso de save por vez
+    }
+
+    private void SetupPortSaveTip()
+    {
+        PortSaveTipUseBtn.Click += async (_, _) =>
+        {
+            if (_portSaveTip is not { } ps) return;
+            OpenSaves();
+            await BringSaveAsync(ps); // primeiro clique: arma o CONFIRMAR e explica
+        };
+        PortSaveTipHideBtn.Click += (_, _) =>
+        {
+            if (_portSaveTip is { } ps) { _settings.AdviceDismissed.Add(PortSaveKey(ps)); _settings.Save(); }
+            PortSaveTip.IsVisible = false;
+            SetStatus(T("Ok! Os saves dos outros ports continuam no 💾 Backup dos saves (lá em cima)."), Green);
+        };
+    }
 
     /// <summary>
     /// A pasta exata que o jogo vai usar com este dump: data\&lt;TitleId do MicrosoftGame.config&gt; (sem o arquivo,
@@ -3744,6 +3852,39 @@ public partial class MainWindow : Window
         SavesDestText.Text = SaveDest;
         ToolTip.SetTip(SavesDestText, SaveDest);
         SavesNowBtn.IsEnabled = !_savesBusy && SaveBackups.HasSomething(src);
+
+        // os saves da pessoa nos outros ports
+        OtherSavesList.Children.Clear();
+        var others = HasFolder ? OtherPortSaves() : [];
+        OtherSavesTitle.IsVisible = others.Count > 0;
+        var mineWhen = src is not null ? SaveBackups.LastSaved(src) : null;
+        foreach (var ps in others)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
+            text.Children.Add(new TextBlock { Text = PortName(ps.Port), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White });
+            var newer = mineWhen is null || ps.When - mineWhen.Value > TimeSpan.FromMinutes(2);
+            text.Children.Add(new TextBlock
+            {
+                Text = F("Salvo em {0}", ps.When.ToString("g", Tr.Culture)) + (newer ? "  ·  " + T("mais novo que o deste port") : "")
+                       + "  ·  " + T("O save deste port é guardado antes."),
+                FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse(newer ? "#B33DDC97" : "#8CFFFFFF")), TextWrapping = TextWrapping.Wrap,
+            });
+            row.Children.Add(text);
+            var armed = _restoreArmed == "port:" + ps.Port;
+            var use = new Button { Content = armed ? T("CONFIRMAR") : T("TRAZER PARA CÁ"), Padding = new Thickness(12, 6), FontSize = 10.5,
+                                   VerticalAlignment = VerticalAlignment.Center, IsEnabled = !_savesBusy, Margin = new Thickness(10, 0, 0, 0) };
+            use.Classes.Add("ghost");
+            if (armed) { use.Background = new SolidColorBrush(Color.Parse("#55FF2A6D")); use.BorderBrush = Pink; }
+            use.Click += async (_, _) => await BringSaveAsync(ps);
+            Grid.SetColumn(use, 1);
+            row.Children.Add(use);
+            OtherSavesList.Children.Add(new Border
+            {
+                Child = row, Background = new SolidColorBrush(Color.Parse("#143DB5FF")), BorderBrush = new SolidColorBrush(Color.Parse("#333DB5FF")),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8)
+            });
+        }
 
         ReadySavesList.Children.Clear();
         foreach (var r in ReadySave.All.Where(r => r.Available))
@@ -3967,7 +4108,7 @@ public partial class MainWindow : Window
     /// Restaura um zip (backup ou save pronto) com o jogo fechado. Primeiro clique arma (CONFIRMAR), o segundo
     /// restaura; o save atual vira um backup "antes de restaurar" antes de qualquer troca.
     /// </summary>
-    private async Task RestoreZipAsync(string? zipPath, string armKey, ReadySave? ready)
+    private async Task RestoreZipAsync(string? zipPath, string armKey, ReadySave? ready, string? doneText = null)
     {
         if (_savesBusy) return;
         // Sempre na pasta que o jogo vai procurar com ESTE dump (a do TitleId do MicrosoftGame.config, ou 00000000 sem
@@ -4003,9 +4144,10 @@ public partial class MainWindow : Window
         {
             var dest = SaveDest;
             var path = zipPath ?? (tmp = await Task.Run(() => ready!.ExtractToTemp()));
-            var safety = await Task.Run(() => SaveBackups.Restore(path, src, dest, keepGameSettings: ready is not null));
+            var safety = await Task.Run(() => SaveBackups.Restore(path, src, dest, keepGameSettings: ready is not null || doneText is not null));
             SavesNote.Foreground = Green;
-            var done = ready is not null
+            var done = doneText is not null ? doneText
+                : ready is not null
                 ? F("✓ Pronto: \"{0}\" em {1} (suas configurações do jogo ficaram). No jogo, carregue o último save. Na primeira vez num lugar novo a tela pode ficar preta alguns minutos montando shaders: pré-compilar antes ajuda.", T(ready.Title), src)
                 : T("✓ Save restaurado.");
             SavesNote.Text = safety is null ? done : done + " " + F("O anterior ficou em {0}", System.IO.Path.GetFileName(safety));
@@ -5182,6 +5324,12 @@ public partial class MainWindow : Window
                     ModVersionUseBtn.Content = F("USAR A {0} E JOGAR", "v2026.11.30.02");
                     ModVersionOverlay.IsVisible = true;
                 }
+                break;
+            case "portsave":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                ShowPortSaveTip(new PortSave("sixmoon", "", DateTime.Now.AddHours(-3)), noSaveHere: false);
                 break;
             case "readytip":
                 VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);

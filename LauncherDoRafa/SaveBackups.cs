@@ -92,6 +92,25 @@ public static class SaveBackups
     /// <summary>É uma pasta no formato do Victory (com "saves")? Então o zip leva só saves/ e storage/.</summary>
     public static bool IsVictoryLayout(string dir) => Directory.Exists(Path.Combine(dir, "saves"));
 
+    /// <summary>Quando a pessoa salvou por último nessa pasta (o arquivo mais novo em saves\). null = sem save.</summary>
+    public static DateTime? LastSaved(string? dir)
+    {
+        if (dir is null) return null;
+        var saves = Path.Combine(dir, "saves");
+        if (!Directory.Exists(saves)) return null;
+        try
+        {
+            DateTime? newest = null;
+            foreach (var f in Directory.EnumerateFiles(saves, "*", SearchOption.AllDirectories).Take(5000))
+            {
+                var t = File.GetLastWriteTime(f);
+                if (newest is null || t > newest) newest = t;
+            }
+            return newest;
+        }
+        catch { return null; }
+    }
+
     public static bool HasSomething(string? dir)
     {
         if (dir is null || !Directory.Exists(dir)) return false;
