@@ -1296,6 +1296,29 @@
           </DockPanel>
         </Border>
       </Border>
+      <!-- ===================== MOD MENU: VERSÃO MAIS ESTÁVEL (pelos dados do servidor) ===================== -->
+      <Border x:Name="ModVersionOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="470" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="VERSÃO MAIS ESTÁVEL PARA O MOD MENU" FontSize="13" FontWeight="Black" LetterSpacing="2" Foreground="#FF7AA2"
+                         VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <Button Grid.Column="1" x:Name="ModVersionCloseBtn" Classes="win close" Width="28" Height="26" ToolTip.Tip="Fechar">
+                <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
+              </Button>
+            </Grid>
+            <TextBlock x:Name="ModVersionText" FontSize="12" Foreground="White" TextWrapping="Wrap"/>
+            <TextBlock x:Name="ModVersionMine" FontSize="11.5" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
+            <TextBlock FontSize="10.5" Foreground="#80FFFFFF" TextWrapping="Wrap"
+                       Text="Trocar fixa essa versão também no JOGAR normal. Para voltar à mais recente: VERSÕES."/>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+              <Button x:Name="ModVersionKeepBtn" Classes="ghost" Content="JOGAR COM A MINHA"/>
+              <Button x:Name="ModVersionUseBtn" Classes="ghost" Content="USAR E JOGAR" Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Border>
       <!-- ===================== INTRODUÇÃO AO ABRIR (por cima de tudo, some sozinha) ===================== -->
       <Border x:Name="IntroOverlay" IsVisible="False" Background="#05010C" CornerRadius="16" ClipToBounds="True">
         <Grid>
