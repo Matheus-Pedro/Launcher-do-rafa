@@ -172,9 +172,13 @@ function render() {
   document.getElementById("c-configs").textContent = configs.length;
   document.getElementById("c-versoes").textContent = versions.length;
   document.getElementById("c-erros").textContent = errors.length;
+  const mm = d.modmenu || { groups: [], faults: [] };
+  const mmGroups = mm.groups.filter(inPort), mmFaults = mm.faults.filter(inPort);
+  document.getElementById("c-modmenu").textContent = mmGroups.reduce((a, g) => a + g.sessions, 0) || "";
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
-                  versoes: () => viewVersions(versions), erros: () => viewErrors(errors) };
+                  versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
+                  modmenu: () => viewModMenu(mmGroups, mmFaults) };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
 }
 
@@ -355,6 +359,47 @@ function viewVersions(rows) {
     { key: "last", title: "ÚLTIMA", num: true, cell: r => el("span", { class: "muted", text: ago(r.last) }) },
   ], rows, { key: "sessions", dir: "desc" }));
   return card;
+}
+
+// O mod menu (em teste): quem abriu o jogo pelo botão MOD MENU, se o menu ligou e abriu, e as opções que deram erro.
+function viewModMenu(groups, faults) {
+  const t = groups.reduce((a, g) => ({ sessions: a.sessions + g.sessions, started: a.started + g.started, opened: a.opened + g.opened,
+    crashed: a.crashed + g.crashed, diag: a.diag + g.diag, pcs: a.pcs + g.pcs }), { sessions: 0, started: 0, opened: 0, crashed: 0, diag: 0, pcs: 0 });
+  const kpi = (label, value, sub) => el("div", { class: "card kpi" }, el("div", { class: "v", text: value }), el("div", { class: "l", text: label }), sub ? el("div", { class: "d muted", text: sub }) : null);
+  const top = el("div", { class: "card" }, el("h2", { text: "MOD MENU (EM TESTE)" }),
+    el("p", { class: "sub", text: "Partidas abertas pelo botão MOD MENU do launcher. LIGOU: o ScriptHook VI entrou no jogo. ABRIU O MENU: a pessoa abriu o menu pelo menos uma vez. COM ERRO: alguma opção falhou dentro do jogo (lista embaixo). DIAGNÓSTICO: rodaram o teste automático do menu." }));
+  if (!groups.length) { top.append(el("div", { class: "empty", text: "Ninguém jogou com o mod menu nesse filtro ainda (só partidas da versão nova do launcher)." })); return top; }
+  const kpis = el("div", { class: "grid kpis" },
+    kpi("partidas com o mod menu", fmt(t.sessions), `${fmt(t.pcs)} PCs`),
+    kpi("ligou no jogo", `${pct(t.started, t.sessions)}%`, `${fmt(t.started)} de ${fmt(t.sessions)}`),
+    kpi("abriram o menu", `${pct(t.opened, t.sessions)}%`, `${fmt(t.opened)} partidas`),
+    kpi("caíram", `${pct(t.crashed, t.sessions)}%`, `${fmt(t.crashed)} partidas`),
+    kpi("rodaram o diagnóstico", fmt(t.diag)));
+  top.append(sortTable("modmenu", [
+    { key: "port", title: "PORT", cell: r => portCell(r.port) },
+    { key: "tag", title: "VERSÃO DO MENU", cell: r => el("span", { class: "gpu", text: String(r.tag).replace(/^modmenu-/, "") }) },
+    { key: "pcs", title: "PCS", num: true },
+    { key: "sessions", title: "PARTIDAS", num: true },
+    { key: "started", title: "LIGOU", num: true, value: r => r.started / r.sessions, cell: r => el("span", { class: rateClass(pct(r.started, r.sessions)), text: `${pct(r.started, r.sessions)}%` }) },
+    { key: "opened", title: "ABRIU O MENU", num: true, value: r => r.opened / r.sessions, cell: r => `${pct(r.opened, r.sessions)}%` },
+    { key: "used", title: "OPÇÕES USADAS", num: true },
+    { key: "with_faults", title: "COM ERRO", num: true, cell: r => el("span", { class: r.with_faults ? "rate-warn" : "muted", text: fmt(r.with_faults) }) },
+    { key: "crashed", title: "CAIU", num: true, cell: r => el("span", { class: r.crashed ? "rate-bad" : "muted", text: fmt(r.crashed) }) },
+    { key: "failed", title: "NÃO ABRIU", num: true, cell: r => el("span", { class: r.failed ? "rate-bad" : "muted", text: fmt(r.failed) }) },
+    { key: "diag", title: "DIAGNÓSTICO", num: true },
+  ], groups, { key: "sessions", dir: "desc" }));
+  const bad = el("div", { class: "card" }, el("h2", { text: "OPÇÕES QUE DERAM ERRO NO JOGO" }),
+    el("p", { class: "sub", text: "A opção do menu usada logo antes de uma função do jogo falhar. As que aparecem em vários PCs (ou com o jogo caindo depois) são as primeiras a bloquear ou consertar." }));
+  if (!faults.length) bad.append(el("div", { class: "empty", text: "Nenhuma opção deu erro nesse filtro." }));
+  else bad.append(sortTable("modmenufaults", [
+    { key: "port", title: "PORT", cell: r => portCell(r.port) },
+    { key: "option", title: "OPÇÃO", cell: r => el("span", { class: "gpu", text: r.option || "?" }) },
+    { key: "native", title: "FUNÇÃO DO JOGO", cell: r => el("span", { class: "muted", text: r.native }) },
+    { key: "pcs", title: "PCS", num: true },
+    { key: "count", title: "VEZES", num: true },
+    { key: "crashed", title: "O JOGO CAIU", num: true, cell: r => el("span", { class: r.crashed ? "rate-bad" : "muted", text: fmt(r.crashed) }) },
+  ], faults, { key: "pcs", dir: "desc" }));
+  return [kpis, top, bad];
 }
 
 function viewErrors(rows) {

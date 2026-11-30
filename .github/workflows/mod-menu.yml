@@ -62,8 +62,8 @@ jobs:
         shell: bash
         run: |
           cp nativedb/db/1794606036/native_table_full.json dist/game/shvi/natives/1794606036.json
-          # a lista de veículos para o CRIAR (327 modelos, com nome)
-          cp samples/trainer/trainer_models_vehicles.txt dist/game/shvi/trainer_models.txt
+          # a lista de veículos do CRIAR: a do Menu do Rafa, por categoria (sem trens, reboques e versões quebradas)
+          cp ../rafa/mods/shvi-trainer/veiculos.txt dist/game/shvi/trainer_models.txt
       - uses: actions/upload-artifact@v4
         with:
           name: shvi

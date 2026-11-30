@@ -1,0 +1,178 @@
+# Menu do Rafa: veículos por categoria ("Categoria · Nome  0xCHAVE"). Só a chave conta para criar.
+# Trens, reboques e versões quebradas ficam de fora. Chaves sem nome: na lista original do ScriptHook VI.
+Supercarros · Cheetah2  0xA7F6AF9F0637077C
+Supercarros · Emerus  0x9132B1FA6B156C7C
+Supercarros · Fr36  0xD8AD81C94214C243
+Supercarros · Furia  0x53A3F4AE497E0C3B
+Supercarros · Infernus2  0x541613F9417C82BA
+Supercarros · Italirsx  0xFC18EF4CCE88602D
+Supercarros · Tempesta  0xC5DFEB180225A12A
+Supercarros · Thrax  0x98616824B640027A
+Supercarros · Vstr  0xFD47A5EC186F2E11
+Supercarros · Zorrusso  0xE2DB600C92AC9F01
+Esportivos · Banshee  0x4892BE1F9E76DE37
+Esportivos · Buffalo  0x4A107770FE63D53A
+Esportivos · Carbonizzare  0xAB50F48174204E80
+Esportivos · Comet7  0xF061C09618DF81F2
+Esportivos · Cometretro  0xD13C87879EDBAE35
+Esportivos · Coquette  0xEAAF21F38026627D
+Esportivos · Coquette2  0xD71B36A1BD18A62C
+Esportivos · Coquette4  0x96F79E5E3405B7E9
+Esportivos · Cypher  0x321B763D05866BAD
+Esportivos · Drafter  0x23C17EE8ED35894A
+Esportivos · Elegy  0xD3A19CECE719C563
+Esportivos · Futo  0x4C4015FEB328AF2C
+Esportivos · Jubilee  0xDFEDAFE6AF0544CA
+Esportivos · Neon  0xE37CF089BDAFE9F0
+Esportivos · Paragon  0xD97CB42A0C5CC67D
+Esportivos · Penumbraff  0xAB82B7E169E2278E
+Esportivos · Raiden  0xF2126B1FE8E6E83C
+Esportivos · Reblagts  0x98DF87F7F6F8963D
+Esportivos · Schafters  0xFC18BB001EEEAB2F
+Esportivos · Sugoi  0x370BE17E0B6B7ED5
+Esportivos · Sultan  0x17E47FD641C94862
+Esportivos · Tailgater2  0x973E6181F0D879DD
+Esportivos · Vectre  0xCAD62DB35E82D608
+Clássicos · Declasse500  0xB9B9435DF4F32CE5
+Clássicos · Dominatorclassic  0x5C47104599AA0B25
+Clássicos · Mambagt  0x7BC49229355A3150
+Clássicos · Manana  0x3FF96578A9E94CCE
+Clássicos · Phoenix  0x7D409A35DAD5745B
+Clássicos · Sentinelclassic2  0x4956E53AFB9AE09A
+Clássicos · Stallion  0x48AE8B3AD2BCF538
+Clássicos · Stanier55  0xE5735C4129014981
+Clássicos · Tulip  0x3D45E1E69EC09232
+Clássicos · Tulip2  0x606B327520962239
+Clássicos · Vamos  0x4D2A4F546914F0A4
+Clássicos · Windsor2  0xE35F4C932B2E9C3F
+Muscle · Chino  0x6B51DDE796318472
+Muscle · Deviant  0xA6476A758597B199
+Muscle · Dominator7  0xC9B18CF6B7CCF553
+Muscle · Gauntlet4  0x1E4C5B339626C217
+Muscle · Gauntlet5  0x89A0FB6C8537830E
+Muscle · Impaler5  0xA8F68CE7E46E0D83
+Muscle · Impaler6  0x263BED25BE0A4AFA
+Muscle · Lowline  0xE72C86983FEF4C16
+Muscle · Ruiner  0xFD7543F31248CA3A
+Muscle · Slamvan  0xC5101D817A676095
+Muscle · Vitello  0xB6D4DCD1E5ACCBE0
+Sedãs e compactos · Asterope2  0x3E06C57806FDECD2
+Sedãs e compactos · Blista2  0x2C2AED8CDC208C27
+Sedãs e compactos · Calder  0x7929BE798B1D0469
+Sedãs e compactos · Fortune  0x14B868D41CBF2B96
+Sedãs e compactos · Greta  0x1A57DBC37E9F7092
+Sedãs e compactos · Meritlx  0xD955DFF62D34D472
+Sedãs e compactos · Sedna  0x5C11A6E01395A464
+Sedãs e compactos · Stanier  0x72373068D9E0599E
+Sedãs e compactos · Willard  0xB30F87FE30CA5AC0
+SUVs · Baller2  0xAC66DA55BED1EB5F
+SUVs · Devanity  0xE0E74980BEB45423
+SUVs · Gresleyxt  0x879E06ECBD2569E2
+SUVs · Growler  0x45F41128D3E3CCE2
+SUVs · Kamacho  0x42DC813EB4C33611
+SUVs · Landstalker2  0x0969E976D376E60B
+SUVs · Patriot3  0x4F973E5E23201EB3
+SUVs · Rhode  0x9B5FFA9D722EF2D7
+SUVs · Toros  0xA01897A6CC17886A
+SUVs · Vivanite  0xBCAF15C845737BDD
+SUVs · Woodland  0x78BDE0055076A5DE
+SUVs · Yougaxl  0x96E180FBD7265F71
+SUVs · Zion2  0x460AE9E4BC7992D1
+Picapes e off-road · Bandito  0xAE4C6DB4025AB2FE
+Picapes e off-road · Bison4  0x6034E585C058FD02
+Picapes e off-road · Crawler  0xAEBBE86DFF3FAC68
+Picapes e off-road · Dominatorbuggy  0x10B562DEC1E138AA
+Picapes e off-road · Mesa  0xBFB1B6CF400D352A
+Picapes e off-road · Picador  0x0BF60E4074345147
+Picapes e off-road · Riata  0x1798B68C10F9C5D6
+Picapes e off-road · Riataclassic  0xFD9FB6022CD2E727
+Picapes e off-road · Walton  0xB74B3DC9EF39491E
+Picapes e off-road · Wastelander  0x37BBC46694970469
+Picapes e off-road · Yosemite  0x3A3B70BC9FAEDEE9
+Vans e utilitários · Burrito  0x6D2E53BDC0867BE1
+Vans e utilitários · Marshall  0x218ED6596DF2B209
+Vans e utilitários · Rumpo  0xF1F7FF01F23FE089
+Vans e utilitários · Taco  0x17CBD2686317A450
+Vans e utilitários · Wymankitcar  0x4D7D198C1208432D
+Motos · Blade500  0x0AF5430C4343839E
+Motos · Carbonrs  0x736D06980A834213
+Motos · Crake  0x785D0AEFE4DFABBB
+Motos · Dzy200  0xA63BAA8E11CBBCFF
+Motos · Eboost  0x8EA8FC103C513F9A
+Motos · Enduro  0xC63881012176A9D4
+Motos · Fcr  0xC7F646CD87F9A2F4
+Motos · Hellion  0xFDF0D712CD97F52C
+Motos · Lectro  0x3E6C5CF47EB6609D
+Motos · Lombike  0x51FE21298AB08763
+Motos · Manchez  0x502184DCCEADEC47
+Motos · Nightblade2  0xA31EFFE428B7274C
+Motos · Pmp700  0x3907B800D6180FB1
+Motos · Pulsebike  0x036FE6FD0A3959A0
+Motos · Sfb1000  0x074C429DDE950BC5
+Motos · Shifter  0x72B512241F9BB986
+Motos · Sungrazer  0x4491DD0C59FF2889
+Bicicletas e outros · Caddy2  0xB961DE72C18EDF77
+Bicicletas e outros · Cruiser  0xC90B5928E300DA7F
+Bicicletas e outros · Golfcarthotrod  0xB59FFDA014CF5C1A
+Bicicletas e outros · Mobilityscooter  0x3CBD42C50F146E14
+Bicicletas e outros · Scorcher  0xB8A9409BD69C586C
+Emergência e polícia · Ambulance2  0x4987C27AFC041E6D
+Emergência e polícia · Coastguard  0x12AD0BECCB5DE87C
+Emergência e polícia · Firetruk2  0x9F174535F0776A5B
+Emergência e polícia · Polmav  0x58FC7079F9A30ABA
+Militares · Apc  0x3E44C05A19E2EBBD
+Caminhões e pesados · Airtug  0xF5CCDB992CA0BFD0
+Caminhões e pesados · Benson  0xB1AABBE379E6C06B
+Caminhões e pesados · Biff  0xDDEF8843112B2F92
+Caminhões e pesados · Brigade  0x813B4B530E463889
+Caminhões e pesados · Bulldozer  0xDB4399E43A1C19DE
+Caminhões e pesados · Crane  0xF93024C990FA5BEE
+Caminhões e pesados · Crusher  0x475005FA83394E3E
+Caminhões e pesados · Digger  0xC5D7B9CD1CA9D5DE
+Caminhões e pesados · Dump  0x14A504B2366C4081
+Caminhões e pesados · Forklift  0x1E24E10BAA8F013A
+Caminhões e pesados · Furrowtc2350  0xEF09B242B682B9A9
+Caminhões e pesados · Guardiantx2  0xA3BA78A119B73731
+Caminhões e pesados · Muckspreader  0xF3482F1C2BBA4F6F
+Caminhões e pesados · Phantom3  0xEFA16C1FC306C197
+Caminhões e pesados · Ripley  0x61E7A0A5901B7F5C
+Caminhões e pesados · Rubble  0xA8E5B3B75595F855
+Caminhões e pesados · Sprayer  0x87B4C6DC5B0F23AE
+Caminhões e pesados · Spreader  0x93081C85322F5E40
+Caminhões e pesados · Stockade  0xBD6121AD56729DC4
+Caminhões e pesados · Telehandler  0xE335F1738A073FEB
+Caminhões e pesados · Towtruck  0x3F0D910B190DB6FC
+Caminhões e pesados · Tractor2  0x384976E3228FB145
+Ônibus · Airbus  0xEEBAE6AD3830E800
+Ônibus · Rentalbus  0x8FDCF2BD589C7CA0
+Ônibus · Shuttle  0xC38702A78B32861B
+Helicópteros · Buzzard  0x964E35F77D2E6F77
+Helicópteros · Cliffhanger  0x0664E3ECEF2012C2
+Helicópteros · Seasparrow  0xA71A14DE62ABC578
+Helicópteros · Swamp  0x1064EA864C37F874
+Aviões · Airmule  0x36D5B35F2DB4DECF
+Aviões · Duster  0xA44599A225B944EE
+Aviões · Jet  0x719E595BD68E4625
+Aviões · Jet2  0xC4B9356855245200
+Aviões · Lazer  0x6C0088BE0B1440A1
+Aviões · Mallard  0xF9C61F0E90752BED
+Aviões · Shamal  0xA12D0ADFB58E0BC1
+Barcos · Aphid  0x64C00B97DCD65192
+Barcos · Cretacean  0xEB823EA1DAEE0460
+Barcos · Inflatableflamingo  0x3B2B126772B99471
+Barcos · Pontoon  0x786497C08FD081F8
+Barcos · Seacab  0x00408EADCA42BEF4
+Barcos · Seaenchantress  0x1D607A69053F1E1D
+Barcos · Spritz  0xCECE28CC3ED61D3E
+Barcos · Yakuruna  0x13BE53D008CE965F
+Outros · Animus  0xDA58F0E6EFC40711
+Outros · Azure  0x56A1339AB42CC155
+Outros · Grouse  0xD9B8ECE077B55D68
+Outros · Lasso  0xEBFC100021CE01E2
+Outros · Montagne  0xAB8A9425D879B1C4
+Outros · Nepa  0x32C29D59D28ACF7A
+Outros · Parkland  0xB0BE6E84D970FC62
+Outros · Ragno  0x5CC62112F58B4E42
+Outros · Reclaimerclassic  0x272CFEA2B47C0A26
+Outros · Transgressor  0x72439F02BA1A9AC3
+Outros · Trotter  0x2559BA9E0E35B891

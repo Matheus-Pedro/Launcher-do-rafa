@@ -6,6 +6,7 @@
 //   setas (esquerda / direita)  mudar o valor
 //   A                           escolher
 //   B                           voltar
+//   LB / RB                     sobe / desce 8 opções de uma vez (listas compridas)
 //
 // Só lê o estado do controle (XInputGetState): não tira nada do jogo e não muda o que o jogo recebe.
 #pragma once
@@ -52,7 +53,11 @@ public:
             held_ = 0;
             return;
         }
-        if (!open || (b & XINPUT_GAMEPAD_RIGHT_SHOULDER)) { held_ = 0; return; }
+        if (!open) { held_ = 0; return; }
+        // LB / RB: pular 8 opções (RB segurado com a seta esquerda é o atalho de fechar, tratado acima)
+        if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) for (int n = 0; n < 8; n++) key(shvi::ui::vk::Up);
+        if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) for (int n = 0; n < 8; n++) key(shvi::ui::vk::Down);
+        if (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) { held_ = 0; return; }
         if (pressed & XINPUT_GAMEPAD_A) key(shvi::ui::vk::Return);
         if (pressed & XINPUT_GAMEPAD_B) key(shvi::ui::vk::Back);
 

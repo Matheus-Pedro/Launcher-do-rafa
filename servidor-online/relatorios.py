@@ -71,7 +71,8 @@ def db():
         """)
         # coluna nova (as configurações da partida): bancos criados antes dela ganham agora
         have = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
-        for col, kind in (("settings", "TEXT"), ("samples", "INTEGER"), ("active_minutes", "REAL"), ("fps_fg", "REAL")):
+        for col, kind in (("settings", "TEXT"), ("samples", "INTEGER"), ("active_minutes", "REAL"), ("fps_fg", "REAL"),
+                          ("mod_menu", "TEXT")):
             if col not in have:
                 conn.execute(f"ALTER TABLE sessions ADD COLUMN {col} {kind}")
         conn.commit()
@@ -158,14 +159,69 @@ def add_session(d):
     with _db_lock:
         c = db()
         c.execute("""INSERT INTO sessions (ts, pc, port, version, launcher, gpu, gpu_key, vram, ram, cpu, os, result, minutes,
-                     fps_avg, fps_low, known, settings, samples, active_minutes, fps_fg) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                     fps_avg, fps_low, known, settings, samples, active_minutes, fps_fg, mod_menu)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
             time.time(), pc_hash(_s(d.get("pc"), 64)), port_of(d.get("port")), _s(d.get("version"), 60), _s(d.get("launcher"), 20),
             gpu, gpu_key(gpu), _f(d.get("vram"), 0, 512), _f(d.get("ram"), 0, 4096), _s(d.get("cpu"), 120), _s(d.get("os"), 120),
             result, _f(d.get("minutes"), 0, 100000), _f(d.get("fps_avg"), 0, 1000), _f(d.get("fps_low"), 0, 1000),
             _s(d.get("known"), 40) or None, _settings_json(d.get("settings")),
             int(_f(d.get("samples"), 0, 1e6) or 0) if d.get("samples") is not None else None, _f(d.get("active_minutes"), 0, 100000),
-            _f(d.get("fps_fg"), 0, 1000)))
+            _f(d.get("fps_fg"), 0, 1000), _mod_menu_json(d.get("mod_menu"))))
         c.commit()
+
+
+def _mod_menu_json(v):
+    """
+    A partida com o mod menu (botão MOD MENU do launcher): {"tag", "started", "opened", "faults": ["opção|native", ...],
+    "diag": {"ran", "refused"}}. Limpo: textos curtos, até 12 falhas. Sem mod menu: None.
+    """
+    if not isinstance(v, dict):
+        return None
+    faults = [_s(x, 90) for x in (v.get("faults") if isinstance(v.get("faults"), list) else [])[:12] if _s(x, 90)]
+    diag = v.get("diag") if isinstance(v.get("diag"), dict) else {}
+    clean = {"tag": _s(v.get("tag"), 40), "started": bool(v.get("started")), "opened": bool(v.get("opened")),
+             "used": int(_f(v.get("used"), 0, 100000) or 0), "faults": faults,
+             "diag_ran": int(_f(diag.get("ran"), 0, 1000) or 0), "diag_refused": int(_f(diag.get("refused"), 0, 1000) or 0)}
+    return json.dumps(clean, separators=(",", ":"), ensure_ascii=False)
+
+
+def mod_menu_summary(c, since):
+    """O mod menu no período: por port e versão do pacote, quantos abriram o jogo com ele, em quantos ligou e abriu, e as falhas."""
+    rows = c.execute("""SELECT pc, port, version, result, minutes, mod_menu FROM sessions
+                        WHERE ts>=? AND mod_menu IS NOT NULL""", (since,)).fetchall()
+    groups, faults = {}, {}
+    for r in rows:
+        try:
+            m = json.loads(r["mod_menu"])
+        except ValueError:
+            continue
+        g = groups.setdefault((r["port"], m.get("tag") or "?"), {"port": r["port"], "tag": m.get("tag") or "?", "pcs": set(),
+                              "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
+                              "diag": 0, "used": 0})
+        g["pcs"].add(r["pc"])
+        g["sessions"] += 1
+        g["started"] += 1 if m.get("started") else 0
+        g["opened"] += 1 if m.get("opened") else 0
+        g["used"] += m.get("used") or 0
+        g["diag"] += 1 if m.get("diag_ran") else 0
+        g["ok" if r["result"] == "ok" else "crashed" if r["result"] == "caiu" else "failed"] += 1
+        g["with_faults"] += 1 if m.get("faults") else 0
+        for f in m.get("faults") or []:
+            option, _, native = f.partition("|")
+            x = faults.setdefault((r["port"], option, native), {"port": r["port"], "option": option, "native": native,
+                                                               "count": 0, "pcs": set(), "crashed": 0})
+            x["count"] += 1
+            x["pcs"].add(r["pc"])
+            x["crashed"] += 1 if r["result"] == "caiu" else 0
+    out = []
+    for g in groups.values():
+        g["pcs"] = len(g["pcs"])
+        out.append(g)
+    fl = []
+    for x in faults.values():
+        x["pcs"] = len(x["pcs"])
+        fl.append(x)
+    return {"groups": sorted(out, key=lambda g: -g["sessions"]), "faults": sorted(fl, key=lambda x: (-x["pcs"], -x["count"]))[:60]}
 
 
 def _settings_json(v):
@@ -429,7 +485,8 @@ def summary(days=30, limit=60):
                    SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashed,
                    SUM(CASE WHEN result='nao_abriu' THEN 1 ELSE 0 END) AS failed
             FROM sessions WHERE ts>=?""", (since,)).fetchone())
-    return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs,
+        modmenu = mod_menu_summary(c, since)
+    return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs, "modmenu": modmenu,
             "versions": versions, "daily": daily, "errors": errs, "closed_early_reports": closed_early, "port_names": PORT_NAMES}
 
 

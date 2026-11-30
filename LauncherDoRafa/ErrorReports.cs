@@ -36,6 +36,8 @@ public sealed record SessionReport(string Result, string PortKey, string Version
     public double ActiveMinutes { get; init; }
     /// <summary>O FPS na tela com a geração de quadros ligada (o FpsAvg é sempre o do jogo, sem os quadros gerados).</summary>
     public double? FpsFrameGen { get; init; }
+    /// <summary>Partida aberta pelo botão MOD MENU: o resumo do que o menu fez (ModMenu.Report). null = sem mod menu.</summary>
+    public IReadOnlyDictionary<string, object?>? ModMenu { get; init; }
 }
 
 /// <summary>
@@ -112,6 +114,7 @@ public static class ErrorReports
                 ["fps_avg"] = s.FpsAvg is { } a ? Math.Round(a, 1) : null,
                 ["fps_low"] = s.FpsLow is { } l ? Math.Round(l, 1) : null,
                 ["fps_fg"] = s.FpsFrameGen is { } g ? Math.Round(g, 1) : null,
+                ["mod_menu"] = s.ModMenu,
                 ["known"] = s.Known,
                 ["samples"] = s.Samples,
                 ["active_minutes"] = Math.Round(s.ActiveMinutes, 1),

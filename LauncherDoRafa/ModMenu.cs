@@ -123,6 +123,77 @@ public static class ModMenu
         if (File.Exists(backup) && !File.Exists(loader)) File.Move(backup, loader);
     }
 
+    /// <summary>
+    /// O que aconteceu com o mod menu na partida, lido do shvi\shvi.log (o ScriptHook VI escreve um novo a cada jogo):
+    /// se ligou, se abriram o menu, quantas opções usaram, o Diagnóstico e as opções que deram erro no jogo
+    /// ("opção|função"). Vai junto com a partida para o painel (aba MOD MENU). Sem nome, pasta nem nada da pessoa.
+    /// </summary>
+    public static Dictionary<string, object?> Report(string game, string tag, DateTime gameStarted)
+    {
+        var report = new Dictionary<string, object?> { ["tag"] = tag, ["started"] = false, ["opened"] = false, ["used"] = 0 };
+        try
+        {
+            var log = Path.Combine(ShviDir(game), "shvi.log");
+            var info = new FileInfo(log);
+            if (!info.Exists || info.LastWriteTime < gameStarted.AddSeconds(-5) || info.Length > 8 * 1024 * 1024) return report;
+            string[] lines;
+            using (var fs = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(fs, Encoding.UTF8))
+                lines = reader.ReadToEnd().Split('\n');
+
+            var faults = new List<string>();
+            var waiting = new List<(string Native, TimeSpan At)>(); // falhas à espera da linha que diz qual opção foi
+            string last = "";
+            int used = 0, diagRan = 0, diagRefused = 0;
+            void Add(string option, string native)
+            {
+                var entry = $"{(option.Length > 60 ? option[..60] : option)}|{native}";
+                if (!faults.Contains(entry) && faults.Count < 12) faults.Add(entry);
+            }
+            foreach (var raw in lines)
+            {
+                var line = raw.TrimEnd('\r');
+                if (line.Contains("game-ready gate open") || line.Contains("trainer: started")) report["started"] = true;
+                if (line.Contains("-> menu open")) report["opened"] = true;
+                var at = TimeOf(line);
+                var fault = FaultLine.Match(line);
+                if (fault.Success) { waiting.Add((fault.Groups[1].Value, at)); continue; }
+                // a opção usada: o trainer escreve a linha dela DEPOIS de rodar (a falha vem antes, no mesmo instante)
+                string? option = null;
+                var select = SelectLine.Match(line);
+                if (select.Success) { option = select.Groups[1].Value; used++; }
+                var step = StepLine.Match(line);
+                if (step.Success)
+                {
+                    option = step.Groups[2].Value;
+                    if (step.Groups[1].Value == "diag") { diagRan++; if (line.Contains("-> refused")) diagRefused++; }
+                }
+                if (option is null) continue;
+                foreach (var w in waiting)
+                    Add((at - w.At).Duration() <= TimeSpan.FromSeconds(1.5) ? option : last.Length > 0 ? last : option, w.Native);
+                waiting.Clear();
+                last = option;
+            }
+            foreach (var w in waiting) Add(last.Length > 0 ? last + " (ligada)" : "?", w.Native); // opção ligada que falhou depois
+            report["used"] = used;
+            report["faults"] = faults;
+            report["diag"] = new Dictionary<string, object?> { ["ran"] = diagRan, ["refused"] = diagRefused };
+        }
+        catch { /* sem log, vai só o básico */ }
+        return report;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex FaultLine = new(@"invoker: native (0x[0-9A-Fa-f]+) faulted");
+    private static readonly System.Text.RegularExpressions.Regex SelectLine = new(@"trainer: key select -> .*item \d+ of \d+ '(.*)'\s*$");
+    private static readonly System.Text.RegularExpressions.Regex StepLine = new(@"trainer: (diag|atalho)\S*(?: \d+/\d+)? ([a-z]+\.[a-z0-9]+)");
+    private static readonly System.Text.RegularExpressions.Regex TimeLine = new(@"^\[(\d\d):(\d\d):(\d\d)\.(\d\d\d)\]");
+
+    private static TimeSpan TimeOf(string line)
+    {
+        var m = TimeLine.Match(line);
+        return m.Success ? new TimeSpan(0, int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), int.Parse(m.Groups[4].Value)) : TimeSpan.Zero;
+    }
+
     /// <summary>Liga o carregador para o próximo jogo aberto (o port herda as variáveis do launcher), ou tira a variável.</summary>
     public static void SetForNextLaunch(bool on) => Environment.SetEnvironmentVariable(EnvVar, on ? "1" : null);
 }

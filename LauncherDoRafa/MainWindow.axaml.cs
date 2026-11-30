@@ -587,6 +587,7 @@ public partial class MainWindow : Window
         {
             // o port herda a variável do launcher na hora em que abre: "1" só durante esse Start
             ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey));
+            _gameWithMods = withMods && ModMenu.Supported(PortKey);
             if (IsAmd) StartXen();
             else if (IsSixmoon) StartSixmoon(exe);
             else if (IsCoolFox) StartCoolFox();
@@ -600,7 +601,7 @@ public partial class MainWindow : Window
                 SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
                 await Task.Delay(1200);
                 SetGameRunning(ModsRunning ? "Jogo aberto. O download do Presente de Natal continua aqui perto do relógio."
-                    : withMods ? T("Jogo aberto com o mod menu: no modo história, F4 (ou RB + seta esquerda no controle) abre o menu.") : null);
+                    : withMods ? T("Jogo aberto com o mod menu (em teste): no modo história, F4 (ou RB + seta esquerda no controle) abre o menu.") : null);
                 GoToBackground();
                 _ = ShowGameSplashAsync();
                 return;
@@ -1636,6 +1637,10 @@ public partial class MainWindow : Window
         var settingsNow = PortSettingsNow(); // as do arquivo do port: inclui o que mudaram no F1 durante o jogo
         var samples = _fpsSamples.ToList();
         _fpsSamples.Clear();
+        var withMods = _gameWithMods;
+        _gameWithMods = false;
+        var gameDir = _settings.GamePath;
+        var modTag = _settings.ModMenuTag;
         _ = Task.Run(async () =>
         {
             await Task.Delay(3000); // o port termina de escrever o log
@@ -1650,7 +1655,8 @@ public partial class MainWindow : Window
             var (avg, low, fg, used) = FpsStats(samples);
             var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
             _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
-                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg });
+                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg,
+                  ModMenu = withMods ? ModMenu.Report(gameDir, modTag, started) : null });
 
             ErrorReport? r =
                 !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,
@@ -2358,6 +2364,8 @@ public partial class MainWindow : Window
     }
 
     private bool _primaryIsPlay;
+    /// <summary>O jogo aberto agora foi pelo botão MOD MENU (a partida leva o resumo do menu para o painel).</summary>
+    private bool _gameWithMods;
     /// <summary>Já existe uma release do mod menu para baixar (ou ele já está instalado): só então o botão aparece.</summary>
     private bool _modMenuAvailable;
 

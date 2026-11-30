@@ -102,7 +102,7 @@ inline const std::unordered_map<std::string, std::string>& PtTable() {
         {"None", "Nenhuma"}, {"Unlocked", "Destrancado"}, {"Locked", "Trancado"}, {"Locked for player", "Trancado para você"},
         {"Locked (player inside)", "Trancado (com você dentro)"},
         // CRIAR
-        {"Model (shvi\\trainer_models.txt)", "Modelo"}, {"(list is empty)", "(lista vazia)"}, {"Distance ahead (m)", "Distância à frente (m)"},
+        {"Category", "Categoria"}, {"Model (shvi\\trainer_models.txt)", "Modelo"}, {"(list is empty)", "(lista vazia)"}, {"Distance ahead (m)", "Distância à frente (m)"},
         {"Spawn vehicle: listed model", "Criar veículo: modelo escolhido"},
         {"Spawn vehicle: same model as mine or nearest", "Criar veículo: igual ao meu ou ao mais perto"},
         {"Add nearby vehicle models to the list", "Pôr na lista os veículos por perto"},
@@ -167,6 +167,16 @@ inline const char* Pt(const char* s) {
     return it == t.end() ? s : it->second.c_str();
 }
 
+// "Supercarros \u00b7 Emerus  0x9132..." -> "Emerus" (no menu aparece só o nome; a chave continua na lista)
+inline std::string ModelName(const std::string& e) {
+    std::string s = e;
+    std::size_t key = s.rfind("  0x");
+    if (key != std::string::npos && key > 0) s = s.substr(0, key);
+    std::size_t dot = s.find(" \u00b7 ");
+    if (dot != std::string::npos) s = s.substr(dot + std::strlen(" \u00b7 "));
+    return Pt(s);
+}
+
 // Opções que não aparecem: só escrevem no log (não servem para quem joga) ou dependem de algo que o jogo não tem.
 inline bool Hidden(const std::string& id) {
     static const std::unordered_set<std::string> h = {
@@ -182,6 +192,11 @@ void Adjust(Features& features) {
     for (auto& f : features) {
         // CLEAR_AREA falhou dentro do jogo e o jogo caiu em seguida (teste de 30/11/2026)
         if (f.id == "world.cleararea") f.blocked = "travou o jogo no teste";
+        // apagar veículos: SET_ENTITY_AS_MISSION_ENTITY falhou dentro do jogo (teste de 30/11/2026, 03:09)
+        if (f.id == "world.deletevehicles" || f.id == "spawn.deletevehicles" || f.id == "veh.delete") f.blocked = "deu erro no jogo no teste";
+        // criar veículo: confirmado no jogo pelo ScriptHook VI (27/11/2026); o Menu do Rafa tenta de novo quando
+        // o jogo recusa num quadro. Sai de "em teste".
+        if (f.id == "spawn.vehicle" || f.id == "spawn.vehiclecopy") f.checked = "confirmado pelo ScriptHook VI";
         // chamadas sem efeito no teste (o jogo não deu as armas): ficam atrás de "Opções em teste"
         if (f.id == "weapon.collection" || f.id == "weapon.bestcollection" || f.id == "weapon.equip") f.guess = true;
     }

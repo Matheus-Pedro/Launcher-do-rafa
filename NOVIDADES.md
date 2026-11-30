@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 MOD MENU (EM TESTE): o botão agora avisa que ainda está em teste. O Menu do Rafa ganhou categorias de veículos (Supercarros, Motos, Helicópteros...), atalhos (F5 cria veículo, F7 tira o procurado, F8 nunca procurado, F9 invencível), aviso na tela a cada ação, LB/RB para andar rápido nas listas e um Diagnóstico em Configurações, que testa as opções e ajuda a gente a consertar o que falhar.
 
 ## v3.0.41 · 30/11/2026
 - 🎮 NOVO (em teste): botão MOD MENU ao lado do JOGAR, no Victory NVIDIA e no RAZDA4A XEN. Um clique baixa e liga o Menu do Rafa (modo história), todo em português: invencível, vida cheia, nunca procurado, munição infinita, criar veículos (327 modelos), teleporte, hora, clima, trânsito e mais. Abre com F4 ou, no controle, RB + seta para a esquerda (setas andam, A escolhe, B volta). O JOGAR normal continua sem mods. As opções ainda não confirmadas ficam em Configurações > Opções em teste.
