@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🗂️ O launcher agora confere também os arquivos de dados do jogo (data.rpf, packs.rpf, script.rpf e shaders.rpf). Se faltar algum na pasta do jogo, ele avisa antes de abrir, em vez de o port fechar com um erro em inglês.
 - ⚡ foxhound: o DLSS e o Frame Generation precisam do Streamline da NVIDIA. Agora, numa placa NVIDIA, o launcher oferece baixar com um clique (opcional, uns 70 MB, direto da NVIDIA) e já põe na pasta certa.
 - 🛡️ Quando o Windows bloqueia o port (Controle Inteligente de Aplicativos), o launcher agora explica o que aconteceu e abre a tela certa da Segurança do Windows, em vez de só mostrar um erro.
 - 🎮 O MOD MENU virou uma chavinha ao lado do JOGAR. Ligada, o JOGAR abre com o mod menu; desligada, o jogo normal.
