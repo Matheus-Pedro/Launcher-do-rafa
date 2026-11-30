@@ -38,6 +38,9 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(autoStart: true) { }
 
+    /// <summary>Ligado pela prévia (imagens e verificador de layout): a janela não lê nem grava as preferências de tamanho.</summary>
+    public static bool PreviewMode { get; set; }
+
     public MainWindow(bool autoStart)
     {
         Tr.Init(_settings.Language);
@@ -71,6 +74,8 @@ public partial class MainWindow : Window
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
         };
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
+        SetupWindowSizing(remember: !PreviewMode); // a prévia não lê nem grava o tamanho da janela
+        SetupGamepad();
         CloseBtn.Click += (_, _) => RequestClose();
         Program.BringBack = BringBack;
         GitHub.CleanOldPartials();
@@ -1279,6 +1284,82 @@ public partial class MainWindow : Window
         _gameWatch.Start();
     }
 
+    // ------------------------------------------------------------------ tamanho da janela (redimensionar, maximizar, tela cheia)
+
+    private const double DesignW = 980, DesignH = 580;
+
+    /// <summary>
+    /// Janela de qualquer tamanho: o conteúdo (desenhado em 980x580) ganha o formato da janela e o Viewbox amplia por
+    /// igual. Bordas para puxar, MAXIMIZAR (ou clique duplo na barra de cima), F11 para tela cheia; abre como fechou.
+    /// </summary>
+    private void SetupWindowSizing(bool remember)
+    {
+        RootFrame.GetObservable(BoundsProperty).Subscribe(new Avalonia.Reactive.AnonymousObserver<Rect>(_ => FitDesign()));
+        foreach (var grip in ResizeGrips.Children.OfType<Border>())
+        {
+            var edge = grip.Tag switch
+            {
+                "W" => WindowEdge.West, "E" => WindowEdge.East, "N" => WindowEdge.North, "S" => WindowEdge.South,
+                "NW" => WindowEdge.NorthWest, "NE" => WindowEdge.NorthEast, "SW" => WindowEdge.SouthWest, _ => WindowEdge.SouthEast,
+            };
+            grip.PointerPressed += (_, e) =>
+            {
+                if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && WindowState == WindowState.Normal) BeginResizeDrag(edge, e);
+            };
+        }
+        MaxBtn.Click += (_, _) => ToggleMaximize();
+        TopBar.DoubleTapped += (_, e) => { if (e.Source is not Button && !IsInside<Button>(e.Source)) ToggleMaximize(); };
+        KeyDown += (_, e) => { if (e.Key == Key.F11) { ToggleFullScreen(); e.Handled = true; } };
+        this.GetObservable(WindowStateProperty).Subscribe(new Avalonia.Reactive.AnonymousObserver<WindowState>(_ => UpdateFrame()));
+
+        if (!remember) return;
+        // como estava da última vez
+        if (_settings.WindowWidth >= MinWidth && _settings.WindowHeight >= MinHeight)
+        {
+            Width = _settings.WindowWidth;
+            Height = _settings.WindowHeight;
+        }
+        Opened += (_, _) =>
+        {
+            WindowState = _settings.WindowMode switch { "maximized" => WindowState.Maximized, "fullscreen" => WindowState.FullScreen, _ => WindowState.Normal };
+        };
+        Closing += (_, _) =>
+        {
+            _settings.WindowMode = WindowState switch { WindowState.Maximized => "maximized", WindowState.FullScreen => "fullscreen", _ => "normal" };
+            if (WindowState == WindowState.Normal) { _settings.WindowWidth = Width; _settings.WindowHeight = Height; }
+            _settings.Save();
+        };
+    }
+
+    /// <summary>O conteúdo com o formato da janela: 580 de altura (mais largo se a janela for mais larga) ou 980 de largura.</summary>
+    private void FitDesign()
+    {
+        var size = RootFrame.Bounds.Size;
+        if (size.Width < 50 || size.Height < 50) return;
+        var aspect = size.Width / size.Height;
+        if (aspect >= DesignW / DesignH) { DesignRoot.Height = DesignH; DesignRoot.Width = Math.Round(DesignH * aspect); }
+        else { DesignRoot.Width = DesignW; DesignRoot.Height = Math.Round(DesignW / aspect); }
+    }
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState is WindowState.Maximized or WindowState.FullScreen ? WindowState.Normal : WindowState.Maximized;
+
+    private void ToggleFullScreen() =>
+        WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+
+    /// <summary>Cantos redondos e bordas de puxar só na janela normal; o ícone do botão mostra o que ele vai fazer.</summary>
+    private void UpdateFrame()
+    {
+        var full = WindowState is WindowState.Maximized or WindowState.FullScreen;
+        RootFrame.CornerRadius = new CornerRadius(full ? 0 : 16);
+        RootFrame.BorderThickness = new Thickness(full ? 0 : 1);
+        IntroOverlay.CornerRadius = RootFrame.CornerRadius;
+        ResizeGrips.IsVisible = WindowState == WindowState.Normal;
+        MaxIcon.Data = Geometry.Parse(full ? "M2,0 L10,0 L10,8 M0,2 L8,2 L8,10 L0,10 Z" : "M0,0 L10,0 L10,10 L0,10 Z");
+        ToolTip.SetTip(MaxBtn, WindowState == WindowState.FullScreen ? T("Sair da tela cheia (F11)")
+                              : full ? T("Restaurar (F11: tela cheia)") : T("Maximizar (F11: tela cheia)"));
+    }
+
     // ------------------------------------------------------------------ online agora (servidor-online, na VPS)
 
     private Avalonia.Threading.DispatcherTimer? _onlineTimer;
@@ -2404,7 +2485,8 @@ public partial class MainWindow : Window
         {
             var (name, detail, values) = Presets[i];
             var content = new StackPanel { Spacing = 2 };
-            content.Children.Add(new TextBlock { Text = T(name), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = T(name), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
+                                                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center }); // "Производительность" não cabe numa linha
             content.Children.Add(new TextBlock { Text = T(detail), FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
             var b = new Button { Content = content, Margin = new Thickness(i == 0 ? 0 : 4, 0, i == Presets.Length - 1 ? 0 : 4, 0) };
             b.Classes.Add("preset");
@@ -3889,7 +3971,10 @@ public partial class MainWindow : Window
             d.MainWindow = w;
         w.WindowStartupLocation = WindowStartupLocation.Manual;
         w.Position = Position;
+        w.Width = Width;
+        w.Height = Height;
         w.Show();
+        w.WindowState = WindowState; // maximizada ou em tela cheia continua assim
         _ = w.ResumeAfterLanguageChangeAsync();
         Close();
     }
@@ -3959,8 +4044,8 @@ public partial class MainWindow : Window
                 });
             }
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = T(label), FontSize = 13, Foreground = Brushes.White });
-            if (hint.Length > 0) text.Children.Add(new TextBlock { Text = T(hint), FontSize = 10.5, Foreground = hintBrush });
+            text.Children.Add(new TextBlock { Text = T(label), FontSize = 13, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+            if (hint.Length > 0) text.Children.Add(new TextBlock { Text = T(hint), FontSize = 10.5, Foreground = hintBrush, TextWrapping = TextWrapping.Wrap });
             var chips = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             foreach (var k in keys)
                 chips.Children.Add(new Border

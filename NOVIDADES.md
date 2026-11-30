@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 Launcher no controle (Xbox, ou qualquer um pelo Steam ou DS4Windows): o direcional anda entre as opções (com destaque rosa), A escolhe e B volta. Na tela principal: ☰ joga, Y abre as configurações, X as versões, ⧉ as pastas e LB/RB trocam o port. A legenda dos botões aparece embaixo quando você usa o controle.
+- 🖥️ Janela do tamanho que você quiser: puxe pelas bordas, maximize (botão ou clique duplo lá em cima) ou F11 para tela cheia. Tudo cresce junto, fica legível de longe (bom para jogar na TV) e abre do jeito que você deixou.
+- 🔤 Textos conferidos em todas as telas e idiomas (português, inglês, espanhol e russo) e em vários tamanhos de janela: nenhum passa do espaço ou fica por cima de um botão.
 - 🎮 Modo jogo: enquanto você joga, o launcher fica perto do relógio sem tirar nada do jogo. Ele para as animações e as buscas, devolve a memória ao Windows e usa prioridade mínima (o jogo sempre passa na frente). Com ou sem o launcher aberto, o jogo roda igual.
 - 📊 Embaixo de "Sua placa": quantos PCs com a mesma placa já jogaram o port escolhido e o FPS médio deles. É a conta real de quem joga pelo launcher (o FPS vem do próprio jogo, lido sem mexer nele).
 - 🩺 Erros conhecidos explicados: falta de memória, placa sem suporte (GTX 10 / RX 5000 e mais antigas), driver de vídeo que travou e arquivo faltando. O launcher diz o que fazer em vez de só falhar.

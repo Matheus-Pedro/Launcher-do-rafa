@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -7,10 +8,71 @@ AppBuilder.Configure<LauncherDoRafa.App>()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .WithInterFont()
     .SetupWithoutStarting();
+LauncherDoRafa.MainWindow.PreviewMode = true;
 
-foreach (var state in new[] { "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys" })
+var states = new[] { "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys" };
+
+// --check [largura altura]: verificador de layout (textos que vazam ou ficam por cima de botões), sem gerar imagens
+if (args.Length > 0 && args[0] == "--check")
+{
+    var size = args.Length >= 3 ? new Size(double.Parse(args[1]), double.Parse(args[2])) : (Size?)null;
+    var found = 0;
+    foreach (var state in states.Where(s => s is not "intro" and not "easteregg"))
+    {
+        var w = new LauncherDoRafa.MainWindow(autoStart: false);
+        if (size is { } sz) { w.Width = sz.Width; w.Height = sz.Height; }
+        w.Show();
+        w.DemoState(state);
+        for (var i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        foreach (var p in LayoutCheck.Run(w, state))
+        {
+            found++;
+            Console.WriteLine($"[{state}] {p.Kind}: \"{(p.Text.Length > 60 ? p.Text[..60] + "…" : p.Text)}\"  — {p.Where}");
+        }
+        w.Close();
+    }
+    Console.WriteLine(found == 0 ? "layout ok" : $"{found} problema(s)");
+    return;
+}
+
+// --pad: a navegação pelo controle (sem controle de verdade: aperta os botões pelo DemoPad) e as imagens dela
+if (args.Length > 1 && args[0] == "--pad")
+{
+
+    void Shot(LauncherDoRafa.MainWindow w, string name)
+    {
+        for (var i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], $"pad-{name}.png"));
+    }
+    var w1 = new LauncherDoRafa.MainWindow(autoStart: false);
+    w1.Show(); w1.DemoState("ready");
+    Console.WriteLine("começo (A): " + w1.DemoPad(LauncherDoRafa.PadButton.A));
+    Console.WriteLine("cima: " + w1.DemoPad(LauncherDoRafa.PadButton.Up));
+    Console.WriteLine("cima: " + w1.DemoPad(LauncherDoRafa.PadButton.Up));
+    Console.WriteLine("cima: " + w1.DemoPad(LauncherDoRafa.PadButton.Up));
+    Shot(w1, "main");
+    Console.WriteLine("cima: " + w1.DemoPad(LauncherDoRafa.PadButton.Up));
+    Console.WriteLine("cima: " + w1.DemoPad(LauncherDoRafa.PadButton.Up));
+    Console.WriteLine("cima: " + w1.DemoPad(LauncherDoRafa.PadButton.Up));
+    Console.WriteLine("direita: " + w1.DemoPad(LauncherDoRafa.PadButton.Right));
+    Console.WriteLine("RB (port): " + w1.DemoPad(LauncherDoRafa.PadButton.RB));
+    Console.WriteLine("Y (configurar): " + w1.DemoPad(LauncherDoRafa.PadButton.Y) + " · aberta: " + w1.FindControl<Avalonia.Controls.Border>("SettingsOverlay")!.IsVisible);
+    Console.WriteLine("baixo: " + w1.DemoPad(LauncherDoRafa.PadButton.Down));
+    Console.WriteLine("baixo: " + w1.DemoPad(LauncherDoRafa.PadButton.Down));
+    Console.WriteLine("baixo: " + w1.DemoPad(LauncherDoRafa.PadButton.Down));
+    Shot(w1, "settings");
+    Console.WriteLine("B (voltar): " + w1.DemoPad(LauncherDoRafa.PadButton.B) + " · aberta: " + w1.FindControl<Avalonia.Controls.Border>("SettingsOverlay")!.IsVisible);
+    Console.WriteLine("X (versões): " + w1.DemoPad(LauncherDoRafa.PadButton.X));
+    w1.Close();
+    return;
+}
+
+// [pasta] [largura altura]: as imagens num tamanho de janela (padrão 980x580)
+var shotSize = args.Length >= 3 ? new Size(double.Parse(args[1]), double.Parse(args[2])) : (Size?)null;
+foreach (var state in states)
 {
     var w = new LauncherDoRafa.MainWindow(autoStart: false);
+    if (shotSize is { } ss) { w.Width = ss.Width; w.Height = ss.Height; }
     w.Show();
     w.DemoState(state);
     for (var i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }

@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="LauncherDoRafa.MainWindow"
-        Width="980" Height="580" CanResize="False"
+        Width="980" Height="580" CanResize="True" MinWidth="860" MinHeight="509"
         WindowStartupLocation="CenterScreen"
         SystemDecorations="None"
         TransparencyLevelHint="Transparent"
@@ -19,6 +19,38 @@
   </Window.Resources>
 
   <Window.Styles>
+    <!-- Texto da opção escolhida numa lista (ComboBox): se não couber, termina em "…" em vez de passar da caixa -->
+    <Style Selector="ComboBox /template/ ContentControl#ContentPresenter">
+      <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="ComboBox TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+
+    <!-- Seleção pelo controle ou pelo teclado (Tab): uma borda rosa bem visível, no lugar do tracejado padrão -->
+    <Style Selector="Button, ComboBox, CheckBox, ToggleSwitch">
+      <Setter Property="FocusAdorner" Value="{x:Null}"/>
+    </Style>
+    <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="Button:focus-visible">
+      <Setter Property="RenderTransform" Value="scale(1.03)"/>
+    </Style>
+    <Style Selector="Button.primary:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="White"/>
+      <Setter Property="BorderThickness" Value="3"/>
+    </Style>
+    <Style Selector="ComboBox:focus-visible /template/ Border#Background">
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="CheckBox:focus-visible /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+
     <!-- Botão principal (JOGAR) -->
     <Style Selector="Button.primary">
       <Setter Property="Foreground" Value="White"/>
@@ -258,11 +290,13 @@
     </Style>
   </Window.Styles>
 
-  <Border CornerRadius="16" ClipToBounds="True" BorderBrush="#40FF6B9D" BorderThickness="1">
+  <Border x:Name="RootFrame" CornerRadius="16" ClipToBounds="True" BorderBrush="#40FF6B9D" BorderThickness="1">
     <Grid>
 
-      <!-- ===================== CENÁRIO (pôr do sol neon) ===================== -->
-      <Canvas Width="980" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <!-- ===================== CENÁRIO (pôr do sol neon) =====================
+           Desenhado em 980x580 e esticado para cobrir a janela toda (em tela cheia corta um pouco em cima/embaixo) -->
+      <Viewbox Stretch="UniformToFill" IsHitTestVisible="False">
+      <Canvas Width="980" Height="580">
         <!-- céu -->
         <Rectangle Width="980" Height="380">
           <Rectangle.Fill>
@@ -346,6 +380,7 @@
         <Path Canvas.Left="720" Canvas.Top="250" Width="110" Height="190" Stretch="Fill" Fill="#120522"
               Data="{StaticResource PalmGeometry}"/>
       </Canvas>
+      </Viewbox>
 
       <!-- escurecimento à esquerda p/ leitura -->
       <Rectangle IsHitTestVisible="False">
@@ -368,11 +403,16 @@
         </Rectangle.Fill>
       </Rectangle>
 
-      <!-- ===================== CONTEÚDO ===================== -->
+      <!-- ===================== CONTEÚDO =====================
+           Tudo daqui para baixo fica em DesignRoot, que tem 580 de altura (ou 980 de largura) e a largura (ou altura)
+           do formato da janela (FitDesign): o Viewbox amplia por igual até encher a janela. Maior a janela, maior
+           tudo, sem cortar nem sobrar faixa; numa tela mais larga, o lado direito e as janelas de cima ganham espaço. -->
+      <Viewbox Stretch="Uniform">
+      <Grid x:Name="DesignRoot" Width="980" Height="580">
       <Grid RowDefinitions="40,*">
 
         <!-- barra superior (arrastar) -->
-        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <Grid x:Name="TopBar" Background="Transparent" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
           <StackPanel Orientation="Horizontal" Margin="20,0,0,0" Spacing="8" VerticalAlignment="Center">
             <Image x:Name="TopLogo" Source="/Assets/logo-horizontal.png" Height="32" Stretch="Uniform" Margin="0,4,0,0"
                    RenderOptions.BitmapInterpolationMode="HighQuality"/>
@@ -440,7 +480,11 @@
           <Button x:Name="MinBtn" Grid.Column="8" Classes="win" ToolTip.Tip="Minimizar">
             <Rectangle Width="11" Height="1.4" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>
-          <Button x:Name="CloseBtn" Grid.Column="9" Classes="win close" ToolTip.Tip="Fechar">
+          <Button x:Name="MaxBtn" Grid.Column="9" Classes="win" ToolTip.Tip="Maximizar (F11: tela cheia)">
+            <Path x:Name="MaxIcon" Width="10" Height="10" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4"
+                  Data="M0,0 L10,0 L10,10 L0,10 Z"/>
+          </Button>
+          <Button x:Name="CloseBtn" Grid.Column="10" Classes="win close" ToolTip.Tip="Fechar">
             <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
           </Button>
         </Grid>
@@ -972,7 +1016,7 @@
               <Border Background="#14FFFFFF" CornerRadius="10" Padding="12,8">
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
-                    <TextBlock Text="Prefere o uTorrent ou o qBittorrent?" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                    <TextBlock Text="Prefere o uTorrent ou o qBittorrent?" FontSize="12" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
                     <TextBlock Text="Abra no seu programa, salve na pasta de SALVAR EM e, quando terminar, clique em JÁ BAIXEI: o launcher confere tudo."
                                FontSize="10.5" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
                   </StackPanel>
@@ -1238,7 +1282,25 @@
           </StackPanel>
         </Grid>
       </Border>
+      <!-- legenda do controle: aparece quando o controle é usado, some quando o mouse mexe (MainWindow.Gamepad) -->
+      <Border x:Name="PadHints" IsVisible="False" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+              Margin="0,0,0,5" Padding="12,3" CornerRadius="12" Background="#E60D0619" BorderBrush="#33FFFFFF" BorderThickness="1">
+        <StackPanel x:Name="PadHintsList" Orientation="Horizontal" Spacing="16"/>
+      </Border>
+      </Grid>
+      </Viewbox>
+
+      <!-- bordas para puxar e mudar o tamanho (a janela não tem a borda do Windows); somem maximizada / tela cheia -->
+      <Panel x:Name="ResizeGrips">
+        <Border Tag="W" Width="6" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWestEast"/>
+        <Border Tag="E" Width="6" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWestEast"/>
+        <Border Tag="N" Height="5" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNorthSouth"/>
+        <Border Tag="S" Height="6" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNorthSouth"/>
+        <Border Tag="NW" Width="12" Height="12" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="TopLeftCorner"/>
+        <Border Tag="NE" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="TopRightCorner"/>
+        <Border Tag="SW" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomLeftCorner"/>
+        <Border Tag="SE" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="BottomRightCorner"/>
+      </Panel>
     </Grid>
   </Border>
-
 </Window>
