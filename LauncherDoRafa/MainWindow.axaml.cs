@@ -152,6 +152,9 @@ public partial class MainWindow : Window
         NavHomeBtn.Click += (_, _) => { if (SettingsOverlay.IsVisible) CloseSettings(); };
         NavSavesBtn.Click += (_, _) => OpenSaves();
         NavFoldersBtn.Click += (_, _) => OpenFolders();
+        NavReportsBtn.Click += (_, _) => OpenReports();
+        ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
+        ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         NavSettingsBtn.Click += (_, _) => OpenSettings();
         IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button && !IsInside<Button>(e.Source)) EndIntro(); };
         IntroSoundBtn.Click += (_, _) =>
@@ -239,6 +242,7 @@ public partial class MainWindow : Window
             else if (e.Key == Key.Escape && InstallOverlay.IsVisible) CloseInstall();
             else if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
             else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && ReportsOverlay.IsVisible) ReportsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
@@ -1855,7 +1859,8 @@ public partial class MainWindow : Window
                 : null; // fechou cedo sem erro no log não é erro (fecham para abrir de novo): fica só na partida, curta
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code });
+                if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code,
+                                                   GameSettings = settingsNow, ModMenuOn = withMods, Minutes = played.TotalMinutes });
                 if (known is not null) ShowKnownProblem(known);
             });
         });
@@ -4103,7 +4108,7 @@ public partial class MainWindow : Window
     {
         if (_eggBitmap is null || _eggTimer is not null) return;
         // não atrapalha: nem com uma tela aberta por cima, nem durante a introdução
-        if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible
+        if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible || ReportsOverlay.IsVisible
             || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible || VersionsOverlay.IsVisible || PcCheckOverlay.IsVisible) return;
         EasterEggBox.IsVisible = true;
         _eggStart = DateTime.Now;
@@ -5437,6 +5442,13 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenFolders();
+                break;
+            case "reports":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoReports(Environment.GetEnvironmentVariable("LAUNCHERDORAFA_REPORTS") is { } f && File.Exists(f) ? File.ReadAllText(f)
+                    : """{"totals":{"sessions":0,"failed":0,"pcs":0},"issues":[]}""");
                 break;
             case "saves":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
