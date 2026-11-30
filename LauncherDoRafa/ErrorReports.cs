@@ -26,7 +26,9 @@ public sealed record KnownProblem(string Code, string Advice);
 
 /// <summary>Uma partida, para a conta de compatibilidade: funcionou ou não, em que PC e a que FPS.</summary>
 /// <param name="Result">"ok" (jogou e fechou), "caiu" (caiu no meio) ou "nao_abriu".</param>
-public sealed record SessionReport(string Result, string PortKey, string Version, double Minutes, double? FpsAvg, double? FpsLow, string? Known = null);
+/// <param name="Settings">As configurações do port que valeram na partida (para o painel ligar FPS e configuração).</param>
+public sealed record SessionReport(string Result, string PortKey, string Version, double Minutes, double? FpsAvg, double? FpsLow, string? Known = null,
+    IReadOnlyDictionary<string, string>? Settings = null);
 
 /// <summary>
 /// Manda os erros (o launcher que deu erro ou caiu, o jogo que não abriu ou caiu) e o resultado de cada partida para
@@ -102,6 +104,9 @@ public static class ErrorReports
                 ["fps_avg"] = s.FpsAvg is { } a ? Math.Round(a, 1) : null,
                 ["fps_low"] = s.FpsLow is { } l ? Math.Round(l, 1) : null,
                 ["known"] = s.Known,
+                // só as opções com valor (vazio = o padrão do port), sem caminhos de pasta
+                ["settings"] = s.Settings?.Where(p => p.Value.Length is > 0 and <= 60 && !p.Value.Contains('\\') && !p.Value.Contains(':'))
+                                         .Take(60).ToDictionary(p => p.Key, p => p.Value),
             });
             return await PostAsync(cfg, "/session", body);
         }

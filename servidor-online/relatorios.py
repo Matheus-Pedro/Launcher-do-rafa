@@ -63,6 +63,10 @@ def db():
                 cpu TEXT, os TEXT, result TEXT, minutes REAL, fps_avg REAL, fps_low REAL, known TEXT);
             CREATE INDEX IF NOT EXISTS sessions_gpu ON sessions(gpu_key, port, ts);
         """)
+        # coluna nova (as configurações da partida): bancos criados antes dela ganham agora
+        if "settings" not in {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}:
+            conn.execute("ALTER TABLE sessions ADD COLUMN settings TEXT")
+            conn.commit()
         _db = conn
         return _db
 
@@ -134,12 +138,70 @@ def add_session(d):
     gpu = _s(d.get("gpu"))
     with _db_lock:
         c = db()
-        c.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+        c.execute("""INSERT INTO sessions (ts, pc, port, version, launcher, gpu, gpu_key, vram, ram, cpu, os, result, minutes,
+                     fps_avg, fps_low, known, settings) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
             time.time(), pc_hash(_s(d.get("pc"), 64)), port_of(d.get("port")), _s(d.get("version"), 60), _s(d.get("launcher"), 20),
             gpu, gpu_key(gpu), _f(d.get("vram"), 0, 512), _f(d.get("ram"), 0, 4096), _s(d.get("cpu"), 120), _s(d.get("os"), 120),
             result, _f(d.get("minutes"), 0, 100000), _f(d.get("fps_avg"), 0, 1000), _f(d.get("fps_low"), 0, 1000),
-            _s(d.get("known"), 40) or None))
+            _s(d.get("known"), 40) or None, _settings_json(d.get("settings"))))
         c.commit()
+
+
+def _settings_json(v):
+    """As configurações da partida (opção → valor), limpas: até 60 opções, textos curtos."""
+    if not isinstance(v, dict):
+        return None
+    clean = {}
+    for k, val in list(v.items())[:60]:
+        k, val = _s(k, 60), _s(val, 60)
+        if re.fullmatch(r"[A-Za-z0-9_]+", k) and val:
+            clean[k] = val
+    return json.dumps(clean, separators=(",", ":"), sort_keys=True) if clean else None
+
+
+# As opções que definem o desempenho de cada port (as dos presets rápidos do launcher): agrupam as partidas
+# em "configurações" no painel. Nome curto para mostrar.
+MAIN_SETTINGS = {
+    "nvidia": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_RES", "resolução"), ("VICTORY_MENU_S_RES", "resolução (S)"),
+               ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_MENU_FG_TYPE", "tipo de FG")],
+    "sixmoon": [("SIXMOON_MENU_CONSOLE", "console"), ("SIXMOON_MENU_RES", "resolução"), ("SIXMOON_MENU_S_RES", "resolução (S)"),
+                ("SIXMOON_MENU_DLSS", "DLSS"), ("SIXMOON_MENU_FRAMEGEN", "FG"), ("SIXMOON_MENU_FG_TYPE", "tipo de FG")],
+    "amd": [("XEN_PROFILE", "perfil"), ("XEN_FRAMEGEN", "FSR FG")],
+    "coolfox": [("COOLFOX_PROFILE_RESOLVED", "perfil"), ("VICTORY_FRAME_INTERVAL_MS", "limite (ms/quadro)"),
+                ("VICTORY_RENDER_SCALE", "escala"), ("VICTORY_OUTPUT", "saída")],
+}
+
+
+def config_label(port, settings_json):
+    """'console=series-s · DLSS=performance · FG=2' (só as opções principais; sem configurações: 'padrão')."""
+    try:
+        cfg = json.loads(settings_json) if settings_json else {}
+    except ValueError:
+        cfg = {}
+    parts = [f"{name}={cfg[k]}" for k, name in MAIN_SETTINGS.get(port, []) if cfg.get(k)]
+    return " · ".join(parts) if parts else "padrão"
+
+
+def _per_pc(rows):
+    """Média de cada PC primeiro, depois a média entre os PCs: quem abre o jogo 50 vezes não pesa 50 vezes mais."""
+    by_pc = {}
+    for r in rows:
+        if r["fps_avg"] is None:
+            continue
+        a = by_pc.setdefault(r["pc"], [[], [], []])
+        a[0].append(r["fps_avg"])
+        if r["fps_low"] is not None:
+            a[1].append(r["fps_low"])
+        if r["minutes"] is not None:
+            a[2].append(r["minutes"])
+    if not by_pc:
+        return None, None, None, 0
+    avg = lambda xs: sum(xs) / len(xs)
+    pcs = list(by_pc.values())
+    lows = [avg(p[1]) for p in pcs if p[1]]
+    mins = [avg(p[2]) for p in pcs if p[2]]
+    return (round(avg([avg(p[0]) for p in pcs]), 1), round(avg(lows), 1) if lows else None,
+            round(avg(mins)) if mins else None, len(pcs))
 
 
 def cleanup():
@@ -200,13 +262,14 @@ def compat(gpu, days=60):
                    COUNT(DISTINCT CASE WHEN result IN ('ok','caiu') AND minutes >= 3 THEN pc END) AS pcs_ok,
                    COUNT(DISTINCT CASE WHEN result = 'nao_abriu' THEN pc END) AS pcs_fail,
                    COUNT(*) AS sessions,
-                   AVG(CASE WHEN result IN ('ok','caiu') THEN fps_avg END) AS fps,
-                   AVG(CASE WHEN result IN ('ok','caiu') THEN fps_low END) AS fps_low,
                    SUM(CASE WHEN result = 'caiu' THEN 1 ELSE 0 END) AS crashes
             FROM sessions WHERE gpu_key=? AND ts>=? GROUP BY port""", (key, since)).fetchall()
+        played = db().execute("""SELECT port, pc, fps_avg, fps_low, minutes FROM sessions
+                                 WHERE gpu_key=? AND ts>=? AND result IN ('ok','caiu')""", (key, since)).fetchall()
     for r in rows:
+        fps, low, _, _ = _per_pc([p for p in played if p["port"] == r["port"]])
         out[r["port"]] = {"pcs_ok": r["pcs_ok"], "pcs_fail": r["pcs_fail"], "sessions": r["sessions"], "crashes": r["crashes"],
-                          "fps": round(r["fps"], 1) if r["fps"] else None, "fps_low": round(r["fps_low"], 1) if r["fps_low"] else None}
+                          "fps": fps, "fps_low": low}
     return {"gpu": gpu, "ports": out}
 
 
@@ -221,11 +284,27 @@ def summary(days=30, limit=60):
                    COUNT(DISTINCT CASE WHEN result IN ('ok','caiu') AND minutes >= 3 THEN pc END) AS pcs_ok,
                    COUNT(DISTINCT CASE WHEN result = 'nao_abriu' THEN pc END) AS pcs_fail,
                    COUNT(*) AS sessions, SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashes,
-                   ROUND(AVG(CASE WHEN result IN ('ok','caiu') THEN fps_avg END), 1) AS fps,
-                   ROUND(AVG(CASE WHEN result IN ('ok','caiu') THEN fps_low END), 1) AS fps_low,
-                   ROUND(AVG(CASE WHEN result IN ('ok','caiu') THEN minutes END), 0) AS minutes,
                    ROUND(AVG(vram), 0) AS vram, ROUND(AVG(ram), 0) AS ram
             FROM sessions WHERE ts>=? GROUP BY gpu_key, port ORDER BY pcs DESC, sessions DESC LIMIT 400""", (since,))]
+        played = c.execute("""SELECT gpu, gpu_key, port, pc, fps_avg, fps_low, minutes, settings FROM sessions
+                              WHERE ts>=? AND result IN ('ok','caiu')""", (since,)).fetchall()
+        # FPS, FPS mínimo e minutos: média de cada PC, depois entre os PCs (abrir o jogo muitas vezes não pesa mais)
+        by_combo = {}
+        for p in played:
+            by_combo.setdefault((p["gpu_key"], p["port"]), []).append(p)
+        for r in comp:
+            r["fps"], r["fps_low"], r["minutes"], _ = _per_pc(by_combo.get((r["gpu_key"], r["port"]), []))
+        # as configurações: por placa, port e opções principais, com o FPS (também por PC)
+        by_cfg = {}
+        for p in played:
+            by_cfg.setdefault((p["gpu_key"], p["port"], config_label(p["port"], p["settings"])), []).append(p)
+        configs = []
+        for (gk, port, label), rows in by_cfg.items():
+            fps, low, minutes, pcs = _per_pc(rows)
+            if pcs:
+                configs.append({"gpu": max(r["gpu"] or "" for r in rows), "gpu_key": gk, "port": port, "config": label,
+                                "pcs": pcs, "sessions": len(rows), "fps": fps, "fps_low": low, "minutes": minutes})
+        configs.sort(key=lambda x: (x["gpu_key"], x["port"], -(x["fps"] or 0)))
         errs = []
         for r in c.execute("""
             SELECT e.sig, e.kind, e.known, e.message, e.first, e.last, e.count, COUNT(h.sig) AS recent, COUNT(DISTINCT h.pc) AS pcs
@@ -246,7 +325,7 @@ def summary(days=30, limit=60):
                    SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashed,
                    SUM(CASE WHEN result='nao_abriu' THEN 1 ELSE 0 END) AS failed
             FROM sessions WHERE ts>=?""", (since,)).fetchone())
-    return {"days": days, "totals": totals, "compat": comp, "errors": errs}
+    return {"days": days, "totals": totals, "compat": comp, "configs": configs, "errors": errs}
 
 
 def error_logs(sig):
@@ -293,6 +372,12 @@ def painel(key, days):
                    f"<td class='n ok'>{r['pcs_ok']}</td><td class='n bad'>{r['pcs_fail']}</td><td class=n>{r['sessions']}</td>"
                    f"<td class='n warn'>{r['crashes']}</td><td class=n>{r['fps'] or '–'}</td><td class=n>{r['fps_low'] or '–'}</td>"
                    f"<td class=n>{r['minutes'] or '–'}</td><td class=n>{r['vram'] or '–'}</td><td class=n>{r['ram'] or '–'}</td></tr>")
+    out.append("</table><h2>CONFIGURAÇÕES POR PLACA (FPS MÉDIO DE CADA UMA)</h2><table><tr><th>Placa</th><th>Port</th><th>Configuração</th>"
+               "<th class=n>PCs</th><th class=n>partidas</th><th class=n>FPS médio</th><th class=n>FPS mínimo</th><th class=n>min/partida</th></tr>")
+    for r in data["configs"]:
+        out.append(f"<tr><td>{e(r['gpu'] or '?')}</td><td>{e(PORT_NAMES.get(r['port'], r['port']))}</td><td>{e(r['config'])}</td>"
+                   f"<td class=n>{r['pcs']}</td><td class=n>{r['sessions']}</td><td class=n>{r['fps'] or '–'}</td>"
+                   f"<td class=n>{r['fps_low'] or '–'}</td><td class=n>{r['minutes'] or '–'}</td></tr>")
     out.append("</table><h2>ERROS (MAIS COMUNS PRIMEIRO)</h2><table><tr><th class=n>vezes</th><th class=n>PCs</th><th>Erro</th>"
                "<th>Ports</th><th>Placas</th><th>Versões</th><th>Último</th></tr>")
     for r in data["errors"]:

@@ -1468,6 +1468,20 @@ public partial class MainWindow : Window
         if (known is not null) ShowKnownProblem(known);
     }
 
+    /// <summary>As configurações do port escolhido agora (as do CONFIGURAR / F1), para a partida levar junto.</summary>
+    private Dictionary<string, string> PortSettingsNow()
+    {
+        try
+        {
+            var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
+                : IsCoolFox ? CoolFoxSettings.Current(_settings) : VictorySettings.Current();
+            var copy = new Dictionary<string, string>(current);
+            if (IsCoolFox) copy["COOLFOX_PROFILE_RESOLVED"] = CoolFoxProfileNow; // "auto" vira o perfil de verdade
+            return copy;
+        }
+        catch { return new Dictionary<string, string>(); }
+    }
+
     /// <summary>FPS médio e o "mínimo típico" (os 10% piores) das amostras do título da janela. Sem amostras: nada.</summary>
     private static (double? Avg, double? Low) FpsStats(List<double> samples)
     {
@@ -1535,6 +1549,7 @@ public partial class MainWindow : Window
         var version = Installed?.Tag ?? "";
         var dir = PortLogDir(port);
         var played = seen ? DateTime.Now - _gameSeenAt : TimeSpan.Zero;
+        var settingsNow = PortSettingsNow(); // as do arquivo do port: inclui o que mudaram no F1 durante o jogo
         var samples = _fpsSamples.ToList();
         _fpsSamples.Clear();
         _ = Task.Run(async () =>
@@ -1550,7 +1565,7 @@ public partial class MainWindow : Window
             // a partida, para a conta de compatibilidade (funcionou ou não, e o FPS)
             var (avg, low) = FpsStats(samples);
             var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
-            _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code));
+            _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow));
 
             ErrorReport? r =
                 !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,
