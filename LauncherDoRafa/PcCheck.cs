@@ -4,7 +4,7 @@ using Microsoft.Win32;
 namespace LauncherDoRafa;
 
 /// <summary>O que dá para fazer sobre um aviso (um botão no aviso e no status).</summary>
-public enum FixAction { None, VirtualMemory, Antivirus, Driver, Versions, RemoveSourceMarker, ChangeFolder, ChangePort, SmartAppControl }
+public enum FixAction { None, VirtualMemory, Antivirus, Driver, Versions, RemoveSourceMarker, ChangeFolder, ChangePort, SmartAppControl, Hags }
 
 /// <summary>Um item da checagem: verde (ok), amarelo (atenção) ou vermelho (o jogo provavelmente não roda assim).</summary>
 public sealed record PcItem(string Code, int Level, string Title, string Detail, FixAction Fix = FixAction.None, string FixLabel = "")
@@ -22,12 +22,14 @@ public sealed record PcItem(string Code, int Level, string Title, string Detail,
 ///   marcador .victory-root   um código-fonte de port extraído na pasta do jogo: os ports se recusam a gravar ali
 ///   pasta do jogo            dentro do OneDrive (sincroniza e trava arquivos) ou de Arquivos de Programas (permissão)
 ///   port x placa             XEN é para AMD; Victory NVIDIA e sixmoon, para NVIDIA
+///   agendamento de GPU       com o Frame Generation ligado: ele precisa do "Agendamento de GPU acelerado por
+///                            hardware" do Windows (HwSchMode = 2), senão a geração de quadros não liga
 /// </summary>
 public static class PcCheck
 {
     private const ulong GB = 1UL << 30;
 
-    public static List<PcItem> Run(string port, string? gameDir, string? dataDir, string gpuName, bool? meshShaders)
+    public static List<PcItem> Run(string port, string? gameDir, string? dataDir, string gpuName, bool? meshShaders, bool frameGen = false)
     {
         var items = new List<PcItem>();
         var amdCard = gpuName.Contains("Radeon", StringComparison.OrdinalIgnoreCase) || gpuName.Contains("AMD", StringComparison.OrdinalIgnoreCase);
@@ -50,6 +52,12 @@ public static class PcCheck
 
         // memória: RAM + memória virtual
         items.Add(Memory());
+
+        // Frame Generation ligado: precisa do agendamento de GPU acelerado por hardware
+        if (frameGen && HardwareScheduling() is false)
+            items.Add(new PcItem("hags", PcItem.Warn, Tr.T("Frame Generation sem o agendamento de GPU"),
+                Tr.T("O Frame Generation precisa do \"Agendamento de GPU acelerado por hardware\" ligado no Windows (Configurações > Sistema > Tela > Gráficos). Sem ele, a geração de quadros não liga. Depois de ligar, reinicie o PC."),
+                FixAction.Hags, Tr.T("ABRIR NO WINDOWS")));
 
         // espaço em disco para o cache de shaders
         if (DriveOf(dataDir ?? gameDir) is { } drive)
@@ -84,6 +92,21 @@ public static class PcCheck
                 items.Add(new PcItem("folder", PcItem.Warn, Tr.T("Jogo em Arquivos de Programas"), Tr.T("Lá o Windows pede administrador para gravar, e os ports gravam na pasta do jogo. Mova para uma pasta comum (ex.: C:\\Jogos)."), FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA")));
         }
         return items;
+    }
+
+    /// <summary>
+    /// O "Agendamento de GPU acelerado por hardware" do Windows (HKLM\...\GraphicsDrivers, HwSchMode: 2 ligado, 1
+    /// desligado). null = não deu para saber (fora do Windows, sem a chave numa placa que não suporta).
+    /// </summary>
+    public static bool? HardwareScheduling()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers");
+            return key?.GetValue("HwSchMode") is int v ? v == 2 : null;
+        }
+        catch { return null; }
     }
 
     // ------------------------------------------------------------------ memória

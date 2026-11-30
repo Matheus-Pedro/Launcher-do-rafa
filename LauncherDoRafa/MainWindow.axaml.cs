@@ -3049,7 +3049,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Tudo já está salvo a cada mudança: fechar (X, Esc, PRONTO) só esconde a tela.</summary>
-    private void CloseSettings() => SettingsOverlay.IsVisible = false;
+    private void CloseSettings()
+    {
+        SettingsOverlay.IsVisible = false;
+        _ = RunPcCheckAsync(); // mudou o Frame Generation, por exemplo: confere de novo
+    }
 
     private Dictionary<string, string> SelectedSettings() =>
         _settingsCombos.ToDictionary(p => p.Key,
