@@ -26,7 +26,15 @@ public sealed record KnownProblem(string Code, string Advice);
 
 /// <summary>Uma partida, para a conta de compatibilidade: funcionou ou não, em que PC e a que FPS.</summary>
 /// <param name="Result">"ok" (jogou e fechou), "caiu" (caiu no meio) ou "nao_abriu".</param>
-public sealed record SessionReport(string Result, string PortKey, string Version, double Minutes, double? FpsAvg, double? FpsLow, string? Known = null);
+/// <param name="Settings">As configurações do port que valeram na partida (para o painel ligar FPS e configuração).</param>
+public sealed record SessionReport(string Result, string PortKey, string Version, double Minutes, double? FpsAvg, double? FpsLow, string? Known = null,
+    IReadOnlyDictionary<string, string>? Settings = null)
+{
+    /// <summary>Quantas leituras de FPS "em jogo" valeram (uma a cada 4 s com a pessoa jogando de verdade).</summary>
+    public int Samples { get; init; }
+    /// <summary>Minutos jogando de verdade (janela na frente e mexendo), que foram medidos.</summary>
+    public double ActiveMinutes { get; init; }
+}
 
 /// <summary>
 /// Manda os erros (o launcher que deu erro ou caiu, o jogo que não abriu ou caiu) e o resultado de cada partida para
@@ -102,6 +110,11 @@ public static class ErrorReports
                 ["fps_avg"] = s.FpsAvg is { } a ? Math.Round(a, 1) : null,
                 ["fps_low"] = s.FpsLow is { } l ? Math.Round(l, 1) : null,
                 ["known"] = s.Known,
+                ["samples"] = s.Samples,
+                ["active_minutes"] = Math.Round(s.ActiveMinutes, 1),
+                // só as opções com valor (vazio = o padrão do port), sem caminhos de pasta
+                ["settings"] = s.Settings?.Where(p => p.Value.Length is > 0 and <= 60 && !p.Value.Contains('\\') && !p.Value.Contains(':'))
+                                         .Take(60).ToDictionary(p => p.Key, p => p.Value),
             });
             return await PostAsync(cfg, "/session", body);
         }
@@ -171,9 +184,12 @@ public static class ErrorReports
             return new KnownProblem("sem_memoria", Tr.T("O Windows ficou sem memória (RAM + memória virtual). Deixe a memória virtual em \"Gerenciado pelo sistema\" num SSD com uns 30 GB livres e feche o que pesa (navegador, gravação de tela) antes de jogar."));
         if (t.Contains("no d3d12 mesh shaders") || t.Contains("shader model 6.6") || t.Contains("mesh shader"))
             return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): o jogo não desenha o mundo nela. Precisa de uma placa mais nova."));
-        if (t.Contains("dxgi_error_device_removed") || t.Contains("device removed") || t.Contains("0x887a0005") || t.Contains("0x887a0006")
-            || t.Contains("device_hung") || t.Contains("0x887a0007"))
-            return new KnownProblem("driver_caiu", Tr.T("O driver de vídeo travou e reiniciou. Atualize o driver da placa e, se usa overclock ou undervolt, volte ao normal."));
+        if (t.Contains("contém um vírus") || t.Contains("contains a virus") || t.Contains("software possivelmente indesejado")
+            || t.Contains("potentially unwanted software") || t.Contains("0x800700e1"))
+            return new KnownProblem("antivirus", Tr.T("O antivírus (Windows Defender) bloqueou um arquivo do port: é um falso positivo comum em programas novos. Adicione a pasta do jogo e a pasta Temp\\LauncherDoRafa nas exclusões do antivírus e clique em TENTAR NOVAMENTE."));
+        if (t.Contains("dxgi_error_device_removed") || t.Contains("device removed") || t.Contains("0x887a0004") || t.Contains("0x887a0005")
+            || t.Contains("0x887a0006") || t.Contains("device_hung") || t.Contains("0x887a0007"))
+            return new KnownProblem("driver_caiu", Tr.T("A placa de vídeo parou de responder ao jogo (device removed). Pode ser esta versão do port: tente uma anterior em VERSÕES. Se continuar, atualize o driver de vídeo e tire overclock ou undervolt."));
         if (t.Contains("0xc0000135") || t.Contains("dll was not found") || t.Contains("não foi encontrad") || t.Contains("missing dll"))
             return new KnownProblem("arquivo_faltando", Tr.T("Falta um arquivo do port ou do jogo. Confira se a pasta do jogo está completa e clique em TENTAR NOVAMENTE para o launcher baixar o port de novo."));
         return null;

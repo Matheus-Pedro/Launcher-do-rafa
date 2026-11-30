@@ -105,6 +105,37 @@ public sealed class Gamepad
         _ignoreHeld = true;
     }
 
+    // ---- "a pessoa está usando o controle?" (para o FPS em jogo), sem ler quais botões
+    private static uint? _actSlot;
+    private static uint _actPacket;
+    private static DateTime _actChanged, _actScan;
+
+    /// <summary>
+    /// O controle mudou de estado (mexeu num botão ou analógico) nos últimos <paramref name="within"/>? Lê só o número
+    /// do pacote do XInput, que muda quando algo mexe. Barato: um slot, e procura outro a cada 30 s.
+    /// </summary>
+    public static bool ControllerActiveRecently(TimeSpan within)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var now = DateTime.UtcNow;
+        try
+        {
+            if (_actSlot is { } s && XInputGetState(s, out var st) == 0)
+            {
+                if (st.Packet != _actPacket) { _actPacket = st.Packet; _actChanged = now; }
+            }
+            else if (now >= _actScan)
+            {
+                _actSlot = null;
+                _actScan = now.AddSeconds(30);
+                for (uint i = 0; i < 4; i++)
+                    if (XInputGetState(i, out var st2) == 0) { _actSlot = i; _actPacket = st2.Packet; break; }
+            }
+        }
+        catch { return false; }
+        return now - _actChanged <= within;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct XInputState { public uint Packet; public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
 

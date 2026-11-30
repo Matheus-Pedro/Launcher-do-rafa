@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: o launcher podia fechar com erro ao ser aberto de novo enquanto ainda estava fechando.
+- 🛡️ Antivírus bloqueou um arquivo do port? O launcher agora explica como liberar (é falso positivo comum). E quando a placa "para de responder" (device removed), sugere testar uma versão anterior em VERSÕES.
+- 📊 O FPS da sua placa ("~48 FPS" embaixo de "Sua placa") agora é medido só com você jogando de verdade: janela do jogo na frente, mexendo no teclado, mouse ou controle, e fora de menus e telas de carregamento.
 
 ## v3.0.34 · 29/11/2026
 - 🎮 Launcher no controle (Xbox, ou qualquer um pelo Steam ou DS4Windows): o direcional anda entre as opções (com destaque rosa), A escolhe e B volta. Na tela principal: ☰ joga, Y abre as configurações, X as versões, ⧉ as pastas e LB/RB trocam o port. A legenda dos botões aparece embaixo quando você usa o controle.
