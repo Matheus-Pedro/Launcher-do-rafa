@@ -1160,8 +1160,9 @@
               <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                          Text="Onde fica cada coisa do port escolhido. O launcher não move nada: são as pastas que o próprio port usa. Para pedir ajuda com um erro, mande os arquivos da pasta de logs."/>
             </StackPanel>
-            <!-- o visual do launcher: o clássico (a versão estável) ou o novo (a versão beta); trocar baixa a outra e reabre -->
-            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
+            <!-- o visual do launcher: o clássico (a versão estável) ou o novo (a versão beta); trocar baixa a outra e reabre.
+                 Escondido: o visual novo foi direto para a versão estável. Fica pronto para uma próxima beta (IsVisible). -->
+            <Grid x:Name="ChannelRow" IsVisible="False" DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
               <StackPanel VerticalAlignment="Center" Spacing="1" Margin="0,0,10,0">
                 <TextBlock Text="VISUAL DO LAUNCHER" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#FF7AA2"/>
                 <TextBlock x:Name="ChannelNote" FontSize="10.5" Foreground="#99FFFFFF" TextWrapping="Wrap"
