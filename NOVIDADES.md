@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.38 · 30/11/2026
 - 🧭 Barra de cima mais limpa: as ferramentas ficam num grupo só e minimizar, maximizar e fechar ficam sempre no mesmo lugar (o X não anda mais quando muda o número de online).
 - 🖥️ Tela cheia sem zoom gigante: o launcher cresce um pouco para ficar confortável de ler e usa o resto da tela como espaço, com tudo bem posicionado.
 
