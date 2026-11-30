@@ -223,7 +223,22 @@ public partial class MainWindow : Window
         };
 
         RefreshPath();
-        if (autoStart) Opened += async (_, _) => { PlayIntro(); await StartAsync(); };
+        if (autoStart)
+        {
+            // a primeira tela já é a da abertura (ou a cena sem os botões, que entram depois): nada pisca antes
+            var intro = _settings.IntroEnabled;
+            if (intro) { IntroOverlay.IsVisible = true; SetIntroAt(0); }
+            PrepareReveal();
+            if (intro && _settings.IntroSound) _ = Task.Run(SirenSound.Prepare); // o som pronto antes de precisar
+            // a abertura (o relógio e o som) só começa quando a janela já está na tela: o som não toca antes da imagem.
+            // Dois quadros: o primeiro desenha, o segundo garante que ele já foi mostrado.
+            Opened += (_, _) => RequestAnimationFrame(_ => RequestAnimationFrame(_ =>
+            {
+                if (intro) PlayIntro(); else StartReveal();
+                // o resto da abertura do launcher (rede, pastas) depois do primeiro quadro, sem travar a animação
+                Avalonia.Threading.Dispatcher.UIThread.Post(async () => await StartAsync(), Avalonia.Threading.DispatcherPriority.Background);
+            }));
+        }
     }
 
     private static string T(string pt) => Tr.T(pt);
@@ -1467,7 +1482,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A faixa da Tropa do Juvitando: centrada no sol, na parte de cima dele (o cenário é o desenho 980x580 esticado para cobrir a janela, então
+    /// A faixa da Tropa do Juvitando: no céu do banner, ao lado do sol e da cabeça do mascote (o cenário é o desenho 980x580 esticado para cobrir a janela, então
     /// o sol muda de lugar com o formato da janela), do tamanho do cenário. Se ali ela tocaria na coluna da direita
     /// (atalho do save, NOVIDADES), na coluna da esquerda ou na barra de cima, ela sobe ou anda até caber, e encolhe se
     /// mesmo assim não couber. Nunca tapa nada.
@@ -1481,7 +1496,14 @@ public partial class MainWindow : Window
         const double SceneW = 980, SceneH = 580, Gap = 10;
         var scene = Math.Max(size.Width / SceneW, size.Height / SceneH);
         double ox = (size.Width - SceneW * scene) / 2, oy = (size.Height - SceneH * scene) / 2;
-        double cx = ox + 720 * scene, cy = oy + 205 * scene; // no sol (Canvas 570,120 · 300x300): no meio, na parte de cima
+        // no céu, logo à direita da cabeça do mascote, na altura de cima do sol do banner (a imagem é 1180x664 no
+        // desenho, a partir de 0,-50: o sol fica em ~741,127 e a cabeça do mascote vai até ~640). O zoom da entrada
+        // (SceneZoom, em volta do meio da janela) entra na conta, para a faixa acompanhar a cena enquanto ela assenta.
+        var zoom = SceneZoom.ScaleX;
+        double cx = ox + 800 * scene, cy = oy + 72 * scene;
+        cx = size.Width / 2 + (cx - size.Width / 2) * zoom;
+        cy = size.Height / 2 + (cy - size.Height / 2) * zoom;
+        scene *= zoom;
         // de onde até onde ela pode ir: abaixo da barra de cima, à direita da coluna da esquerda, acima da coluna da direita
         double top = Gap, left = Gap, bottom = size.Height - Gap, right = size.Width - Gap;
         Rect? Box(Control c) => c.IsVisible && c.TranslatePoint(new Point(0, 0), JuvitandoLayer) is { } p ? new Rect(p, c.Bounds.Size) : null;
@@ -1493,7 +1515,7 @@ public partial class MainWindow : Window
         const double Sin = 0.1045, Cos = 0.9945; // girada -6°: a caixa que ela ocupa na tela
         double BoxW(double f) => (w * Cos + h * Sin) * f;
         double BoxH(double f) => (w * Sin + h * Cos) * f;
-        var k = 0.95 * 300 * scene / BoxW(1); // quase a largura do sol
+        var k = 0.82 * 300 * scene / BoxW(1); // um pouco menor que a largura do sol
         k = Math.Min(k, Math.Max(0.3, Math.Min((right - left) / BoxW(1), (bottom - top) / BoxH(1))));
         // posição: o meio do sol; se tocar em algo, sobe (ou anda) só o necessário
         double halfW = BoxW(k) / 2, halfH = BoxH(k) / 2;
@@ -4108,35 +4130,111 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ introdução ao abrir
 
-    private Avalonia.Threading.DispatcherTimer? _introTimer;
+    private bool _introRunning;
     private DateTime _introStart;
     private const double IntroLength = 2.6;
+    /// <summary>Quando a cena começa a aparecer por trás da abertura (ela some de 2,05 s a 2,6 s).</summary>
+    private const double IntroRevealAt = 2.0;
 
-    /// <summary>A abertura: brilho, a logo LR surgindo, o nome entrando com um traço de luz, e some. Clique ou tecla pula.</summary>
+    /// <summary>
+    /// A abertura: brilho, a logo LR surgindo, um brilho passando por dentro da logo e do nome, e some enquanto a cena
+    /// e os botões entram. Clique ou tecla pula. Um quadro por atualização da tela (RequestAnimationFrame): fluido, e
+    /// o tempo é o do relógio, então um quadro atrasado não faz a animação correr atrás.
+    /// </summary>
     private void PlayIntro()
     {
-        if (!_settings.IntroEnabled) return;
+        if (!_settings.IntroEnabled) { StartReveal(); return; }
         IntroOverlay.IsVisible = true;
         SetIntroAt(0);
         _introStart = DateTime.Now;
+        _introRunning = true;
         IntroSoundBtn.Content = _settings.IntroSound ? T("SEM SOM") : T("COM SOM");
         if (_settings.IntroSound) SirenSound.Play(IntroLength);
-        _introTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(16), Avalonia.Threading.DispatcherPriority.Render, (_, _) =>
+        void Frame(TimeSpan _)
         {
+            if (!_introRunning) return;
             var t = (DateTime.Now - _introStart).TotalSeconds;
+            if (t >= IntroRevealAt) StartReveal();
             if (t >= IntroLength) { EndIntro(); return; }
             SetIntroAt(t);
-        });
-        _introTimer.Start();
+            RequestAnimationFrame(Frame);
+        }
+        RequestAnimationFrame(Frame);
     }
 
     private void EndIntro()
     {
-        _introTimer?.Stop();
-        _introTimer = null;
+        _introRunning = false;
         IntroOverlay.IsVisible = false;
+        IntroOverlay.Opacity = 1;
         SirenSound.Stop();
+        StartReveal(); // pulou a abertura: a cena entra do mesmo jeito
     }
+
+    // ------------------------------------------------------------------ entrada da tela (depois da abertura)
+
+    private bool _revealStarted;
+    private DateTime _revealStart;
+    private (Control C, TranslateTransform? Move, double Delay)[] _revealParts = [];
+
+    /// <summary>
+    /// Antes da primeira tela: os botões e os cartões escondidos (entram com StartReveal) e a cena um pouco mais perto
+    /// (o zoom assenta). Uma parte que já tem RenderTransform próprio só aparece (sem deslizar).
+    /// </summary>
+    private void PrepareReveal()
+    {
+        var parts = new List<Control> { TopBar };
+        parts.AddRange(LeftColumn.Children.OfType<Control>());
+        parts.Add(RightColumn);
+        parts.Add(JuvitandoLayer);
+        _revealParts = parts.Select((c, i) =>
+        {
+            TranslateTransform? move = null;
+            if (c.RenderTransform is null) { move = new TranslateTransform(0, 14); c.RenderTransform = move; }
+            c.Opacity = 0;
+            // primeiro a cena (aparecendo atrás da abertura, que some), depois a barra de cima, a coluna da esquerda de
+            // cima para baixo, as novidades e a faixa
+            return (c, move, c == TopBar ? 0.35 : c == JuvitandoLayer ? 0.95 : c == RightColumn ? 0.75 : 0.42 + 0.06 * (i - 1));
+        }).ToArray();
+        SceneZoom.ScaleX = SceneZoom.ScaleY = 1.08;
+    }
+
+    /// <summary>A cena assenta com um zoom leve e os botões e cartões entram um depois do outro, subindo de leve.</summary>
+    private void StartReveal()
+    {
+        if (_revealStarted) return;
+        _revealStarted = true;
+        _revealStart = DateTime.Now;
+        void Frame(TimeSpan _)
+        {
+            var done = SetRevealAt((DateTime.Now - _revealStart).TotalSeconds);
+            if (!done) RequestAnimationFrame(Frame);
+        }
+        RequestAnimationFrame(Frame);
+    }
+
+    /// <summary>Monta a entrada no tempo t (segundos). true = terminou.</summary>
+    private bool SetRevealAt(double t)
+    {
+        const double ZoomTime = 2.6, PartTime = 0.7;
+        var z = EaseOutQuint(t / ZoomTime);
+        SceneZoom.ScaleX = SceneZoom.ScaleY = 1.08 - 0.08 * z;
+        PlaceJuvitando(); // a faixa acompanha o zoom
+        var last = 0.0;
+        foreach (var (c, move, delay) in _revealParts)
+        {
+            var k = EaseOut((t - delay) / PartTime);
+            c.Opacity = k;
+            if (move is not null) move.Y = 14 * (1 - k);
+            last = Math.Max(last, delay + PartTime);
+        }
+        return t >= Math.Max(ZoomTime, last);
+    }
+
+    /// <summary>O zoom da cena (o banner).</summary>
+    private ScaleTransform SceneZoom => (ScaleTransform)SceneArt.RenderTransform!;
+
+    private static double EaseOutQuint(double v) => 1 - Math.Pow(1 - Clamp01(v), 5);
 
     /// <summary>O clique foi dentro de um controle desse tipo (ex.: no texto de um botão)?</summary>
     private static bool IsInside<TControl>(object? source) where TControl : class
@@ -4156,6 +4254,18 @@ public partial class MainWindow : Window
         return 1 + (s + 1) * Math.Pow(v - 1, 3) + s * Math.Pow(v - 1, 2);
     }
 
+    private static double EaseInOut(double v) { v = Clamp01(v); return v < 0.5 ? 4 * v * v * v : 1 - Math.Pow(-2 * v + 2, 3) / 2; }
+
+    /// <summary>A faixa clara do brilho na posição p (0 = antes do canto de cima à esquerda, 1 = depois do de baixo à direita).</summary>
+    private static void Shine(Avalonia.Controls.Shapes.Rectangle r, double p)
+    {
+        if (r.Fill is not LinearGradientBrush b) return;
+        var o = -1 + 2 * p; // o gradiente (de -100% a 0%) anda de -100% a +100% na diagonal
+        b.StartPoint = new RelativePoint(o, o, RelativeUnit.Relative);
+        b.EndPoint = new RelativePoint(o + 1, o + 1, RelativeUnit.Relative);
+        r.IsVisible = p > 0 && p < 1;
+    }
+
     /// <summary>Monta o quadro da abertura no tempo t (segundos). Separado do relógio para a prévia poder congelar um instante.</summary>
     private void SetIntroAt(double t)
     {
@@ -4167,10 +4277,13 @@ public partial class MainWindow : Window
         var sc = 0.55 + 0.45 * logo;
         var markScale = (ScaleTransform)IntroMark.RenderTransform!;
         markScale.ScaleX = markScale.ScaleY = sc;
-        // traço de luz atravessando
-        var sweep = Clamp01((t - 0.75) / 0.55);
-        IntroSweep.Opacity = sweep > 0 && sweep < 1 ? Math.Sin(Math.PI * sweep) : 0;
-        ((TranslateTransform)((TransformGroup)IntroSweep.RenderTransform!).Children[1]).X = -260 + 520 * sweep;
+        // brilho passando por dentro da logo (em diagonal), acompanhando o tamanho dela
+        var shineScale = (ScaleTransform)IntroMarkShine.RenderTransform!;
+        shineScale.ScaleX = shineScale.ScaleY = sc;
+        IntroMarkShine.Opacity = IntroMark.Opacity;
+        Shine(IntroMarkShine, EaseInOut((t - 0.8) / 0.7));
+        // e logo depois pelo nome
+        Shine(IntroWordShine, EaseInOut((t - 1.15) / 0.75));
         // nome entrando de baixo
         var word = EaseOut((t - 0.85) / 0.5);
         IntroWord.Opacity = word;
@@ -4815,6 +4928,18 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ prévia (usado só para gerar screenshots)
 
+    /// <summary>
+    /// Prévia da abertura inteira, quadro a quadro (o Preview faz um vídeo com isso): a abertura no tempo t e, a partir
+    /// de IntroRevealAt, a cena e os botões entrando por trás dela, como no launcher de verdade.
+    /// </summary>
+    public void DemoOpening(double t)
+    {
+        if (!_revealStarted && _revealParts.Length == 0) { DemoState("ready"); PrepareReveal(); }
+        IntroOverlay.IsVisible = t < IntroLength;
+        if (t < IntroLength) SetIntroAt(t);
+        if (t >= IntroRevealAt) SetRevealAt(t - IntroRevealAt);
+    }
+
     public void DemoState(string state)
     {
         _settings.GamePath = "";
@@ -5071,7 +5196,7 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 IntroOverlay.IsVisible = true;
-                SetIntroAt(1.55); // um instante do meio (com o vermelho do giroflex aceso): logo assentada, nome entrando, barra crescendo
+                SetIntroAt(Environment.GetEnvironmentVariable("LAUNCHERDORAFA_INTRO_T") is { } it && double.TryParse(it, System.Globalization.CultureInfo.InvariantCulture, out var itv) ? itv : 1.55); // um instante do meio (com o vermelho do giroflex aceso): logo assentada, nome entrando, barra crescendo
                 break;
             case "stars":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

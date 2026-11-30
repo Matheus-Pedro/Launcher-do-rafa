@@ -46,6 +46,14 @@ public static class SirenSound
         return ms.ToArray();
     }
 
+    private static byte[]? _ready;
+
+    /// <summary>Lê o som antes (em segundo plano), para o Play começar na hora, junto com a imagem.</summary>
+    public static void Prepare()
+    {
+        try { _ready ??= FromAssets() ?? Build(2.6); } catch { /* sem som */ }
+    }
+
     /// <summary>Começa a tocar (sem esperar). Fora do Windows ou sem som: não faz nada.</summary>
     public static void Play(double seconds)
     {
@@ -53,7 +61,7 @@ public static class SirenSound
         try
         {
             Stop();
-            _wav = FromAssets() ?? Build(seconds);
+            _wav = _ready ?? FromAssets() ?? Build(seconds);
             _pinned = GCHandle.Alloc(_wav, GCHandleType.Pinned); // o Windows lê da memória enquanto toca
             PlaySound(_pinned.AddrOfPinnedObject(), IntPtr.Zero, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
         }

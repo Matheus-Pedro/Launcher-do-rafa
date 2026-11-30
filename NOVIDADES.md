@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🌴 Tela nova: o banner com o mascote do launcher no lugar do pôr do sol desenhado. Depois da abertura, a cena assenta com um zoom leve e os botões entram um depois do outro.
+- ✨ Abertura mais caprichada: o brilho agora passa por dentro da logo e do nome, e o som da sirene só começa quando a imagem já está na tela (antes ele tocava antes de a janela aparecer).
 
 ## v3.0.47 · 30/11/2026
 - 🎮 MOD MENU (EM TESTE) agora em TODOS os ports: além do Victory NVIDIA e do RAZDA4A XEN, também no sixmoon, cool_fox, foxhound e VIctory AMD. Mesmo botão ao lado do JOGAR. Nesses quatro é a primeira vez: se não ligar ou travar, conte no Discord (o launcher já manda o que aconteceu para a gente).
