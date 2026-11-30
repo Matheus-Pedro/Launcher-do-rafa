@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.47 · 30/11/2026
 - 🎮 MOD MENU (EM TESTE) agora em TODOS os ports: além do Victory NVIDIA e do RAZDA4A XEN, também no sixmoon, cool_fox, foxhound e VIctory AMD. Mesmo botão ao lado do JOGAR. Nesses quatro é a primeira vez: se não ligar ou travar, conte no Discord (o launcher já manda o que aconteceu para a gente).
 
 ## v3.0.46 · 30/11/2026
