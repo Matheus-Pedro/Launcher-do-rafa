@@ -1235,7 +1235,7 @@ public partial class MainWindow : Window
         _updTimer?.Start();
         _eggChance?.Start();
     }
-    private readonly List<(double Fps, double? Draws)> _fpsSamples = new();
+    private readonly List<(double Fps, double? Draws, double? FrameGen)> _fpsSamples = new();
     private int _fpsTick;
 
     /// <summary>
@@ -1526,9 +1526,10 @@ public partial class MainWindow : Window
     /// <summary>
     /// FPS médio e o "mínimo típico" (os 10% piores) das amostras em jogo, e quantas valeram. Tira as de menu e de
     /// tela de carregamento: com o mundo na tela o jogo faz muitos desenhos por quadro; abaixo da metade do normal
-    /// daquela partida (o percentil 75), não é o jogo de verdade. Sem amostras suficientes: nada.
+    /// daquela partida (o percentil 75), não é o jogo de verdade. Sem amostras suficientes: nada. FrameGen: a média do
+    /// FPS na tela com a geração de quadros, nas mesmas amostras (só se ela esteve ligada na maior parte delas).
     /// </summary>
-    private static (double? Avg, double? Low, int Used) FpsStats(List<(double Fps, double? Draws)> samples)
+    private static (double? Avg, double? Low, double? FrameGen, int Used) FpsStats(List<(double Fps, double? Draws, double? FrameGen)> samples)
     {
         // impossível jogando esses ports hoje (é menu, pausa ou tela preta)
         var kept = samples.Where(s => s.Fps <= MaxPlausibleFps).ToList();
@@ -1541,9 +1542,10 @@ public partial class MainWindow : Window
             var floor = Math.Max(normal * 0.6, MinWorldDraws);
             kept = kept.Where(s => s.Draws is not { } d || d >= floor).ToList();
         }
-        if (kept.Count < 3) return (null, null, kept.Count);
+        if (kept.Count < 3) return (null, null, null, kept.Count);
         var sorted = kept.Select(s => s.Fps).OrderBy(x => x).ToList();
-        return (kept.Average(s => s.Fps), sorted[(int)(sorted.Count * 0.1)], kept.Count);
+        var fg = kept.Where(s => s.FrameGen is not null).Select(s => s.FrameGen!.Value).ToList();
+        return (kept.Average(s => s.Fps), sorted[(int)(sorted.Count * 0.1)], fg.Count * 2 > kept.Count ? fg.Average() : null, kept.Count);
     }
 
     /// <summary>
@@ -1619,10 +1621,10 @@ public partial class MainWindow : Window
             _settings.Save();
 
             // a partida, para a conta de compatibilidade (funcionou ou não, e o FPS)
-            var (avg, low, used) = FpsStats(samples);
+            var (avg, low, fg, used) = FpsStats(samples);
             var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
             _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
-                { Samples = used, ActiveMinutes = used * 4 / 60.0 });
+                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg });
 
             ErrorReport? r =
                 !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,

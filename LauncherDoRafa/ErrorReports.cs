@@ -34,6 +34,8 @@ public sealed record SessionReport(string Result, string PortKey, string Version
     public int Samples { get; init; }
     /// <summary>Minutos jogando de verdade (janela na frente e mexendo), que foram medidos.</summary>
     public double ActiveMinutes { get; init; }
+    /// <summary>O FPS na tela com a geração de quadros ligada (o FpsAvg é sempre o do jogo, sem os quadros gerados).</summary>
+    public double? FpsFrameGen { get; init; }
 }
 
 /// <summary>
@@ -109,6 +111,7 @@ public static class ErrorReports
                 ["minutes"] = Math.Round(s.Minutes, 1),
                 ["fps_avg"] = s.FpsAvg is { } a ? Math.Round(a, 1) : null,
                 ["fps_low"] = s.FpsLow is { } l ? Math.Round(l, 1) : null,
+                ["fps_fg"] = s.FpsFrameGen is { } g ? Math.Round(g, 1) : null,
                 ["known"] = s.Known,
                 ["samples"] = s.Samples,
                 ["active_minutes"] = Math.Round(s.ActiveMinutes, 1),

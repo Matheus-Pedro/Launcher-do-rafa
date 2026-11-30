@@ -134,9 +134,11 @@ public static class GameSplash
 
     /// <summary>
     /// O FPS e quantos desenhos por quadro ("... 45 fps 22.1 ms/frame 1830 draws/frame") do título da janela do jogo.
-    /// Os desenhos dizem se o mundo está na tela: menu e tela de carregamento desenham bem menos. null = sem título.
+    /// Os desenhos dizem se o mundo está na tela: menu e tela de carregamento desenham bem menos. Com a geração de
+    /// quadros ligada o port escreve as duas: "13 fps (frame gen 39 fps)". Fps é sempre o do jogo (o primeiro número);
+    /// FrameGen, o que aparece na tela com a geração de quadros. null = sem título.
     /// </summary>
-    public static (double Fps, double? Draws)? ReadCaption(IEnumerable<int> gamePids)
+    public static (double Fps, double? Draws, double? FrameGen)? ReadCaption(IEnumerable<int> gamePids)
     {
         if (!OperatingSystem.IsWindows()) return null;
         try
@@ -145,7 +147,7 @@ public static class GameSplash
             // jogo nem espera por ele (não atrapalha a thread da janela do jogo)
             var pids = gamePids.Select(p => (uint)p).ToHashSet();
             if (pids.Count == 0) return null;
-            (double, double?)? found = null;
+            (double, double?, double?)? found = null;
             var text = new StringBuilder(1024);
             EnumWindows((hwnd, _) =>
             {
@@ -158,8 +160,11 @@ public static class GameSplash
                         System.Globalization.CultureInfo.InvariantCulture, out var v) && v is > 0 and < 1000)
                 {
                     var d = DrawsInTitle.Match(text.ToString());
+                    var g = FrameGenInTitle.Match(text.ToString());
                     found = (v, d.Success && double.TryParse(d.Groups[1].Value, System.Globalization.NumberStyles.Float,
-                        System.Globalization.CultureInfo.InvariantCulture, out var dv) ? dv : null);
+                        System.Globalization.CultureInfo.InvariantCulture, out var dv) ? dv : null,
+                        g.Success && double.TryParse(g.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var gv) && gv > v && gv < 1000 ? gv : null);
                     return false;
                 }
                 return true;
@@ -168,6 +173,9 @@ public static class GameSplash
         }
         catch { return null; }
     }
+
+    private static readonly System.Text.RegularExpressions.Regex FrameGenInTitle =
+        new(@"frame\s*gen\w*\s*(\d+(?:[.,]\d+)?)\s*fps", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static readonly System.Text.RegularExpressions.Regex DrawsInTitle =
         new(@"(\d+(?:\.\d+)?)\s*draws", System.Text.RegularExpressions.RegexOptions.IgnoreCase);

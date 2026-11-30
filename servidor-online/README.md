@@ -27,7 +27,7 @@ O mesmo servidor guarda, num SQLite:
   5 logs de exemplo). Os erros que o launcher já reconhece (falta de memória, placa sem mesh shaders, driver que
   travou, arquivo faltando) chegam sem log, só para a conta;
 - **as partidas**: funcionou, caiu no meio ou não abriu, com placa, processador, RAM, port, versão, minutos
-  jogados, **FPS médio** e **FPS mínimo** (os 10% piores; o launcher lê o FPS que o port escreve no título da janela).
+  jogados, **FPS médio**, **FPS mínimo** (os 10% piores) e, com a geração de quadros ligada, o **FPS com frame gen** (o launcher lê o que o port escreve no título da janela).
 
 E mostra:
 

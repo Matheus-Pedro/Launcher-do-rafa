@@ -26,7 +26,7 @@ códigos cada IP pode mandar).
 
 Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não, com FPS), num SQLite.
     POST /report   um erro (com o fim do log)
-    POST /session  uma partida: {"result": "ok|caiu|nao_abriu", "minutes", "fps_avg", "fps_low", "gpu", "cpu", ...}
+    POST /session  uma partida: {"result": "ok|caiu|nao_abriu", "minutes", "fps_avg", "fps_low", "fps_fg", "gpu", "cpu", ...}
     GET  /compat?gpu=<placa>   público: por port, quantos PCs com essa placa rodaram / não abriram, e o FPS médio
     GET  /painel?key=<ADMIN_KEY>[&dias=30]      o painel (compatibilidade por placa e os erros mais comuns)
     GET  /api/resumo?key=<ADMIN_KEY>[&dias=30]  o mesmo, em JSON

@@ -285,7 +285,7 @@ const firstLine = m => String(m || "").split("\n").find(l => l.trim() && !/^\d{4
 function viewCompat(rows) {
   const maxFps = Math.max(...rows.map(r => r.fps || 0), 1);
   const card = el("div", { class: "card" }, el("h2", { text: "COMPATIBILIDADE POR PLACA" }),
-    el("p", { class: "sub", text: "FPS em jogo: medido só com a pessoa jogando de verdade (depois dos 3 primeiros minutos, janela do jogo na frente, mexendo, fora de menus e telas de carregamento), com pelo menos 3 minutos medidos por partida; média por PC. O RAZDA4A XEN não mostra FPS no título da janela, então fica sem." }));
+    el("p", { class: "sub", text: "FPS em jogo: medido só com a pessoa jogando de verdade (depois dos 3 primeiros minutos, janela do jogo na frente, mexendo, fora de menus e telas de carregamento), com pelo menos 3 minutos medidos por partida; média por PC. COM FRAME GEN: o FPS na tela de quem jogou com a geração de quadros ligada (o FPS EM JOGO é sempre o do jogo, sem os quadros gerados). O RAZDA4A XEN não mostra FPS no título da janela, então fica sem." }));
   if (!rows.length) { card.append(el("div", { class: "empty", text: "Nenhuma placa com esse filtro." })); return card; }
   card.append(sortTable("compat", [
     { key: "gpu", title: "PLACA", cell: r => el("span", { class: "gpu", text: r.gpu || "?" }) },
@@ -297,12 +297,16 @@ function viewCompat(rows) {
     { key: "fps", title: "FPS EM JOGO", num: true, cell: r => r.fps == null ? el("span", { class: "muted", text: "–" }) :
         el("div", {}, el("b", { text: fmt(Math.round(r.fps)) }), el("div", { class: "fpsbar" }, el("span", { style: `width:${100 * r.fps / maxFps}%` }))) },
     { key: "fps_low", title: "FPS MÍNIMO", num: true, cell: r => fmt(r.fps_low == null ? null : Math.round(r.fps_low)) },
+    { key: "fps_fg", title: "COM FRAME GEN", num: true, cell: fgCell },
     { key: "minutes", title: "MIN JOGANDO", num: true },
     { key: "vram", title: "VRAM", num: true, cell: r => r.vram ? `${r.vram} GB` : "–" },
     { key: "ram", title: "RAM", num: true, cell: r => r.ram ? `${r.ram} GB` : "–" },
   ], rows, { key: "pcs", dir: "desc" }));
   return card;
 }
+
+// o FPS na tela com a geração de quadros (o "FPS EM JOGO" é sempre o do jogo, sem os quadros gerados)
+const fgCell = r => r.fps_fg == null ? el("span", { class: "muted", text: "–" }) : el("span", { class: "fg", text: fmt(Math.round(r.fps_fg)) });
 
 function viewConfigs(rows) {
   const card = el("div", { class: "card" }, el("h2", { text: "CONFIGURAÇÕES POR PLACA" }),
@@ -319,17 +323,18 @@ function viewConfigs(rows) {
   const body = el("tbody", {});
   for (const g of sorted) {
     g.sort((a, b) => (b.fps || 0) - (a.fps || 0));
-    body.append(el("tr", {}, el("td", { colspan: 6, style: "padding-top:14px" }, el("span", { class: "gpu", text: g[0].gpu || "?" }), "  ", portCell(g[0].port))));
+    body.append(el("tr", {}, el("td", { colspan: 7, style: "padding-top:14px" }, el("span", { class: "gpu", text: g[0].gpu || "?" }), "  ", portCell(g[0].port))));
     g.forEach((r, i) => body.append(el("tr", {},
       el("td", { style: "padding-left:18px" }, i === 0 && g.length > 1 ? el("span", { class: "tag known", text: "melhor" }) : null, " ",
         ...r.config.split(" · ").map(part => el("span", { class: "tag", style: "margin:2px 4px 2px 0", text: part }))),
       el("td", { class: "n", text: fmt(r.pcs) }), el("td", { class: "n muted", text: fmt(r.sessions) }),
       el("td", { class: "n" }, el("b", { text: fmt(r.fps == null ? null : Math.round(r.fps)) }), el("div", { class: "fpsbar" }, el("span", { style: `width:${100 * (r.fps || 0) / maxFps}%` }))),
       el("td", { class: "n", text: fmt(r.fps_low == null ? null : Math.round(r.fps_low)) }),
+      el("td", { class: "n" }, fgCell(r)),
       el("td", { class: "n muted", text: fmt(r.minutes) }))));
   }
   card.append(el("div", { class: "tablewrap" }, el("table", {},
-    el("thead", {}, el("tr", {}, ["CONFIGURAÇÃO", "PCS", "PARTIDAS", "FPS EM JOGO", "FPS MÍNIMO", "MIN JOGANDO"].map((t, i) => el("th", { class: i ? "n" : null, text: t })))), body)));
+    el("thead", {}, el("tr", {}, ["CONFIGURAÇÃO", "PCS", "PARTIDAS", "FPS EM JOGO", "FPS MÍNIMO", "COM FRAME GEN", "MIN JOGANDO"].map((t, i) => el("th", { class: i ? "n" : null, text: t })))), body)));
   return card;
 }
 
