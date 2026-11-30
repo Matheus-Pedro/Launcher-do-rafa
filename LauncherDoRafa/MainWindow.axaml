@@ -186,12 +186,35 @@
       <Setter Property="Foreground" Value="#99FFFFFF"/>
       <Setter Property="FontSize" Value="11.5"/>
       <Setter Property="FontWeight" Value="ExtraBold"/>
-      <Setter Property="Padding" Value="0,4"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Height" Value="40"/>
       <Setter Property="Margin" Value="0,0,6,6"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+      <Setter Property="ClipToBounds" Value="True"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="CornerRadius" Value="9"/>
+    </Style>
+    <!-- abas da página do port -->
+    <Style Selector="Button.porttab">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0,0,0,2"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#80FFFFFF"/>
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Padding" Value="2,3"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.porttab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.porttab.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="#FF2A6D"/>
+      <Setter Property="Foreground" Value="White"/>
     </Style>
     <Style Selector="Button.vendor /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="TextElement.FontWeight" Value="ExtraBold"/>
@@ -201,24 +224,14 @@
       <Setter Property="BorderBrush" Value="#88FFFFFF"/>
       <Setter Property="Foreground" Value="White"/>
     </Style>
+    <!-- o port escolhido: contorno no rosa do JOGAR (a capa dele acende, em BuildPortCards/ApplyVendorUi) -->
     <Style Selector="Button.vendor.selected">
       <Setter Property="Foreground" Value="White"/>
-      <Setter Property="Background">
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-          <GradientStop Offset="0" Color="#CCFF2A6D"/>
-          <GradientStop Offset="1" Color="#CCFF8A3D"/>
-        </LinearGradientBrush>
-      </Setter>
-      <Setter Property="BorderBrush" Value="#FF7AA2"/>
+      <Setter Property="BorderBrush" Value="#FF2A6D"/>
+      <Setter Property="BorderThickness" Value="2"/>
     </Style>
     <Style Selector="Button.vendor.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background">
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-          <GradientStop Offset="0" Color="#FF2A6D"/>
-          <GradientStop Offset="1" Color="#FF8A3D"/>
-        </LinearGradientBrush>
-      </Setter>
-      <Setter Property="BorderBrush" Value="#FFB3C8"/>
+      <Setter Property="BorderBrush" Value="#FF7AA2"/>
     </Style>
 
     <!-- linhas do cartão de status (pasta, Victory, shaders, controle) -->
@@ -562,8 +575,8 @@
                          Foreground="White" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
               </StackPanel>
               <!-- qual port: Victory NVIDIA, RAZDA4A XEN (AMD) ou sixmoon -->
-              <!-- os 6 ports numa grade 3x2, na largura exata da coluna (alinha com o cartão e o JOGAR):
-                   NVIDIA na linha de cima, AMD na de baixo; todos do mesmo tamanho e com a mesma letra (Button.vendor) -->
+              <!-- os 6 ports numa grade 3x2 de cartões com capa (Assets/covers/<port>.jpg; sem ela, um recorte do banner na
+                   cor do port), o nome por cima e a bolinha da saúde do port (dados de quem joga). Montados em BuildPortCards. -->
               <UniformGrid Columns="3" Rows="2" Margin="0,6,-6,-6">
                 <Button x:Name="VendorNvidiaBtn" Classes="vendor" Content="NVIDIA"/>
                 <Button x:Name="VendorSixmoonBtn" Classes="vendor" Content="SIXMOON"/>
@@ -580,8 +593,6 @@
               </Grid>
               <!-- quantos PCs com essa placa já jogaram o port escolhido, e o FPS médio (conta do servidor) -->
               <TextBlock x:Name="CompatHint" IsVisible="False" FontSize="10.5" Margin="2,1,0,0" TextTrimming="CharacterEllipsis"/>
-              <TextBlock x:Name="HeroTagline" Text="Sempre na última versão." TextWrapping="Wrap"
-                         FontSize="13" Foreground="#A6FFFFFF" Margin="2,6,0,0"/>
               <!-- dica: o menu F1 do jogo também dá para configurar aqui, antes de abrir -->
               <!-- mesma largura do cartão de baixo: o CONFIGURAR fica alinhado com a borda direita dele (e o texto quebra se precisar) -->
               <Grid ColumnDefinitions="*,Auto" Margin="2,4,0,0">
@@ -716,17 +727,55 @@
                 </Button>
               </Grid>
             </Border>
-          <Border MaxHeight="210"
-                  Background="#F00B0517" BorderBrush="#33FF6B9D" BorderThickness="1" CornerRadius="14" Padding="18,14">
+          <!-- PÁGINA DO PORT: nome, autor, saúde (dados de quem joga), etiquetas, números e as abas NOVIDADES / SOBRE -->
+          <Border x:Name="PortPage" MaxHeight="268"
+                  Background="#F00B0517" BorderBrush="#33FF6B9D" BorderThickness="1" CornerRadius="14" Padding="16,12">
             <DockPanel>
-              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                <TextBlock x:Name="ChangelogTitle" Text="NOVIDADES" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.5" Foreground="#FF7AA2"/>
-                <TextBlock Grid.Column="1" x:Name="ChangelogDate" FontSize="11" Foreground="#80FFFFFF"/>
-              </Grid>
-              <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <TextBlock x:Name="ChangelogText" Text="Carregando notas da versão..." FontSize="12" LineHeight="19"
-                           Foreground="#D9FFFFFF" TextWrapping="Wrap"/>
-              </ScrollViewer>
+              <StackPanel DockPanel.Dock="Top" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="0">
+                    <TextBlock x:Name="PortPageName" FontSize="16" FontWeight="Black" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="PortPageBy" FontSize="10.5" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <Border Grid.Column="1" x:Name="PortPageHealthBox" CornerRadius="9" Padding="8,3" VerticalAlignment="Top" Margin="8,2,0,0"
+                          Background="#1AFFFFFF">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <Ellipse x:Name="PortPageHealthDot" Width="7" Height="7" Fill="#80FFFFFF" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="PortPageHealth" FontSize="10" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <WrapPanel x:Name="PortPageTags"/>
+                <TextBlock x:Name="PortPageStats" FontSize="10.5" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
+                <TextBlock x:Name="HeroTagline" Text="Sempre na última versão." FontSize="10.5" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis"/>
+                <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,2,0,2">
+                  <Button x:Name="PortTabNews" Classes="porttab" Content="NOVIDADES"/>
+                  <Button Grid.Column="1" x:Name="PortTabAbout" Classes="porttab" Content="SOBRE" Margin="6,0,0,0"/>
+                  <TextBlock Grid.Column="2" x:Name="ChangelogDate" FontSize="10.5" Foreground="#80FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+              <Panel>
+                <ScrollViewer x:Name="PortNewsView" VerticalScrollBarVisibility="Auto">
+                  <StackPanel Spacing="4">
+                    <TextBlock x:Name="ChangelogTitle" Text="NOVIDADES" TextTrimming="CharacterEllipsis" FontSize="10" FontWeight="Bold" LetterSpacing="1.5" Foreground="#FF7AA2"/>
+                    <TextBlock x:Name="ChangelogText" Text="Carregando notas da versão..." FontSize="12" LineHeight="18"
+                               Foreground="#D9FFFFFF" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="PortAboutView" IsVisible="False" VerticalScrollBarVisibility="Auto">
+                  <StackPanel Spacing="8">
+                    <TextBlock x:Name="PortAboutText" FontSize="12" LineHeight="18" Foreground="#D9FFFFFF" TextWrapping="Wrap"/>
+                    <Border Background="#1AFFC857" BorderBrush="#55FFC857" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                      <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#FFE3A6"
+                                 Text="Você precisa: a sua cópia do jogo (Xbox Series, build 1.0.2.1) com os arquivos no disco. O launcher não traz nenhum arquivo do jogo."/>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Button x:Name="PortRepoBtn" Classes="ghost" Content="VER NO GITHUB" FontSize="10" Padding="10,5"/>
+                      <Button x:Name="PortIssuesBtn" Classes="ghost" Content="AVISAR O AUTOR DE UM PROBLEMA" FontSize="10" Padding="10,5"/>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Panel>
             </DockPanel>
           </Border>
           </StackPanel>

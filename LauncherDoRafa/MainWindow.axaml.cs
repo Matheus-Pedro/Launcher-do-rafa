@@ -138,6 +138,7 @@ public partial class MainWindow : Window
         BuildLanguageMenu();
         StartControllerWatch();
         BuildStars();
+        BuildPortCards(); // os cartões dos ports com capa e a página do port (MainWindow.PortPage)
         IntroOverlay.PointerPressed += (_, e) => { if (e.Source is not Button && !IsInside<Button>(e.Source)) EndIntro(); };
         IntroSoundBtn.Click += (_, _) =>
         {
@@ -312,6 +313,7 @@ public partial class MainWindow : Window
         _ = Task.Run(ReportPendingProblems); // a queda do launcher da última vez e a do jogo, se o log mostrar
         _ = LoadCompatAsync();
         _ = LoadRecommendAsync();
+        _ = LoadPortHealthAsync(); // a bolinha de saúde de cada port e a etiqueta da página
         await CheckAndUpdateAsync();
         if (_settings.PendingTip.Length > 0)
         {
@@ -504,7 +506,7 @@ public partial class MainWindow : Window
         _latest = null;
         _victoryNew = null;
         ChangelogText.Text = "";
-        ChangelogTitle.Text = T("NOVIDADES");
+        ChangelogTitle.Text = "";
         ChangelogDate.Text = "";
         BuildSettingsPanel();
         _preloadRows.Clear();
@@ -517,6 +519,7 @@ public partial class MainWindow : Window
     /// <summary>Tudo o que muda na tela entre NVIDIA e AMD (nomes, seletor, dicas).</summary>
     private void ApplyVendorUi()
     {
+        ShowPortPage();
         var amd = IsAmd;
         var six = IsSixmoon;
         var fox = IsCoolFox;
@@ -1775,6 +1778,8 @@ public partial class MainWindow : Window
             ToolTip.SetTip(CompatHint, F("Nos últimos 60 dias, pelo launcher, com o {0}: {1} PCs com a {2} jogaram, {3} não conseguiram abrir.",
                 EngineName, ok, gpu, fail) + (fps is { } a ? " " + F("FPS médio: {0}.", Math.Round(a)) : ""));
             CompatHint.Foreground = ok == 0 || crashRate >= 0.3 ? Yellow : new SolidColorBrush(Color.Parse("#993DDC97"));
+            _myCompat = (PortKey, ok, fps);
+            ShowPortPage();
             CompatHint.IsVisible = true;
         }
         catch { /* sem servidor: não mostra */ }
@@ -2559,7 +2564,7 @@ public partial class MainWindow : Window
     {
         VersionLatest.Text = rel.Tag;
         UpdateVersionRow();
-        ChangelogTitle.Text = rel.FromMirror ? F("NOVIDADES  ·  {0}  ·  BACKUP", rel.Tag) : F("NOVIDADES  ·  {0}", rel.Tag);
+        ChangelogTitle.Text = rel.FromMirror ? F("{0}  ·  BACKUP", rel.Tag) : rel.Tag; // a aba já diz NOVIDADES
         ChangelogDate.Text = rel.Published?.ToLocalTime().ToString("d", Tr.Culture) ?? "";
         var notes = CleanMarkdown(rel.Notes);
         ChangelogText.Text = string.IsNullOrWhiteSpace(notes) ? T("Sem notas para esta versão.") : notes;
@@ -5116,6 +5121,11 @@ public partial class MainWindow : Window
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";
+        // a página do port com números de exemplo (a prévia não fala com o servidor)
+        _portHealth["nvidia"] = (0.062, 3104, "v2026.11.30.02"); _portHealth["amd"] = (0.131, 2292, "Wave 15 · 02110f1");
+        _portHealth["sixmoon"] = (0.04, 1456, "v1.0.0"); _portHealth["coolfox"] = (0.51, 1350, null);
+        _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null);
+        _myCompat = (_settings.Gpu, 41, 48);
         BuildSettingsPanel();
         _preloadRows.Clear();
         ApplyVendorUi();
