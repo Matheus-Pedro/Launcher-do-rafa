@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.37 · 29/11/2026
 - ✅ "Seu PC está pronto?": ao lado de "Sua placa", o launcher confere a sua máquina para o port escolhido (placa com mesh shaders, memória virtual, espaço livre, pasta do jogo) e mostra o que falta, com um botão que resolve ou leva direto ao lugar certo. Se algo vai impedir o jogo de abrir, ele avisa antes de você clicar em JOGAR.
 - 🔧 Erros com botão de ação: falta de memória abre o ajuste da memória virtual, antivírus abre a tela de liberar o arquivo, driver que travou sugere outra versão. Sem precisar procurar onde fica.
 - 🗂️ Corrigido o erro "inside the VIctory source tree" ao compilar os shaders: acontecia quando o código-fonte de um port ficava extraído na pasta do jogo. O launcher agora encontra o arquivo que causa isso e apaga com um clique.
