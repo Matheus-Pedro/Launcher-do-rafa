@@ -75,7 +75,8 @@ public static class Installer
         File.Delete(probe);
 
         // 1. dados dos ports (o que pesa)
-        foreach (var (port, name) in new[] { ("nvidia", "Victory"), ("sixmoon", "sixmoon"), ("coolfox", "cool_fox"), ("foxhound", "foxhound") })
+        // (o foxhound e o VIctory AMD ficam onde estão: as pastas deles são fixas no launcher de cada um)
+        foreach (var (port, name) in new[] { ("nvidia", "Victory"), ("sixmoon", "sixmoon"), ("coolfox", "cool_fox") })
         {
             var target = PortData.TargetFor(port, baseDir);
             if (string.Equals(Path.GetFullPath(PortData.Home(port)).TrimEnd('\\', '/'), target, StringComparison.OrdinalIgnoreCase)) continue;

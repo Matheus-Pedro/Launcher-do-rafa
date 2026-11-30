@@ -9,6 +9,7 @@ const PORTS = [
   { key: "sixmoon", name: "sixmoon", color: "var(--p-sixmoon)" },
   { key: "coolfox", name: "cool_fox", color: "var(--p-coolfox)" },
   { key: "foxhound", name: "foxhound", color: "var(--p-foxhound)" },
+  { key: "vamd", name: "VIctory AMD", color: "var(--p-vamd)" },
 ];
 const PORT = Object.fromEntries(PORTS.map(p => [p.key, p]));
 const KNOWN = {
@@ -223,9 +224,13 @@ function viewGeral(d, versions, errors) {
       el("td", { class: "n " + rateClass(100 - 100 * v.bad), text: `${Math.round(100 * v.bad)}% falha` })))))) : el("div", { class: "empty", text: "Nenhuma versão com quedas (com 5 partidas ou mais). 🎉" }));
 
   // por dia
-  const daily = el("div", { class: "card" }, el("h2", { text: "PCS POR DIA" }),
-    el("p", { class: "sub", text: state.port === "all" ? "PCs diferentes que jogaram em cada dia (horário de Brasília)." : "PCs por dia, de todos os ports (o filtro de port não vale aqui)." }),
-    dailyChart(d.daily || []));
+  const daily = d.hourly
+    ? el("div", { class: "card" }, el("h2", { text: "HOJE, HORA A HORA" }),
+        el("p", { class: "sub", text: "PCs diferentes que jogaram em cada hora de hoje, desde a meia-noite (horário de Brasília), de todos os ports. Passe o mouse ou clique numa barra para ver partidas, quedas e os ports daquela hora." }),
+        hourlyChart(d.hourly, d.now_hour ?? 23))
+    : el("div", { class: "card" }, el("h2", { text: "PCS POR DIA" }),
+        el("p", { class: "sub", text: state.port === "all" ? "PCs diferentes que jogaram em cada dia (horário de Brasília). Clique numa barra para ver os detalhes." : "PCs por dia, de todos os ports (o filtro de port não vale aqui)." }),
+        dailyChart(d.daily || []));
 
   // erros mais comuns
   const topErr = errors.filter(e => !e.known).slice(0, 5);
@@ -237,16 +242,20 @@ function viewGeral(d, versions, errors) {
   return [kpis, el("div", { class: "grid two" }, el("div", { class: "grid" }, health, daily), el("div", { class: "grid" }, worstCard, errCard))];
 }
 
-function dailyChart(days) {
-  if (!days.length) return el("div", { class: "empty", text: "Sem partidas no período." });
-  const W = 640, H = 200, padL = 34, padB = 22, padT = 8;
-  const max = Math.max(...days.map(d => d.pcs), 1);
+// gráfico de barras (PCs): um item por dia, ou por hora no "Hoje". Passar o mouse mostra a dica; clicar (ou tocar)
+// deixa os detalhes daquela barra fixos embaixo do gráfico.
+function barChart(items, aria, empty) {
+  if (!items.length) return el("div", { class: "empty", text: empty });
+  // no celular, um desenho mais estreito: o mesmo gráfico com letras e barras em tamanho de ler
+  const narrow = window.innerWidth < 600;
+  const W = narrow ? 360 : 640, H = narrow ? 220 : 200, padL = 34, padB = 22, padT = 8;
+  const max = Math.max(...items.map(d => d.value), 1);
   const step = niceStep(max), top = Math.ceil(max / step) * step;
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "PCs por dia");
+  svg.setAttribute("aria-label", aria);
   const s = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
   const y = v => padT + (H - padT - padB) * (1 - v / top);
   for (let v = 0; v <= top; v += step) {
@@ -255,30 +264,65 @@ function dailyChart(days) {
     t.textContent = fmt(v);
     svg.append(t);
   }
-  const slot = (W - padL) / days.length, bw = Math.max(3, Math.min(34, slot - 2)); // 2px de vão entre as barras
-  const every = Math.ceil(days.length / 10);
-  days.forEach((d, i) => {
-    const x = padL + i * slot + (slot - bw) / 2, h = y(0) - y(d.pcs);
+  const detail = el("div", { class: "chart-detail muted small", text: "Clique numa barra para ver os detalhes." });
+  const bars = [];
+  const slot = (W - padL) / items.length, bw = Math.max(3, Math.min(34, slot - 2)); // 2px de vão entre as barras
+  const every = Math.ceil(items.length / (narrow ? 6 : items.length > 12 ? 12 : 10));
+  items.forEach((d, i) => {
+    const x = padL + i * slot + (slot - bw) / 2, h = y(0) - y(d.value);
     // barra com a ponta arredondada (4px) presa na base
     const r = Math.min(4, bw / 2, h);
-    const path = `M${x},${y(0)} V${y(d.pcs) + r} Q${x},${y(d.pcs)} ${x + r},${y(d.pcs)} H${x + bw - r} Q${x + bw},${y(d.pcs)} ${x + bw},${y(d.pcs) + r} V${y(0)} Z`;
-    const bar = s("path", { d: h > 0 ? path : `M${x},${y(0)} h${bw}`, class: "bar" });
+    const path = `M${x},${y(0)} V${y(d.value) + r} Q${x},${y(d.value)} ${x + r},${y(d.value)} H${x + bw - r} Q${x + bw},${y(d.value)} ${x + bw},${y(d.value) + r} V${y(0)} Z`;
+    const bar = s("path", { d: h > 0 ? path : `M${x},${y(0)} h${bw}`, class: "bar" + (d.future ? " future" : "") });
+    bars.push(bar);
     svg.append(bar);
-    const hit = s("rect", { x: padL + i * slot, y: padT, width: slot, height: H - padT - padB, fill: "transparent", tabindex: 0 });
-    const label = d.day.slice(8, 10) + "/" + d.day.slice(5, 7);
-    const show = ev => { bar.classList.remove("dim"); showTip(ev, [el("div", {}, el("b", { text: fmt(d.pcs) }), " PCs"), el("div", { class: "muted", text: `${fmt(d.sessions)} partidas · ${fmt(d.failed)} caíram ou não abriram` }), el("div", { class: "muted small", text: label })]); };
+    const hit = s("rect", { x: padL + i * slot, y: padT, width: slot, height: H - padT - padB, fill: "transparent", tabindex: 0, style: "cursor:pointer" });
+    const show = ev => showTip(ev, d.tip());
+    const pin = () => {
+      bars.forEach(b => b.classList.toggle("dim", b !== bar));
+      detail.className = "chart-detail";
+      detail.replaceChildren(...d.tip());
+    };
     hit.addEventListener("pointermove", show);
-    hit.addEventListener("focus", ev => { const b = hit.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }); });
+    hit.addEventListener("click", pin);
+    hit.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pin(); } });
+    hit.addEventListener("focus", () => { const b = hit.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }); });
     hit.addEventListener("pointerleave", hideTip);
     hit.addEventListener("blur", hideTip);
     svg.append(hit);
     if (i % every === 0) {
       const t = s("text", { x: padL + i * slot + slot / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--text-2)" });
-      t.textContent = label;
+      t.textContent = d.label;
       svg.append(t);
     }
   });
-  return el("div", { class: "chart" }, svg);
+  return el("div", {}, el("div", { class: "chart" }, svg), detail);
+}
+
+function dailyChart(days) {
+  return barChart(days.map(d => {
+    const label = d.day.slice(8, 10) + "/" + d.day.slice(5, 7);
+    return { value: d.pcs, label, tip: () => [el("div", {}, el("b", { text: fmt(d.pcs) }), " PCs"),
+      el("div", { class: "muted", text: `${fmt(d.sessions)} partidas · ${fmt(d.failed)} caíram ou não abriram` }), el("div", { class: "muted small", text: label })] };
+  }), "PCs por dia", "Sem partidas no período.");
+}
+
+// Hoje: as 24 horas (as que ainda não chegaram ficam vazias), com os ports de cada hora
+function hourlyChart(hours, nowHour) {
+  const by = new Map(hours.map(h => [h.hour, h]));
+  const items = [];
+  for (let hr = 0; hr < 24; hr++) {
+    const h = by.get(hr) || { hour: hr, pcs: 0, sessions: 0, crashed: 0, failed: 0, minutes: 0, ports: {} };
+    const label = `${String(hr).padStart(2, "0")}h`;
+    items.push({ value: h.pcs, label, future: hr > nowHour, tip: () => {
+      const ports = Object.entries(h.ports || {}).sort((a, b) => b[1] - a[1]);
+      return [el("div", {}, el("b", { text: fmt(h.pcs) }), ` PCs · ${label} às ${String((hr + 1) % 24).padStart(2, "0")}h`),
+        hr > nowHour ? el("div", { class: "muted", text: "Essa hora ainda não chegou." })
+          : el("div", { class: "muted", text: `${fmt(h.sessions)} partidas · ${fmt(h.crashed)} caíram · ${fmt(h.failed)} não abriram · ${fmt(Math.round((h.minutes || 0) / 60))} h de jogo` }),
+        ...ports.map(([p, n]) => el("div", { class: "small" }, el("span", { class: "dot", style: `background:${PORT[p]?.color || "var(--text-2)"}` }), ` ${PORT[p]?.name || p}: ${fmt(n)} ${n === 1 ? "PC" : "PCs"}`))];
+    } });
+  }
+  return barChart(items, "PCs por hora, hoje", "Ainda sem partidas hoje.");
 }
 function niceStep(max) {
   const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));

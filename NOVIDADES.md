@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🔴 NOVO port (em teste): VICTORY AMD, para placas AMD RX 6000 ou mais novas. É uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a sua placa e mouse e teclado no carro. O launcher baixa, atualiza e guarda as versões como nos outros ports; CONFIGURAR e PRÉ-COMPILAR abrem a janela de opções do próprio VIctory AMD. Os saves e o cache ficam na pasta dele, separados dos outros ports.
+- 🧭 Os botões dos ports agora ficam numa grade de 3 por 2, alinhada com o resto da coluna (NVIDIA em cima, AMD embaixo).
+- 🌅 A faixa da Tropa do Juvitando agora fica bem no meio do sol, em qualquer tamanho de janela, e clicar nela abre o canal do Juvitando no YouTube.
 
 ## v3.0.43 · 30/11/2026
 - 🛠️ Corrigido: o aviso de versão nova ("→ ... disponível") ficava por cima do botão VERSÕES. Agora aparece embaixo da versão instalada, que também não diz mais "a mais recente" quando já saiu outra.

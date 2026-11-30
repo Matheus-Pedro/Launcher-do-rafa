@@ -309,6 +309,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource Foxhound(Config c) =>
         new(c.FoxhoundOwner, c.FoxhoundRepo, c.FoxhoundAssetName, "victory.exe", c.FoxhoundMirrorTagPrefix, LauncherDoRafa.Foxhound.Folder);
 
+    /// <summary>O VIctory AMD fica em &lt;pasta do jogo&gt;\victory-amd (o victory.exe e o VIctory.ps1 dele).</summary>
+    public static PortSource Vamd(Config c) =>
+        new(c.VamdOwner, c.VamdRepo, c.VamdAssetName, "victory.exe", c.VamdMirrorTagPrefix, LauncherDoRafa.VictoryAmd.Folder);
+
     public static PortSource Victory(Config c) => new(c.Owner, c.Repo, c.AssetName, c.ExeName, c.MirrorTagPrefix);
 
     /// <summary>O sixmoon fica em &lt;pasta do jogo&gt;\sixmoon: o que ele baixa ao lado dele (D3D12, FSR) não se mistura com o jogo.</summary>

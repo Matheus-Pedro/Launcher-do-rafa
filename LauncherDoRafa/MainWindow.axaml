@@ -186,8 +186,9 @@
       <Setter Property="Foreground" Value="#99FFFFFF"/>
       <Setter Property="FontSize" Value="11.5"/>
       <Setter Property="FontWeight" Value="ExtraBold"/>
-      <Setter Property="Padding" Value="0,5"/>
-      <Setter Property="Width" Value="80"/>
+      <Setter Property="Padding" Value="0,4"/>
+      <Setter Property="Margin" Value="0,0,6,6"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="CornerRadius" Value="8"/>
@@ -550,16 +551,16 @@
                          Foreground="White" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
               </StackPanel>
               <!-- qual port: Victory NVIDIA, RAZDA4A XEN (AMD) ou sixmoon -->
-              <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,4,0,0">
-                <!-- todos do mesmo tamanho e com a mesma letra (Button.vendor) -->
+              <!-- os 6 ports numa grade 3x2, na largura exata da coluna (alinha com o cartão e o JOGAR):
+                   NVIDIA na linha de cima, AMD na de baixo; todos do mesmo tamanho e com a mesma letra (Button.vendor) -->
+              <UniformGrid Columns="3" Rows="2" Margin="0,6,-6,-6">
                 <Button x:Name="VendorNvidiaBtn" Classes="vendor" Content="NVIDIA"/>
-                <Button x:Name="VendorAmdBtn" Classes="vendor" Content="AMD"/>
                 <Button x:Name="VendorSixmoonBtn" Classes="vendor" Content="SIXMOON"/>
-                <Button x:Name="VendorCoolFoxBtn" Classes="vendor" Content="COOL FOX"/>
                 <Button x:Name="VendorFoxhoundBtn" Classes="vendor" Content="FOXHOUND"/>
-                <TextBlock Text="EDITION" FontSize="14" FontWeight="ExtraBold" LetterSpacing="6" Foreground="White"
-                           VerticalAlignment="Center" Margin="6,0,0,0"/>
-              </StackPanel>
+                <Button x:Name="VendorAmdBtn" Classes="vendor" Content="AMD (XEN)"/>
+                <Button x:Name="VendorVamdBtn" Classes="vendor" Content="VICTORY AMD"/>
+                <Button x:Name="VendorCoolFoxBtn" Classes="vendor" Content="COOL FOX"/>
+              </UniformGrid>
               <Grid ColumnDefinitions="*,Auto" Margin="2,4,0,0">
                 <TextBlock x:Name="GpuHint" FontSize="11" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <!-- "Seu PC está pronto?": verde, amarelo ou vermelho; abre a checagem (MainWindow.Checks) -->
@@ -722,9 +723,16 @@
       </Border>
 
       <!-- ===================== FAIXA: TROPA DO JUVITANDO ===================== -->
-      <Border IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,86,58,0"
+      <!-- no mesmo desenho 980x580 do cenário (mesmo esticamento): fica sempre no meio do sol, em qualquer
+           tamanho de janela. Clicar abre o canal do Juvitando no YouTube. Só a faixa recebe o clique (o resto não tem fundo). -->
+      <Viewbox Stretch="UniformToFill">
+      <Canvas Width="980" Height="580">
+      <!-- o quadrado do sol (Canvas.Left 570, Top 120, 300x300): a faixa fica bem no meio dele -->
+      <Grid Canvas.Left="570" Canvas.Top="120" Width="300" Height="300">
+      <Border x:Name="JuvitandoBanner" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
               Padding="22,9,22,11" CornerRadius="3" BorderBrush="#FF2A6D" BorderThickness="0,2,0,2"
-              RenderTransformOrigin="50%,50%" RenderTransform="rotate(-6deg)" BoxShadow="0 10 28 0 #99000000">
+              RenderTransformOrigin="50%,50%" RenderTransform="rotate(-6deg)" BoxShadow="0 10 28 0 #99000000"
+              ToolTip.Tip="Canal do Juvitando no YouTube">
         <Border.Background>
           <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
             <GradientStop Offset="0" Color="#E6140622"/>
@@ -748,6 +756,10 @@
           </Grid>
         </Viewbox>
       </Border>
+      </Grid>
+      </Canvas>
+      </Viewbox>
+
 
       <!-- ===================== AVISO: VERSÃO NOVA (conferido com o launcher aberto) ===================== -->
       <Border x:Name="UpdateBanner" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,46,0,0"
