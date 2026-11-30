@@ -21,6 +21,7 @@
   --p-nvidia: #338ced; --p-amd: #e76624; --p-sixmoon: #00a888; --p-coolfox: #d28e05;
   /* status: funcionou, fechou logo, caiu ou não abriu (sempre com ícone e texto) */
   --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d;
+  --neutral: #6f6780; /* fechou cedo, sem erro: informativo, não é falha */
   --grid: rgba(255,255,255,.08);
 }
 * { box-sizing: border-box; }
@@ -115,7 +116,7 @@ tbody tr:hover { background: rgba(255,255,255,.035); }
 .tag.new { background: rgba(255,122,162,.16); color: var(--pink); }
 .empty { color: var(--text-2); padding: 24px 0; text-align: center; }
 
-/* barras de status (funcionou / fechou logo / caiu ou não abriu): 100% empilhada, 2px de vão entre as partes */
+/* barras de status (jogou / fechou cedo sem erro / caiu ou não abriu): 100% empilhada, 2px de vão entre as partes */
 .statusbar { display: flex; gap: 2px; height: 10px; min-width: 120px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.06); }
 .statusbar span { display: block; height: 100%; }
 .statusbar span:first-child { border-radius: 4px 0 0 4px; }

@@ -131,6 +131,15 @@ public sealed class Settings
     public string InstallId { get; set; } = "";
     /// <summary>O que fazer sobre o problema da última partida (um erro conhecido), para mostrar ao abrir. Vazio = nada.</summary>
     public string PendingTip { get; set; } = "";
+    /// <summary>O botão que acompanha o PendingTip (FixAction) e o texto dele.</summary>
+    public FixAction PendingTipFix { get; set; }
+    public string PendingTipFixLabel { get; set; } = "";
+    /// <summary>Se a placa tem mesh shaders (D3D12), por placa e driver (GpuInfo.Current): conferido uma vez.</summary>
+    public Dictionary<string, bool> MeshShaderChecks { get; set; } = new();
+    /// <summary>Avisos vermelhos da checagem que a pessoa mandou ignorar ("JOGAR MESMO ASSIM"): "placa|port|código".</summary>
+    public HashSet<string> PcCheckIgnored { get; set; } = new();
+    /// <summary>Avisos de "versão caindo muito" que a pessoa dispensou: "port|versão".</summary>
+    public HashSet<string> AdviceDismissed { get; set; } = new();
     /// <summary>Como a janela estava ao fechar: "normal", "maximized" ou "fullscreen" (abre do mesmo jeito).</summary>
     public string WindowMode { get; set; } = "normal";
     /// <summary>Tamanho da janela normal (0 = o padrão, 980x580).</summary>

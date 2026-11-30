@@ -522,7 +522,12 @@
                 <TextBlock Text="EDITION" FontSize="14" FontWeight="ExtraBold" LetterSpacing="6" Foreground="White"
                            VerticalAlignment="Center" Margin="6,0,0,0"/>
               </StackPanel>
-              <TextBlock x:Name="GpuHint" FontSize="11" Foreground="#80FFFFFF" Margin="2,4,0,0" TextTrimming="CharacterEllipsis"/>
+              <Grid ColumnDefinitions="*,Auto" Margin="2,4,0,0">
+                <TextBlock x:Name="GpuHint" FontSize="11" Foreground="#80FFFFFF" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <!-- "Seu PC está pronto?": verde, amarelo ou vermelho; abre a checagem (MainWindow.Checks) -->
+                <Button Grid.Column="1" x:Name="PcCheckBtn" IsVisible="False" Classes="ghost" FontSize="9.5" Padding="8,2" Margin="8,0,0,0"
+                        VerticalAlignment="Center" ToolTip.Tip="Seu PC está pronto? O que mais derruba o jogo, conferido no seu PC"/>
+              </Grid>
               <!-- quantos PCs com essa placa já jogaram o port escolhido, e o FPS médio (conta do servidor) -->
               <TextBlock x:Name="CompatHint" IsVisible="False" FontSize="10.5" Margin="2,1,0,0" TextTrimming="CharacterEllipsis"/>
               <TextBlock x:Name="HeroTagline" Text="Sempre na última versão." TextWrapping="Wrap"
@@ -598,6 +603,8 @@
                   <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#FF2A6D" VerticalAlignment="Center"/>
                   <TextBlock x:Name="StatusText" Text="Iniciando..." FontSize="12" Foreground="#D9FFFFFF" TextWrapping="Wrap" MaxWidth="360"/>
                 </StackPanel>
+                <!-- o que fazer sobre o erro que o status mostra (abrir a memória virtual, o antivírus, VERSÕES...) -->
+                <Button x:Name="StatusActionBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" Margin="16,-2,0,0" HorizontalAlignment="Left"/>
                 <ProgressBar x:Name="Progress" Classes="neon" Minimum="0" Maximum="100" IsIndeterminate="True"/>
               </StackPanel>
 
@@ -805,7 +812,11 @@
             <StackPanel x:Name="PreloadStepsPanel" Spacing="10"/>
             <Border x:Name="PreloadErrorBox" IsVisible="False" Background="#26FF5C5C" BorderBrush="#66FF5C5C" BorderThickness="1"
                     CornerRadius="8" Padding="10,8">
-              <TextBlock x:Name="PreloadErrorText" FontSize="11" Foreground="#FFB3B3" TextWrapping="Wrap"/>
+              <StackPanel Spacing="8">
+                <TextBlock x:Name="PreloadErrorText" FontSize="11" Foreground="#FFB3B3" TextWrapping="Wrap"/>
+                <!-- um erro conhecido: o botão que resolve (ex.: apagar o .victory-root) -->
+                <Button x:Name="PreloadFixBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" HorizontalAlignment="Left"/>
+              </StackPanel>
             </Border>
             <Grid ColumnDefinitions="*,Auto,Auto">
               <TextBlock x:Name="PreloadNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center" TextWrapping="Wrap"
@@ -1163,6 +1174,28 @@
           </StackPanel>
         </Border>
       </Border>
+      <!-- ===================== SEU PC ESTÁ PRONTO? (checagem; também antes do JOGAR quando tem algo vermelho) ===================== -->
+      <Border x:Name="PcCheckOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="600" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="26,22" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <TextBlock x:Name="PcCheckTitle" Text="SEU PC ESTÁ PRONTO?" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+              <TextBlock x:Name="PcCheckSub" FontSize="11.5" Foreground="#A6FFFFFF" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
+              <Button x:Name="PcCheckRecheckBtn" Classes="ghost" Content="CONFERIR DE NOVO" HorizontalAlignment="Left"/>
+              <Button Grid.Column="1" x:Name="PcCheckPlayBtn" Classes="ghost" Content="JOGAR MESMO ASSIM" Margin="0,0,8,0" IsVisible="False"
+                      ToolTip.Tip="Abre o jogo mesmo assim (e não pergunta de novo sobre estes avisos nesta placa e neste port)"/>
+              <Button Grid.Column="2" x:Name="PcCheckCloseBtn" Classes="ghost" Content="FECHAR"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="330">
+              <StackPanel x:Name="PcCheckList" Spacing="8" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+
       <!-- ===================== VERSÕES (escolher e fixar uma versão do port) ===================== -->
       <Border x:Name="VersionsOverlay" IsVisible="False" Background="#CC05010C">
         <Border Width="580" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"

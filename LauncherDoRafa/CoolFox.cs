@@ -144,6 +144,7 @@ public static class CoolFox
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
+        PortEnv.Clean(psi, "coolfox"); // nenhuma VICTORY_* de fora (do Victory NVIDIA ou do Windows): só as do perfil e as do launcher
         foreach (var (k, v) in ProfileEnv(installDir, script)) psi.Environment[k] = v;
         PutEnvironment(psi, gameDir, options);
         return psi;
@@ -169,7 +170,8 @@ public static class CoolFox
             WorkingDirectory = installDir,
             UseShellExecute = false,
         };
-        PutEnvironment(psi, gameDir, options); // os scripts só preenchem o que não veio de fora ("if not defined")
+        PortEnv.Clean(psi, "coolfox"); // os scripts só preenchem o que não veio de fora ("if not defined"): nada de fora
+        PutEnvironment(psi, gameDir, options);
         return psi;
     }
 }

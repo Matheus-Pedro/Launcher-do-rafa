@@ -108,8 +108,19 @@ def port_of(v):
 
 # ------------------------------------------------------------------ gravar
 
+# Launchers antigos mandavam "fechou logo depois de abrir" (menos de 3 min, sem erro no log) como erro. Não é: a
+# pessoa fecha para abrir de novo. Fica marcado assim, fora da lista e do ranking de erros (e sem alerta).
+CLOSED_EARLY = "fechou_cedo"
+
+
+def _closed_early(kind):
+    return str(kind or "").startswith("O jogo fechou logo depois de abrir")
+
+
 def add_error(d):
     """Um erro: soma no tipo (sig) e guarda o detalhe. Devolve True se o tipo é novo (para avisar no Discord)."""
+    if _closed_early(d.get("kind")):
+        d = {**d, "known": CLOSED_EARLY}
     sig = re.sub(r"[^0-9a-f]", "", _s(d.get("sig"), 64).lower())[:64] or hashlib.sha256(
         (_s(d.get("kind")) + "|" + _s(d.get("message"), 400)).encode()).hexdigest()
     now = time.time()
@@ -179,16 +190,22 @@ MAIN_SETTINGS = {
 }
 
 
+def main_settings(port, cfg):
+    """As opções principais da partida, na ordem de MAIN_SETTINGS. A resolução que vale é a do console escolhido
+    (o Series S tem a dele): a do outro fica de fora."""
+    console = cfg.get("VICTORY_MENU_CONSOLE") or cfg.get("SIXMOON_MENU_CONSOLE") or ""
+    skip = {"VICTORY_MENU_RES", "SIXMOON_MENU_RES"} if console == "series-s" else {"VICTORY_MENU_S_RES", "SIXMOON_MENU_S_RES"} if console else set()
+    return {k: cfg[k] for k, _ in MAIN_SETTINGS.get(port, []) if cfg.get(k) and k not in skip}
+
+
 def config_label(port, settings_json):
     """'console=series-s · DLSS=performance · FG=2' (só as opções principais; sem configurações: 'padrão')."""
     try:
         cfg = json.loads(settings_json) if settings_json else {}
     except ValueError:
         cfg = {}
-    # a resolução que vale é a do console escolhido (o Series S tem a dele): a do outro não aparece
-    console = cfg.get("VICTORY_MENU_CONSOLE") or cfg.get("SIXMOON_MENU_CONSOLE") or ""
-    skip = {"VICTORY_MENU_RES", "SIXMOON_MENU_RES"} if console == "series-s" else {"VICTORY_MENU_S_RES", "SIXMOON_MENU_S_RES"} if console else set()
-    parts = [f"{name}={cfg[k]}" for k, name in MAIN_SETTINGS.get(port, []) if cfg.get(k) and k not in skip]
+    names = dict(MAIN_SETTINGS.get(port, []))
+    parts = [f"{names[k]}={v}" for k, v in main_settings(port, cfg).items()]
     return " · ".join(parts) if parts else "padrão"
 
 
@@ -283,6 +300,46 @@ def compat(gpu, days=60):
     return {"gpu": gpu, "ports": out}
 
 
+def recommend(gpu, port, days=14):
+    """
+    Público (o launcher mostra e aplica): para um port, a saúde de cada versão (todas as placas: quedas e "não abriu"
+    por partida; fechar cedo sem erro não conta) e, para a placa, a configuração com mais FPS em jogo (de pelo menos
+    2 PCs). Só números juntos.
+    """
+    port = port_of(port)
+    since = time.time() - days * 86400
+    key = gpu_key(gpu)
+    with _db_lock:
+        c = db()
+        vers = [dict(r) for r in c.execute("""
+            SELECT version, COUNT(*) AS sessions, COUNT(DISTINCT pc) AS pcs,
+                   SUM(CASE WHEN result IN ('caiu','nao_abriu') THEN 1 ELSE 0 END) AS failed
+            FROM sessions WHERE port=? AND ts>=? AND version != '' GROUP BY version""", (port, since))]
+        played = c.execute("""SELECT pc, fps_avg, fps_low, minutes, samples, active_minutes, settings FROM sessions
+                              WHERE port=? AND gpu_key=? AND ts>=? AND result IN ('ok','caiu')""", (port, key, since)).fetchall() if key else []
+    for v in vers:
+        v["fail_rate"] = round(v["failed"] / v["sessions"], 3) if v["sessions"] else None
+    solid = [v for v in vers if v["sessions"] >= 10]
+    best = min(solid, key=lambda v: (v["fail_rate"], -v["sessions"]), default=None)
+    by_cfg = {}
+    for p in played:
+        by_cfg.setdefault(config_label(port, p["settings"]), []).append(p)
+    config = None
+    for label, rows in by_cfg.items():
+        fps, low, _, pcs = _per_pc(rows)
+        if label == "padrão" or pcs < 2 or fps is None:
+            continue
+        if config is None or fps > config["fps"]:
+            try:
+                cfg = json.loads(next(r["settings"] for r in rows if r["settings"]))
+            except (StopIteration, ValueError, TypeError):
+                continue
+            main = main_settings(port, cfg)
+            config = {"label": label, "fps": fps, "fps_low": low, "pcs": pcs, "settings": main}
+    return {"port": port, "gpu": gpu, "versions": sorted(vers, key=lambda v: -v["sessions"]),
+            "best_version": best["version"] if best else None, "config": config}
+
+
 def summary(days=30, limit=60):
     """Tudo para o painel e para a API de leitura: compatibilidade por placa e port, e os erros mais comuns."""
     since = time.time() - days * 86400
@@ -316,6 +373,7 @@ def summary(days=30, limit=60):
                                 "pcs": pcs, "sessions": len(rows), "fps": fps, "fps_low": low, "minutes": minutes})
         configs.sort(key=lambda x: (x["gpu_key"], x["port"], -(x["fps"] or 0)))
         errs = []
+        closed_early = 0
         for r in c.execute("""
             SELECT e.sig, e.kind, e.known, e.message, e.first, e.last, e.count, COUNT(h.sig) AS recent, COUNT(DISTINCT h.pc) AS pcs
             FROM errors e LEFT JOIN error_hits h ON h.sig=e.sig AND h.ts>=?
@@ -328,6 +386,9 @@ def summary(days=30, limit=60):
             e["versions"] = {v: n for v, n in c.execute(
                 "SELECT version, COUNT(*) FROM error_hits WHERE sig=? AND ts>=? GROUP BY version ORDER BY 2 DESC LIMIT 5", (r["sig"], since))}
             e["logs"] = c.execute("SELECT COUNT(*) FROM error_logs WHERE sig=?", (r["sig"],)).fetchone()[0]
+            if _closed_early(e["kind"]):
+                closed_early += e["recent"]  # não é erro: só a conta, para o painel dizer quantos foram
+                continue
             errs.append(e)
         # saúde de cada versão de cada port: funcionou (3 min ou mais), fechou logo (menos de 3 min), caiu, não abriu
         versions = [dict(r) for r in c.execute("""
@@ -351,7 +412,7 @@ def summary(days=30, limit=60):
                    SUM(CASE WHEN result='nao_abriu' THEN 1 ELSE 0 END) AS failed
             FROM sessions WHERE ts>=?""", (since,)).fetchone())
     return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs,
-            "versions": versions, "daily": daily, "errors": errs, "port_names": PORT_NAMES}
+            "versions": versions, "daily": daily, "errors": errs, "closed_early_reports": closed_early, "port_names": PORT_NAMES}
 
 
 def error_logs(sig):

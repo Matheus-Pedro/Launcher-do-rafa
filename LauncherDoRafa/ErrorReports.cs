@@ -21,8 +21,8 @@ public sealed record ErrorReport(string Kind, string Message, string Port = "", 
     public string? Known { get; init; }
 }
 
-/// <summary>Um problema que já se sabe o que é, com o que a pessoa pode fazer.</summary>
-public sealed record KnownProblem(string Code, string Advice);
+/// <summary>Um problema que já se sabe o que é, com o que a pessoa pode fazer (e o botão que faz).</summary>
+public sealed record KnownProblem(string Code, string Advice, FixAction Fix = FixAction.None, string FixLabel = "");
 
 /// <summary>Uma partida, para a conta de compatibilidade: funcionou ou não, em que PC e a que FPS.</summary>
 /// <param name="Result">"ok" (jogou e fechou), "caiu" (caiu no meio) ou "nao_abriu".</param>
@@ -181,15 +181,21 @@ public static class ErrorReports
         var t = text.ToLowerInvariant();
         if (t.Contains("memory allocation of") || t.Contains("0x8007000e") || t.Contains("recursos de memória insuficientes")
             || t.Contains("out of memory") || t.Contains("e_outofmemory") || t.Contains("not enough memory"))
-            return new KnownProblem("sem_memoria", Tr.T("O Windows ficou sem memória (RAM + memória virtual). Deixe a memória virtual em \"Gerenciado pelo sistema\" num SSD com uns 30 GB livres e feche o que pesa (navegador, gravação de tela) antes de jogar."));
+            return new KnownProblem("sem_memoria", Tr.T("O Windows ficou sem memória (RAM + memória virtual). Deixe a memória virtual em \"Gerenciado pelo sistema\" num SSD com uns 30 GB livres e feche o que pesa (navegador, gravação de tela) antes de jogar."),
+                FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"));
+        if (t.Contains("inside the victory source tree") || t.Contains("outside the repository") || t.Contains(".victory-root"))
+            return new KnownProblem("codigo_fonte", Tr.T("Tem um arquivo .victory-root na pasta do jogo (veio do código-fonte de um port extraído ali), e os ports se recusam a gravar nessa pasta. Apagar esse arquivo resolve: ele é vazio."),
+                FixAction.RemoveSourceMarker, Tr.T("APAGAR O ARQUIVO"));
         if (t.Contains("no d3d12 mesh shaders") || t.Contains("shader model 6.6") || t.Contains("mesh shader"))
             return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): o jogo não desenha o mundo nela. Precisa de uma placa mais nova."));
         if (t.Contains("contém um vírus") || t.Contains("contains a virus") || t.Contains("software possivelmente indesejado")
             || t.Contains("potentially unwanted software") || t.Contains("0x800700e1"))
-            return new KnownProblem("antivirus", Tr.T("O antivírus (Windows Defender) bloqueou um arquivo do port: é um falso positivo comum em programas novos. Adicione a pasta do jogo e a pasta Temp\\LauncherDoRafa nas exclusões do antivírus e clique em TENTAR NOVAMENTE."));
+            return new KnownProblem("antivirus", Tr.T("O antivírus (Windows Defender) bloqueou um arquivo do port: é um falso positivo comum em programas novos. Adicione a pasta do jogo e a pasta Temp\\LauncherDoRafa nas exclusões do antivírus e clique em TENTAR NOVAMENTE."),
+                FixAction.Antivirus, Tr.T("ABRIR O ANTIVÍRUS"));
         if (t.Contains("dxgi_error_device_removed") || t.Contains("device removed") || t.Contains("0x887a0004") || t.Contains("0x887a0005")
             || t.Contains("0x887a0006") || t.Contains("device_hung") || t.Contains("0x887a0007"))
-            return new KnownProblem("driver_caiu", Tr.T("A placa de vídeo parou de responder ao jogo (device removed). Pode ser esta versão do port: tente uma anterior em VERSÕES. Se continuar, atualize o driver de vídeo e tire overclock ou undervolt."));
+            return new KnownProblem("driver_caiu", Tr.T("A placa de vídeo parou de responder ao jogo (device removed). Pode ser esta versão do port: tente uma anterior em VERSÕES. Se continuar, atualize o driver de vídeo e tire overclock ou undervolt."),
+                FixAction.Versions, Tr.T("TENTAR OUTRA VERSÃO"));
         if (t.Contains("0xc0000135") || t.Contains("dll was not found") || t.Contains("não foi encontrad") || t.Contains("missing dll"))
             return new KnownProblem("arquivo_faltando", Tr.T("Falta um arquivo do port ou do jogo. Confira se a pasta do jogo está completa e clique em TENTAR NOVAMENTE para o launcher baixar o port de novo."));
         return null;

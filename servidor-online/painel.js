@@ -12,7 +12,7 @@ const PORTS = [
 const PORT = Object.fromEntries(PORTS.map(p => [p.key, p]));
 const KNOWN = {
   sem_memoria: "falta de memória", sem_mesh_shaders: "placa sem mesh shaders", driver_caiu: "placa parou (device removed)",
-  arquivo_faltando: "arquivo faltando", antivirus: "antivírus",
+  arquivo_faltando: "arquivo faltando", antivirus: "antivírus", fechou_cedo: "fechou cedo, sem erro",
 };
 
 const store = {
@@ -73,23 +73,24 @@ function showTip(ev, nodes) {
 }
 const hideTip = () => { tip.style.display = "none"; };
 
-// barra 100% empilhada: funcionou / fechou logo / caiu ou não abriu (+ números no tooltip e na tabela)
+// barra 100% empilhada: jogou (3 min ou mais) / fechou cedo sem erro (cinza: não é falha) / caiu ou não abriu
 function statusBar(ok, short, failed, label) {
   const total = ok + short + failed;
-  const bar = el("div", { class: "statusbar", role: "img", "aria-label": `${label}: ${pct(ok, total)}% funcionou, ${pct(short, total)}% fechou logo, ${pct(failed, total)}% caiu ou não abriu` });
-  for (const [n, color] of [[ok, "var(--good)"], [short, "var(--warn)"], [failed, "var(--bad)"]])
+  const worked = ok + short; // abriu e rodou sem erro (fechar cedo é a pessoa fechando, não o jogo caindo)
+  const bar = el("div", { class: "statusbar", role: "img", "aria-label": `${label}: ${pct(worked, total)}% funcionou (${pct(short, total)}% fechou cedo, sem erro), ${pct(failed, total)}% caiu ou não abriu` });
+  for (const [n, color] of [[ok, "var(--good)"], [short, "var(--neutral)"], [failed, "var(--bad)"]])
     if (n > 0) bar.append(el("span", { style: `width:${100 * n / total}%;background:${color}` }));
-  const tipNodes = () => [el("div", {}, el("b", { text: `${pct(ok, total)}%` }), " funcionou"),
-    el("div", { class: "muted" }, `✓ ${fmt(ok)} funcionou · ⚡ ${fmt(short)} fechou logo · ✕ ${fmt(failed)} caiu ou não abriu`),
+  const tipNodes = () => [el("div", {}, el("b", { text: `${pct(worked, total)}%` }), " funcionou"),
+    el("div", { class: "muted" }, `✓ ${fmt(ok)} jogou · ◦ ${fmt(short)} fechou cedo, sem erro · ✕ ${fmt(failed)} caiu ou não abriu`),
     el("div", { class: "muted small", text: label })];
   bar.addEventListener("pointermove", ev => showTip(ev, tipNodes()));
   bar.addEventListener("pointerleave", hideTip);
   return bar;
 }
 const statusLegend = () => el("div", { class: "legend" },
-  el("span", {}, el("i", { style: "background:var(--good)" }), "✓ funcionou (3 min ou mais)"),
-  el("span", {}, el("i", { style: "background:var(--warn)" }), "⚡ fechou logo (menos de 3 min)"),
-  el("span", {}, el("i", { style: "background:var(--bad)" }), "✕ caiu ou não abriu"));
+  el("span", {}, el("i", { style: "background:var(--good)" }), "✓ jogou (3 min ou mais)"),
+  el("span", {}, el("i", { style: "background:var(--neutral)" }), "◦ fechou cedo, sem erro (não é falha)"),
+  el("span", {}, el("i", { style: "background:var(--bad)" }), "✕ caiu ou não abriu (falha)"));
 
 // tabela que ordena ao clicar no cabeçalho
 function sortTable(id, columns, rows, defaultSort) {
@@ -187,13 +188,13 @@ function viewGeral(d, versions, errors) {
   const t = totalsOf(versions);
   const pcs = state.port === "all" ? d.totals.pcs : d.compat.filter(inPort).reduce((a, r) => a + r.pcs, 0);
   const sessions = state.port === "all" ? d.totals.sessions : t.sessions;
-  const okRate = pct(t.ok, t.sessions);
+  const okRate = pct(t.ok + t.short, t.sessions); // funcionou = abriu e rodou sem erro
   const kpi = (v, l, extra, cls) => el("div", { class: "card kpi" }, el("div", { class: "v " + (cls || ""), text: v }), el("div", { class: "l", text: l }), extra ? el("div", { class: "d muted", text: extra }) : null);
   const kpis = el("div", { class: "grid kpis" },
     kpi(fmt(pcs), "PCs"),
     kpi(fmt(sessions), "partidas"),
-    kpi(`${okRate}%`, "funcionaram", `✓ ${fmt(t.ok)} partidas de 3 min ou mais`, rateClass(okRate)),
-    kpi(fmt(t.short), "fecharam logo", "⚡ menos de 3 min, sem erro no log"),
+    kpi(`${okRate}%`, "funcionaram", `✓ abriram e rodaram sem erro (${fmt(t.ok)} jogaram 3 min ou mais)`, rateClass(okRate)),
+    kpi(fmt(t.short), "fecharam cedo", "◦ menos de 3 min, sem erro: não conta como falha"),
     kpi(fmt(t.crashed), "caíram", "✕ no meio da partida"),
     kpi(fmt(t.failed), "não abriram", "✕ o jogo não apareceu"));
 
@@ -203,18 +204,18 @@ function viewGeral(d, versions, errors) {
     byPort.length ? el("div", { class: "tablewrap" }, el("table", {}, el("tbody", {}, byPort.map(({ p, t }) => el("tr", {},
       el("td", {}, portCell(p.key)),
       el("td", { style: "width:45%" }, statusBar(t.ok, t.short, t.crashed + t.failed, p.name)),
-      el("td", { class: "n " + rateClass(pct(t.ok, t.sessions)), text: `${pct(t.ok, t.sessions)}%` }),
+      el("td", { class: "n " + rateClass(pct(t.ok + t.short, t.sessions)), text: `${pct(t.ok + t.short, t.sessions)}%` }),
       el("td", { class: "n muted", text: `${fmt(t.sessions)} partidas` })))))) : el("div", { class: "empty", text: "Sem partidas no período." }));
 
   // versões que mais falham
-  const worst = versions.filter(v => v.sessions >= 5).map(v => ({ ...v, bad: (v.short + v.crashed + v.failed) / v.sessions }))
-    .sort((a, b) => b.bad - a.bad).slice(0, 6);
+  const worst = versions.filter(v => v.sessions >= 5).map(v => ({ ...v, bad: (v.crashed + v.failed) / v.sessions }))
+    .filter(v => v.bad > 0).sort((a, b) => b.bad - a.bad).slice(0, 6);
   const worstCard = el("div", { class: "card" }, el("h2", { text: "VERSÕES QUE MAIS FALHAM" }),
-    el("p", { class: "sub", text: "Com 5 partidas ou mais. Uma versão com muito vermelho ou amarelo: avise para usar uma anterior em VERSÕES." }),
+    el("p", { class: "sub", text: "Com 5 partidas ou mais; falha é cair ou não abrir. Uma versão com muito vermelho: avise para usar uma anterior em VERSÕES." }),
     worst.length ? el("div", { class: "tablewrap" }, el("table", {}, el("tbody", {}, worst.map(v => el("tr", {},
       el("td", {}, portCell(v.port), el("div", { class: "small muted", text: v.version })),
       el("td", { style: "width:40%" }, statusBar(v.ok, v.short, v.crashed + v.failed, `${PORT[v.port]?.name} ${v.version}`)),
-      el("td", { class: "n " + rateClass(100 - 100 * v.bad), text: `${Math.round(100 * v.bad)}% falha` })))))) : el("div", { class: "empty", text: "Sem versões com 5 partidas ou mais." }));
+      el("td", { class: "n " + rateClass(100 - 100 * v.bad), text: `${Math.round(100 * v.bad)}% falha` })))))) : el("div", { class: "empty", text: "Nenhuma versão com quedas (com 5 partidas ou mais). 🎉" }));
 
   // por dia
   const daily = el("div", { class: "card" }, el("h2", { text: "PCS POR DIA" }),
@@ -334,7 +335,7 @@ function viewConfigs(rows) {
 
 function viewVersions(rows) {
   const card = el("div", { class: "card" }, el("h2", { text: "SAÚDE DE CADA VERSÃO" }),
-    el("p", { class: "sub", text: "Como terminaram as partidas em cada versão de cada port. Use para saber qual versão indicar (botão VERSÕES do launcher)." }), statusLegend());
+    el("p", { class: "sub", text: "Como terminaram as partidas em cada versão de cada port. Use para saber qual versão indicar (botão VERSÕES do launcher). Fechar cedo sem erro não é falha, mas fica à vista: uma versão com muito mais cinza que as outras pode estar caindo sem deixar erro." }), statusLegend());
   if (!rows.length) { card.append(el("div", { class: "empty", text: "Sem partidas nesse filtro." })); return card; }
   card.append(sortTable("versions", [
     { key: "port", title: "PORT", cell: r => portCell(r.port) },
@@ -342,8 +343,8 @@ function viewVersions(rows) {
     { key: "pcs", title: "PCS", num: true },
     { key: "sessions", title: "PARTIDAS", num: true },
     { key: "bar", title: "COMO TERMINARAM", sortable: false, cell: r => statusBar(r.ok, r.short, r.crashed + r.failed, `${PORT[r.port]?.name} ${r.version}`) },
-    { key: "okrate", title: "FUNCIONOU", num: true, value: r => r.ok / r.sessions, cell: r => el("span", { class: rateClass(pct(r.ok, r.sessions)), text: `${pct(r.ok, r.sessions)}%` }) },
-    { key: "short", title: "FECHOU LOGO", num: true },
+    { key: "okrate", title: "FUNCIONOU", num: true, value: r => (r.ok + r.short) / r.sessions, cell: r => el("span", { class: rateClass(pct(r.ok + r.short, r.sessions)), text: `${pct(r.ok + r.short, r.sessions)}%` }) },
+    { key: "short", title: "FECHOU CEDO", num: true, cell: r => el("span", { class: "muted", text: fmt(r.short) }) },
     { key: "crashed", title: "CAIU", num: true },
     { key: "failed", title: "NÃO ABRIU", num: true },
     { key: "last", title: "ÚLTIMA", num: true, cell: r => el("span", { class: "muted", text: ago(r.last) }) },
@@ -355,8 +356,10 @@ function viewErrors(rows) {
   const toggle = el("label", { class: "small muted", style: "display:inline-flex;gap:6px;align-items:center;cursor:pointer" },
     el("input", { type: "checkbox", checked: state.showKnown, onchange: ev => { state.showKnown = ev.target.checked; store.set("showKnown", state.showKnown ? "1" : "0"); render(); } }),
     "mostrar os que o launcher já reconhece (e já explica para a pessoa)");
+  const early = state.data.closed_early_reports || 0;
   const card = el("div", { class: "card" }, el("h2", { text: "ERROS" }),
-    el("p", { class: "sub", text: "Iguais viram uma linha só. Clique para ver a mensagem inteira e os logs de exemplo." }), toggle);
+    el("p", { class: "sub", text: "Iguais viram uma linha só. Clique para ver a mensagem inteira e os logs de exemplo." +
+      (early ? ` (${fmt(early)} avisos de "fechou logo depois de abrir" dos launchers antigos não aparecem aqui: sem erro no log, não é erro.)` : "") }), toggle);
   if (!rows.length) { card.append(el("div", { class: "empty", text: "Nenhum erro nesse filtro." })); return card; }
   for (const e of rows) {
     const item = el("div", { class: "err" + (state.open.has(e.sig) ? " open" : "") });

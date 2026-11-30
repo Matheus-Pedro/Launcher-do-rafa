@@ -78,6 +78,7 @@ public partial class MainWindow : Window
         MinBtn.Click += (_, _) => WindowState = WindowState.Minimized;
         SetupWindowSizing(remember: !PreviewMode); // a prévia não lê nem grava o tamanho da janela
         SetupGamepad();
+        SetupChecks();
         CloseBtn.Click += (_, _) => RequestClose();
         Program.BringBack = BringBack;
         Closed += (_, _) =>
@@ -183,6 +184,7 @@ public partial class MainWindow : Window
         {
             if (e.Key == Key.Escape && WhatsNewOverlay.IsVisible) WhatsNewOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && VersionsOverlay.IsVisible) VersionsOverlay.IsVisible = false;
+            else if (e.Key == Key.Escape && PcCheckOverlay.IsVisible) PcCheckOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && InstallOverlay.IsVisible) CloseInstall();
             else if (e.Key == Key.Escape && FoldersOverlay.IsVisible) CloseFolders();
             else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
@@ -262,11 +264,14 @@ public partial class MainWindow : Window
         RefreshModsButton();
         _ = Task.Run(ReportPendingProblems); // a queda do launcher da última vez e a do jogo, se o log mostrar
         _ = LoadCompatAsync();
+        _ = LoadRecommendAsync();
         await CheckAndUpdateAsync();
         if (_settings.PendingTip.Length > 0)
         {
             SetStatus(F("⚠ Da última vez: {0}", _settings.PendingTip), Yellow);
+            ShowStatusAction(_settings.PendingTipFix, _settings.PendingTipFixLabel);
             _settings.PendingTip = "";
+            _settings.PendingTipFix = FixAction.None;
             _settings.Save();
         }
         OfferModsIfNew(); // só pergunta; não baixa sozinho
@@ -444,6 +449,7 @@ public partial class MainWindow : Window
         _settings.Save();
         OnlineStateChanged();
         _ = LoadCompatAsync();
+        _ = LoadRecommendAsync();
         _latest = null;
         _victoryNew = null;
         ChangelogText.Text = "";
@@ -555,6 +561,7 @@ public partial class MainWindow : Window
         if (!HasGame) { SetNeedGame(); return; }
         if (_preloadRunning) { OpenPreload(); return; } // os dois juntos disputariam os mesmos arquivos
         if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
+        if (PcBlockers().Count > 0) { OpenPcCheck(beforePlay: true); return; } // algo vermelho: avisa antes (dá para jogar mesmo assim)
         _launching = true;
         try { await LaunchCoreAsync(); }
         finally { _launching = false; }
@@ -619,7 +626,7 @@ public partial class MainWindow : Window
         Xen.WriteOptionFiles(dir, Xen.Current(_settings));
         var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
         var psi = Xen.BatStartInfo(dir, bat, "--no-gui");
-        psi.Environment.Remove("VICTORY_HOME"); // a pasta do Victory escolhida em PASTAS não é do XEN (ele usa a pasta dele)
+        PortEnv.Clean(psi, "amd"); // nada do Victory NVIDIA nem do sixmoon (ele usa a pasta e as opções dele)
         Process.Start(psi);
     }
 
@@ -1535,8 +1542,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void ShowKnownProblem(KnownProblem p)
     {
-        if (IsVisible && !_inBackground) SetStatus("⚠ " + p.Advice, Yellow);
-        else { _settings.PendingTip = p.Advice; _settings.Save(); }
+        if (IsVisible && !_inBackground) { SetStatus("⚠ " + p.Advice, Yellow); ShowStatusAction(p.Fix, p.FixLabel); }
+        else { _settings.PendingTip = p.Advice; _settings.PendingTipFix = p.Fix; _settings.PendingTipFixLabel = p.FixLabel; _settings.Save(); }
     }
 
     // ------------------------------------------------------------------ "na sua placa": a conta de compatibilidade
@@ -1577,8 +1584,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// O jogo fechou (ou não abriu). Manda o log quando: não abriu; o log mostra uma queda (panic, falta de memória,
-    /// exceção do Windows); ou fechou nos primeiros 3 minutos (quem fecha de propósito costuma jogar mais que isso).
+    /// O jogo fechou (ou não abriu). Manda o log quando não abriu ou quando o log mostra uma queda (panic, falta de
+    /// memória, exceção do Windows). Fechar cedo sem erro não é erro: vai só como partida (curta).
     /// </summary>
     private void CheckGameEnded(bool seen, TimeSpan since)
     {
@@ -1611,10 +1618,7 @@ public partial class MainWindow : Window
                 !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,
                                         Signature: $"naoabriu|{portName}|{crash}")
                 : crash is not null ? new ErrorReport("O jogo caiu", crash, portName, fresh, Signature: $"caiu|{portName}|{crash}")
-                : since < TimeSpan.FromMinutes(3) ? new ErrorReport("O jogo fechou logo depois de abrir",
-                                                     $"Fechou {since.TotalSeconds:0} s depois do JOGAR, sem erro no log.", portName, fresh,
-                                                     Signature: $"rapido|{portName}")
-                : null;
+                : null; // fechou cedo sem erro no log não é erro (fecham para abrir de novo): fica só na partida, curta
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code });
@@ -1706,6 +1710,7 @@ public partial class MainWindow : Window
         var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! };
         psi.ArgumentList.Add("play");
         psi.ArgumentList.Add(game);
+        PortEnv.Clean(psi, "sixmoon"); // nada das VICTORY_* dos outros ports
         Process.Start(psi);
     }
 
@@ -2187,6 +2192,7 @@ public partial class MainWindow : Window
         RefreshReadySaveTip();
         UpdateVersionRow();
         RefreshPreloadStatus();
+        _ = RunPcCheckAsync(); // pasta, port ou placa podem ter mudado
     }
 
     /// <summary>Linha VICTORY do cartão: a instalada e, se houver, "→ nova disponível" em laranja.</summary>
@@ -2313,6 +2319,7 @@ public partial class MainWindow : Window
     {
         StatusText.Text = text;
         StatusDot.Fill = dot;
+        StatusActionBtn.IsVisible = false; // o botão de ação é do aviso anterior: quem mostra um novo põe o dele depois
     }
 
     private void SetBusy(string text, bool indeterminate)
@@ -2397,6 +2404,7 @@ public partial class MainWindow : Window
         SettingsList.Children.Clear();
         _settingsCombos.Clear();
         _presetButtons.Clear();
+        if (BuildRecommendedRow() is { } rec) SettingsList.Children.Add(rec); // o que roda melhor na placa da pessoa (do servidor)
         SettingsList.Children.Add(BuildPresetsRow()); // NVIDIA e AMD, cada um com os seus
         var first = true;
         foreach (var opt in CurrentOptions)
@@ -2778,6 +2786,7 @@ public partial class MainWindow : Window
     private string? BannerKey =>
         _launcherNew is { } l ? "launcher:" + l.Tag
         : _victoryNew is { } v ? $"{_settings.Gpu}:" + v.Tag
+        : _versionAdvice is { } va ? $"advice:{PortKey}:{va.Bad}"
         : !_preloadRunning && PreloadStaleReason() is { } why ? $"shaders:{why}:{Installed?.Tag}:{GpuInfo.Current}"
         : null;
 
@@ -2795,6 +2804,12 @@ public partial class MainWindow : Window
             UpdateBannerTitle.Text = F("{0} {1} disponível", EngineName, v.Tag);
             UpdateBannerText.Text = F("Você está na {0}. Veja as novidades ao lado.", Installed?.Tag ?? "—");
         }
+        else if (_versionAdvice is { } va)
+        {
+            UpdateBannerTitle.Text = F("Muita gente está caindo na {0}", va.Bad);
+            UpdateBannerText.Text = F("{0}% das partidas nela caíram ou não abriram. A {1} está bem melhor ({2}%).",
+                Math.Round(va.BadRate * 100), va.Best, Math.Round(va.BestRate * 100));
+        }
         else
         {
             UpdateBannerTitle.Text = T("Vale pré-compilar os shaders de novo");
@@ -2802,13 +2817,20 @@ public partial class MainWindow : Window
                 ? T("A placa ou o driver de vídeo mudou. Refaz só o que precisa.")
                 : F("O {0} foi para a {1}. Refaz só o que mudou.", EngineName, Installed?.Tag ?? "—");
         }
-        UpdateBannerBtn.Content = _launcherNew is null && _victoryNew is null ? T("PRÉ-COMPILAR") : T("ATUALIZAR");
+        UpdateBannerBtn.Content = _launcherNew is not null || _victoryNew is not null ? T("ATUALIZAR")
+            : _versionAdvice is { } adv ? F("USAR A {0}", adv.Best) : T("PRÉ-COMPILAR");
         UpdateBannerBtn.IsEnabled = true;
         UpdateBanner.IsVisible = true;
     }
 
     private void DismissBanner()
     {
+        if (_launcherNew is null && _victoryNew is null && _versionAdvice is { } va)
+        {
+            _settings.AdviceDismissed.Add($"{PortKey}|{va.Bad}"); // não pergunta de novo sobre essa versão
+            _settings.Save();
+            _versionAdvice = null;
+        }
         _updDismissed = BannerKey;
         UpdateBanner.IsVisible = false;
     }
@@ -2830,6 +2852,11 @@ public partial class MainWindow : Window
             ShowRelease(v);
             _victoryNew = null;
             await InstallAsync();
+        }
+        else if (_versionAdvice is { } va)
+        {
+            _versionAdvice = null;
+            await ChooseVersionAsync(va.Best); // fixa a melhor e instala (VERSÕES volta para a mais recente quando quiser)
         }
         else if (PreloadStaleReason() is not null)
         {
@@ -3103,6 +3130,7 @@ public partial class MainWindow : Window
             {
                 PreloadErrorBox.IsVisible = true;
                 PreloadErrorText.Text = F("Primeiro o {0} precisa estar instalado na pasta do jogo (a com o game_scarlett_master.exe).", EngineName);
+                ShowPreloadFix(null);
             }
         }
         UpdatePreloadButtons();
@@ -3133,7 +3161,7 @@ public partial class MainWindow : Window
                 var game = Xen.GameExe(_cfg, _settings.GamePath) ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
                 Xen.WriteConfig(dir, _settings.GamePath, game);
                 psi = Xen.WarmStartInfo(dir);
-                psi.Environment.Remove("VICTORY_HOME"); // a pasta do Victory escolhida em PASTAS não é do XEN
+                PortEnv.Clean(psi, "amd"); // nada do Victory NVIDIA nem do sixmoon
             }
             else if (IsCoolFox)
             {
@@ -3155,6 +3183,7 @@ public partial class MainWindow : Window
         {
             PreloadErrorBox.IsVisible = true;
             PreloadErrorText.Text = ex.Message;
+            ShowPreloadFix(ex.Message);
             return;
         }
 
@@ -3213,6 +3242,7 @@ public partial class MainWindow : Window
             PreloadNote.Text = "";
             PreloadErrorBox.IsVisible = true;
             PreloadErrorText.Text = F("O {0} parou com este aviso:", EngineName) + "\n" + st.Error;
+            ShowPreloadFix(PreloadErrorText.Text);
         }
         UpdatePreloadButtons();
         RefreshPreloadStatus();
@@ -3475,7 +3505,7 @@ public partial class MainWindow : Window
         if (_eggBitmap is null || _eggTimer is not null) return;
         // não atrapalha: nem com uma tela aberta por cima, nem durante a introdução
         if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible
-            || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible || VersionsOverlay.IsVisible) return;
+            || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible || VersionsOverlay.IsVisible || PcCheckOverlay.IsVisible) return;
         EasterEggBox.IsVisible = true;
         _eggStart = DateTime.Now;
         SetEasterEggAt(0);
@@ -4507,6 +4537,28 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 OpenSettings();
+                break;
+            case "pccheck" or "antesdejogar" or "aviso" or "recomendado":
+                VersionInstalled.Text = _latest!.Tag;
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _pcItems = DemoPcItems();
+                ShowPcCheckButton();
+                if (state == "pccheck") OpenPcCheck(beforePlay: false);
+                if (state == "antesdejogar") OpenPcCheck(beforePlay: true);
+                if (state == "aviso")
+                {
+                    _versionAdvice = new VersionAdvice("v2026.11.29.05", 0.44, "v2026.11.29.04", 0.04);
+                    ShowUpdateBanner();
+                }
+                if (state == "recomendado")
+                {
+                    _recommended = new RecommendedConfig(PortKey, "console=series-s · resolução (S)=540 · DLSS=performance · FG=2", 65, 7,
+                        new() { ["VICTORY_MENU_CONSOLE"] = "series-s", ["VICTORY_MENU_S_RES"] = "540", ["VICTORY_MENU_DLSS"] = "performance", ["VICTORY_MENU_FRAMEGEN"] = "2" });
+                    BuildSettingsPanel();
+                    OpenSettings();
+                }
                 break;
             case "preload":
                 VersionInstalled.Text = _latest!.Tag;

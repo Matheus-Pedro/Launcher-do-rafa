@@ -237,6 +237,9 @@ class Handler(BaseHTTPRequestHandler):
             self.stream(parse_qs(url.query).get("id", [""])[0])
         elif url.path == "/compat":
             self.reply(200, relatorios.compat(parse_qs(url.query).get("gpu", [""])[0][:200]))
+        elif url.path == "/recomenda":
+            q = parse_qs(url.query)
+            self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))
         elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs"):
             self.admin(url.path, parse_qs(url.query))
         else:

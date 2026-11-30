@@ -54,6 +54,7 @@ public sealed class ShaderPreload
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
+        PortEnv.Clean(psi, "nvidia"); // nada das SIXMOON_* do sixmoon
         psi.Environment["VICTORY_PRELOAD"] = "1";
         return psi;
     }
@@ -70,7 +71,7 @@ public sealed class ShaderPreload
         psi.ArgumentList.Add("play");
         psi.ArgumentList.Add(gameExe);
         psi.ArgumentList.Add("--preload");
-        psi.Environment.Remove("VICTORY_PRELOAD");
+        PortEnv.Clean(psi, "sixmoon"); // nada das VICTORY_* dos outros ports (inclui o VICTORY_PRELOAD de cima)
         psi.Environment["SIXMOON_PRELOAD_CONSOLE"] = "1";
         return psi;
     }

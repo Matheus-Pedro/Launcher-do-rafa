@@ -1,0 +1,34 @@
+using System.Diagnostics;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// Um port não pode mexer no outro pelas variáveis de ambiente. Victory NVIDIA, cool_fox e RAZDA4A XEN leem todos
+/// variáveis VICTORY_* (vêm do mesmo VIctory), e o sixmoon lê SIXMOON_*. O programa que o launcher abre herda as
+/// variáveis do launcher, que herdou as do Windows: uma VICTORY_... que ficou no Windows (outro launcher, um script,
+/// alguém que mexeu à mão), ou a VICTORY_HOME/SIXMOON_HOME que o próprio launcher põe para a pasta escolhida em PASTAS,
+/// passaria por cima do perfil do cool_fox ou do XEN, ou chegaria no port errado.
+///
+/// Clean tira as variáveis dos ports que não são do port aberto, antes de o launcher pôr as dele:
+///   Victory NVIDIA  fica com as VICTORY_* (o prefixo é dele: quem ligou uma opção no Windows continua com ela)
+///   sixmoon         fica com as SIXMOON_* (idem)
+///   cool_fox, XEN   não ficam com nenhuma: dividem o VICTORY_ com o Victory NVIDIA, então só valem as que o
+///                   launcher põe (pastas e o CONFIGURAR) e as do script do perfil
+/// </summary>
+public static class PortEnv
+{
+    private static readonly string[] Prefixes = ["VICTORY_", "SIXMOON_", "XEN_", "COOLFOX_"];
+
+    public static void Clean(ProcessStartInfo psi, string port)
+    {
+        Func<string, bool> keep = port switch
+        {
+            "nvidia" => k => k.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase),
+            "sixmoon" => k => k.StartsWith("SIXMOON_", StringComparison.OrdinalIgnoreCase),
+            _ => _ => false,
+        };
+        foreach (var name in psi.Environment.Keys.ToList())
+            if (Prefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) && !keep(name))
+                psi.Environment.Remove(name);
+    }
+}

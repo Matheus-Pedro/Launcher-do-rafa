@@ -32,11 +32,53 @@ internal static class Program
         }) { IsBackground = true, Name = "mostrar" };
         listener.Start();
         // Se o launcher cair, guarda o erro: na próxima vez que abrir, ele vai para o canal de erros (ErrorReports)
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => SaveCrash(e.ExceptionObject as Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            SaveCrash(e.ExceptionObject as Exception);
+            if (MissingPart(e.ExceptionObject as Exception)) ShowBrokenLauncher(); // ex.: MonoTorrent faltando ao abrir o presente
+        };
         try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
+        catch (Exception ex) when (MissingPart(ex))
+        {
+            // uma peça do próprio launcher faltando (download cortado, antivírus): explica e leva para baixar de novo
+            SaveCrash(ex);
+            ShowBrokenLauncher();
+        }
         catch (Exception ex) { SaveCrash(ex); throw; }
         finally { try { mutex.ReleaseMutex(); } catch { /* já liberado */ } }
     }
+
+    /// <summary>Faltou um arquivo do próprio launcher (Avalonia, MonoTorrent...): o .exe está incompleto ou foi mexido.</summary>
+    private static bool MissingPart(Exception? ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+            if (e is FileNotFoundException or FileLoadException or BadImageFormatException) return true;
+        return false;
+    }
+
+    private const string DownloadPage = "https://github.com/RParagon/Launcher-do-rafa/releases/latest";
+
+    /// <summary>Janela do Windows (sem a interface do launcher, que é o que falhou) com o que fazer.</summary>
+    private static void ShowBrokenLauncher()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            const uint MB_YESNO = 0x4, MB_ICONWARNING = 0x30, IDYES = 6;
+            var answer = MessageBoxW(IntPtr.Zero,
+                "O arquivo do Launcher do Rafa está incompleto ou foi bloqueado pelo antivírus, então ele não consegue abrir.\n\n" +
+                "Baixe de novo o LauncherDoRafa.exe (a página abre se você clicar em Sim) e, se o antivírus reclamar, " +
+                "adicione o launcher nas exclusões dele: é um falso positivo comum em programas novos.\n\n" +
+                "Abrir a página para baixar de novo?",
+                "Launcher do Rafa", MB_YESNO | MB_ICONWARNING);
+            if (answer == IDYES)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(DownloadPage) { UseShellExecute = true });
+        }
+        catch { /* sem nem isso: o erro fica guardado e vai no próximo relatório */ }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern uint MessageBoxW(IntPtr owner, string text, string caption, uint type);
 
     private static void SaveCrash(Exception? ex)
     {

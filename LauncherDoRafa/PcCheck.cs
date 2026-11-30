@@ -1,0 +1,271 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace LauncherDoRafa;
+
+/// <summary>O que dá para fazer sobre um aviso (um botão no aviso e no status).</summary>
+public enum FixAction { None, VirtualMemory, Antivirus, Driver, Versions, RemoveSourceMarker, ChangeFolder, ChangePort }
+
+/// <summary>Um item da checagem: verde (ok), amarelo (atenção) ou vermelho (o jogo provavelmente não roda assim).</summary>
+public sealed record PcItem(string Code, int Level, string Title, string Detail, FixAction Fix = FixAction.None, string FixLabel = "")
+{
+    public const int Ok = 0, Warn = 1, Bad = 2;
+}
+
+/// <summary>
+/// "Seu PC está pronto?": o que mais derruba os ports, conferido antes do JOGAR (com o que fazer para cada um).
+///   placa sem mesh shaders   o jogo desenha o mundo com eles (D3D12 CheckFeatureSupport, OPTIONS7): GTX 10 e mais
+///                            antigas, Radeon RX 5000 e mais antigas não têm, e o mundo não aparece
+///   memória (RAM + virtual)  a queda mais comum ("memory allocation failed", 0x8007000E): a memória virtual
+///                            desligada, pequena, ou sem espaço para crescer
+///   espaço em disco          o cache de shaders passa de 10 GB
+///   marcador .victory-root   um código-fonte de port extraído na pasta do jogo: os ports se recusam a gravar ali
+///   pasta do jogo            dentro do OneDrive (sincroniza e trava arquivos) ou de Arquivos de Programas (permissão)
+///   port x placa             XEN é para AMD; Victory NVIDIA e sixmoon, para NVIDIA
+/// </summary>
+public static class PcCheck
+{
+    private const ulong GB = 1UL << 30;
+
+    public static List<PcItem> Run(string port, string? gameDir, string? dataDir, string gpuName, bool? meshShaders)
+    {
+        var items = new List<PcItem>();
+        var amdCard = gpuName.Contains("Radeon", StringComparison.OrdinalIgnoreCase) || gpuName.Contains("AMD", StringComparison.OrdinalIgnoreCase);
+        var nvCard = gpuName.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || gpuName.Contains("GeForce", StringComparison.OrdinalIgnoreCase);
+
+        // placa: mesh shaders
+        items.Add(meshShaders switch
+        {
+            false => new PcItem("mesh", PcItem.Bad, Tr.T("Placa sem mesh shaders"),
+                Tr.F("A {0} não tem mesh shaders, que o jogo usa para desenhar o mundo (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga). O jogo abre, mas a cidade não aparece ou ele cai.", gpuName.Length > 0 ? gpuName : Tr.T("sua placa"))),
+            true => new PcItem("mesh", PcItem.Ok, Tr.T("Placa compatível"), Tr.F("A {0} tem mesh shaders.", gpuName)),
+            _ => new PcItem("mesh", PcItem.Ok, Tr.T("Placa"), gpuName.Length > 0 ? gpuName : Tr.T("Não deu para conferir a placa.")),
+        });
+
+        // port certo para a placa
+        if (port == "amd" && nvCard && !amdCard)
+            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("O RAZDA4A XEN é para placas AMD. Com NVIDIA, escolha NVIDIA (Victory), SIXMOON ou COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
+        else if (port is "nvidia" or "sixmoon" && amdCard && !nvCard)
+            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA. Com AMD, o recomendado é o AMD (RAZDA4A XEN) ou o COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
+
+        // memória: RAM + memória virtual
+        items.Add(Memory());
+
+        // espaço em disco para o cache de shaders
+        if (DriveOf(dataDir ?? gameDir) is { } drive)
+        {
+            try
+            {
+                var free = (ulong)new DriveInfo(drive).AvailableFreeSpace;
+                items.Add(free < 10 * GB
+                    ? new PcItem("disk", PcItem.Bad, Tr.T("Pouco espaço em disco"), Tr.F("Só {0} GB livres em {1}: o cache de shaders passa de 10 GB e o jogo pode travar ou cair. Libere espaço ou mude a pasta de dados em PASTAS.", free / GB, drive), FixAction.ChangeFolder, Tr.T("ABRIR PASTAS"))
+                    : free < 25 * GB
+                        ? new PcItem("disk", PcItem.Warn, Tr.T("Espaço em disco apertado"), Tr.F("{0} GB livres em {1}. O cache de shaders cresce com o tempo: o ideal é ter 25 GB ou mais.", free / GB, drive), FixAction.ChangeFolder, Tr.T("ABRIR PASTAS"))
+                        : new PcItem("disk", PcItem.Ok, Tr.T("Espaço em disco"), Tr.F("{0} GB livres em {1}.", free / GB, drive)));
+            }
+            catch { /* disco que não responde: sem esse item */ }
+        }
+
+        // marcador de código-fonte na pasta do jogo (ou acima dela)
+        if (gameDir is not null && SourceMarkers(gameDir) is { Count: > 0 } markers)
+            items.Add(new PcItem("marker", PcItem.Bad, Tr.T("Código-fonte de um port na pasta do jogo"),
+                Tr.F("Tem um arquivo .victory-root em {0} (vem do código-fonte de um port extraído ali). Os ports se recusam a gravar shaders e saves nessa pasta. Apagar esse arquivo é seguro: ele é vazio.", Path.GetDirectoryName(markers[0])!),
+                FixAction.RemoveSourceMarker, Tr.T("APAGAR O ARQUIVO")));
+
+        // onde está a pasta do jogo
+        if (gameDir is not null)
+        {
+            var full = Path.GetFullPath(gameDir);
+            var pf = new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }
+                .Where(p => p.Length > 0);
+            if (full.Contains(Path.DirectorySeparatorChar + "OneDrive", StringComparison.OrdinalIgnoreCase))
+                items.Add(new PcItem("folder", PcItem.Warn, Tr.T("Jogo dentro do OneDrive"), Tr.T("O OneDrive sincroniza e trava arquivos enquanto o jogo usa. Mova a pasta do jogo para fora dele (ex.: C:\\Jogos)."), FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA")));
+            else if (pf.Any(p => full.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+                items.Add(new PcItem("folder", PcItem.Warn, Tr.T("Jogo em Arquivos de Programas"), Tr.T("Lá o Windows pede administrador para gravar, e os ports gravam na pasta do jogo. Mova para uma pasta comum (ex.: C:\\Jogos)."), FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA")));
+        }
+        return items;
+    }
+
+    // ------------------------------------------------------------------ memória
+
+    private static PcItem Memory()
+    {
+        if (!OperatingSystem.IsWindows()) return new PcItem("memory", PcItem.Ok, Tr.T("Memória"), "");
+        var st = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+        if (!GlobalMemoryStatusEx(ref st)) return new PcItem("memory", PcItem.Ok, Tr.T("Memória"), "");
+        var ram = (st.TotalPhys + GB / 2) / GB;
+        var commit = st.TotalPageFile / GB; // o limite agora: RAM + o tamanho atual da memória virtual
+        var (managed, maxCustomGb, none) = PagingFiles();
+        var fix = (FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"));
+        if (none)
+            return new PcItem("memory", PcItem.Bad, Tr.T("Memória virtual desligada"),
+                Tr.F("Com {0} GB de RAM e sem memória virtual, o jogo fica sem memória e cai (\"memory allocation failed\"). Ligue em \"Gerenciado pelo sistema\".", ram), fix.Item1, fix.Item2);
+        if (!managed && (long)ram + maxCustomGb < 32)
+            return new PcItem("memory", PcItem.Bad, Tr.T("Memória virtual pequena"),
+                Tr.F("{0} GB de RAM + {1} GB de memória virtual: pouco para o jogo, que cai por falta de memória. Deixe em \"Gerenciado pelo sistema\" (ou pelo menos {2} GB).", ram, maxCustomGb, Math.Max(16, 40 - (long)ram)), fix.Item1, fix.Item2);
+        if (managed && DriveOf(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) is { } sys)
+        {
+            try
+            {
+                var free = (ulong)new DriveInfo(sys).AvailableFreeSpace / GB;
+                if (ram <= 16 && free < 20)
+                    return new PcItem("memory", PcItem.Warn, Tr.T("Memória virtual sem espaço para crescer"),
+                        Tr.F("Com {0} GB de RAM o jogo usa bastante memória virtual, e o {1} só tem {2} GB livres para ela crescer. Libere espaço no {1}.", ram, sys, free));
+            }
+            catch { /* sem o disco: segue */ }
+        }
+        return ram < 16
+            ? new PcItem("memory", PcItem.Warn, Tr.T("Pouca RAM"), Tr.F("{0} GB de RAM: o jogo pede 16 GB. Feche o navegador e outros programas antes de jogar.", ram))
+            : new PcItem("memory", PcItem.Ok, Tr.T("Memória"), Tr.F("{0} GB de RAM, memória virtual {1}.", ram, managed ? Tr.T("gerenciada pelo sistema") : Tr.F("de até {0} GB", maxCustomGb)));
+    }
+
+    /// <summary>
+    /// Como está a memória virtual (registro PagingFiles): gerenciada pelo sistema ("?:\pagefile.sys" ou tamanho 0 0),
+    /// tamanho fixo (soma dos máximos, em GB) ou desligada.
+    /// </summary>
+    private static (bool Managed, long MaxCustomGb, bool None) PagingFiles()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return (true, 0, false);
+            using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management");
+            if (k?.GetValue("PagingFiles") is not string[] entries) return (true, 0, false);
+            var list = entries.Select(e => e.Trim()).Where(e => e.Length > 0).ToList();
+            if (list.Count == 0) return (false, 0, true);
+            var managed = false;
+            long maxMb = 0;
+            foreach (var e in list)
+            {
+                var parts = e.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts[0].StartsWith("?:", StringComparison.Ordinal) || parts.Length < 3 || (parts[1] == "0" && parts[2] == "0")) managed = true;
+                else if (long.TryParse(parts[2], out var mb)) maxMb += mb;
+            }
+            return (managed, maxMb / 1024, false);
+        }
+        catch { return (true, 0, false); }
+    }
+
+    // ------------------------------------------------------------------ marcador de código-fonte
+
+    /// <summary>Os .victory-root na pasta do jogo e nas de cima (é o que os ports procuram: ensure_outside_repo).</summary>
+    public static List<string> SourceMarkers(string dir)
+    {
+        var found = new List<string>();
+        try
+        {
+            for (var d = new DirectoryInfo(Path.GetFullPath(dir)); d is not null; d = d.Parent)
+            {
+                var f = Path.Combine(d.FullName, ".victory-root");
+                if (File.Exists(f)) found.Add(f);
+            }
+        }
+        catch { /* sem acesso a alguma pasta de cima: para ali */ }
+        return found;
+    }
+
+    /// <summary>Apaga os marcadores (só arquivos pequenos: o marcador é vazio ou quase). Devolve quantos apagou.</summary>
+    public static int RemoveSourceMarkers(string dir)
+    {
+        var n = 0;
+        foreach (var f in SourceMarkers(dir))
+        {
+            try
+            {
+                if (new FileInfo(f).Length > 4096) continue; // não é o marcador: não mexe
+                File.SetAttributes(f, FileAttributes.Normal);
+                File.Delete(f);
+                n++;
+            }
+            catch { /* sem permissão: fica, e o aviso continua */ }
+        }
+        return n;
+    }
+
+    private static string? DriveOf(string? path)
+    {
+        try { return string.IsNullOrEmpty(path) ? null : Path.GetPathRoot(Path.GetFullPath(path)); }
+        catch { return null; }
+    }
+
+    // ------------------------------------------------------------------ mesh shaders (D3D12)
+
+    /// <summary>
+    /// A placa de mais memória de vídeo tem mesh shaders? (D3D12CreateDevice nela e CheckFeatureSupport OPTIONS7.)
+    /// null = não deu para saber (sem D3D12, driver muito antigo). Leva uns 100 ms: o launcher guarda por placa.
+    /// </summary>
+    public static bool? MeshShaders()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        IntPtr factory = IntPtr.Zero, best = IntPtr.Zero, device = IntPtr.Zero;
+        try
+        {
+            var iidFactory = new Guid("770aae78-f26f-4dba-a829-253c83d1b387"); // IDXGIFactory1
+            if (CreateDXGIFactory1(ref iidFactory, out factory) < 0) return null;
+            var enumAdapters1 = Method<EnumAdapters1Fn>(factory, 12);
+            ulong bestVram = 0;
+            for (uint i = 0; i < 16; i++)
+            {
+                if (enumAdapters1(factory, i, out var adapter) < 0 || adapter == IntPtr.Zero) break;
+                if (Method<GetDesc1Fn>(adapter, 10)(adapter, out var desc) >= 0 && (desc.Flags & 2) == 0 && desc.DedicatedVideoMemory.ToUInt64() > bestVram)
+                {
+                    if (best != IntPtr.Zero) Release(best);
+                    best = adapter;
+                    bestVram = desc.DedicatedVideoMemory.ToUInt64();
+                }
+                else Release(adapter);
+            }
+            var iidDevice = new Guid("189819f1-1db6-4b57-be54-1821339b85f7"); // ID3D12Device
+            if (D3D12CreateDevice(best, 0xb000 /* D3D_FEATURE_LEVEL_11_0 */, ref iidDevice, out device) < 0 || device == IntPtr.Zero) return null;
+            var opts = new Options7();
+            var check = Method<CheckFeatureSupportFn>(device, 13); // ID3D12Device::CheckFeatureSupport
+            if (check(device, 32 /* D3D12_FEATURE_D3D12_OPTIONS7 */, ref opts, (uint)Marshal.SizeOf<Options7>()) < 0)
+                return false; // runtime que nem conhece OPTIONS7 (Windows antigo): também não tem mesh shaders
+            return opts.MeshShaderTier > 0;
+        }
+        catch { return null; }
+        finally
+        {
+            if (device != IntPtr.Zero) Release(device);
+            if (best != IntPtr.Zero) Release(best);
+            if (factory != IntPtr.Zero) Release(factory);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Options7 { public int MeshShaderTier, SamplerFeedbackTier; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct AdapterDesc1
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Description;
+        public uint VendorId, DeviceId, SubSysId, Revision;
+        public UIntPtr DedicatedVideoMemory, DedicatedSystemMemory, SharedSystemMemory;
+        public uint LuidLow;
+        public int LuidHigh;
+        public uint Flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatus
+    {
+        public uint Length, MemoryLoad;
+        public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int EnumAdapters1Fn(IntPtr self, uint index, out IntPtr adapter);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int GetDesc1Fn(IntPtr self, out AdapterDesc1 desc);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int CheckFeatureSupportFn(IntPtr self, int feature, ref Options7 data, uint size);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate uint ReleaseFn(IntPtr self);
+
+    private static T Method<T>(IntPtr com, int slot) where T : Delegate =>
+        Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(com), slot * IntPtr.Size));
+
+    private static void Release(IntPtr com)
+    {
+        try { Method<ReleaseFn>(com, 2)(com); } catch { /* ignora */ }
+    }
+
+    [DllImport("dxgi.dll")] private static extern int CreateDXGIFactory1(ref Guid riid, out IntPtr factory);
+    [DllImport("d3d12.dll")] private static extern int D3D12CreateDevice(IntPtr adapter, int minFeatureLevel, ref Guid riid, out IntPtr device);
+    [DllImport("kernel32.dll")] private static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+}
