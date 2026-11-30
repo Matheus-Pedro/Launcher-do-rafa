@@ -414,7 +414,7 @@ def _fail_upper(failed, sessions, z=1.96):
     return (c + m) / d
 
 
-MOD_PORTS = {"nvidia", "amd"}   # os ports com mod menu
+MOD_PORTS = PORTS                # os ports com mod menu: todos
 
 
 def recommend(gpu, port, days=14):
@@ -423,7 +423,7 @@ def recommend(gpu, port, days=14):
     por partida; fechar cedo sem erro não conta) e, para a placa, a configuração com mais FPS em jogo (de pelo menos
     2 PCs). Só números juntos.
     best_version: a mais estável (o menor "pior caso" da taxa de falha, com 10 partidas ou mais).
-    mod_best_version (ports com mod menu): a mais estável entre as versões em que o mod menu funciona. Versão com 5
+    mod_best_version: a mais estável entre as versões em que o mod menu funciona. Versão com 5
     ou mais partidas longas com o mod menu e que liga em menos de 40% delas fica de fora; se alguma versão já tem o
     mod menu ligando em 2 partidas longas ou mais, a escolha fica só entre essas.
     """

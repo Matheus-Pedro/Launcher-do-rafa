@@ -100,8 +100,8 @@ static void DirOf(wchar_t *path) {
     if (s) *s = 0;
 }
 
-/* O game_scarlett_master.exe: o que o port recebeu na linha de comando, senão na pasta do port ou na de cima
-   (o RAZDA4A XEN fica em <jogo>\RAZDA4A-XEN). */
+/* O game_scarlett_master.exe: o que o port recebeu na linha de comando (o .exe, ou a pasta do jogo), senão subindo
+   da pasta do port até 4 níveis (o RAZDA4A XEN fica em <jogo>\RAZDA4A-XEN; o cool_fox em <jogo>\cool_fox\target\release). */
 static BOOL FindGameExe(HMODULE self, wchar_t *out) {
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -116,13 +116,21 @@ static BOOL FindGameExe(HMODULE self, wchar_t *out) {
                     return TRUE;
                 }
             }
+            if (len > 2 && len < MAX_PATH - 32) {  // a pasta do jogo (ex.: "--game <pasta>")
+                wchar_t cand[MAX_PATH];
+                _snwprintf(cand, MAX_PATH, L"%ls\\game_scarlett_master.exe", argv[i]);
+                if (FileExists(cand) && GetFullPathNameW(cand, MAX_PATH, out, NULL)) {
+                    LocalFree(argv);
+                    return TRUE;
+                }
+            }
         }
         LocalFree(argv);
     }
     wchar_t dir[MAX_PATH];
     GetModuleFileNameW(self, dir, MAX_PATH);
     DirOf(dir);
-    for (int up = 0; up < 2; up++) {
+    for (int up = 0; up < 5; up++) {
         _snwprintf(out, MAX_PATH, L"%ls\\game_scarlett_master.exe", dir);
         if (FileExists(out)) return TRUE;
         DirOf(dir);

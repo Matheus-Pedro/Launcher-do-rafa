@@ -2525,7 +2525,7 @@ public partial class MainWindow : Window
         PrimaryIcon.IsVisible = enabled;
         _primaryAction = action;
         PrimaryBtn.IsEnabled = enabled;
-        // JOGAR COM MOD MENU: só quando o botão principal é o JOGAR, e no Victory NVIDIA ou no RAZDA4A XEN
+        // JOGAR COM MOD MENU: só quando o botão principal é o JOGAR (em todos os ports)
         var isPlay = action is not null ? action == (Func<Task>)LaunchAsync : PreviewMode && text == T("JOGAR"); // a prévia não tem ação
         _primaryIsPlay = enabled && isPlay;
         UpdateModPlay();
@@ -2587,7 +2587,7 @@ public partial class MainWindow : Window
     private async Task UpdateModMenuQuietlyAsync()
     {
         var game = _settings.GamePath;
-        foreach (var port in new[] { "nvidia", "amd" }.Where(p => ModMenu.Installed(p, game)))
+        foreach (var port in ModMenu.Ports.Where(p => ModMenu.Installed(p, game)))
         {
             try
             {

@@ -647,7 +647,7 @@
                 <ProgressBar x:Name="Progress" Classes="neon" Minimum="0" Maximum="100" IsIndeterminate="True"/>
               </StackPanel>
 
-              <!-- botão principal; ao lado, JOGAR COM MOD MENU (só Victory NVIDIA e RAZDA4A XEN, com o jogo pronto) -->
+              <!-- botão principal; ao lado, JOGAR COM MOD MENU (em todos os ports, com o jogo pronto) -->
               <Grid ColumnDefinitions="*,Auto">
                 <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D">
                   <Button x:Name="PrimaryBtn" Classes="primary" Height="60">
