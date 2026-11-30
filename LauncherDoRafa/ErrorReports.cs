@@ -19,6 +19,13 @@ public sealed record ErrorReport(string Kind, string Message, string Port = "", 
     public string Version { get; init; } = "";
     /// <summary>Um erro conhecido (KnownProblem.Code): vai sem log, só para a conta.</summary>
     public string? Known { get; init; }
+    /// <summary>
+    /// Da partida, para o autor do port achar a causa: as opções do port, se o mod menu estava ligado e com quantos
+    /// minutos caiu. Lido depois que o jogo fechou (não pesa no jogo). null = não é de uma partida.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? GameSettings { get; init; }
+    public bool? ModMenuOn { get; init; }
+    public double? Minutes { get; init; }
 }
 
 /// <summary>Um problema que já se sabe o que é, com o que a pessoa pode fazer (e o botão que faz).</summary>
@@ -93,6 +100,16 @@ public static class ErrorReports
                 ["port"] = report.PortKey,
                 ["version"] = report.Version.Length > 0 ? report.Version : report.Port,
                 ["log"] = log,
+                // para o autor do port: o driver (vem junto do nome da placa), o agendamento de GPU, a memória total
+                ["gpu_full"] = Clip(GpuInfo.Current, 300),
+                ["hags"] = PcCheck.HardwareScheduling(),
+                ["commit_gb"] = CommitLimitGb(),
+                ["context"] = report.Minutes is null && report.GameSettings is null ? null : new Dictionary<string, object?>
+                {
+                    ["settings"] = CleanSettings(report.GameSettings)?.Take(40).ToDictionary(p => p.Key, p => p.Value),
+                    ["mod_menu"] = report.ModMenuOn,
+                    ["minutes"] = report.Minutes is { } m ? Math.Round(m, 1) : null,
+                },
             });
             return await PostAsync(cfg, "/report", body);
         }
@@ -119,12 +136,37 @@ public static class ErrorReports
                 ["samples"] = s.Samples,
                 ["active_minutes"] = Math.Round(s.ActiveMinutes, 1),
                 // só as opções com valor (vazio = o padrão do port), sem caminhos de pasta
-                ["settings"] = s.Settings?.Where(p => p.Value.Length is > 0 and <= 60 && !p.Value.Contains('\\') && !p.Value.Contains(':'))
-                                         .Take(60).ToDictionary(p => p.Key, p => p.Value),
+                ["settings"] = CleanSettings(s.Settings)?.Take(60).ToDictionary(p => p.Key, p => p.Value),
             });
             return await PostAsync(cfg, "/session", body);
         }
         catch { return false; }
+    }
+
+    /// <summary>Só as opções com valor (vazio = o padrão do port), sem caminhos de pasta.</summary>
+    private static IEnumerable<KeyValuePair<string, string>>? CleanSettings(IReadOnlyDictionary<string, string>? s) =>
+        s?.Where(p => p.Value.Length is > 0 and <= 60 && !p.Value.Contains('\\') && !p.Value.Contains(':'));
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct PerfInfo
+    {
+        public uint Cb; public UIntPtr CommitTotal, CommitLimit, CommitPeak, PhysicalTotal, PhysicalAvailable, SystemCache,
+            KernelTotal, KernelPaged, KernelNonpaged, PageSize; public uint HandleCount, ProcessCount, ThreadCount;
+    }
+    [System.Runtime.InteropServices.DllImport("psapi.dll", SetLastError = true)]
+    private static extern bool GetPerformanceInfo(out PerfInfo info, uint cb);
+
+    /// <summary>A memória total que o Windows deixa usar (RAM + memória virtual), em GB: pouca derruba os ports. null = não deu para ler.</summary>
+    private static double? CommitLimitGb()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return null;
+            var size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<PerfInfo>();
+            if (!GetPerformanceInfo(out var p, size)) return null;
+            return Math.Round((double)p.CommitLimit * (double)p.PageSize / (1L << 30));
+        }
+        catch { return null; }
     }
 
     /// <summary>O que vai em todo relatório: o código do PC (sorteado) e o PC sem nada da pessoa.</summary>

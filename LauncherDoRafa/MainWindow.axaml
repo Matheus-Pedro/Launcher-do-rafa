@@ -201,7 +201,7 @@
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Foreground" Value="#A69BB3"/>
-      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Padding" Value="10,6"/>
       <Setter Property="CornerRadius" Value="9"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -595,6 +595,12 @@
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M8,0 L9.4,0.2 L9.8,2.1 C10.4,2.3 10.9,2.6 11.4,3 L13.2,2.3 L14.2,3.3 L13.5,5.1 C13.9,5.6 14.2,6.2 14.4,6.8 L16.3,7.2 L16.3,8.8 L14.4,9.2 C14.2,9.8 13.9,10.4 13.5,10.9 L14.2,12.7 L13.2,13.7 L11.4,13 C10.9,13.4 10.4,13.7 9.8,13.9 L9.4,15.8 L7.8,15.8 L7.4,13.9 C6.8,13.7 6.2,13.4 5.7,13 L3.9,13.7 L2.9,12.7 L3.6,10.9 C3.2,10.4 2.9,9.8 2.7,9.2 L0.8,8.8 L0.8,7.2 L2.7,6.8 C2.9,6.2 3.2,5.6 3.6,5.1 L2.9,3.3 L3.9,2.3 L5.7,3 C6.2,2.6 6.8,2.3 7.4,2.1 L7.8,0.2 Z M8.6,5.2 A2.8,2.8 0 1 0 8.6,10.8 A2.8,2.8 0 1 0 8.6,5.2 Z"/>
                   <TextBlock Text="Configurações" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="NavReportsBtn" Classes="nav" ToolTip.Tip="Os problemas mais comuns de cada port, de quem joga pelo launcher">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M0,16 L0,9 L4,9 L4,16 Z M6,16 L6,4 L10,4 L10,16 Z M12,16 L12,0 L16,0 L16,16 Z"/>
+                  <TextBlock Text="Relatórios" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
               <Button x:Name="ModsBtn" Classes="gift" IsVisible="False" HorizontalAlignment="Stretch" Margin="0,8,0,4"
@@ -1095,6 +1101,32 @@
         </Border>
       </Border>
       <!-- ===================== BACKUP DOS SAVES ===================== -->
+      <!-- ===================== RELATÓRIOS (os problemas mais comuns do port, juntos e anônimos) ===================== -->
+      <Border x:Name="ReportsOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="680" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="ReportsTitle" Text="RELATÓRIOS" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                <Button Grid.Column="1" x:Name="ReportsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Os problemas mais comuns nos últimos 7 dias, de quem joga pelo launcher: juntos e sem nada de ninguém. Serve para ver se o seu problema é só seu e para os autores dos ports acharem a causa."/>
+              <WrapPanel x:Name="ReportsPorts" Margin="0,8,0,0"/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+              <TextBlock x:Name="ReportsNote" FontSize="11" Foreground="#99FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <Button Grid.Column="1" x:Name="ReportsDoneBtn" Classes="ghost" Content="PRONTO"/>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="ReportsList" Spacing="8" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
       <Border x:Name="SavesOverlay" IsVisible="False" Background="#CC05010C">
         <Border Width="600" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
                 CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">

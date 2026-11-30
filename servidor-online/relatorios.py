@@ -77,6 +77,12 @@ def db():
                           ("mod_menu", "TEXT")):
             if col not in have:
                 conn.execute(f"ALTER TABLE sessions ADD COLUMN {col} {kind}")
+        # os detalhes para o autor do port (driver, Windows, opções da partida...): em cada log guardado e o driver
+        # em cada ocorrência (para o resumo "em quais drivers acontece")
+        if "extra" not in {r[1] for r in conn.execute("PRAGMA table_info(error_logs)")}:
+            conn.execute("ALTER TABLE error_logs ADD COLUMN extra TEXT")
+        if "driver" not in {r[1] for r in conn.execute("PRAGMA table_info(error_hits)")}:
+            conn.execute("ALTER TABLE error_hits ADD COLUMN driver TEXT")
         conn.commit()
         _db = conn
         return _db
@@ -145,6 +151,42 @@ def _error_key(message):
     return "\n".join(out)
 
 
+def nvidia_driver(version):
+    """A versão do driver como a NVIDIA mostra: 32.0.15.6094 (a do Windows) vira 560.94. As outras ficam como vieram."""
+    m = re.fullmatch(r"\d+\.\d+\.(\d+)\.(\d+)", version or "")
+    if not m:
+        return version or ""
+    digits = (m.group(1) + m.group(2).zfill(4))[-5:]
+    return f"{int(digits[:-2])}.{digits[-2:]}"
+
+
+def _driver_of(gpu_full):
+    """De "NVIDIA GeForce RTX 4070 32.0.15.6094 | ..." (a placa principal com o driver), a versão do driver."""
+    first = (gpu_full or "").split("|")[0].strip()
+    m = re.search(r"(\d+\.\d+\.\d+\.\d+)\s*$", first)
+    if not m:
+        return ""
+    ver = m.group(1)
+    return nvidia_driver(ver) if re.search(r"nvidia|geforce|rtx|gtx", first, re.I) else ver
+
+
+def _extra_json(d):
+    """
+    O que ajuda o autor do port a achar a causa, sem nada da pessoa: launcher, processador, Windows, RAM, VRAM, driver,
+    agendamento de GPU, limite de memória (RAM + virtual) e, da partida, as opções principais, o mod menu e os minutos.
+    """
+    ctx = d.get("context") if isinstance(d.get("context"), dict) else {}
+    settings = ctx.get("settings") if isinstance(ctx.get("settings"), dict) else {}
+    clean = {
+        "launcher": _s(d.get("launcher"), 20), "cpu": _s(d.get("cpu"), 80), "os": _s(d.get("os"), 80),
+        "ram": _f(d.get("ram"), 0, 4096), "vram": _f(d.get("vram"), 0, 512), "driver": _driver_of(_s(d.get("gpu_full"), 300)),
+        "hags": d.get("hags") if isinstance(d.get("hags"), bool) else None, "commit_gb": _f(d.get("commit_gb"), 0, 65536),
+        "settings": {_s(k, 60): _s(v, 60) for k, v in list(settings.items())[:40]},
+        "mod_menu": bool(ctx.get("mod_menu")) if "mod_menu" in ctx else None, "minutes": _f(ctx.get("minutes"), 0, 100000),
+    }
+    return json.dumps({k: v for k, v in clean.items() if v not in (None, "", {})}, ensure_ascii=False, separators=(",", ":"))
+
+
 def add_error(d):
     """Um erro: soma no tipo (sig) e guarda o detalhe. Devolve True se o tipo é novo (para avisar no Discord)."""
     if _closed_early(d.get("kind")):
@@ -165,11 +207,12 @@ def add_error(d):
                       (sig, _s(d.get("kind"), 120), _s(d.get("known"), 40) or None, _s(d.get("message"), 2000), now, now))
         else:
             c.execute("UPDATE errors SET count=count+1, last=? WHERE sig=?", (now, sig))
-        c.execute("INSERT INTO error_hits VALUES (?,?,?,?,?,?,?,?)",
-                  (sig, now, pc_hash(_s(d.get("pc"), 64)), port, _s(d.get("version"), 60), _s(d.get("launcher"), 20), gpu, gpu_key(gpu)))
-        if log:
-            c.execute("INSERT INTO error_logs (sig, ts, port, version, gpu, message, log) VALUES (?,?,?,?,?,?,?)",
-                      (sig, now, port, _s(d.get("version"), 60), gpu, _s(d.get("message"), 2000), log))
+        c.execute("INSERT INTO error_hits (sig, ts, pc, port, version, launcher, gpu, gpu_key, driver) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (sig, now, pc_hash(_s(d.get("pc"), 64)), port, _s(d.get("version"), 60), _s(d.get("launcher"), 20), gpu, gpu_key(gpu),
+                   _driver_of(_s(d.get("gpu_full"), 300))))
+        if log or not _s(d.get("known")):
+            c.execute("INSERT INTO error_logs (sig, ts, port, version, gpu, message, log, extra) VALUES (?,?,?,?,?,?,?,?)",
+                      (sig, now, port, _s(d.get("version"), 60), gpu, _s(d.get("message"), 2000), log, _extra_json(d)))
             c.execute("DELETE FROM error_logs WHERE sig=? AND id NOT IN (SELECT id FROM error_logs WHERE sig=? ORDER BY ts DESC LIMIT ?)",
                       (sig, sig, LOGS_PER_ERROR))
         c.commit()
@@ -616,6 +659,54 @@ def summary(days=30, limit=60):
 
 
 def error_logs(sig):
+    """Os logs guardados de um erro (com os detalhes do PC e da partida) e o resumo de todas as ocorrências."""
     with _db_lock:
-        return [dict(r) for r in db().execute(
-            "SELECT ts, port, version, gpu, message, log FROM error_logs WHERE sig=? ORDER BY ts DESC", (sig,))]
+        c = db()
+        logs = [dict(r) for r in c.execute(
+            "SELECT ts, port, version, gpu, message, log, extra FROM error_logs WHERE sig=? ORDER BY ts DESC", (sig,))]
+        since = time.time() - 30 * 86400
+        def top(col):
+            return [{"name": r[0], "count": r[1]} for r in c.execute(
+                f"SELECT {col}, COUNT(*) FROM error_hits WHERE sig=? AND ts>=? AND {col} IS NOT NULL AND {col} != '' "
+                f"GROUP BY {col} ORDER BY 2 DESC LIMIT 8", (sig, since))]
+        summary = {"gpus": top("gpu"), "drivers": top("driver"), "versions": top("version"), "launchers": top("launcher"),
+                   "pcs": c.execute("SELECT COUNT(DISTINCT pc) FROM error_hits WHERE sig=? AND ts>=?", (sig, since)).fetchone()[0],
+                   "count": c.execute("SELECT COUNT(*) FROM error_hits WHERE sig=? AND ts>=?", (sig, since)).fetchone()[0]}
+        row = c.execute("SELECT kind, message, first, last, known FROM errors WHERE sig=?", (sig,)).fetchone()
+    for l in logs:
+        try:
+            l["extra"] = json.loads(l["extra"]) if l["extra"] else {}
+        except ValueError:
+            l["extra"] = {}
+    return {"error": dict(row) if row else None, "summary": summary, "logs": logs}
+
+
+def public_issues(port, days=7, limit=8):
+    """
+    Público (a aba RELATÓRIOS do launcher, para a comunidade e os autores dos ports): os problemas mais comuns de um
+    port, juntos e sem nada de ninguém: o tipo, a primeira linha (sem caminhos de pasta), quantas vezes, em quantos PCs,
+    as placas, os drivers e as versões do port.
+    """
+    port = port_of(port)
+    since = time.time() - days * 86400
+    with _db_lock:
+        c = db()
+        rows = c.execute("""
+            SELECT e.sig, e.kind, e.known, e.message, COUNT(*) AS n, COUNT(DISTINCT h.pc) AS pcs, MAX(h.ts) AS last
+            FROM error_hits h JOIN errors e ON e.sig = h.sig
+            WHERE h.port=? AND h.ts>=? GROUP BY e.sig ORDER BY pcs DESC, n DESC LIMIT 40""", (port, since)).fetchall()
+        out = []
+        for r in rows:
+            if _closed_early(r["kind"]) or len(out) >= limit:
+                continue
+            def top(col):
+                return [{"name": x[0], "count": x[1]} for x in c.execute(
+                    f"SELECT {col}, COUNT(*) FROM error_hits WHERE sig=? AND port=? AND ts>=? AND {col} IS NOT NULL AND {col} != '' "
+                    f"GROUP BY {col} ORDER BY 2 DESC LIMIT 5", (r["sig"], port, since))]
+            line = _error_key(r["message"] or "").split("\n")[0]
+            line = re.sub(r"[A-Za-z]:\\(?:[^\\'\"\r\n:]+\\)*", "<pasta>\\\\", line)[:220]
+            out.append({"kind": r["kind"], "known": r["known"], "line": line, "count": r["n"], "pcs": r["pcs"], "last": r["last"],
+                        "gpus": top("gpu"), "drivers": top("driver"), "versions": top("version")})
+        totals = dict(c.execute("""SELECT COUNT(*) AS sessions, SUM(CASE WHEN result IN ('caiu','nao_abriu') THEN 1 ELSE 0 END) AS failed,
+                                          COUNT(DISTINCT pc) AS pcs FROM sessions WHERE port=? AND ts>=?""", (port, since)).fetchone())
+    return {"port": port, "name": PORT_NAMES.get(port, port), "days": days, "totals": totals, "issues": out}

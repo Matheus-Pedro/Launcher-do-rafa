@@ -30,6 +30,7 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /compat?gpu=<placa>   público: por port, quantos PCs com essa placa rodaram / não abriram, e o FPS médio
     GET  /painel?key=<ADMIN_KEY>[&dias=30]      o painel (compatibilidade por placa e os erros mais comuns)
     GET  /api/resumo?key=<ADMIN_KEY>[&dias=30]  o mesmo, em JSON
+    GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
     GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
 
@@ -240,6 +241,13 @@ class Handler(BaseHTTPRequestHandler):
             self.stream(parse_qs(url.query).get("id", [""])[0])
         elif url.path == "/compat":
             self.reply(200, relatorios.compat(parse_qs(url.query).get("gpu", [""])[0][:200]))
+        elif url.path == "/problemas":
+            q = parse_qs(url.query)
+            try:
+                days = max(1, min(30, int(q.get("days", ["7"])[0])))
+            except ValueError:
+                days = 7
+            self.reply(200, relatorios.public_issues(q.get("port", ["nvidia"])[0][:20], days))
         elif url.path == "/recomenda":
             q = parse_qs(url.query)
             self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))

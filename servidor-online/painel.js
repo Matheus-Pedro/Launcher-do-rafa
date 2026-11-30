@@ -523,24 +523,78 @@ function viewErrors(rows) {
   return card;
 }
 
+const HAGS = v => v === true ? "ligado" : v === false ? "desligado" : "?";
+/** "Microsoft Windows NT 10.0.22631.0" -> "Windows 11 (build 22631)". */
+const winName = os => { const m = /10\.0\.(\d+)/.exec(os || ""); return m ? `Windows ${+m[1] >= 22000 ? 11 : 10} (build ${m[1]})` : os; };
+const tops = list => (list || []).map(x => `${x.name} (${x.count})`).join(" · ") || "?";
+
+/** O texto pronto para colar numa issue do port: sem nada da pessoa, só o que ajuda a achar a causa. */
+function issueText(e, data) {
+  const s = data.summary || {}, l = (data.logs || [])[0] || {}, x = l.extra || {};
+  const port = PORT[l.port]?.name || l.port || Object.keys(e.ports)[0] || "?";
+  const settings = Object.entries(x.settings || {}).map(([k, v]) => `${k}=${v}`).join(", ");
+  const tail = (l.log || "").split("\n").slice(-60).join("\n");
+  return [
+    `## ${e.kind}: ${firstLine(e.message)}`, "",
+    `Relatado pelo Launcher do Rafa (jogadores com o launcher, últimos 30 dias): **${fmt(s.count || e.recent)} vezes em ${fmt(s.pcs || e.pcs)} PCs**.`, "",
+    "### Onde acontece",
+    `- Versões do port: ${tops(s.versions)}`,
+    `- Placas: ${tops(s.gpus)}`,
+    `- Drivers: ${tops(s.drivers)}`, "",
+    "### Exemplo mais recente",
+    `- Port: ${port} ${l.version || ""}`,
+    `- Placa: ${l.gpu || "?"}${x.driver ? " · driver " + x.driver : ""}${x.vram ? ` · ${x.vram} GB de VRAM` : ""}`,
+    `- Processador: ${x.cpu || "?"} · RAM: ${x.ram ? x.ram + " GB" : "?"} · Memória total (RAM + virtual): ${x.commit_gb ? x.commit_gb + " GB" : "?"}`,
+    `- Windows: ${winName(x.os) || "?"} · Agendamento de GPU (HAGS): ${HAGS(x.hags)}`,
+    x.minutes != null ? `- Caiu depois de ${Math.round(x.minutes)} min de jogo · Mod menu: ${x.mod_menu ? "ligado" : "desligado"}` : null,
+    settings ? `- Opções: ${settings}` : null, "",
+    "### Mensagem", "```", (e.message || "").slice(0, 3000), "```",
+    tail ? "### Fim do log\n```\n" + tail + "\n```" : null,
+  ].filter(v => v !== null).join("\n");
+}
+
+function sysBlock(x) {
+  if (!x || !Object.keys(x).length) return null;
+  const kv = (k, v) => v === undefined || v === null || v === "" ? null : el("span", { class: "tag" }, el("b", { text: k + " " }), String(v));
+  return el("div", { class: "err-meta", style: "margin:4px 0" },
+    kv("driver", x.driver), kv("VRAM", x.vram && x.vram + " GB"), kv("RAM", x.ram && x.ram + " GB"), kv("memória total", x.commit_gb && x.commit_gb + " GB"),
+    kv("CPU", x.cpu), kv("Windows", winName(x.os)), kv("HAGS", x.hags === undefined ? null : HAGS(x.hags)), kv("launcher", x.launcher),
+    kv("mod menu", x.mod_menu === undefined ? null : x.mod_menu ? "ligado" : "desligado"), kv("caiu com", x.minutes != null && Math.round(x.minutes) + " min"),
+    ...Object.entries(x.settings || {}).slice(0, 12).map(([k, v]) => kv(k, v)));
+}
+
 async function fillError(body, e) {
   body.dataset.loaded = "1";
   body.replaceChildren(
-    el("div", { class: "small muted", text: "Placas: " + Object.entries(e.gpus).map(([g, n]) => `${g || "?"} (${n})`).join(" · ") }),
     el("pre", { text: e.message }),
-    el("div", { class: "small muted", text: e.logs ? "Carregando os logs…" : "Sem log guardado (erro conhecido, ou sem log naquela partida)." }));
-  if (!e.logs) return;
+    el("div", { class: "small muted", text: "Carregando os detalhes…" }));
   try {
     const r = await fetch(`/api/logs?sig=${encodeURIComponent(e.sig)}`, { credentials: "same-origin" });
-    const logs = await r.json();
+    const data = await r.json();
+    const logs = Array.isArray(data) ? data : data.logs || [];
+    const s = data.summary;
     body.lastChild.remove();
+    if (s) body.append(el("div", { class: "small", style: "margin:6px 0" },
+      el("div", {}, el("b", { text: "Drivers: " }), tops(s.drivers)),
+      el("div", {}, el("b", { text: "Placas (30 dias): " }), tops(s.gpus)),
+      el("div", {}, el("b", { text: "Versões: " }), tops(s.versions))));
+    const copy = el("button", { type: "button", class: "copybtn", text: "📋 COPIAR PARA O AUTOR DO PORT" });
+    copy.addEventListener("click", async ev => {
+      ev.stopPropagation();
+      try { await navigator.clipboard.writeText(issueText(e, data)); copy.textContent = "✓ Copiado: é só colar na issue do port"; }
+      catch { copy.textContent = "Não deu para copiar"; }
+      setTimeout(() => { copy.textContent = "📋 COPIAR PARA O AUTOR DO PORT"; }, 3000);
+    });
+    body.append(copy);
+    if (!logs.length) body.append(el("div", { class: "small muted", text: "Sem log guardado (erro conhecido, ou sem log naquela partida)." }));
     for (const l of logs) {
       const det = el("details", {}, el("summary", { class: "small", style: "cursor:pointer;margin-top:6px" },
-        `${PORT[l.port]?.name || l.port} ${l.version || ""} · ${l.gpu || "?"} · ${ago(l.ts)}`), el("pre", { text: l.log || "(vazio)" }));
+        `${PORT[l.port]?.name || l.port} ${l.version || ""} · ${l.gpu || "?"}${l.extra?.driver ? " · driver " + l.extra.driver : ""} · ${ago(l.ts)}`),
+        sysBlock(l.extra), el("pre", { text: l.log || "(sem log)" }));
       body.append(det);
     }
   } catch {
-    body.lastChild.textContent = "Não deu para carregar os logs.";
+    body.lastChild.textContent = "Não deu para carregar os detalhes.";
   }
 }
 
