@@ -238,7 +238,7 @@ public partial class MainWindow : Window
         PreloadOpenBtn.Click += async (_, _) => await PreloadButtonAsync();
         PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
         PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
-        PreloadBeforePlayCheck.IsCheckedChanged += (_, _) => { _settings.PreloadBeforePlay = PreloadBeforePlayCheck.IsChecked == true; _settings.Save(); };
+        PreloadBeforePlayCheck.IsCheckedChanged += (_, _) => { _settings.PreloadBeforePlayOn = PreloadBeforePlayCheck.IsChecked == true; _settings.Save(); };
         BindingsOpenBtn.Click += (_, _) => { if (IsFoxhound || IsVamd) OpenPortWindow(); else OpenBindings(); };
         ControlsKeysBtn.Click += (_, _) => OpenBindings();
         BindingsPortBtn.Click += (_, _) => OpenFoxhoundWindow("");
@@ -791,7 +791,7 @@ public partial class MainWindow : Window
     private bool NeedsPreloadBeforePlay()
     {
         if (_preloadDoneForPlay) { _preloadDoneForPlay = false; return false; }
-        if (!_settings.PreloadBeforePlay || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
+        if (!_settings.PreloadBeforePlayOn || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
         return PreloadRec is null || PreloadStaleReason() is not null;
     }
 
@@ -2073,6 +2073,9 @@ public partial class MainWindow : Window
                 if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code,
                                                    GameSettings = settingsNow, ModMenuOn = withMods, Minutes = played.TotalMinutes });
                 if (known is not null) ShowKnownProblem(known);
+                // fechou em menos de 3 minutos, sem erro: pergunta por quê (metade das partidas é assim; ninguém sabia a razão)
+                if (r is null && seen && played < TimeSpan.FromMinutes(3) && port == PortKey && IsVisible && !_inBackground)
+                    AskShortReason(port, version, played);
                 // caiu ou não abriu: o que pode resolver (preset mais leve, ou voltar para a versão de antes)
                 if (r is not null && port == PortKey && IsVisible && !_inBackground)
                     OfferAfterCrash(known, version, seen, BuildDiagnostic(port, version, result, played.TotalMinutes, avg, low, crash, known, settingsNow, fresh));
@@ -2991,6 +2994,7 @@ public partial class MainWindow : Window
         StatusActionBtn.IsVisible = false; // o botão de ação é do aviso anterior: quem mostra um novo põe o dele depois
         StatusAction2Btn.IsVisible = false;
         CopyDiagBtn.IsVisible = false;
+        ShortReasonBox.IsVisible = false;
     }
 
     private void SetBusy(string text, bool indeterminate)
@@ -3945,7 +3949,7 @@ public partial class MainWindow : Window
 
     private void OpenPreload()
     {
-        PreloadBeforePlayCheck.IsChecked = _settings.PreloadBeforePlay;
+        PreloadBeforePlayCheck.IsChecked = _settings.PreloadBeforePlayOn;
         PreloadBeforePlayCheck.IsVisible = !PortPreparesOnPlay;
         if (ExternalPrepRunning(PortKey)) { SetStatus(F("A janela do {0} ainda está aberta preparando os shaders · {1}. Espere ela terminar.", _prepName, PrepElapsed), Yellow); return; }
         if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na janela dele (o launcher lê o progresso)

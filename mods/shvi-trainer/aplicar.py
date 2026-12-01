@@ -230,12 +230,20 @@ patch(tdir / "trainer.hpp", [
      "        if (!retry_.vehicle || retry_.model != model) retry_.active = false;  // Menu do Rafa: mantém as tentativas\n"
      "        StartSpawnWatch(SHVI_ENTITY_VEHICLE, model, p);"),
     ('        if (!watch_.pin) {\n            Log("trainer: vehicle task could not be pinned; no further attempt will be made");\n            EndWatch();\n        }',
-     '        if (!watch_.pin) {  // Menu do Rafa: sem script dono neste quadro; tenta de novo nos próximos\n'
-     '            EndWatch();\n'
-     '            ScheduleVehicleRetry(model);\n'
+     # Menu do Rafa: o pedido foi aceito (tem tarefa), só não deu para segurar a tarefa. NÃO pede de novo: o
+     # primeiro pedido já está na fila do jogo, e cada pedido repetido criava outro veículo, que aparecia depois,
+     # fora de ordem ("cliquei na moto e veio o barco"). Confere pela contagem do modelo perto do ponto.
+     '        if (!watch_.pin) {  // Menu do Rafa: já está na fila do jogo; pedir de novo criava outro veículo depois\n'
+     '            Log("trainer: vehicle task not pinned; watching for the model instead of asking again");\n'
+     '            watch_.task = 0;\n'
+     '            if (retry_.vehicle) retry_.active = false;\n'
      '            return;\n'
      '        }\n'
      '        if (retry_.vehicle) retry_.active = false;'),
+    # o jogo recusou o pedido (sem tarefa: sem script dono neste quadro): aí sim, pede de novo nos próximos quadros
+    ("        if (!watch_.task) { EndWatch(); return; }\n        PinWatchedTask();",
+     "        if (!watch_.task) { EndWatch(); ScheduleVehicleRetry(model); return; }  // Menu do Rafa: recusado: tenta de novo\n"
+     "        PinWatchedTask();"),
     ("    void SpawnObject(const Ctx& c, ModelKey model) {",
      "    void ScheduleVehicleRetry(ModelKey model) {  // Menu do Rafa\n"
      "        if (!retry_.active || !retry_.vehicle || retry_.model != model) { retry_ = Retry{true, false, model, 0, 0}; retry_.vehicle = true; }\n"

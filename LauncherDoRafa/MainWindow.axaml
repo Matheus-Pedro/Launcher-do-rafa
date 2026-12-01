@@ -1003,6 +1003,12 @@
                       <!-- o segundo: o preset mais leve depois de uma queda por memória, ou voltar para a versão anterior -->
                       <Button x:Name="StatusAction2Btn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4"/>
                       <!-- depois de uma queda: o resumo para colar no Discord ou numa issue do autor do port -->
+                      <!-- fechou em menos de 3 minutos sem erro: por quê? (uma resposta, vai para o painel) -->
+                      <StackPanel x:Name="ShortReasonBox" IsVisible="False" Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="ShortBlackBtn" Classes="ghost" FontSize="10" Padding="10,4" Content="TELA PRETA"/>
+                        <Button x:Name="ShortFrozeBtn" Classes="ghost" FontSize="10" Padding="10,4" Content="TRAVOU / LENTO"/>
+                        <Button x:Name="ShortTestBtn" Classes="ghost" FontSize="10" Padding="10,4" Content="SÓ TESTANDO"/>
+                      </StackPanel>
                       <Button x:Name="ConsoleJumpBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" Content="VER O TERMINAL"
                               ToolTip.Tip="O que o port escreveu (ao jogar ou pré-compilar), aqui no banner"/>
                       <Button x:Name="CopyDiagBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" Content="COPIAR DIAGNÓSTICO"

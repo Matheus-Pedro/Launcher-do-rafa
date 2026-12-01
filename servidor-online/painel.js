@@ -514,9 +514,12 @@ function viewErrors(rows) {
     el("input", { type: "checkbox", checked: state.showKnown, onchange: ev => { state.showKnown = ev.target.checked; store.set("showKnown", state.showKnown ? "1" : "0"); render(); } }),
     "mostrar os que o launcher já reconhece (e já explica para a pessoa)");
   const early = state.data.closed_early_reports || 0;
+  const reasons = Object.entries(state.data.closed_early_reasons || {}).sort((a, b) => b[1] - a[1]);
   const card = el("div", { class: "card" }, el("h2", { text: "ERROS" }),
     el("p", { class: "sub", text: "Iguais viram uma linha só. Clique para ver a mensagem inteira e os logs de exemplo." +
-      (early ? ` (${fmt(early)} avisos de "fechou logo depois de abrir" dos launchers antigos não aparecem aqui: sem erro no log, não é erro.)` : "") }), toggle);
+      (early ? ` (${fmt(early)} avisos de "fechou logo depois de abrir" não aparecem aqui: sem erro no log, não é erro.)` : "") }),
+    reasons.length ? el("p", { class: "sub", text: "Por que fecharam cedo (o que as pessoas responderam): " + reasons.map(([r, n]) => `${r} ${fmt(n)}`).join(" · ") }) : "",
+    toggle);
   if (!rows.length) { card.append(el("div", { class: "empty", text: "Nenhum erro nesse filtro." })); return card; }
   for (const e of rows) {
     const item = el("div", { class: "err" + (state.open.has(e.sig) ? " open" : "") });

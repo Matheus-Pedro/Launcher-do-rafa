@@ -101,6 +101,39 @@ public partial class MainWindow
         SetStatus(F("✓ Preset {0} aplicado. Vale no próximo JOGAR (dá para mudar em CONFIGURAR).", T(light.Name)), Green);
     }
 
+    // ------------------------------------------------------------------ fechou cedo: por quê?
+
+    private (string Port, string Version, double Minutes)? _shortAsk;
+
+    /// <summary>
+    /// A partida fechou em menos de 3 minutos, sem erro no log: três botões no status (tela preta, travou, só testando).
+    /// A resposta vai para o painel como "O jogo fechou logo depois de abrir: &lt;motivo&gt;" (não conta como erro).
+    /// Tela preta já sugere o PRÉ-COMPILAR.
+    /// </summary>
+    private void AskShortReason(string port, string version, TimeSpan played)
+    {
+        if (Progress.IsVisible || _gameWatch is not null) return;
+        _shortAsk = (port, version, played.TotalMinutes);
+        SetStatus(T("Fechou rapidinho. O que aconteceu? (ajuda a melhorar o launcher)"), Yellow);
+        ShortReasonBox.IsVisible = true;
+    }
+
+    private void AnswerShortReason(string reason, string label)
+    {
+        ShortReasonBox.IsVisible = false;
+        if (_shortAsk is not { } a) return;
+        _shortAsk = null;
+        var report = new ErrorReport("O jogo fechou logo depois de abrir: " + reason, $"{a.Minutes:0.0} min", PortName(a.Port) + " " + a.Version,
+                                     Signature: $"fechoucedo|{a.Port}|{reason}") { PortKey = a.Port, Version = a.Version, Minutes = a.Minutes };
+        _ = Task.Run(() => ErrorReports.SendAsync(_settings, _cfg, report));
+        if (reason == "tela preta" && PreloadRec is null && !PortPreparesOnPlay)
+        {
+            SetStatus(T("Valeu! Tela preta no começo costuma ser o jogo montando os shaders: o PRÉ-COMPILAR faz isso antes, com a barra."), Green);
+            ShowStatusAction(FixAction.ShowPreload, T("PRÉ-COMPILAR"));
+        }
+        else SetStatus(F("Valeu! Anotado: {0}.", label), Green);
+    }
+
     // ------------------------------------------------------------------ copiar diagnóstico
 
     private string _diagnostic = "";
@@ -289,5 +322,8 @@ public partial class MainWindow
             else if (fix == FixAction.Rollback) await RollbackAsync(PortKey);
         };
         CopyDiagBtn.Click += async (_, _) => await CopyDiagnosticAsync();
+        ShortBlackBtn.Click += (_, _) => AnswerShortReason("tela preta", T("tela preta"));
+        ShortFrozeBtn.Click += (_, _) => AnswerShortReason("travou ou lento", T("travou ou lento"));
+        ShortTestBtn.Click += (_, _) => AnswerShortReason("só testando", T("só testando"));
     }
 }

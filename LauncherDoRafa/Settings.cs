@@ -177,8 +177,12 @@ public sealed class Settings
     public Dictionary<string, string> ExtraEnv { get; set; } = new();
     /// <summary>O terminal do banner expandido (sem os cartões de baixo).</summary>
     public bool TerminalExpanded { get; set; } = true; // por padrão o terminal ganha a tela toda (RECOLHER volta os cartões)
-    /// <summary>PRÉ-COMPILAR antes do JOGAR, sozinho, quando a versão do port ou o driver de vídeo mudar.</summary>
-    public bool PreloadBeforePlay { get; set; }
+    /// <summary>
+    /// PRÉ-COMPILAR antes do JOGAR, sozinho, quando a versão do port ou o driver de vídeo mudar (ou nunca foi feito).
+    /// Ligado por padrão (01/12/2026): metade das partidas fechava em menos de 3 minutos, muito provavelmente na tela
+    /// preta de montar shaders. O nome novo faz quem já tinha a opção desligada (o padrão antigo) começar ligado.
+    /// </summary>
+    public bool PreloadBeforePlayOn { get; set; } = true;
     /// <summary>PRESET PARA TODOS OS PORTS: 0 Qualidade, 1 Equilíbrio, 2 Desempenho (o mais leve); -1 = cada port com o seu.</summary>
     public int DefaultPreset { get; set; } = -1;
     /// <summary>Que preset padrão cada port já recebeu (recebe uma vez; depois a pessoa muda à vontade).</summary>

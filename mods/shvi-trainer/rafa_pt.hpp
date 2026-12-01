@@ -186,10 +186,36 @@ inline bool Hidden(const std::string& id) {
     return h.count(id) > 0;
 }
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>  // GetModuleFileNameA (o rafa_pad.hpp já inclui do mesmo jeito)
+#endif
+// O port em que o menu está rodando, pela pasta do programa (o foxhound, o cool_fox e o VIctory AMD usam todos um
+// victory.exe, cada um na pasta dele). Minúsculo; vazio fora do Windows.
+inline std::string HostPath() {
+#ifdef _WIN32
+    char p[1024] = {};
+    GetModuleFileNameA(nullptr, p, sizeof(p));
+    std::string s = p;
+    for (auto& ch : s) if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+    return s;
+#else
+    return {};
+#endif
+}
+
 // Antes do Refresh do trainer: o que travou o jogo fica bloqueado; o que não fez nada em jogo fica "em teste".
 template <class Features>
 void Adjust(Features& features) {
+    // foxhound: "encher o pente" e "matar os pedestres" derrubaram o jogo nas vezes em que foram usados lá (painel, 01/12/2026)
+    const bool foxhound = HostPath().find("\\foxhound\\") != std::string::npos;
     for (auto& f : features) {
+        if (foxhound && (f.id == "weapon.fillclip" || f.id == "world.killpeds")) f.blocked = "derrubou o jogo no foxhound";
         // CLEAR_AREA falhou dentro do jogo e o jogo caiu em seguida (teste de 30/11/2026)
         if (f.id == "world.cleararea") f.blocked = "travou o jogo no teste";
         // apagar veículos: SET_ENTITY_AS_MISSION_ENTITY falhou dentro do jogo (teste de 30/11/2026, 03:09)

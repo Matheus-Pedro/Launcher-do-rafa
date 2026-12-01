@@ -634,6 +634,7 @@ def summary(days=30, limit=60):
         configs.sort(key=lambda x: (x["gpu_key"], x["port"], -(x["fps"] or 0)))
         errs = []
         closed_early = 0
+        closed_reasons = {}  # o que a pessoa respondeu ao fechar cedo ("tela preta", "travou", "só testando")
         for r in c.execute("""
             SELECT e.sig, e.kind, e.known, e.message, e.first, e.last, e.count, COUNT(h.sig) AS recent, COUNT(DISTINCT h.pc) AS pcs
             FROM errors e LEFT JOIN error_hits h ON h.sig=e.sig AND h.ts>=?
@@ -648,6 +649,9 @@ def summary(days=30, limit=60):
             e["logs"] = c.execute("SELECT COUNT(*) FROM error_logs WHERE sig=?", (r["sig"],)).fetchone()[0]
             if _closed_early(e["kind"]):
                 closed_early += e["recent"]  # não é erro: só a conta, para o painel dizer quantos foram
+                reason = e["kind"].split(":", 1)[1].strip() if ":" in e["kind"] else ""
+                if reason:
+                    closed_reasons[reason] = closed_reasons.get(reason, 0) + e["recent"]
                 continue
             errs.append(e)
         # saúde de cada versão de cada port: funcionou (3 min ou mais), fechou logo (menos de 3 min), caiu, não abriu
@@ -691,7 +695,8 @@ def summary(days=30, limit=60):
         modmenu = mod_menu_summary(c, since)
     return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs, "modmenu": modmenu,
             "versions": versions, "daily": daily, "hourly": hourly,
-            "now_hour": datetime.now(timezone(timedelta(hours=-3))).hour, "errors": errs, "closed_early_reports": closed_early, "port_names": PORT_NAMES}
+            "now_hour": datetime.now(timezone(timedelta(hours=-3))).hour, "errors": errs, "closed_early_reports": closed_early,
+            "closed_early_reasons": closed_reasons, "port_names": PORT_NAMES}
 
 
 def error_logs(sig):
