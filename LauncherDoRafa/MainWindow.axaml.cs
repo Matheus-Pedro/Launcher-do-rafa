@@ -6369,6 +6369,7 @@ public partial class MainWindow : Window
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
+                _settings.StarsNagDone = false;
                 DemoStarsNag();
                 break;
             case "starsamigo": // quem já deu estrela: o pedido para indicar um amigo

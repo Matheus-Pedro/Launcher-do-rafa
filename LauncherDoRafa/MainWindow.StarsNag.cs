@@ -38,7 +38,7 @@ public partial class MainWindow
                 // quem já deu estrela: o convite para um amigo vai para a área de transferência
                 if (Clipboard is { } cb) await cb.SetTextAsync(InviteText);
                 _nagClicked = true;
-                StarsNagGoText.Text = T("✓ CONVITE COPIADO");
+                StarsNagGoText.Text = T("✓ COPIADO! AGORA É SÓ COLAR");
                 StarsNagLaterBtn.IsEnabled = StarsNagCloseBtn.IsEnabled = true;
                 return;
             }
@@ -98,7 +98,14 @@ public partial class MainWindow
     {
         _nagClicked = false;
         var done = _settings.StarsNagDone;
-        StarsNagGoText.Text = done ? T("COPIAR CONVITE PARA UM AMIGO") : T("DAR MINHA ESTRELA");
+        StarsNagGoText.Text = done ? T("COPIAR O CONVITE") : T("DAR MINHA ESTRELA");
+        // já deu estrela: o ícone vira o de copiar, e o convite que vai ser copiado aparece em cima do botão
+        StarsNagGoIcon.Data = Geometry.Parse(done
+            ? "M5,0 L14,0 C15.1,0 16,0.9 16,2 L16,11 L14,11 L14,2 L5,2 Z M2,4 L11,4 C12.1,4 13,4.9 13,6 L13,16 C13,17.1 12.1,18 11,18 L2,18 C0.9,18 0,17.1 0,16 L0,6 C0,4.9 0.9,4 2,4 Z"
+            : StarGeometry);
+        StarsNagInvite.IsVisible = done;
+        StarsNagInviteText.Text = InviteText;
+        StarsNagSteps.IsVisible = !done;
         StarsNagDoneBtn.Content = done ? T("CONFERIR MINHA ESTRELA") : T("JÁ DEI ESTRELA ✓");
         StarsNagTitle.Text = done ? T("AGORA CHAMA UM AMIGO!") : T("O LAUNCHER PRECISA DE VOCÊ!");
         StarsNagWhy.Text = done
