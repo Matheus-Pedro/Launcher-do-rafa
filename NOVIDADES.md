@@ -13,6 +13,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 - ✅ O VIctory AMD saiu do teste: tem funcionado muito bem.
 - 📚 Biblioteca nova: a primeira tela mostra "Continuar jogando" (com o JOGAR do último port) e a grade com a capa de cada port, o estado na sua placa e a bolinha de saúde. Clique num port para abrir a tela dele (no controle, B volta para a biblioteca).
 - ↔️ O menu da esquerda agora recolhe: o botão « lá embaixo deixa só os ícones (o launcher lembra a escolha).
+
+## v3.0.50 · 30/11/2026
 - ⭐ Campanha das estrelas: depois da abertura, uma tela pedindo uma estrela no GitHub, com quantas pessoas estão online e quantas estrelas o projeto tem. "JÁ DEI ESTRELA" faz ela sumir de vez.
 - 🆕 Port novo (em teste): **mandy** (Leonida Continued), para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. O mandy não publica o programa pronto, então o launcher compila a partir do código deles: cada versão nova aparece em VERSÕES. As opções ficam no CONFIGURAR, e a logo deles está na capa.
 - 📊 Aba nova "Relatórios" na barra lateral: os problemas mais comuns de cada port nos últimos 7 dias (quantas vezes, em quantos PCs, em quais placas, drivers e versões), de quem joga pelo launcher, tudo junto e anônimo. Dá para ver se o seu problema é só seu.
