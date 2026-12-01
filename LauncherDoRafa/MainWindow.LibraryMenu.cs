@@ -116,6 +116,7 @@ public partial class MainWindow
             "foxhound" => Foxhound.InstallDir(game),
             "vamd" => System.IO.Path.Combine(game, VictoryAmd.Folder),
             "mandy" => System.IO.Path.Combine(game, Mandy.Folder),
+            "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
             _ => null,
         };
     }

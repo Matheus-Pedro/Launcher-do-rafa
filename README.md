@@ -13,6 +13,7 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **NVIDIA** (em teste) | [foxhound](https://github.com/readmet3xt-lab/foxhound) | releases do repositório oficial |
 | **AMD** | [VIctory AMD](https://github.com/eikkapine/victory-amd) | releases do repositório oficial |
 | **NVIDIA e AMD** (em teste) | [mandy (Leonida Continued)](https://github.com/ProjectLeonida/mandy) | compilado pelo launcher (o mandy não publica o programa pronto) |
+| **NVIDIA e AMD** (em teste) | [ScarlettPort](https://github.com/ZigZagBoi1/ScarlettPort) | releases do repositório oficial |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.
 
@@ -56,6 +57,7 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
    - **FOXHOUND (em teste):** fica em `<pasta do jogo>\foxhound`. O launcher abre o `Foxhound.exe` dele, e CONFIGURAR e PRÉ-COMPILAR abrem a janela de opções dele.
    - **VICTORY AMD:** fica em `<pasta do jogo>\victory-amd`. O launcher abre o `VIctory.ps1` dele (com `-NoGui` para jogar e `-Warm` para pré-compilar); saves, cache, logs e o `victory.ini` ficam nessa pasta. CONFIGURAR abre a janela de opções dele.
    - **MANDY (em teste):** fica em `<pasta do jogo>\mandy`, com a estrutura do repositório dele e o `leonida.exe` compilado pelo workflow `build-mandy.yml` (sem o DLSS de imagem, que liga uma biblioteca da NVIDIA que não pode ser repassada; o Frame Generation funciona com o Streamline que o launcher baixa). O launcher abre o `scripts\play-d3d12.ps1` dele com as opções do CONFIGURAR; ele prepara os shaders que faltam antes de abrir. Saves e cache em `%LOCALAPPDATA%\Leonida\d3d12`, logs em `%LOCALAPPDATA%\Leonida\logs`. No Windows 10, baixa antes o Direct3D 12 novo da Microsoft (o `get-d3d12.ps1` dele).
+   - **SCARLETTPORT (em teste):** fica em `<pasta do jogo>\scarlettport` (o `ScarlettPort.exe` e a pasta `runtime` com a engine). O launcher abre a engine direto (`ScarlettPort-Runtime.exe play ...`) com as opções do CONFIGURAR (perfil Series S/X, resolução, DLSS, geração de quadros, FPS, mouse e teclado) e pré-compila com os comandos `shaders` e `warm` dela. Saves, cache, logs e as teclas (`bindings.ini`, o mesmo formato do Victory, editado em TECLAS) ficam em `%LOCALAPPDATA%\scarlett`. O Streamline da NVIDIA vai para `runtime\nvidia-sdk`, onde a engine procura.
 
 Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o port mesmo assim, mas avisa e não deixa jogar até você apontar a pasta certa.
 
@@ -104,6 +106,7 @@ O Action **Release do launcher** ficou só como reserva, manual, e gera o `.exe`
 - **Backup do Victory NVIDIA:** roda sozinho a cada 3 horas; cada backup leva o `victory.exe`, o código-fonte daquela versão (o Victory é GPL-3.0), um `SHA256SUMS.txt` e o link da release original.
 - **Backup do cool_fox:** igual ao do sixmoon, como `coolfox-<tag>`, com o código-fonte (GPL-3.0-or-later).
 - **Backup do VIctory AMD:** a cada hora, como `vamd-<tag>`, com o código-fonte (GPL-3.0) e o link da origem.
+- **Backup do ScarlettPort:** a cada hora, como `scarlett-<tag>`, com o código-fonte (GPL) e o link da origem.
 - **Caixinha de Natal:** o servidor gera o Pix com o valor escolhido pela API do Mercado Pago. O token fica só na variável `MP_ACCESS_TOKEN` do servidor no Easypanel, nunca no launcher nem no GitHub. Sem a variável, o launcher usa `DonationPixKey` do launcher.json, se tiver; sem nenhum dos dois, o botão não aparece.
 - **Compilação do mandy:** a cada 3 horas, se o `main` do mandy tem commit novo, o GitHub compila e publica `mandy-v<data>-<commit>`, com o código-fonte (GPL-3.0), o link da origem e a lista do que mudou.
 - **Backup do sixmoon:** roda a cada 3 horas, igual ao do Victory, e guarda cada versão nova como `sixmoon-<tag>`, com o código-fonte (GPL-3.0-or-later) e o link da origem.

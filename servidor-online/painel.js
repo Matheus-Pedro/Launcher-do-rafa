@@ -11,6 +11,7 @@ const PORTS = [
   { key: "foxhound", name: "foxhound", color: "var(--p-foxhound)" },
   { key: "vamd", name: "VIctory AMD", color: "var(--p-vamd)" },
   { key: "mandy", name: "mandy", color: "var(--p-mandy)" },
+  { key: "scarlett", name: "ScarlettPort", color: "var(--p-scarlett)" },
 ];
 const PORT = Object.fromEntries(PORTS.map(p => [p.key, p]));
 const KNOWN = {

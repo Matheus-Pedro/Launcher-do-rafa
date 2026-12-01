@@ -215,7 +215,7 @@ public partial class MainWindow
     private bool InSidebar(Control c) => c.GetVisualAncestors().Contains(Sidebar);
 
     private Button? SelectedPortButton() =>
-        new[] { VendorNvidiaBtn, VendorSixmoonBtn, VendorFoxhoundBtn, VendorAmdBtn, VendorVamdBtn, VendorCoolFoxBtn, VendorMandyBtn }
+        new[] { VendorNvidiaBtn, VendorSixmoonBtn, VendorFoxhoundBtn, VendorAmdBtn, VendorVamdBtn, VendorCoolFoxBtn, VendorMandyBtn, VendorScarlettBtn }
             .FirstOrDefault(b => b.Classes.Contains("selected") && b.IsEffectivelyVisible);
 
     private static Control PadDefault(List<Control> targets, Visual layer) =>

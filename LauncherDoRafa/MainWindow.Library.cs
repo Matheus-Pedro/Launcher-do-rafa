@@ -182,7 +182,7 @@ public partial class MainWindow
     }
 
     /// <summary>De que placa é o port: "nvidia", "amd" ou "both".</summary>
-    private static string VendorOf(string port) => port switch { "amd" or "vamd" => "amd", "coolfox" or "mandy" => "both", _ => "nvidia" };
+    private static string VendorOf(string port) => port switch { "amd" or "vamd" => "amd", "coolfox" or "mandy" or "scarlett" => "both", _ => "nvidia" };
 
     /// <summary>O port que a biblioteca destaca para a placa da pessoa: o da marca dela que menos cai (com dados suficientes).</summary>
     private string? RecommendedPort()

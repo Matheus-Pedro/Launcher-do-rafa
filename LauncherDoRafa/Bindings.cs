@@ -57,7 +57,13 @@ public static class Bindings
     /// <summary>Nomes amigáveis para códigos 0xNN que o launcher grava (F1, Num 0...).</summary>
     private static readonly Dictionary<int, string> CodeNames = BuildCodeNames();
 
-    public static string FilePath => Path.Combine(VictorySettings.Home, "bindings.ini");
+    /// <summary>A pasta do bindings.ini: a do Victory, ou a do ScarlettPort (%LOCALAPPDATA%\scarlett, o mesmo formato).</summary>
+    /// null = a do Victory (lida na hora: a pasta do Victory pode mudar em PASTAS).
+    public static string? DirOverride { get; set; }
+
+    public static string Dir => DirOverride ?? VictorySettings.Home;
+
+    public static string FilePath => Path.Combine(Dir, "bindings.ini");
 
     public sealed class State
     {
@@ -150,7 +156,7 @@ public static class Bindings
             if (keys is { Count: > 0 }) sb.Append(a.Name).Append(" = ").Append(string.Join(", ", keys)).Append("\r\n");
         }
         foreach (var line in st.Other) sb.Append(line).Append("\r\n");
-        Directory.CreateDirectory(VictorySettings.Home);
+        Directory.CreateDirectory(Dir);
         File.WriteAllText(FilePath, sb.ToString());
     }
 
