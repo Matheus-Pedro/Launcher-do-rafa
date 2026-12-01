@@ -11,6 +11,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 - ✅ ScarlettPort saiu do "em teste": tem ido bem para quem joga.
 - ✨ Ao clicar JOGAR, o terminal aparece e ganha a tela toda, com uma transição suave (os cartões de baixo saem). RECOLHER traz os cartões de volta.
 - 🎮 MOD MENU também no mandy e no ScarlettPort (em teste, como nos outros).
+
+## v3.0.57 · 01/12/2026
 - 🛠️ Corrigido: o PRÉ-COMPILAR do ScarlettPort parava na etapa 2 com "For more information, try '--help'". Agora ele usa o preload da própria engine (as três etapas), e erros assim aparecem com o motivo de verdade.
 - 🖥️ Nenhum port abre mais janela preta: ao clicar JOGAR ou PRÉ-COMPILAR, o banner escurece e mostra um TERMINAL com o que o port está escrevendo, ao vivo. Dá para EXPANDIR (o terminal desce até o fim da tela), COPIAR, ABRIR O LOG ou ESCONDER; depois, VER O TERMINAL mostra de novo. Os logs ficam salvos.
 - ⏳ PRÉ-COMPILAR começa direto no botão: as etapas aparecem uma a uma na barra de baixo do JOGAR, e VER DETALHES abre a tela com as três barras.
