@@ -12,13 +12,13 @@
 #   o launcher abre o jogo pelo script deles. Sem o target\diag\built-with.txt: com ele o script tentaria recompilar.
 # - O mandy é GPL-3.0: cada release leva o código-fonte daquele commit e o link da origem. Nenhum arquivo do jogo.
 #
-# Roda a cada 3 horas e à mão; só compila quando o main do mandy tem um commit que ainda não virou release.
+# Roda de hora em hora (o GitHub atrasa ou pula horários: com 3 em 3 horas ficou mais de um dia sem compilar) e à mão; só compila quando o main do mandy tem um commit que ainda não virou release.
 # Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
 name: Compilar o mandy
 
 on:
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       ref:

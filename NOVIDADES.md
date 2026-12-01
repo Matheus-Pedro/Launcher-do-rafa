@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ✨ Menu da esquerda: o topo (Biblioteca, Saves, Pastas, Relatórios) fica fixo e só a lista de ports rola, com uma barra de rolagem fina na cor do launcher.
+- 🛠️ Corrigido: o download do mandy às vezes falhava com "618 (jwt:expired)"; agora o launcher tenta de novo sozinho.
 - 💾 Save pronto: a mensagem agora diz em qual port ele entrou (cada port tem os saves dele) e o launcher confere se os arquivos ficaram no lugar. Com outros ports instalados, aparece COLOCAR TAMBÉM NO (outros ports).
 - 🖥️ "Seu PC está pronto?" compara o seu PC com o de quem joga bem o port (RAM e memória da placa, pelos dados do launcher) e, se estiver abaixo, oferece o preset mais leve.
 - 📋 Depois de uma queda, o botão COPIAR DIAGNÓSTICO copia a placa, a versão, as configurações e o erro, para colar no Discord ou numa issue do autor do port.

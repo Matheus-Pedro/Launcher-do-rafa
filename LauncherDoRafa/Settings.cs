@@ -188,6 +188,8 @@ public sealed class Settings
     /// <summary>A barra lateral recolhida (só os ícones).</summary>
     public bool SidebarCollapsed { get; set; }
     public DateTime? StarsNagLast { get; set; }
+    /// <summary>Quantas vezes o alerta já apareceu depois do "JÁ DEI ESTRELA" (os lembretes de agradecimento).</summary>
+    public int StarsNagAfterDone { get; set; }
     /// <summary>Como a janela estava ao fechar: "normal", "maximized" ou "fullscreen" (abre do mesmo jeito).</summary>
     public string WindowMode { get; set; } = "normal";
     /// <summary>Tamanho da janela normal (0 = o padrão, 980x580).</summary>

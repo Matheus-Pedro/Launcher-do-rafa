@@ -16,9 +16,30 @@
     <!-- "Tropa do Juvitando" na fonte Pricedown (Typodermic), já convertido em desenho: a frase inteira
          num só contorno, sem arquivo de fonte (a licença gratuita permite arte fixa assim). Caixa 8523x1200. -->
     <StreamGeometry x:Key="JuvitandoGeometry">F1 M420 1000C489 1000 524 974 524 921V601H317V839C317 840 316 841 315 841H267C266 841 265 840 265 839V560H524V402H265V361H57V402H6V560H57V921C57 974 92 1000 161 1000ZM1042 1000V733C1042 702 1025 685 990 680C1024 676 1041 659 1041 628V442C1041 388 1007 361 938 361H575V1000H783V744H832C833 744 834 745 834 746V1000ZM834 615C834 616 833 617 832 617H783V521H832C833 521 834 522 834 523ZM1350 839C1350 840 1349 841 1348 841H1301C1300 841 1299 840 1299 839V523C1299 522 1300 521 1301 521H1348C1349 521 1350 522 1350 523ZM1454 1000C1523 1000 1558 974 1558 921V442C1558 388 1523 361 1454 361H1195C1126 361 1091 388 1091 442V921C1091 974 1126 1000 1195 1000ZM1814 1199V1000H1969C2041 1000 2073 974 2073 921V442C2073 388 2038 361 1969 361H1606V1199ZM1865 839C1865 840 1864 841 1863 841H1814V521H1863C1864 521 1865 522 1865 523ZM2382 841H2333C2332 841 2331 840 2331 839V743C2331 742 2332 741 2333 741H2382ZM2590 1000V442C2590 388 2555 361 2486 361H2227C2158 361 2123 388 2123 442V560H2331V523C2331 522 2332 521 2333 521H2380C2381 521 2382 522 2382 523V601H2227C2158 601 2123 627 2123 680V921C2123 974 2158 1000 2227 1000ZM3329 1000V201H3121V361H2966C2897 361 2862 388 2862 442V921C2862 974 2894 1000 2966 1000ZM3121 841H3072C3071 841 3070 840 3070 839V523C3070 522 3071 521 3072 521H3121ZM3638 839C3638 840 3637 841 3636 841H3589C3588 841 3587 840 3587 839V523C3587 522 3588 521 3589 521H3636C3637 521 3638 522 3638 523ZM3742 1000C3811 1000 3846 974 3846 921V442C3846 388 3811 361 3742 361H3483C3414 361 3379 388 3379 442V921C3379 974 3414 1000 3483 1000ZM4474 1000C4543 1000 4578 974 4578 921V361H4370V839C4370 840 4369 841 4368 841H4321C4320 841 4319 840 4319 839V680H4111V921C4111 974 4146 1000 4215 1000ZM4991 1000C5060 1000 5095 974 5095 921V361H4887V839C4887 840 4886 841 4885 841H4838C4837 841 4836 840 4836 839V361H4628V921C4628 974 4663 1000 4732 1000ZM5538 1000 5643 361H5440L5388 747L5335 361H5124L5227 1000ZM5882 1000V361H5674V1000ZM6328 1000C6397 1000 6432 974 6432 921V601H6225V839C6225 840 6224 841 6223 841H6175C6174 841 6173 840 6173 839V560H6432V402H6173V361H5965V402H5914V560H5965V921C5965 974 6000 1000 6069 1000ZM6740 841H6691C6690 841 6689 840 6689 839V743C6689 742 6690 741 6691 741H6740ZM6948 1000V442C6948 388 6913 361 6844 361H6585C6516 361 6481 388 6481 442V560H6689V523C6689 522 6690 521 6691 521H6738C6739 521 6740 522 6740 523V601H6585C6516 601 6481 627 6481 680V921C6481 974 6516 1000 6585 1000ZM7466 1000V442C7466 388 7431 361 7362 361C7294 361 7242 375 7207 402V361H6999V1000H7207V523C7207 522 7208 521 7209 521H7256C7257 521 7258 522 7258 523V1000ZM7982 1000V201H7774V361H7619C7550 361 7515 388 7515 442V921C7515 974 7547 1000 7619 1000ZM7774 841H7725C7724 841 7723 840 7723 839V523C7723 522 7724 521 7725 521H7774ZM8291 839C8291 840 8290 841 8289 841H8242C8241 841 8240 840 8240 839V523C8240 522 8241 521 8242 521H8289C8290 521 8291 522 8291 523ZM8395 1000C8464 1000 8499 974 8499 921V442C8499 388 8464 361 8395 361H8136C8067 361 8032 388 8032 442V921C8032 974 8067 1000 8136 1000Z</StreamGeometry>
+    <!-- barras de rolagem finas, na cor do launcher (o tema Fluent lê estas chaves) -->
+    <Color x:Key="ScrollBarThumbBackgroundColor">#59FF7AA2</Color>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#A6FF7AA2"/>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#FF2A6D"/>
+    <SolidColorBrush x:Key="ScrollBarTrackFill" Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="ScrollBarBackground" Color="Transparent"/>
+    <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="#0DFFFFFF"/>
+    <SolidColorBrush x:Key="ScrollBarTrackStroke" Color="Transparent"/>
+    <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="Transparent"/>
+    <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#59FF7AA2"/>
   </Window.Resources>
 
   <Window.Styles>
+    <!-- barras de rolagem: cantos redondos e sem as setinhas (rola na roda do mouse ou arrastando) -->
+    <Style Selector="ScrollBar /template/ Thumb">
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="ScrollBar /template/ RepeatButton#PART_LineUpButton, ScrollBar /template/ RepeatButton#PART_LineDownButton">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="ScrollViewer.slim /template/ ScrollBar#PART_VerticalScrollBar">
+      <Setter Property="Margin" Value="0,2,-6,2"/>
+    </Style>
     <!-- Texto da opção escolhida numa lista (ComboBox): se não couber, termina em "…" em vez de passar da caixa -->
     <Style Selector="ComboBox /template/ ContentControl#ContentPresenter">
       <Setter Property="ClipToBounds" Value="True"/>
@@ -612,9 +633,8 @@
                       StrokeThickness="1.5" Width="12" Height="10" Stretch="Uniform"/>
               </Button>
             </Grid>
-            <!-- rola se um dia não couber (a tela tem tamanho fixo: mais ports ou o presente aparecendo) -->
-            <ScrollViewer x:Name="SidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="2">
+            <!-- o topo (logo, navegação, presente) fica fixo; só a lista dos ports rola -->
+            <StackPanel DockPanel.Dock="Top" Spacing="2">
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,2,0,10">
                 <Image x:Name="TopLogo" Classes="wideonly" Source="/Assets/logo-horizontal.png" Height="34" Stretch="Uniform" Margin="0"
                        RenderOptions.BitmapInterpolationMode="HighQuality"/>
@@ -669,7 +689,9 @@
                 </Grid>
               </Button>
               <TextBlock Text="SEUS PORTS" Classes="navlabel" FontSize="9.5" FontWeight="Black" LetterSpacing="2" Foreground="#806F6780" Margin="8,10,0,4"/>
-              <StackPanel Spacing="2">
+            </StackPanel>
+            <ScrollViewer x:Name="SidebarScroll" Classes="slim" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Spacing="2" Margin="0,0,6,0">
                 <Button x:Name="VendorNvidiaBtn" Classes="vendor portrow" Content="NVIDIA"/>
                 <Button x:Name="VendorSixmoonBtn" Classes="vendor portrow" Content="SIXMOON"/>
                 <Button x:Name="VendorFoxhoundBtn" Classes="vendor portrow" Content="FOXHOUND"/>
@@ -679,7 +701,6 @@
                 <Button x:Name="VendorMandyBtn" Classes="vendor portrow" Content="MANDY"/>
                 <Button x:Name="VendorScarlettBtn" Classes="vendor portrow" Content="SCARLETTPORT"/>
               </StackPanel>
-            </StackPanel>
             </ScrollViewer>
           </DockPanel>
         </Border>
