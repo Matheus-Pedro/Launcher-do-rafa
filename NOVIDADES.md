@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⚡ mandy: o PRÉ-COMPILAR agora prepara os shaders sem abrir o jogo, numa janela que avisa quando termina.
+- ⭐ O alerta de procurado agora aparece de vez em quando (no máximo a cada 2 dias), só enquanto tiver mais gente online do que estrelas no GitHub.
 - 🛠️ mandy: o launcher achava que o jogo tinha fechado enquanto o mandy ainda preparava os shaders. Agora ele espera o jogo de verdade, e se o mandy não conseguir abrir, avisa o motivo.
 - 🛠️ Corrigido: depois de trocar o idioma, as bolinhas de saúde dos ports, o "% sem cair" e os números da sua placa sumiam.
 - ✅ O VIctory AMD saiu do teste: tem funcionado muito bem.
