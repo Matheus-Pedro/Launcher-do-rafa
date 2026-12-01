@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.64 · 01/12/2026
 - 💬 MURAL com aviso de recado novo: o item do menu mostra quantos recados você ainda não viu (com o menu recolhido, uma bolinha no ícone), e os novos chegam marcados com NOVO.
 - 🛠️ Pasta dos saves errada: se em SAVES estiver escolhida a pasta do jogo (ou a de um port), o launcher volta sozinho para a automática, e não deixa escolher essa pasta de novo. Era isso que fazia o backup tentar copiar o jogo inteiro.
 - 🛠️ Backup do save não cria mais arquivo gigante: se a pasta dos saves tiver mais de 1 GB (não é só save, é a pasta do port com o cache), o backup não é feito e a atualização segue. E o .part de um backup interrompido é apagado sozinho.
