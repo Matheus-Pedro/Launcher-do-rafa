@@ -11,7 +11,7 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **NVIDIA** | [sixmoon](https://github.com/srmooon/sixmoon) | releases do repositório oficial |
 | **NVIDIA e AMD** | [cool_fox](https://github.com/DoubleGhosty/cool_fox) | releases do repositório oficial |
 | **NVIDIA** (em teste) | [foxhound](https://github.com/readmet3xt-lab/foxhound) | releases do repositório oficial |
-| **AMD** (em teste) | [VIctory AMD](https://github.com/eikkapine/victory-amd) | releases do repositório oficial |
+| **AMD** | [VIctory AMD](https://github.com/eikkapine/victory-amd) | releases do repositório oficial |
 | **NVIDIA e AMD** (em teste) | [mandy (Leonida Continued)](https://github.com/ProjectLeonida/mandy) | compilado pelo launcher (o mandy não publica o programa pronto) |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.
@@ -51,7 +51,7 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
    - **COOL FOX:** fica em `<pasta do jogo>\cool_fox` (o `victory.exe` dele não encosta no do Victory NVIDIA). O launcher abre o script do perfil da sua placa (`Play-VIctory*.cmd`) e guarda saves e cache em `%LOCALAPPDATA%\cool_fox`, separados do Victory NVIDIA. Na ⚙: perfil, limite de FPS, resolução e escala.
    - **SIXMOON:** o `sixmoon.exe` fica em `<pasta do jogo>\sixmoon`. As principais opções do F1 dele dão para mudar no ⚙ do launcher (gravadas no mesmo `sixmoon-settings.txt`) e a linha **SHADERS** pré-traduz os shaders como o F1 faz; as teclas mudam no F1, em CONTROLES. Saves, logs e cache ficam em `%LOCALAPPDATA%\sixmoon`.
    - **FOXHOUND (em teste):** fica em `<pasta do jogo>\foxhound`. O launcher abre o `Foxhound.exe` dele, e CONFIGURAR e PRÉ-COMPILAR abrem a janela de opções dele.
-   - **VICTORY AMD (em teste):** fica em `<pasta do jogo>\victory-amd`. O launcher abre o `VIctory.ps1` dele (com `-NoGui` para jogar e `-Warm` para pré-compilar); saves, cache, logs e o `victory.ini` ficam nessa pasta. CONFIGURAR abre a janela de opções dele.
+   - **VICTORY AMD:** fica em `<pasta do jogo>\victory-amd`. O launcher abre o `VIctory.ps1` dele (com `-NoGui` para jogar e `-Warm` para pré-compilar); saves, cache, logs e o `victory.ini` ficam nessa pasta. CONFIGURAR abre a janela de opções dele.
    - **MANDY (em teste):** fica em `<pasta do jogo>\mandy`, com a estrutura do repositório dele e o `leonida.exe` compilado pelo workflow `build-mandy.yml` (sem o DLSS de imagem, que liga uma biblioteca da NVIDIA que não pode ser repassada; o Frame Generation funciona com o Streamline que o launcher baixa). O launcher abre o `scripts\play-d3d12.ps1` dele com as opções do CONFIGURAR; ele prepara os shaders que faltam antes de abrir. Saves e cache em `%LOCALAPPDATA%\Leonida\d3d12`, logs em `%LOCALAPPDATA%\Leonida\logs`. No Windows 10, baixa antes o Direct3D 12 novo da Microsoft (o `get-d3d12.ps1` dele).
 
 Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o port mesmo assim, mas avisa e não deixa jogar até você apontar a pasta certa.

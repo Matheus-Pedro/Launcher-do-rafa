@@ -152,11 +152,12 @@ public partial class MainWindow : Window
         StartControllerWatch();
         BuildStars();
         BuildPortCards(); // a lista dos ports na barra lateral e o banner do port (MainWindow.PortPage)
-        NavHomeBtn.Click += (_, _) => { if (SettingsOverlay.IsVisible) CloseSettings(); };
         NavSavesBtn.Click += (_, _) => OpenSaves();
         NavFoldersBtn.Click += (_, _) => OpenFolders();
         NavReportsBtn.Click += (_, _) => OpenReports();
         InitStarsNag();
+        InitLibrary();
+        ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         NavSettingsBtn.Click += (_, _) => OpenSettings();
@@ -567,6 +568,7 @@ public partial class MainWindow : Window
     /// <summary>Troca entre NVIDIA, AMD e sixmoon: cada um tem a sua versão, as suas configurações e a sua pré-compilação.</summary>
     private async Task SwitchVendorAsync(string gpu)
     {
+        ShowPortView(); // escolher um port abre a tela dele
         if (_settings.Gpu == gpu) return;
         if (Progress.IsVisible || _preloadRunning)
         {
@@ -654,7 +656,7 @@ public partial class MainWindow : Window
         ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
         ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon: outro port para placas NVIDIA RTX, com menu F1 próprio"));
         ToolTip.SetTip(VendorCoolFoxBtn, T("cool_fox: outro port da família do Victory, para NVIDIA e AMD, com perfis para placas de 4 GB, 8 GB e AMD"));
-        ToolTip.SetTip(VendorVamdBtn, T("VIctory AMD (em teste): fork do RAZDA4A XEN para placas AMD RX 6000 ou mais novas, com FSR 4 também nas RX 6000/7000, ajuste automático e mouse e teclado no carro. As opções ficam na janela dele (CONFIGURAR)."));
+        ToolTip.SetTip(VendorVamdBtn, T("VIctory AMD: fork do RAZDA4A XEN para placas AMD RX 6000 ou mais novas, com FSR 4 também nas RX 6000/7000, ajuste automático e mouse e teclado no carro. As opções ficam na janela dele (CONFIGURAR)."));
         ToolTip.SetTip(VendorMandyBtn, T("mandy (em teste): a continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."));
         ToolTip.SetTip(VendorFoxhoundBtn, T("foxhound (em teste): port novo para placas NVIDIA RTX, com DLSS e Frame Generation. As opções ficam na janela dele (CONFIGURAR)."));
     }
@@ -1412,6 +1414,9 @@ public partial class MainWindow : Window
     /// <summary>O programa que o JOGAR abriu para o port abrir o jogo (script, launcher do port). null = abriu o jogo direto.</summary>
     private Process? _starter;
 
+    /// <summary>O jogo sumiu com o script do port ainda aberto (o mandy entre preparar os shaders e abrir o jogo).</summary>
+    private bool _gameGap;
+
     private void TrackStarter(Process? p)
     {
         try { _starter?.Dispose(); } catch { /* já foi */ }
@@ -1480,7 +1485,8 @@ public partial class MainWindow : Window
             _gameSeen |= running;
             if (running)
             {
-                if (!wasSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
+                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); } // a partida começa no jogo de verdade
+                _gameGap = false;
                 // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
                 // controle nos últimos 5 s), e sem os 3 primeiros minutos (abertura, menu principal, a primeira
                 // compilação de shaders: dão FPS de 300 no menu ou de 10 compilando). Os de menu e de tela de
@@ -1503,6 +1509,10 @@ public partial class MainWindow : Window
             // para abrir virava "o jogo não abriu" com o jogo abrindo logo depois.
             var opening = DateTime.Now - _gameStarted;
             if (!_gameSeen && (opening < TimeSpan.FromSeconds(60) || StarterAlive() && opening < TimeSpan.FromMinutes(10))) return;
+            // mandy: o script dele abre o leonida.exe duas vezes (primeiro só prepara os shaders, depois o jogo) e
+            // espera o jogo fechar. Entre os dois, o jogo ainda não fechou: antes a partida virava "curta" e a queda
+            // do jogo de verdade só aparecia na próxima abertura do launcher.
+            if (_gameSeen && IsMandy && StarterAlive()) { _gameGap = true; return; }
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
@@ -1874,6 +1884,12 @@ public partial class MainWindow : Window
             var log = ErrorReports.NewestLog(dir);
             var fresh = log is not null && File.GetLastWriteTime(log) >= started.AddSeconds(-5) ? log : null; // é desta partida
             var crash = fresh is null ? null : ErrorReports.CrashLine(fresh);
+            // mandy que nem abriu o jogo: o motivo está no que o script dele escreveu (sem jogo, não tem log do jogo)
+            if (!seen && port == "mandy" && crash is null && Mandy.StartProblem(started) is { } why)
+            {
+                crash = "mandy: " + why;
+                fresh = Mandy.StartOutput;
+            }
             var known = ErrorReports.Classify(crash);
             _settings.LogCheckedUntil[port] = DateTime.Now;
             _settings.Save();
@@ -2660,6 +2676,7 @@ public partial class MainWindow : Window
         var isPlay = action is not null ? action == (Func<Task>)LaunchAsync : PreviewMode && text == T("JOGAR"); // a prévia não tem ação
         _primaryIsPlay = enabled && isPlay;
         UpdateModPlay();
+        if (LibraryShown) RefreshContinue(); // o "continuar jogando" espelha este botão
     }
 
     /// <summary>
@@ -4518,7 +4535,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void PrepareReveal()
     {
-        var parts = new List<Control> { Sidebar, TopBar, HeroContent, JuvitandoBanner };
+        var parts = new List<Control> { Sidebar, TopBar, HeroContent, JuvitandoBanner, LibraryView };
         parts.AddRange(InfoCards.Children.OfType<Control>());
         _revealParts = parts.Select((c, i) =>
         {
@@ -4859,6 +4876,10 @@ public partial class MainWindow : Window
     {
         RefreshPath();
         RefreshModsButton(); // o presente lá em cima, como na abertura
+        // os dados do servidor, como na abertura: sem eles sumiam as bolinhas de saúde, o "% sem cair" e os números da placa
+        _ = LoadCompatAsync();
+        _ = LoadRecommendAsync();
+        _ = LoadPortHealthAsync();
         await CheckAndUpdateAsync();
         StartUpdateWatch();
     }
@@ -5280,6 +5301,7 @@ public partial class MainWindow : Window
 
     public void DemoState(string state)
     {
+        ShowPortView();
         _settings.GamePath = "";
         // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
@@ -5565,6 +5587,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 IntroOverlay.IsVisible = true;
                 SetIntroAt(Environment.GetEnvironmentVariable("LAUNCHERDORAFA_INTRO_T") is { } it && double.TryParse(it, System.Globalization.CultureInfo.InvariantCulture, out var itv) ? itv : 1.55); // um instante do meio (com o vermelho do giroflex aceso): logo assentada, nome entrando, barra crescendo
+                break;
+            case "library" or "librarymin":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoLibrary(state == "librarymin");
                 break;
             case "starsnag":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

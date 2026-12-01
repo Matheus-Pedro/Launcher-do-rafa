@@ -30,7 +30,7 @@ public partial class MainWindow
             T("Port novo para placas NVIDIA RTX, com DLSS e geração de quadros. As opções ficam na janela dele (CONFIGURAR)."), "#C05AD6"),
         "mandy" => new("mandy", "mandy", _cfg.MandyOwner, _cfg.MandyRepo, "GPL-3.0", ["NVIDIA", "AMD", "Frame Gen", T("EM TESTE")],
             T("A continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."), "#E236AA"),
-        "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4", T("EM TESTE")],
+        "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4"],
             T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro."), "#D8434F"),
         _ => new("nvidia", "Victory NVIDIA", _cfg.Owner, _cfg.Repo, "GPL-3.0", ["NVIDIA RTX", "GTX 16", "DLSS", "Frame Gen"],
             T("O port mais usado: feito para placas NVIDIA RTX e GTX 16, com DLSS, geração de quadros e o menu F1 completo."), "#338CED"),
@@ -99,10 +99,12 @@ public partial class MainWindow
             {
                 Text = info.Name, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#D9FFFFFF")),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+                Classes = { "navlabel" }, // some com a barra recolhida
             };
             Grid.SetColumn(name, 1);
             grid.Children.Add(name);
-            var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center };
+            var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center, Classes = { "navlabel" } };
+            ToolTip.SetTip(b, info.Name);
             Grid.SetColumn(dot, 2);
             grid.Children.Add(dot);
             b.Content = grid;
@@ -156,6 +158,7 @@ public partial class MainWindow
         else PortPageHealthBox.IsVisible = false;
         PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
         PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
+        if (LibraryShown) { BuildLibrary(); RefreshContinue(); } // a saúde chegou com a biblioteca aberta
     }
 
     /// <summary>A saúde dos 6 ports (o /recomenda de cada um: todas as placas, 14 dias). Sem servidor: os cartões ficam sem bolinha.</summary>

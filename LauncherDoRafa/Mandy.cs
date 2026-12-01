@@ -103,22 +103,34 @@ public static class Mandy
         var args = new List<string> { "-Game", game.TrimEnd('\\', '/'), "-Log" };
         args.AddRange(ArgsFor(options));
         var getD3d12 = Path.Combine(dir, "d3d12", "scripts", "get-d3d12.ps1");
-        if (NeedsAgility(dir) && File.Exists(getD3d12))
-        {
-            // Windows 10: o Direct3D 12 dele não aceita os shaders do mandy (shader model 6.6). O get-d3d12.ps1 deles
-            // baixa o novo da Microsoft (nuget.org, ~22 MB, conferido pela assinatura) uma vez, antes de abrir.
-            static string Q(string v) => "'" + v.Replace("'", "''") + "'";
-            psi.ArgumentList.Add("-NoProfile"); psi.ArgumentList.Add("-ExecutionPolicy"); psi.ArgumentList.Add("Bypass");
-            psi.ArgumentList.Add("-Command");
-            psi.ArgumentList.Add($"& {Q(getD3d12)}; & {Q(Path.Combine(dir, Script))} {string.Join(' ', args.Select(x => x.StartsWith('-') ? x : Q(x)))}"); // os nomes (-Game) sem aspas: com aspas viram texto
-        }
-        else
-        {
-            foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(dir, Script) }) psi.ArgumentList.Add(a);
-            foreach (var a in args) psi.ArgumentList.Add(a);
-        }
+        static string Q(string v) => "'" + v.Replace("'", "''") + "'";
+        var play = $"& {Q(Path.Combine(dir, Script))} {string.Join(' ', args.Select(x => x.StartsWith('-') ? x : Q(x)))}"; // os nomes (-Game) sem aspas: com aspas viram texto
+        // Windows 10: o Direct3D 12 dele não aceita os shaders do mandy (shader model 6.6). O get-d3d12.ps1 deles baixa o
+        // novo da Microsoft (nuget.org, ~22 MB, conferido pela assinatura) uma vez, antes de abrir.
+        var body = NeedsAgility(dir) && File.Exists(getD3d12) ? $"& {Q(getD3d12)}; {play}" : play;
+        // o que o script escreve aparece na janela e fica num arquivo: se o jogo não abrir, o relatório leva o motivo
+        var output = Q(StartOutput);
+        psi.ArgumentList.Add("-NoProfile"); psi.ArgumentList.Add("-ExecutionPolicy"); psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-Command");
+        psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -Variable mandyOut; " +
+                             $"$mandyOut | Out-File -LiteralPath {output} -Encoding utf8");
         PortEnv.Clean(psi, "mandy"); // nada dos outros ports
         return psi;
+    }
+
+    /// <summary>O que o script escreveu da última vez que o launcher abriu o jogo (não é .log: não se mistura com o do jogo).</summary>
+    public static string StartOutput => Path.Combine(Leonida, "launcher-do-rafa-abrir.out");
+
+    /// <summary>O motivo de o jogo não ter aberto: a última linha que o script escreveu nesta tentativa. null = não tem.</summary>
+    public static string? StartProblem(DateTime since)
+    {
+        try
+        {
+            if (!File.Exists(StartOutput) || File.GetLastWriteTime(StartOutput) < since.AddSeconds(-5)) return null;
+            return File.ReadAllLines(StartOutput).Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) is { } last
+                ? (last.Length > 300 ? last[..300] : last) : null;
+        }
+        catch { return null; }
     }
 
     /// <summary>Windows 10 sem o Direct3D 12 novo ao lado do leonida.exe (o Windows 11 já tem).</summary>
