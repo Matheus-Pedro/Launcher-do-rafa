@@ -8,6 +8,10 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 📥 Novo: IMPORTAR SAVE na tela de Saves. Traga o seu save de outro PC, de outro launcher ou de um .zip que mandaram: escolha o arquivo ou a pasta (pode ser a pasta "data" inteira) e o launcher acha o save lá dentro e põe no port que você joga. O save que estava antes fica guardado nos backups.
+- 🩺 SEU PC ESTÁ PRONTO? agora confere os arquivos do jogo: aponta os arquivos .rpf cortados, zerados ou duplicados ("appdata0 (1).rpf"), que fazem o jogo fechar logo ao abrir com "code -2147483645". E esse erro, quando acontece, vem explicado no aviso de queda.
+- 🛠️ Mod menu: as opções que davam erro no jogo saíram do menu (encher o pente da melhor arma, matar ou apagar as pessoas por perto) ou foram para "Opções em teste" (parar o relógio, pular). Para munição, use "Arma atual sempre cheia".
+- 🛠️ Mod menu: liga também quando o port carrega o jogo antes do carregador do menu, e o relatório do painel passou a mostrar certo se o menu ligou (antes, um processo auxiliar do port, como a pré-compilação, fazia parecer que não).
 
 ## v3.0.64 · 01/12/2026
 - 💬 MURAL com aviso de recado novo: o item do menu mostra quantos recados você ainda não viu (com o menu recolhido, uma bolinha no ícone), e os novos chegam marcados com NOVO.

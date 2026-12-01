@@ -275,14 +275,34 @@ public static class ModMenu
                 using var reader = new StreamReader(fs, Encoding.UTF8);
                 text = reader.ReadToEnd();
             }
-            var start = text.LastIndexOf("---- Carregador do Rafa", StringComparison.Ordinal);
-            if (start < 0) return "nao_rodou";
-            var block = text[start..];
-            var rc = System.Text.RegularExpressions.Regex.Match(block, @"victory_on_title_mapped devolveu (-?\d+)");
-            if (rc.Success) return rc.Groups[1].Value == "0" ? "ligou" : "recusou_" + rc.Groups[1].Value;
-            if (block.Contains("shvi_core.dll")) return "core_falhou";
-            if (block.Contains("importa LoadLibraryExW")) return "sem_import";
-            return "esperando";
+            // Cada processo do port que carrega o carregador escreve um bloco ("---- Carregador do Rafa"): além do jogo, os
+            // auxiliares (a pré-compilação do sixmoon, o warm do VIctory AMD e do mandy) também, e esses nunca mapeiam o
+            // jogo, ficam "esperando". Antes valia só o último bloco, que muitas vezes era de um auxiliar. Agora vale o
+            // melhor resultado entre os blocos desta partida (o horário do bloco a partir do JOGAR).
+            var blocks = text.Split("---- Carregador do Rafa").Skip(1).ToList();
+            if (blocks.Count == 0) return "nao_rodou";
+            var since = gameStarted.AddSeconds(-5).TimeOfDay;
+            var now = DateTime.Now.TimeOfDay;
+            bool InSession(string b)
+            {
+                // o horário vem na linha de antes do marcador (o fim do bloco anterior): pega o da primeira linha deste
+                var m = System.Text.RegularExpressions.Regex.Match(b, @"(?m)^(\d{2}):(\d{2}):(\d{2})\.\d{3} ");
+                if (!m.Success) return true;
+                var t = new TimeSpan(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
+                return since <= now ? t >= since && t <= now.Add(TimeSpan.FromMinutes(1)) : t >= since || t <= now; // virou a meia-noite
+            }
+            var mine = blocks.Where(InSession).ToList();
+            if (mine.Count == 0) mine = [blocks[^1]];
+            string Stage(string block)
+            {
+                var rc = System.Text.RegularExpressions.Regex.Match(block, @"victory_on_title_mapped devolveu (-?\d+)");
+                if (rc.Success) return rc.Groups[1].Value == "0" ? "ligou" : "recusou_" + rc.Groups[1].Value;
+                if (block.Contains("shvi_core.dll")) return "core_falhou";
+                if (block.Contains("importa LoadLibraryExW")) return "sem_import";
+                return "esperando";
+            }
+            static int Rank(string st) => st == "ligou" ? 0 : st.StartsWith("recusou_") ? 1 : st == "core_falhou" ? 2 : st == "sem_import" ? 3 : 4;
+            return mine.Select(Stage).OrderBy(Rank).First();
         }
         catch { return "?"; }
     }

@@ -199,8 +199,14 @@ void Adjust(Features& features) {
         if (f.id == "spawn.vehicle" || f.id == "spawn.vehiclecopy") f.checked = "confirmado pelo ScriptHook VI";
         // chamadas sem efeito no teste (o jogo não deu as armas): ficam atrás de "Opções em teste"
         if (f.id == "weapon.collection" || f.id == "weapon.bestcollection" || f.id == "weapon.equip") f.guess = true;
-        // deram erro dentro do jogo em 2 PCs cada (painel, 30/11/2026), sem derrubar o jogo: também atrás de "Opções em teste"
-        if (f.id == "weapon.fillclip" || f.id == "world.killpeds") f.guess = true;
+        // Painel de 01/12/2026: "encher o pente" deu erro no jogo em 11 PCs (em todos os ports) e derrubou 2 partidas no
+        // foxhound; "matar os pedestres" em 4 PCs (1 queda). Bloqueadas: o "Arma atual sempre cheia" faz o mesmo sem erro.
+        if (f.id == "weapon.fillclip") f.blocked = "deu erro no jogo em 11 PCs";
+        if (f.id == "world.killpeds") f.blocked = "deu erro no jogo e derrubou partida";
+        // apagar pessoas: a mesma chamada (SET_ENTITY_AS_MISSION_ENTITY) que já falhou ao apagar veículos
+        if (f.id == "spawn.deletepeds") f.blocked = "deu erro no jogo no teste";
+        // erro no jogo sem derrubar (painel, 01/12/2026): atrás de "Opções em teste"
+        if (f.id == "time.pause" || f.id == "player.jump") f.guess = true;
     }
 }
 

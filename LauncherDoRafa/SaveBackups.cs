@@ -204,6 +204,84 @@ public static class SaveBackups
     public static List<string> BadCustomDirs(IReadOnlyDictionary<string, string> dirs) =>
         dirs.Where(p => NotASaveFolder(p.Value)).Select(p => p.Key).ToList();
 
+    /// <summary>
+    /// IMPORTAR SAVE: de um .zip ou de uma pasta qualquer, um .zip no formato que o Restore usa (saves/ e storage/ na
+    /// raiz), numa pasta temporária. Acha o save onde estiver: o zip ou a pasta podem ter a pasta "data", a do jogo
+    /// (7952987A), a "saves" em si, ou vir de dentro de outras pastas. Lança InvalidDataException com a explicação
+    /// quando não tem save ali.
+    /// </summary>
+    public static string PrepareImport(string path)
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), "LauncherDoRafa", $"importar-{Guid.NewGuid():N}.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(tmp)!);
+        if (Directory.Exists(path))
+        {
+            var root = SaveRootIn(path) ?? throw new InvalidDataException(Tr.T("Não achei um save nessa pasta (uma pasta \"saves\" com arquivos dentro)."));
+            if (BackupSize(root) > MaxBackupBytes) throw new TooBigException(BackupSize(root));
+            using var zip = ZipFile.Open(tmp, ZipArchiveMode.Create);
+            foreach (var p in PartsToBackup(root)) AddFolder(zip, Path.Combine(root, p), p);
+            return tmp;
+        }
+        using (var src = ZipFile.OpenRead(path))
+        {
+            // onde está o "saves/" dentro do zip: o prefixo mais curto antes dele
+            string? prefix = null;
+            foreach (var e in src.Entries)
+            {
+                var n = e.FullName.Replace('\\', '/');
+                var i = n.StartsWith("saves/", StringComparison.OrdinalIgnoreCase) ? 0 : n.IndexOf("/saves/", StringComparison.OrdinalIgnoreCase) is var j and >= 0 ? j + 1 : -1;
+                if (i < 0 || e.FullName.EndsWith('/')) continue;
+                var pre = n[..i];
+                if (prefix is null || pre.Length < prefix.Length) prefix = pre;
+            }
+            if (prefix is null) throw new InvalidDataException(Tr.T("Esse .zip não tem um save (uma pasta \"saves\" com arquivos dentro)."));
+            long total = 0;
+            using var zip = ZipFile.Open(tmp, ZipArchiveMode.Create);
+            foreach (var e in src.Entries)
+            {
+                var n = e.FullName.Replace('\\', '/');
+                if (!n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                var rel = n[prefix.Length..];
+                if (!Parts.Any(p => rel.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase)) || rel.Contains("../")) continue;
+                if (rel.EndsWith('/')) { zip.CreateEntry(rel); continue; }
+                if ((total += e.Length) > MaxBackupBytes) throw new TooBigException(total);
+                using var input = e.Open();
+                using var output = zip.CreateEntry(rel, CompressionLevel.Optimal).Open();
+                input.CopyTo(output);
+            }
+        }
+        return tmp;
+    }
+
+    /// <summary>A pasta com "saves" (com arquivos) dentro de <paramref name="dir"/>, até 4 níveis abaixo, ou ela mesma.</summary>
+    private static string? SaveRootIn(string dir)
+    {
+        static bool HasSaves(string d) =>
+            Directory.Exists(Path.Combine(d, "saves")) && Directory.EnumerateFiles(Path.Combine(d, "saves"), "*", SearchOption.AllDirectories).Any();
+        var full = Path.GetFullPath(dir).TrimEnd('\\', '/');
+        if (Path.GetFileName(full).Equals("saves", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(full) is { } up && HasSaves(up)) return up;
+        var queue = new Queue<(string Dir, int Depth)>([(full, 0)]);
+        string? best = null;
+        DateTime bestWhen = DateTime.MinValue;
+        while (queue.Count > 0)
+        {
+            var (d, depth) = queue.Dequeue();
+            try
+            {
+                if (HasSaves(d))
+                {
+                    var when = LastSaved(d) ?? DateTime.MinValue; // várias (um jogo por id): a mexida por último
+                    if (best is null || when > bestWhen) { best = d; bestWhen = when; }
+                    continue;
+                }
+                if (depth < 4)
+                    foreach (var sub in Directory.EnumerateDirectories(d).Take(200)) queue.Enqueue((sub, depth + 1));
+            }
+            catch { /* pasta sem acesso */ }
+        }
+        return best;
+    }
+
     public static string Create(string source, string backupDir, bool auto, string? label = null)
     {
         if (BackupSize(source) is var size && size > MaxBackupBytes) throw new TooBigException(size);

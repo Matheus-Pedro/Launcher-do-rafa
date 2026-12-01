@@ -24,6 +24,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <psapi.h>
 #include <shellapi.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -255,6 +256,30 @@ static int PatchImports(void) {
     return patched;
 }
 
+/* Os módulos já carregados no processo: o jogo entre eles? (K32EnumProcessModules, do kernel32 desde o Windows 7) */
+static BOOL ScanLoaded(void) {
+    HMODULE mods[1024];
+    DWORD need = 0;
+    if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &need)) return FALSE;
+    DWORD n = need / sizeof(HMODULE);
+    if (n > 1024) n = 1024;
+    for (DWORD i = 0; i < n; i++) {
+        wchar_t name[MAX_PATH];
+        if (!GetModuleFileNameW(mods[i], name, MAX_PATH)) name[0] = 0;
+        if (IsTitleImage(mods[i], name)) {
+            StartHook(mods[i]);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static DWORD WINAPI ScanThread(LPVOID unused) {
+    (void)unused;
+    if (ScanLoaded()) Log("o jogo já estava mapeado quando o carregador entrou");
+    return 0;
+}
+
 /* ------------------------------------------------------------------ entrada */
 
 static void Setup(HMODULE self) {
@@ -277,13 +302,18 @@ static void Setup(HMODULE self) {
 
     wchar_t host[MAX_PATH];
     GetModuleFileNameW(NULL, host, MAX_PATH);
-    Log("---- Carregador do Rafa: %ls", host);
+    Log("---- Carregador do Rafa: %ls (processo %lu)", host, (unsigned long)GetCurrentProcessId());
     ReadGameHeader();
     Log("jogo: %ls (data do PE %08lX, %lu bytes na memória)", g_gameExe, (unsigned long)g_gameStamp, (unsigned long)g_gameSize);
     int patched = PatchImports();
     Log(patched ? "LoadLibraryExW do port trocado (%d): esperando o jogo ser mapeado"
                 : "o port não importa LoadLibraryExW (%d): sem mods nesta versão do port",
         patched);
+    // o jogo já estava mapeado quando o carregador entrou (um port que carrega o d3dcompiler_47 depois): liga agora
+    // em vez de esperar um LoadLibraryExW que não vem mais
+    // (numa linha à parte: aqui ainda é o DllMain, e carregar o shvi_core.dll dentro dele travaria o carregamento)
+    HANDLE t = CreateThread(NULL, 0, ScanThread, NULL, 0, NULL);
+    if (t) CloseHandle(t);
 }
 
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved) {
