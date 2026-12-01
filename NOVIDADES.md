@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ✅ ScarlettPort saiu do "em teste": tem ido bem para quem joga.
+- ✨ Ao clicar JOGAR, o terminal aparece e ganha a tela toda, com uma transição suave (os cartões de baixo saem). RECOLHER traz os cartões de volta.
+- 🎮 MOD MENU também no mandy e no ScarlettPort (em teste, como nos outros).
 
 ## v3.0.57 · 01/12/2026
 - 🛠️ Corrigido: o PRÉ-COMPILAR do ScarlettPort parava na etapa 2 com "For more information, try '--help'". Agora ele usa o preload da própria engine (as três etapas), e erros assim aparecem com o motivo de verdade.

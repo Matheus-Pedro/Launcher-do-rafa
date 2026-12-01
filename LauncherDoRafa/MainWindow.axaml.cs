@@ -6070,7 +6070,12 @@ public partial class MainWindow : Window
                     ShowPreloadInMain(new PreloadState { Stage = PreloadStage.Shaders, Count = 16000 });
                 }
                 StartConsole(PortKey, state == "terminal" ? T("JOGAR") : T("PRÉ-COMPILAR"), [demoLog]);
-                if (expanded) { _terminalExpanded = true; InfoCards.IsVisible = false; ConsoleExpandBtn.Content = T("⤡ RECOLHER"); Avalonia.Threading.Dispatcher.UIThread.Post(FitConsoleHeight, Avalonia.Threading.DispatcherPriority.Loaded); }
+                // a prévia mostra o quadro final (sem a transição)
+                _cardsAnim++;
+                _terminalExpanded = expanded;
+                InfoCards.IsVisible = !expanded; InfoCards.Height = CardsHeight; InfoCards.Opacity = 1; InfoCards.Margin = new Thickness(0, 12, 0, 0);
+                ConsoleExpandBtn.Content = expanded ? T("⤡ RECOLHER") : T("⤢ EXPANDIR");
+                Avalonia.Threading.Dispatcher.UIThread.Post(FitConsoleHeight, Avalonia.Threading.DispatcherPriority.Loaded);
                 break;
             }
             case "lastsession" or "aftercrash" or "rollback" or "trust" or "saveguard":

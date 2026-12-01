@@ -37,7 +37,8 @@ Atalhos no teclado (com o menu aberto ou fechado)
   F9  invencível (liga / desliga)
 
 Outros ports: o "d3dcompiler_47.dll" vai ao lado do .exe de cada um (sixmoon\sixmoon.exe, cool_fox\...\victory.exe,
-foxhound\victory.exe, victory-amd\victory.exe). O carregador só age no port em cuja pasta ele está.
+foxhound\victory.exe, victory-amd\victory.exe, mandy\d3d12\target\diag\leonida.exe,
+scarlettport\runtime\ScarlettPort-Runtime.exe). O carregador só age no port em cuja pasta ele está.
 
 Como tirar
   Apague o shvi\mods.on (desliga sem tirar nada) ou o d3dcompiler_47.dll que você copiou (o da pasta do jogo e/ou o

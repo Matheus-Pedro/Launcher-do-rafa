@@ -176,7 +176,7 @@ public sealed class Settings
     /// <summary>CONFIGURAR → AVANÇADO: as variáveis extras de cada port (NOME=valor por linha). O foxhound fica no launcher.ini dele.</summary>
     public Dictionary<string, string> ExtraEnv { get; set; } = new();
     /// <summary>O terminal do banner expandido (sem os cartões de baixo).</summary>
-    public bool TerminalExpanded { get; set; }
+    public bool TerminalExpanded { get; set; } = true; // por padrão o terminal ganha a tela toda (RECOLHER volta os cartões)
     /// <summary>PRÉ-COMPILAR antes do JOGAR, sozinho, quando a versão do port ou o driver de vídeo mudar.</summary>
     public bool PreloadBeforePlay { get; set; }
     /// <summary>PRESET PARA TODOS OS PORTS: 0 Qualidade, 1 Equilíbrio, 2 Desempenho (o mais leve); -1 = cada port com o seu.</summary>

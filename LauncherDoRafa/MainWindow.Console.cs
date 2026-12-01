@@ -79,9 +79,45 @@ public partial class MainWindow
         _terminalExpanded = on;
         _settings.TerminalExpanded = on;
         _settings.Save();
-        InfoCards.IsVisible = !(on && _terminalMode);
+        AnimateCards(show: !(on && _terminalMode));
         ConsoleExpandBtn.Content = on ? T("⤡ RECOLHER") : T("⤢ EXPANDIR");
-        Dispatcher.UIThread.Post(FitConsoleHeight, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>A altura dos cartões de baixo (a do XAML), para voltarem ao tamanho certo.</summary>
+    private const double CardsHeight = 196;
+    private int _cardsAnim;
+
+    /// <summary>
+    /// Os cartões de baixo encolhem e somem (o banner com o terminal cresce junto, até o fim da tela) ou voltam, numa
+    /// transição suave. O terminal acompanha a cada quadro (HeroCard.SizeChanged).
+    /// </summary>
+    private void AnimateCards(bool show)
+    {
+        var run = ++_cardsAnim;
+        var from = InfoCards.IsVisible ? (double.IsNaN(InfoCards.Height) ? CardsHeight : InfoCards.Height) : 0;
+        var to = show ? CardsHeight : 0;
+        if (Math.Abs(from - to) < 0.5) { InfoCards.IsVisible = show; InfoCards.Height = CardsHeight; InfoCards.Opacity = 1; return; }
+        InfoCards.IsVisible = true;
+        var start = DateTime.Now;
+        const double seconds = 0.32;
+        void Frame(TimeSpan _)
+        {
+            if (run != _cardsAnim) return; // outro clique no meio: vale o último
+            var t = Math.Clamp((DateTime.Now - start).TotalSeconds / seconds, 0, 1);
+            var k = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2; // ease in-out cubic
+            var h = from + (to - from) * k;
+            InfoCards.Height = h;
+            InfoCards.Opacity = Math.Clamp(h / CardsHeight, 0, 1);
+            InfoCards.Margin = new Thickness(0, 12 * Math.Clamp(h / CardsHeight, 0, 1), 0, 0);
+            if (_terminalMode) FitConsoleHeight();
+            if (t < 1) { RequestAnimationFrame(Frame); return; }
+            InfoCards.IsVisible = show;
+            InfoCards.Height = CardsHeight;
+            InfoCards.Opacity = 1;
+            InfoCards.Margin = new Thickness(0, 12, 0, 0);
+            if (_terminalMode) Dispatcher.UIThread.Post(FitConsoleHeight, DispatcherPriority.Loaded);
+        }
+        RequestAnimationFrame(Frame);
     }
     /// <summary>Ports em que a pessoa escondeu o terminal da atividade de agora (volta na próxima atividade).</summary>
     private readonly HashSet<string> _terminalHidden = new();
@@ -96,7 +132,7 @@ public partial class MainWindow
         PortPageTags.IsVisible = !on;
         JuvitandoBanner.Opacity = on ? 0.25 : 1;
         _terminalExpanded = _settings.TerminalExpanded;
-        InfoCards.IsVisible = !(on && _terminalExpanded); // fora do modo terminal, os cartões sempre voltam
+        AnimateCards(show: !(on && _terminalExpanded)); // expandido: os cartões saem com a transição; fora do modo terminal, sempre voltam
         ConsoleExpandBtn.Content = _terminalExpanded ? T("⤡ RECOLHER") : T("⤢ EXPANDIR");
         ConsoleJumpBtn.IsVisible = !on && _feeds.ContainsKey(PortKey);
         if (on) Dispatcher.UIThread.Post(FitConsoleHeight, DispatcherPriority.Loaded);
