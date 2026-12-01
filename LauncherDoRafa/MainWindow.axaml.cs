@@ -795,6 +795,12 @@ public partial class MainWindow : Window
     private async Task<bool> EnsureExtrasAsync()
     {
         if (!HasFolder) return true;
+        // os extras do painel ainda baixando: espera (na primeira partida já estão lá, como os de dentro do .exe)
+        if (!_extrasSync.IsCompleted)
+        {
+            SetBusy(T("Baixando os arquivos extras..."), indeterminate: true);
+            try { await _extrasSync; } catch { /* sem eles: joga assim mesmo */ }
+        }
         var dir = _settings.GamePath;
         var missing = ExtraFiles.Missing(dir);
         if (missing.Count == 0) return true;
@@ -829,14 +835,21 @@ public partial class MainWindow : Window
     }
 
     private bool _extrasSyncing;
+    /// <summary>A conferência dos extras do painel em andamento (o JOGAR espera ela terminar, como espera os de dentro do .exe).</summary>
+    private Task _extrasSync = Task.CompletedTask;
 
     /// <summary>
     /// Os extras publicados pelo painel (ServerExtras): baixa em segundo plano o que falta ou mudou na pasta do jogo e as
     /// receitas de torrent do presente. Sem servidor ou sem internet: fica para a próxima abertura.
     /// </summary>
-    private async Task SyncServerExtrasAsync()
+    private Task SyncServerExtrasAsync()
     {
-        if (_extrasSyncing || PreviewMode) return;
+        if (_extrasSyncing || PreviewMode) return _extrasSync;
+        return _extrasSync = SyncServerExtrasCoreAsync();
+    }
+
+    private async Task SyncServerExtrasCoreAsync()
+    {
         _extrasSyncing = true;
         try
         {

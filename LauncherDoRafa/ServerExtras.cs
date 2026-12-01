@@ -47,7 +47,10 @@ public static class ServerExtras
     public static async Task<List<Entry>?> FetchAsync(Config cfg, CancellationToken ct)
     {
         if (!Online.Enabled(cfg)) return null;
-        using var doc = await GitHub.Http.GetFromJsonAsync<JsonDocument>($"{cfg.OnlineUrl.TrimEnd('/')}/extras", ct);
+        // a lista é pequena: servidor lento não segura a abertura (nem o JOGAR, que espera esta conferência)
+        using var quick = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        quick.CancelAfter(TimeSpan.FromSeconds(15));
+        using var doc = await GitHub.Http.GetFromJsonAsync<JsonDocument>($"{cfg.OnlineUrl.TrimEnd('/')}/extras", quick.Token);
         if (doc is null) return null;
         var list = new List<Entry>();
         foreach (var a in doc.RootElement.GetProperty("arquivos").EnumerateArray())
