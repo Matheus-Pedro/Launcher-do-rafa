@@ -9,6 +9,25 @@ public sealed class InstallRecord
     public string Exe { get; set; } = "";
     /// <summary>Tamanho do arquivo baixado (para detectar se foi trocado/corrompido).</summary>
     public long Size { get; set; }
+    /// <summary>A versão que estava antes desta (para o VOLTAR PARA A ANTERIOR). Vazio = primeira instalação.</summary>
+    public string Previous { get; set; } = "";
+    /// <summary>Quando esta versão foi instalada (a queda logo depois de trocar oferece voltar).</summary>
+    public DateTime? When { get; set; }
+}
+
+/// <summary>Uma partida, guardada só no PC (SUA ÚLTIMA PARTIDA e a comparação entre versões).</summary>
+public sealed class SessionLog
+{
+    public string Port { get; set; } = "";
+    public string Version { get; set; } = "";
+    public DateTime When { get; set; }
+    public double Minutes { get; set; }
+    /// <summary>FPS médio e o mínimo típico (os 10% piores) em jogo; null = não deu para medir.</summary>
+    public double? Avg { get; set; }
+    public double? Low { get; set; }
+    /// <summary>"ok", "caiu" ou "nao_abriu".</summary>
+    public string Result { get; set; } = "ok";
+    public string? Known { get; set; }
 }
 
 public sealed class TorrentFileRecord
@@ -154,6 +173,8 @@ public sealed class Settings
     public HashSet<string> PcCheckIgnored { get; set; } = new();
     /// <summary>Avisos de "versão caindo muito" que a pessoa dispensou: "port|versão".</summary>
     public HashSet<string> AdviceDismissed { get; set; } = new();
+    /// <summary>As últimas partidas (de todos os ports), só neste PC.</summary>
+    public List<SessionLog> Sessions { get; set; } = new();
     /// <summary>Campanha das estrelas: a pessoa disse que já deu estrela (não mostra mais) e quando a tela apareceu por último.</summary>
     public bool StarsNagDone { get; set; }
     /// <summary>A barra lateral recolhida (só os ícones).</summary>

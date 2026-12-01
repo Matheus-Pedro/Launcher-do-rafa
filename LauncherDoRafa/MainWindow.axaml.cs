@@ -161,6 +161,7 @@ public partial class MainWindow : Window
         InitStarsNag();
         InitLibrary();
         InitPages();
+        InitAfterGame();
         InitDonate();
         ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
@@ -481,6 +482,8 @@ public partial class MainWindow : Window
     {
         if (_latest is null) { await CheckAndUpdateAsync(); return; }
         var rel = _latest;
+        var before = Installed;
+        if (!await GuardSaveBeforeInstallAsync(before, rel)) return;
         SetBusy(F("Preparando {0}...", rel.Tag), indeterminate: true);
 
         var sw = Stopwatch.StartNew();
@@ -515,7 +518,13 @@ public partial class MainWindow : Window
                 : IsScarlett ? await _scarlett.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
             if (amd) Xen.WriteOptionFiles(Xen.Dir(_settings.GamePath), Xen.Current(_settings)); // as escolhas do CONFIGURAR
-            _settings.SetInstalled(_settings.GamePath, new InstallRecord { Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size }, port);
+            // a anterior fica guardada (VOLTAR PARA A ANTERIOR); reinstalar a mesma versão não apaga a de antes
+            var previous = before is null ? "" : before.Tag == rel.Tag ? before.Previous : before.Tag;
+            _settings.SetInstalled(_settings.GamePath, new InstallRecord
+            {
+                Tag = rel.Tag, Exe = exe, Size = rel.Asset.Size, Previous = previous,
+                When = before?.Tag == rel.Tag ? before.When : DateTime.Now,
+            }, port);
             _settings.Save();
             SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
         }
@@ -554,6 +563,41 @@ public partial class MainWindow : Window
             SetError(F("Erro ao atualizar: {0}", ex.Message), InstallAsync);
             ReportLauncherError(F("Erro ao instalar o {0}", EngineName), ex);
         }
+    }
+
+    /// <summary>"ATUALIZAR SEM BACKUP": a próxima instalação não para pelo backup do save que falhou.</summary>
+    private bool _skipSaveGuard;
+
+    /// <summary>
+    /// Antes de trocar a versão de um port já instalado: faz o backup do save e confere o zip arquivo por arquivo. Se não
+    /// der (disco cheio, pasta sem permissão), não troca nada e oferece ATUALIZAR SEM BACKUP. Não faz nada na primeira
+    /// instalação nem sem save. false = parou aqui.
+    /// </summary>
+    private async Task<bool> GuardSaveBeforeInstallAsync(InstallRecord? before, ReleaseInfo rel)
+    {
+        if (_skipSaveGuard) { _skipSaveGuard = false; return true; }
+        if (before is not { Tag.Length: > 0 } || before.Tag == rel.Tag || SaveSource is not { } src || !SaveBackups.HasSomething(src)) return true;
+        SetBusy(F("Guardando o seu save antes de trocar para {0}...", rel.Tag), indeterminate: true);
+        var dest = SaveDest;
+        var safeTag = string.Concat(rel.Tag.Select(c => System.IO.Path.GetInvalidFileNameChars().Contains(c) ? '-' : c));
+        var label = SaveBackups.AutoPrefix + "antes da " + safeTag + " ";
+        string? zip = null;
+        var ok = false;
+        try
+        {
+            (zip, ok) = await Task.Run(() =>
+            {
+                var z = SaveBackups.Create(src, dest, auto: true, label: label);
+                return (z, SaveBackups.Verify(z, src));
+            });
+        }
+        catch { ok = false; }
+        if (ok) return true;
+        try { if (zip is not null && File.Exists(zip)) File.Delete(zip); } catch { /* fica, e a limpeza dos automáticos apaga um dia */ }
+        SetError(F("Não deu para fazer o backup do seu save antes de trocar para {0} (disco cheio ou pasta sem permissão?). Nada foi trocado: a sua versão continua a mesma.", rel.Tag),
+            InstallAsync);
+        ShowStatusAction(FixAction.SkipSaveBackup, T("ATUALIZAR SEM BACKUP"));
+        return false;
     }
 
     /// <summary>Pela placa do Windows: "amd" se for Radeon, "nvidia" se for GeForce/RTX; null se não der para saber.</summary>
@@ -611,6 +655,7 @@ public partial class MainWindow : Window
     private void ApplyVendorUi()
     {
         ShowPortPage();
+        ShowLastSession();
         var amd = IsAmd;
         var six = IsSixmoon;
         var fox = IsCoolFox;
@@ -1875,7 +1920,11 @@ public partial class MainWindow : Window
             if (_compatFor != key || doc is null) return; // trocou de port enquanto isso
             if (!doc.RootElement.GetProperty("ports").TryGetProperty(PortKey, out var p)) return;
             int ok = p.GetProperty("pcs_ok").GetInt32(), fail = p.GetProperty("pcs_fail").GetInt32();
-            var fps = p.TryGetProperty("fps", out var f) && f.ValueKind == System.Text.Json.JsonValueKind.Number ? f.GetDouble() : (double?)null;
+            static double? Num(System.Text.Json.JsonElement e, string name) =>
+                e.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDouble() : null;
+            var fps = Num(p, "fps");
+            var fpsLow = Num(p, "fps_low");
+            var hours = Num(p, "hours") ?? 0; // servidor antigo: sem as horas, sem quedas por hora
             if (ok == 0 && fail == 0) return;
             // cai muito com essa placa (10 partidas ou mais, 30% ou mais caindo no meio): avisa antes de jogar
             int sessions = p.TryGetProperty("sessions", out var se) ? se.GetInt32() : 0, crashes = p.TryGetProperty("crashes", out var cr) ? cr.GetInt32() : 0;
@@ -1884,11 +1933,16 @@ public partial class MainWindow : Window
                 ? F("⚠ {0} PCs com essa placa não conseguiram abrir", fail)
                 : crashRate >= 0.3
                     ? F("⚠ Com essa placa, o jogo caiu em {0}% das partidas neste port", Math.Round(crashRate * 100))
-                : (fps is { } v ? F("✓ {0} PCs com essa placa já jogaram · ~{1} FPS", ok, Math.Round(v))
+                : (fps is { } v ? (fpsLow is { } lo ? F("✓ {0} PCs com essa placa já jogaram · ~{1} FPS (mín. {2})", ok, Math.Round(v), Math.Round(lo))
+                                                   : F("✓ {0} PCs com essa placa já jogaram · ~{1} FPS", ok, Math.Round(v)))
                                 : F("✓ {0} PCs com essa placa já jogaram", ok))
-                  + (fail > 0 ? F(" · {0} não abriram", fail) : "");
+                  + (fail > 0 ? F(" · {0} não abriram", fail) : "")
+                  // quedas por hora: só com horas suficientes para a conta valer (com poucas, uma queda vira "2 por hora")
+                  + (hours >= 5 ? " · " + (crashes == 0 ? T("nenhuma queda") : CrashesPerHour(crashes / hours)) : "");
             ToolTip.SetTip(CompatHint, F("Nos últimos 60 dias, pelo launcher, com o {0}: {1} PCs com a {2} jogaram, {3} não conseguiram abrir.",
-                EngineName, ok, gpu, fail) + (fps is { } a ? " " + F("FPS médio: {0}.", Math.Round(a)) : ""));
+                EngineName, ok, gpu, fail) + (fps is { } a ? " " + F("FPS médio: {0}.", Math.Round(a)) : "")
+                + (fpsLow is { } l ? " " + F("Mínimo típico (os 10% piores momentos): {0}.", Math.Round(l)) : "")
+                + (hours >= 1 ? " " + F("{0} horas jogadas, {1} quedas.", Math.Round(hours).ToString("N0", Tr.Culture), crashes) : ""));
             CompatHint.Foreground = ok == 0 || crashRate >= 0.3 ? Yellow : new SolidColorBrush(Color.Parse("#993DDC97"));
             _myCompat = (PortKey, ok, fps);
             ShowPortPage();
@@ -1896,6 +1950,11 @@ public partial class MainWindow : Window
         }
         catch { /* sem servidor: não mostra */ }
     }
+
+    /// <summary>"1 queda a cada 3 h" / "2 quedas por hora": o que se entende na hora.</summary>
+    private static string CrashesPerHour(double perHour) =>
+        perHour >= 1 ? F("{0} quedas por hora", Math.Round(perHour, perHour < 10 ? 1 : 0).ToString(Tr.Culture))
+        : F("1 queda a cada {0} h", Math.Round(1 / perHour).ToString("N0", Tr.Culture));
 
     /// <summary>
     /// O jogo fechou (ou não abriu). Manda o log quando não abriu ou quando o log mostra uma queda (panic, falta de
@@ -1946,9 +2005,14 @@ public partial class MainWindow : Window
                 : null; // fechou cedo sem erro no log não é erro (fecham para abrir de novo): fica só na partida, curta
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
+                // SUA ÚLTIMA PARTIDA (fica só no PC)
+                RecordSession(new SessionLog { Port = port, Version = version, When = started, Minutes = played.TotalMinutes,
+                                               Avg = avg, Low = low, Result = result, Known = known?.Code });
                 if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code,
                                                    GameSettings = settingsNow, ModMenuOn = withMods, Minutes = played.TotalMinutes });
                 if (known is not null) ShowKnownProblem(known);
+                // caiu ou não abriu: o que pode resolver (preset mais leve, ou voltar para a versão de antes)
+                if (r is not null && port == PortKey && IsVisible && !_inBackground) OfferAfterCrash(known, version, seen);
             });
         });
     }
@@ -2879,6 +2943,7 @@ public partial class MainWindow : Window
         StatusText.Text = text;
         StatusDot.Fill = dot;
         StatusActionBtn.IsVisible = false; // o botão de ação é do aviso anterior: quem mostra um novo põe o dele depois
+        StatusAction2Btn.IsVisible = false;
     }
 
     private void SetBusy(string text, bool indeterminate)
@@ -5706,6 +5771,9 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 StreamlineTip.IsVisible = true;
+                break;
+            case "lastsession" or "aftercrash" or "rollback" or "trust" or "saveguard":
+                DemoAfterGame(state);
                 break;
             case "portsave":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

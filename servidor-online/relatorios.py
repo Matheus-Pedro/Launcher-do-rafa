@@ -445,7 +445,7 @@ def _alert(sig, d, log):
 
 def compat(gpu, days=60):
     """Público (o launcher mostra embaixo de "Sua placa"): por port, quantos PCs com essa placa jogaram, quantos não
-    conseguiram e o FPS médio. Só números juntos, nada de cada pessoa."""
+    conseguiram, o FPS médio e o mínimo típico, as quedas e as horas jogadas. Só números juntos, nada de cada pessoa."""
     key = gpu_key(gpu)
     out = {}
     if not key:
@@ -457,14 +457,17 @@ def compat(gpu, days=60):
                    COUNT(DISTINCT CASE WHEN result IN ('ok','caiu') AND minutes >= 3 THEN pc END) AS pcs_ok,
                    COUNT(DISTINCT CASE WHEN result = 'nao_abriu' THEN pc END) AS pcs_fail,
                    COUNT(*) AS sessions,
-                   SUM(CASE WHEN result = 'caiu' THEN 1 ELSE 0 END) AS crashes
+                   SUM(CASE WHEN result = 'caiu' THEN 1 ELSE 0 END) AS crashes,
+                   SUM(CASE WHEN result IN ('ok','caiu') THEN minutes ELSE 0 END) AS minutes
             FROM sessions WHERE gpu_key=? AND ts>=? GROUP BY port""", (key, since)).fetchall()
         played = db().execute("""SELECT port, pc, fps_avg, fps_low, minutes, samples, active_minutes FROM sessions
                                  WHERE gpu_key=? AND ts>=? AND result IN ('ok','caiu')""", (key, since)).fetchall()
     for r in rows:
         fps, low, _, _ = _per_pc([p for p in played if p["port"] == r["port"]])
         out[r["port"]] = {"pcs_ok": r["pcs_ok"], "pcs_fail": r["pcs_fail"], "sessions": r["sessions"], "crashes": r["crashes"],
-                          "fps": fps, "fps_low": low}
+                          "fps": fps, "fps_low": low,
+                          # horas jogadas com essa placa (o launcher mostra quedas por hora, não só por partida)
+                          "hours": round((r["minutes"] or 0) / 60, 1)}
     return {"gpu": gpu, "ports": out}
 
 
