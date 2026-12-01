@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.63 · 01/12/2026
 - 🛠️ mandy: o jogo não se fecha mais sozinho quando a carga demora (o "vigia" do jogo encerrava o processo depois de 30 s sem avançar, comum enquanto o driver compila). Vale até nas versões mais antigas do mandy.
 - 🛠️ mandy: as versões novas só chegam depois de passar nos testes do próprio mandy, no máximo uma a cada 6 horas (antes ia todo commit novo, inclusive os quebrados).
 - 🛠️ cool_fox: o perfil da RTX 5070 Ti virou "16 GB ou mais", como no cool_fox novo (antes dava "Não achei o script"). A pré-compilação agora usa as mesmas opções da partida, então o que ela prepara serve de verdade.
