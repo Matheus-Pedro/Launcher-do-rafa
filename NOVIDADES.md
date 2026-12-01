@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.56 · 01/12/2026
 - ✨ Menu da esquerda: o topo (Biblioteca, Saves, Pastas, Relatórios) fica fixo e só a lista de ports rola, com uma barra de rolagem fina na cor do launcher.
 - 🛠️ Corrigido: o download do mandy às vezes falhava com "618 (jwt:expired)"; agora o launcher tenta de novo sozinho.
 - 💾 Save pronto: a mensagem agora diz em qual port ele entrou (cada port tem os saves dele) e o launcher confere se os arquivos ficaram no lugar. Com outros ports instalados, aparece COLOCAR TAMBÉM NO (outros ports).
