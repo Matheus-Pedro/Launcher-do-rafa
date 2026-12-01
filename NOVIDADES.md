@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Mod menu: as opções que davam erro no jogo saíram do menu (encher o pente da melhor arma, matar ou apagar as pessoas por perto) ou foram para "Opções em teste" (parar o relógio, pular). Para munição, use "Arma atual sempre cheia".
+- 🛠️ Mod menu: liga também quando o port carrega o jogo antes do carregador do menu, e o relatório do painel passou a mostrar certo se o menu ligou (antes, um processo auxiliar do port, como a pré-compilação, fazia parecer que não).
 
 ## v3.0.64 · 01/12/2026
 - 💬 MURAL com aviso de recado novo: o item do menu mostra quantos recados você ainda não viu (com o menu recolhido, uma bolinha no ícone), e os novos chegam marcados com NOVO.
