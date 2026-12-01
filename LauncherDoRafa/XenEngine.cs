@@ -269,6 +269,9 @@ public sealed class XenUpdater(Config cfg)
     /// <summary>Origem oficial primeiro; se o GitHub dela falhar, o backup no repositório do launcher (como o Victory).</summary>
     public async Task<ReleaseInfo> GetLatestAsync(CancellationToken ct)
     {
+        // a origem saiu do ar (apagada ou bloqueada): direto o backup
+        if (await GitHub.UpstreamGoneAsync(cfg.AmdOwner, cfg.AmdRepo, ct))
+            return await GetMirrorAsync(ct) ?? throw new HttpRequestException(Tr.F("O repositório do {0} saiu do ar e ainda não tem backup", cfg.AmdRepo));
         try { return await GetUpstreamAsync(ct); }
         catch (OperationCanceledException) { throw; }
         catch (Exception upstreamError)
@@ -302,14 +305,15 @@ public sealed class XenUpdater(Config cfg)
         }
 
         ReleaseInfo? current = null;
+        if (!await GitHub.UpstreamGoneAsync(cfg.AmdOwner, cfg.AmdRepo, ct))
         try { current = await GetUpstreamAsync(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { /* sem a origem: só os backups */ }
         if (current is not null) Add(new VersionChoice(current.Tag, current.Published, true, false));
         try
         {
-            using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(cfg.LauncherOwner, cfg.LauncherRepo), ct, maxAge: TimeSpan.FromMinutes(10));
-            foreach (var r in doc.RootElement.EnumerateArray())
+            // todas as páginas: os backups do XEN passam das 100 releases mais novas do repositório do launcher
+            foreach (var r in await GitHub.ReleasePagesAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct, maxAge: TimeSpan.FromMinutes(10)))
             {
                 if (r.TryGetProperty("draft", out var d) && d.GetBoolean()) continue;
                 if (FromMirror(r) is not { } m) continue;
@@ -333,6 +337,8 @@ public sealed class XenUpdater(Config cfg)
     {
         var commit = tag.Split(' ').Last();
         if (await GetMirrorOfAsync(tag, ct) is { } mirror) return mirror;
+        if (await GitHub.UpstreamGoneAsync(cfg.AmdOwner, cfg.AmdRepo, ct))
+            throw new HttpRequestException(Tr.F("A versão {0} não está mais disponível", tag));
         try
         {
             var up = await GetUpstreamAsync(ct);

@@ -172,7 +172,10 @@ public partial class MainWindow
     private void BuildLibraryFilters()
     {
         LibraryFilters.Children.Clear();
-        foreach (var (key, label) in new[] { ("all", T("Todos")), ("nvidia", "NVIDIA"), ("amd", "AMD"), ("installed", T("Instalados")) })
+        var filters = new List<(string, string)> { ("all", T("Todos")), ("nvidia", "NVIDIA"), ("amd", "AMD"), ("installed", T("Instalados")) };
+        if (AllPorts.Any(OnlyBackup)) filters.Add(("backup", T("Só backup"))); // os que perderam o repositório oficial
+        else if (_libFilter == "backup") _libFilter = "all";
+        foreach (var (key, label) in filters)
         {
             var b = new Button { Classes = { "libfilter" }, Content = new TextBlock { Text = label } };
             b.Classes.Set("selected", key == _libFilter);
@@ -207,6 +210,7 @@ public partial class MainWindow
             var vendor = VendorOf(port);
             if (_libFilter == "installed" && !installed) continue;
             if (_libFilter is "nvidia" or "amd" && vendor != _libFilter && vendor != "both") continue;
+            if (_libFilter == "backup" && !OnlyBackup(port)) continue;
             LibraryGrid.Children.Add(BuildLibraryCard(port, installed, mine, recommended == port));
         }
         LibraryGrid.Columns = Math.Max(1, Math.Min(7, LibraryGrid.Children.Count is var n && n < 5 ? 5 : n));
@@ -248,7 +252,12 @@ public partial class MainWindow
         layers.Children.Add(bottom);
         // placa sem mesh shaders (GTX 10, RX 5000, RX 580...): nenhum port roda nela; avisa no cartão, antes de tentar
         var noMesh = _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var mesh) && !mesh;
-        var badge = noMesh ? (T("SUA PLACA NÃO RODA"), "#FF8A8A") : recommended ? (T("PARA SUA PLACA"), "#7EF0BD") : testing ? (T("EM TESTE"), "#FFD166") : ((string, string)?)null;
+        var backup = OnlyBackup(port);
+        var newName = NewNameOf(port);
+        // SÓ BACKUP e o nome novo na paleta do jogo (o laranja do título), como os avisos da página do port
+        var badge = noMesh ? (T("SUA PLACA NÃO RODA"), "#FF8A8A") : backup ? (T("SÓ BACKUP"), "#FFA45C")
+            : recommended ? (T("PARA SUA PLACA"), "#7EF0BD") : newName is not null ? (F("AGORA: {0}", newName.ToUpperInvariant()), "#FFA45C")
+            : testing ? (T("EM TESTE"), "#FFD166") : ((string, string)?)null;
         if (badge is { } bd)
             layers.Children.Add(new Border
             {
@@ -287,7 +296,7 @@ public partial class MainWindow
         var card = new Button { Classes = { "libcard" }, Margin = new Thickness(5, 0, 5, 10) };
         card.Classes.Set("selected", port == PortKey);
         card.Content = new StackPanel { Children = { cover, meta } };
-        ToolTip.SetTip(card, info.About);
+        ToolTip.SetTip(card, backup ? info.About + "\n\n" + OnlyBackupTip(port) : info.About);
         card.Click += async (_, e) =>
         {
             if (e.Source != card) return; // o clique veio do ⋯ (ou de algo dentro do card): continua na biblioteca

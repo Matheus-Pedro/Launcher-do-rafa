@@ -64,8 +64,10 @@ jobs:
             # Automático: o mandy recebe dezenas de commits por dia direto no main, e compilar cada um entregava versões
             # quebradas (várias de 01/12 caíam quase sempre). Só vai para o launcher um commit que passou na CI do próprio
             # mandy (todas as verificações concluídas e verdes), e no máximo uma versão nova a cada 6 horas.
-            last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
-                   -q "[.[] | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.createdAt) | last | .createdAt // \"\"")
+            # publishedAt, não createdAt: no GitHub o createdAt de uma release é a data do commit dela (o main daqui),
+            # então várias releases saíam com o mesmo createdAt antigo e a trava das 6 horas não segurava.
+            last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName,publishedAt \
+                   -q "[.[] | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.publishedAt) | last | .publishedAt // \"\"")
             if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 21600 ]; then
               echo "A última versão do mandy saiu há menos de 6 horas ($last). Nada a compilar agora."
               echo "build=0" >> "$GITHUB_OUTPUT"; exit 0

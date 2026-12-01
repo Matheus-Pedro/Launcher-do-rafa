@@ -56,7 +56,7 @@ public static class ModMenu
         "sixmoon" => ExeDir(Path.Combine(game, "sixmoon"), "sixmoon.exe"),
         "coolfox" => ExeDir(Path.Combine(game, CoolFox.Folder), "victory.exe"),
         "foxhound" => ExeDir(Path.Combine(game, Foxhound.Folder), "victory.exe"),
-        "vamd" => ExeDir(Path.Combine(game, VictoryAmd.Folder), "victory.exe"),
+        "vamd" => VictoryAmd.Dir(game, null),                                                          // jaxe.exe (ou o victory.exe das versões antigas)
         "mandy" => ExeDir(Path.Combine(Mandy.Dir(game), "d3d12", "target", "diag"), Mandy.ExeName), // o leonida.exe compilado
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         _ => null,

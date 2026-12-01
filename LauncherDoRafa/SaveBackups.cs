@@ -133,7 +133,7 @@ public static class SaveBackups
     public static bool GameRunning() =>
         GameNames.Any(n => { var ps = Process.GetProcessesByName(n); foreach (var p in ps) p.Dispose(); return ps.Length > 0; });
 
-    private static readonly string[] GameNames = ["game_scarlett_master", "victory", "sixmoon", "RAZDA4A_XEN", "Foxhound", "leonida", "leonida_sm", "ScarlettPort-Runtime", "scarlett"];
+    private static readonly string[] GameNames = ["game_scarlett_master", "victory", "jaxe", "sixmoon", "RAZDA4A_XEN", "Foxhound", "leonida", "leonida_sm", "ScarlettPort-Runtime", "scarlett"];
 
     /// <summary>Os processos do jogo e do port abertos agora (quem chama guarda e confere HasExited, que é barato).</summary>
     public static Process[] GameProcesses() =>
@@ -193,7 +193,7 @@ public static class SaveBackups
         if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return false;
         try
         {
-            string[] exes = ["game_scarlett_master.exe", "victory.exe", "sixmoon.exe", "RAZDA4A_XEN.exe", "leonida.exe", "Foxhound.exe"];
+            string[] exes = ["game_scarlett_master.exe", "victory.exe", "jaxe.exe", "sixmoon.exe", "RAZDA4A_XEN.exe", "leonida.exe", "Foxhound.exe"];
             if (exes.Any(e => File.Exists(Path.Combine(dir, e)))) return true;
             return BackupSize(dir) > MaxBackupBytes;
         }

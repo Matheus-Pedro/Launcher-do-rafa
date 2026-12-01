@@ -316,7 +316,7 @@ public partial class MainWindow : Window
     private bool IsCoolFox => _settings.Gpu == "coolfox";
     /// <summary>foxhound: fork do VIctory para NVIDIA RTX, aberto pelo launcher dele (Foxhound.exe --play).</summary>
     private bool IsFoxhound => _settings.Gpu == "foxhound";
-    /// <summary>VIctory AMD: fork do XEN para AMD, aberto pelo launcher dele (VIctory.ps1 -NoGui).</summary>
+    /// <summary>VIctory AMD (hoje jaxe): fork do XEN para AMD, aberto pelo launcher dele (jaxe.ps1 -NoGui).</summary>
     private bool IsVamd => _settings.Gpu == "vamd";
     private string VamdDir => VictoryAmd.Dir(_settings.GamePath, _settings.InstalledFor(_settings.GamePath, "vamd")?.Exe);
     /// <summary>mandy (Leonida Continued): compilado pelo launcher, aberto pelo script dele (scripts\play-d3d12.ps1).</summary>
@@ -378,6 +378,7 @@ public partial class MainWindow : Window
         _ = LoadCompatAsync();
         _ = LoadRecommendAsync();
         _ = LoadPortHealthAsync(); // a bolinha de saúde de cada port e a etiqueta da página
+        _ = LoadPortOriginsAsync(); // os ports cujo repositório oficial saiu do ar (só pelo backup)
         await CheckAndUpdateAsync();
         if (_settings.PendingTip.Length > 0)
         {
@@ -534,6 +535,8 @@ public partial class MainWindow : Window
                 : IsScarlett ? await _scarlett.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
             if (amd) Xen.WriteOptionFiles(Xen.Dir(_settings.GamePath), Xen.Current(_settings)); // as escolhas do CONFIGURAR
+            if (IsVamd && exe.Length > 0) // jaxe e VIctory na mesma pasta: fica só o programa da versão instalada
+                VictoryAmd.RemoveOtherGeneration(System.IO.Path.GetDirectoryName(System.IO.Path.Combine(_settings.GamePath, exe))!, exe);
             // a anterior fica guardada (VOLTAR PARA A ANTERIOR); reinstalar a mesma versão não apaga a de antes
             var previous = before is null ? "" : before.Tag == rel.Tag ? before.Previous : before.Tag;
             _settings.SetInstalled(_settings.GamePath, new InstallRecord
@@ -1922,7 +1925,7 @@ public partial class MainWindow : Window
         try
         {
             if (IsFoxhound) return Foxhound.MainSettings(); // as do launcher.ini dele
-            if (IsVamd) return VictoryAmd.MainSettings(VamdDir); // as do victory.ini dele
+            if (IsVamd) return VictoryAmd.MainSettings(VamdDir); // as do jaxe.ini (victory.ini) dele
             if (IsMandy) return Mandy.MainSettings(_settings); // as do CONFIGURAR (parâmetros do script dele)
             if (IsScarlett) return Scarlett.MainSettings(_settings); // as do CONFIGURAR (parâmetros do "play")
             var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
@@ -2216,14 +2219,14 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// O launcher do VIctory AMD (VIctory.ps1): "-NoGui" abre o jogo, "-Warm" só pré-compila, "" abre a janela de
-    /// opções dele. Antes, põe a pasta do jogo no victory.ini dele.
+    /// O launcher do VIctory AMD (jaxe.ps1, ou VIctory.ps1 nas versões antigas): "-NoGui" abre o jogo, "-Warm" só
+    /// pré-compila, "" abre a janela de opções dele. Antes, põe a pasta do jogo no jaxe.ini (victory.ini) dele.
     /// </summary>
     private Process? StartVamd(string mode)
     {
         var dir = VamdDir;
-        if (!File.Exists(System.IO.Path.Combine(dir, VictoryAmd.Script)))
-            throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", VictoryAmd.Script));
+        if (!File.Exists(VictoryAmd.ScriptPath(dir)))
+            throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", System.IO.Path.GetFileName(VictoryAmd.ScriptPath(dir))));
         VictoryAmd.SetGameDir(dir, _settings.GamePath);
         // JOGAR: o script dele sem janela, e o jogo e a preparação dele no console escondido (saída para o TERMINAL)
         var p = Process.Start(mode == "-NoGui" && _settings.HideConsoleWindows
@@ -3286,7 +3289,7 @@ public partial class MainWindow : Window
         ("Desempenho", "Series S · 720p", new() { ["MANDY_PROFILE"] = "S", ["MANDY_RESOLUTION"] = "", ["MANDY_LOWEST"] = "", ["MANDY_FRAMEGEN"] = "", ["MANDY_RAYTRACING"] = "" }),
     ];
 
-    /// <summary>VIctory AMD: os valores do victory.ini dele (os mesmos da janela do VIctory.ps1).</summary>
+    /// <summary>VIctory AMD: os valores do jaxe.ini (victory.ini) dele (os mesmos da janela do jaxe.ps1).</summary>
     private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] VamdPresets =
     [
         ("Qualidade", "Series X · FSR 4 Quality · FG", new()
@@ -4135,8 +4138,8 @@ public partial class MainWindow : Window
                 if (IsVamd)
                 {
                     var dir = VamdDir;
-                    if (!File.Exists(System.IO.Path.Combine(dir, VictoryAmd.Script)))
-                        throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", VictoryAmd.Script));
+                    if (!File.Exists(VictoryAmd.ScriptPath(dir)))
+                        throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", System.IO.Path.GetFileName(VictoryAmd.ScriptPath(dir))));
                     VictoryAmd.SetGameDir(dir, _settings.GamePath);
                     steps = [VictoryAmd.WarmEmbedded(dir)];
                 }
@@ -5591,6 +5594,7 @@ public partial class MainWindow : Window
         _ = LoadCompatAsync();
         _ = LoadRecommendAsync();
         _ = LoadPortHealthAsync();
+        _ = LoadPortOriginsAsync();
         await CheckAndUpdateAsync();
         StartUpdateWatch();
     }
@@ -6038,6 +6042,8 @@ public partial class MainWindow : Window
         _portHealth["nvidia"] = (0.062, 3104, "v2026.11.30.02"); _portHealth["amd"] = (0.131, 2292, "Wave 15 · 02110f1");
         _portHealth["sixmoon"] = (0.04, 1456, "v1.0.0"); _portHealth["coolfox"] = (0.51, 1350, null);
         _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null); _portHealth["mandy"] = (0.09, 61, null); _portHealth["scarlett"] = (0.07, 96, null);
+        // como está em 01/12/2026: os repositórios do Victory NVIDIA e do ScarlettPort bloqueados, o do XEN apagado
+        _origins["nvidia"] = (GitHub.RepoState.Blocked, null); _origins["scarlett"] = (GitHub.RepoState.Blocked, null); _origins["amd"] = (GitHub.RepoState.Gone, null);
         _myCompat = (_settings.Gpu, 41, 48);
         SortSidebarPorts();
         BuildSettingsPanel();
