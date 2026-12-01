@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ mandy: o launcher achava que o jogo tinha fechado enquanto o mandy ainda preparava os shaders. Agora ele espera o jogo de verdade, e se o mandy não conseguir abrir, avisa o motivo.
 - 🛠️ Corrigido: depois de trocar o idioma, as bolinhas de saúde dos ports, o "% sem cair" e os números da sua placa sumiam.
 - ✅ O VIctory AMD saiu do teste: tem funcionado muito bem.
 - 📚 Biblioteca nova: a primeira tela mostra "Continuar jogando" (com o JOGAR do último port) e a grade com a capa de cada port, o estado na sua placa e a bolinha de saúde. Clique num port para abrir a tela dele (no controle, B volta para a biblioteca).

@@ -1414,6 +1414,9 @@ public partial class MainWindow : Window
     /// <summary>O programa que o JOGAR abriu para o port abrir o jogo (script, launcher do port). null = abriu o jogo direto.</summary>
     private Process? _starter;
 
+    /// <summary>O jogo sumiu com o script do port ainda aberto (o mandy entre preparar os shaders e abrir o jogo).</summary>
+    private bool _gameGap;
+
     private void TrackStarter(Process? p)
     {
         try { _starter?.Dispose(); } catch { /* já foi */ }
@@ -1482,7 +1485,8 @@ public partial class MainWindow : Window
             _gameSeen |= running;
             if (running)
             {
-                if (!wasSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
+                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); } // a partida começa no jogo de verdade
+                _gameGap = false;
                 // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
                 // controle nos últimos 5 s), e sem os 3 primeiros minutos (abertura, menu principal, a primeira
                 // compilação de shaders: dão FPS de 300 no menu ou de 10 compilando). Os de menu e de tela de
@@ -1505,6 +1509,10 @@ public partial class MainWindow : Window
             // para abrir virava "o jogo não abriu" com o jogo abrindo logo depois.
             var opening = DateTime.Now - _gameStarted;
             if (!_gameSeen && (opening < TimeSpan.FromSeconds(60) || StarterAlive() && opening < TimeSpan.FromMinutes(10))) return;
+            // mandy: o script dele abre o leonida.exe duas vezes (primeiro só prepara os shaders, depois o jogo) e
+            // espera o jogo fechar. Entre os dois, o jogo ainda não fechou: antes a partida virava "curta" e a queda
+            // do jogo de verdade só aparecia na próxima abertura do launcher.
+            if (_gameSeen && IsMandy && StarterAlive()) { _gameGap = true; return; }
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
@@ -1876,6 +1884,12 @@ public partial class MainWindow : Window
             var log = ErrorReports.NewestLog(dir);
             var fresh = log is not null && File.GetLastWriteTime(log) >= started.AddSeconds(-5) ? log : null; // é desta partida
             var crash = fresh is null ? null : ErrorReports.CrashLine(fresh);
+            // mandy que nem abriu o jogo: o motivo está no que o script dele escreveu (sem jogo, não tem log do jogo)
+            if (!seen && port == "mandy" && crash is null && Mandy.StartProblem(started) is { } why)
+            {
+                crash = "mandy: " + why;
+                fresh = Mandy.StartOutput;
+            }
             var known = ErrorReports.Classify(crash);
             _settings.LogCheckedUntil[port] = DateTime.Now;
             _settings.Save();
