@@ -184,6 +184,26 @@ public static class SaveBackups
         catch { /* sem acesso */ }
     }
 
+    /// <summary>
+    /// A pasta não pode ser a dos saves: a do jogo (tem o game_scarlett_master.exe), a de um port (tem o .exe dele) ou
+    /// grande demais para ser save. Escolhida por engano em SAVES, o backup tentava zipar o jogo inteiro (209 GB).
+    /// </summary>
+    public static bool NotASaveFolder(string? dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return false;
+        try
+        {
+            string[] exes = ["game_scarlett_master.exe", "victory.exe", "sixmoon.exe", "RAZDA4A_XEN.exe", "leonida.exe", "Foxhound.exe"];
+            if (exes.Any(e => File.Exists(Path.Combine(dir, e)))) return true;
+            return BackupSize(dir) > MaxBackupBytes;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>As pastas de saves escolhidas que não são de save (veja NotASaveFolder): os ports delas.</summary>
+    public static List<string> BadCustomDirs(IReadOnlyDictionary<string, string> dirs) =>
+        dirs.Where(p => NotASaveFolder(p.Value)).Select(p => p.Key).ToList();
+
     public static string Create(string source, string backupDir, bool auto, string? label = null)
     {
         if (BackupSize(source) is var size && size > MaxBackupBytes) throw new TooBigException(size);
