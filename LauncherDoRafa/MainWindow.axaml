@@ -754,7 +754,7 @@
 
           <!-- ===================== BIBLIOTECA: continuar jogando e a grade dos ports (abre a tela do port) ===================== -->
           <Grid x:Name="LibraryView" Grid.Row="1" Margin="16,4,16,14" RowDefinitions="Auto,Auto,*" IsVisible="False">
-            <Border x:Name="ContinueCard" Height="206" CornerRadius="16" ClipToBounds="True" BorderBrush="#26FFFFFF" BorderThickness="1" Background="#120E1A">
+            <Border x:Name="ContinueCard" Height="222" CornerRadius="16" ClipToBounds="True" BorderBrush="#26FFFFFF" BorderThickness="1" Background="#120E1A">
               <Grid>
                 <Image Source="/Assets/banner.jpg" Stretch="UniformToFill" VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                 <Border>
@@ -801,6 +801,14 @@
                         <TextBlock x:Name="ContinueHealth" FontSize="10.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                       </StackPanel>
                     </Border>
+                  </StackPanel>
+                  <!-- o mesmo status da tela do port (baixando, atualizando, preparando...): não some na biblioteca -->
+                  <StackPanel x:Name="ContinueStatusBox" Spacing="5" Margin="0,4,0,0" MaxWidth="460" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                      <Ellipse x:Name="ContinueStatusDot" Width="7" Height="7" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="ContinueStatusText" FontSize="11" Foreground="#D9FFFFFF" TextTrimming="CharacterEllipsis" MaxWidth="440"/>
+                    </StackPanel>
+                    <ProgressBar x:Name="ContinueProgress" Classes="neon" Minimum="0" Maximum="100" Width="440" HorizontalAlignment="Left"/>
                   </StackPanel>
                 </StackPanel>
               </Grid>
@@ -1064,10 +1072,12 @@
                       <Grid Classes="statusRow" ColumnDefinitions="26,*,Auto">
                         <Path x:Name="ControllerIcon" Classes="rowIcon"
                               Data="M4,0 L12,0 C14.5,0 16,2 16,5 L16,7 C16,9 14.8,10 13.6,10 C12.6,10 12,9.4 11.4,8.6 L10.6,7.6 L5.4,7.6 L4.6,8.6 C4,9.4 3.4,10 2.4,10 C1.2,10 0,9 0,7 L0,5 C0,2 1.5,0 4,0 Z"/>
-                        <StackPanel Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Spacing="1">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                           <TextBlock Classes="rowLabel" Text="CONTROLE"/>
                           <TextBlock x:Name="ControllerStatus" Classes="rowValue" Text="Procurando..."/>
                         </StackPanel>
+                        <Button Grid.Column="2" x:Name="ControlsKeysBtn" Classes="ghost rowBtn" Content="TECLAS"
+                                ToolTip.Tip="As teclas do mouse e teclado deste port"/>
                       </Grid>
                     </StackPanel>
                   </Border>
@@ -1171,12 +1181,13 @@
                 </Grid>
               </Border>
             </StackPanel>
-            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,0">
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,12,0,0">
               <Button x:Name="BindingsResetBtn" Classes="ghost" Content="PADRÃO DO VICTORY"
                       ToolTip.Tip="Volta as teclas e a sensibilidade para as que vêm com o Victory"/>
               <TextBlock Grid.Column="1" x:Name="BindingsNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center"
                          Margin="12,0" TextTrimming="CharacterEllipsis"/>
-              <Button Grid.Column="2" x:Name="BindingsDoneBtn" Classes="ghost" Content="PRONTO"
+              <Button Grid.Column="2" x:Name="BindingsPortBtn" Classes="ghost" IsVisible="False" Margin="0,0,8,0" Content="TROCAR NA JANELA DO FOXHOUND"/>
+              <Button Grid.Column="3" x:Name="BindingsDoneBtn" Classes="ghost" Content="PRONTO"
                       Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">

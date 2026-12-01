@@ -25,7 +25,8 @@ public partial class MainWindow
 
     private bool DonateSeason =>
         DateTime.TryParse(_cfg.DonationUntil, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var until)
-        && (DateTime.Now.Month == 12 || DateTime.Now.Date <= until.Date && DateTime.Now.Year == until.Year);
+        // de novembro até o DonationUntil (antes só começava em 1º de dezembro: no fim de novembro o coração sumia)
+        && (DateTime.Now.Month is 11 or 12 || DateTime.Now.Date <= until.Date && DateTime.Now.Year == until.Year);
 
     private bool DonateOn => DonateSeason && (_donateServer || _cfg.DonationPixKey.Trim().Length > 0);
 

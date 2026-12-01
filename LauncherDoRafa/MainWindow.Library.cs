@@ -31,6 +31,14 @@ public partial class MainWindow
         LibraryScroll.SizeChanged += (_, _) => SizeLibraryCovers();
         BuildLibraryFilters();
         ApplySidebar();
+        // o status e a barra da tela do port, espelhados no "continuar jogando" (atualizações, downloads, preparo)
+        StatusText.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) MirrorStatus(); };
+        StatusDot.PropertyChanged += (_, e) => { if (e.Property == Shape.FillProperty) MirrorStatus(); };
+        Progress.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ProgressBar.ValueProperty || e.Property == IsVisibleProperty || e.Property == ProgressBar.IsIndeterminateProperty) MirrorStatus();
+        };
+        MirrorStatus();
     }
 
     private bool LibraryShown => LibraryView.IsVisible;
@@ -97,6 +105,17 @@ public partial class MainWindow
             ContinueHealthBox.IsVisible = true;
         }
         else ContinueHealthBox.IsVisible = false;
+    }
+
+    private void MirrorStatus()
+    {
+        ContinueStatusText.Text = StatusText.Text;
+        ToolTip.SetTip(ContinueStatusText, StatusText.Text);
+        ContinueStatusDot.Fill = StatusDot.Fill;
+        ContinueStatusBox.IsVisible = !string.IsNullOrWhiteSpace(StatusText.Text);
+        ContinueProgress.IsVisible = Progress.IsVisible;
+        ContinueProgress.IsIndeterminate = Progress.IsIndeterminate;
+        ContinueProgress.Value = Progress.Value;
     }
 
     // ------------------------------------------------------------------ a grade
@@ -205,9 +224,14 @@ public partial class MainWindow
             : installed ? (T("Pronto para jogar"), "#7EF0BD")
             : (T("Instalar"), "#B7AFC6");
         var small = hasHealth && h.Sessions >= 20 ? F("{0}% sem cair", Math.Round(100 * (1 - h.Rate))) : T("Poucos dados ainda");
-        var meta = new StackPanel { Spacing = 0, Margin = new Thickness(2, 6, 0, 0) };
-        meta.Children.Add(new TextBlock { Text = status, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(color)), TextTrimming = TextTrimming.CharacterEllipsis });
-        meta.Children.Add(new TextBlock { Text = small, FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#8C9B93AB")), TextTrimming = TextTrimming.CharacterEllipsis });
+        var lines = new StackPanel { Spacing = 0 };
+        lines.Children.Add(new TextBlock { Text = status, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(color)), TextTrimming = TextTrimming.CharacterEllipsis });
+        lines.Children.Add(new TextBlock { Text = small, FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#8C9B93AB")), TextTrimming = TextTrimming.CharacterEllipsis });
+        var meta = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(2, 6, 0, 0) };
+        meta.Children.Add(lines);
+        var more = BuildCardMenuButton(port); // o ⋯: atualizar sozinho, versão, pasta, desinstalar
+        Grid.SetColumn(more, 1);
+        meta.Children.Add(more);
 
         var card = new Button { Classes = { "libcard" }, Margin = new Thickness(5, 0, 5, 10) };
         card.Classes.Set("selected", port == PortKey);

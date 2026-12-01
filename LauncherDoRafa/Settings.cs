@@ -191,6 +191,9 @@ public sealed class Settings
 
     public void SetInstalled(string path, InstallRecord rec, string port) => InstalledOf(port)[Key(path)] = rec;
 
+    /// <summary>Esquece a instalação do port nessa pasta (depois de desinstalar).</summary>
+    public void RemoveInstalled(string path, string port) => InstalledOf(port).Remove(Key(path));
+
     public static Settings Load()
     {
         try

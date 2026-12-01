@@ -97,7 +97,7 @@ public sealed class Config
     public string DonationPixKey { get; set; } = "";
     public string DonationName { get; set; } = "";
     public string DonationCity { get; set; } = "";
-    /// <summary>Até quando o botão aparece (aaaa-mm-dd); de 1º de dezembro até esse dia.</summary>
+    /// <summary>Até quando o botão aparece (aaaa-mm-dd); de novembro até esse dia.</summary>
     public string DonationUntil { get; set; } = "2027-01-06";
 
     // ---- O "alerta de procurado": a tela pedindo uma estrela no GitHub, enquanto tiver mais gente online do que estrelas
