@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.52 · 30/11/2026
 - ⚙️ VIctory AMD e foxhound: o CONFIGURAR agora mostra as opções aqui no launcher (antes abria a janela de cada um, a do VIctory AMD com um terminal). O botão JANELA DO PORT continua lá para as opções avançadas.
 - 🗂️ Saves, Pastas, Presente de Natal e Relatórios agora abrem como páginas, no lugar da Biblioteca, em vez de janelas por cima.
 - 🧹 Menos botões repetidos: as configurações ficam só dentro do port (CONFIGURAR), e os atalhos de saves e pastas lá em cima saíram (estão no menu da esquerda).
