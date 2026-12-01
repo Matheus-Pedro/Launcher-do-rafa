@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⚡ Terminal mais leve: com o jogo aberto (o launcher escondido perto do relógio), ele não lê nem desenha mais nada, e na tela mostra só o fim do que o port escreveu (o log inteiro continua no ABRIR O LOG).
 
 ## v3.0.63 · 01/12/2026
 - 🛠️ mandy: o jogo não se fecha mais sozinho quando a carga demora (o "vigia" do jogo encerrava o processo depois de 30 s sem avançar, comum enquanto o driver compila). Vale até nas versões mais antigas do mandy.
