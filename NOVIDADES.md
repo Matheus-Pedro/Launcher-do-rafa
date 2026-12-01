@@ -13,6 +13,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 - ⋯ Na Biblioteca, cada port tem um menu: parar ou voltar a atualizar sozinho, escolher a versão, abrir a pasta e desinstalar (os saves e as configurações ficam).
 - 📥 A Biblioteca agora mostra o que está acontecendo (baixando, atualizando, preparando), com a barrinha de progresso.
 - 🛠️ O coraçãozinho da caixinha de Natal agora aparece desde novembro (antes só a partir de 1º de dezembro).
+
+## v3.0.52 · 30/11/2026
 - ⚙️ VIctory AMD e foxhound: o CONFIGURAR agora mostra as opções aqui no launcher (antes abria a janela de cada um, a do VIctory AMD com um terminal). O botão JANELA DO PORT continua lá para as opções avançadas.
 - 🗂️ Saves, Pastas, Presente de Natal e Relatórios agora abrem como páginas, no lugar da Biblioteca, em vez de janelas por cima.
 - 🧹 Menos botões repetidos: as configurações ficam só dentro do port (CONFIGURAR), e os atalhos de saves e pastas lá em cima saíram (estão no menu da esquerda).
