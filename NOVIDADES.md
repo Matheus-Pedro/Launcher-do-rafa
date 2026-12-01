@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.55 · 01/12/2026
 - 💾 Antes de trocar a versão de um port, o launcher faz um backup do seu save e confere se ele ficou certo, arquivo por arquivo. Se não der (disco cheio, por exemplo), não troca nada e mostra o botão ATUALIZAR SEM BACKUP.
 - ↩️ Voltar para a versão anterior com um clique: no ⋯ do port na Biblioteca. E se o jogo cair ou não abrir logo depois de trocar de versão, o aviso já mostra VOLTAR PARA A (versão de antes).
 - 📊 SUA ÚLTIMA PARTIDA, no card NA SUA PLACA: quanto tempo jogou, o FPS médio e o mínimo, como terminou e se a versão nova está melhor ou pior que a de antes no seu PC. Fica só no seu PC.
