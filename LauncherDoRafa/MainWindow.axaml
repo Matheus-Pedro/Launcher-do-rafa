@@ -955,6 +955,9 @@
                       <Button x:Name="StatusActionBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4"/>
                       <!-- o segundo: o preset mais leve depois de uma queda por memória, ou voltar para a versão anterior -->
                       <Button x:Name="StatusAction2Btn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4"/>
+                      <!-- depois de uma queda: o resumo para colar no Discord ou numa issue do autor do port -->
+                      <Button x:Name="CopyDiagBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" Content="COPIAR DIAGNÓSTICO"
+                              ToolTip.Tip="Copia a placa, a versão, as configurações e o erro, para colar no Discord ou numa issue do autor do port"/>
                     </StackPanel>
                     <ProgressBar x:Name="Progress" Classes="neon" Minimum="0" Maximum="100" IsIndeterminate="True"/>
                   </StackPanel>
@@ -1232,6 +1235,10 @@
             <TextBlock x:Name="PreloadIntro" FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                        Text="Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo."/>
             <StackPanel x:Name="PreloadStepsPanel" Spacing="10"/>
+            <!-- antes do JOGAR, sozinho, quando o port ou o driver mudar (os ports que já preparam no JOGAR não precisam) -->
+            <CheckBox x:Name="PreloadBeforePlayCheck" FontSize="11" Foreground="#B3FFFFFF">
+              <TextBlock TextWrapping="Wrap" FontSize="11" Text="Preparar sozinho antes de jogar quando o port ou o driver de vídeo mudar (o JOGAR espera terminar)"/>
+            </CheckBox>
             <Border x:Name="PreloadErrorBox" IsVisible="False" Background="#26FF5C5C" BorderBrush="#66FF5C5C" BorderThickness="1"
                     CornerRadius="8" Padding="10,8">
               <StackPanel Spacing="8">
@@ -1406,7 +1413,11 @@
                          Text="Guarda uma cópia do seu progresso em zip. O launcher acha a pasta dos saves sozinho, mas dá para escolher outra. Para restaurar, o jogo precisa estar fechado: o save atual é guardado antes de trocar."/>
             </StackPanel>
             <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,0">
-              <TextBlock x:Name="SavesNote" FontSize="11" Foreground="#3DDC97" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <StackPanel VerticalAlignment="Center" Spacing="6" Margin="0,0,12,0">
+                <TextBlock x:Name="SavesNote" FontSize="11" Foreground="#3DDC97" TextWrapping="Wrap"/>
+                <!-- save pronto: cada port tem os saves dele; um clique põe o mesmo nos outros ports instalados -->
+                <Button x:Name="SavesAllPortsBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" HorizontalAlignment="Left"/>
+              </StackPanel>
               <Button Grid.Column="1" x:Name="SavesNowBtn" Classes="ghost" Content="FAZER BACKUP AGORA" Margin="0,0,8,0"
                       Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
               <Button Grid.Column="2" x:Name="SavesDoneBtn" Classes="ghost" Content="PRONTO"/>

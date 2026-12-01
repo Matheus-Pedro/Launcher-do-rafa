@@ -471,6 +471,37 @@ def compat(gpu, days=60):
     return {"gpu": gpu, "ports": out}
 
 
+def requirements(port, days=30):
+    """
+    Público (o launcher compara com o PC da pessoa): a RAM e a memória da placa dos PCs que jogam bem este port nos
+    últimos dias (jogaram 15 minutos ou mais numa partida e caíram em menos de 30% das partidas). Mínimo típico (o
+    quartil de baixo: 3 de cada 4 têm isso ou mais) e a mediana. Só números juntos, nada de cada pessoa.
+    """
+    port = port_of(port)
+    since = time.time() - days * 86400
+    with _db_lock:
+        rows = db().execute("""SELECT pc, result, minutes, ram, vram FROM sessions
+                               WHERE port=? AND ts>=? ORDER BY ts""", (port, since)).fetchall()
+    by_pc = {}
+    for r in rows:
+        p = by_pc.setdefault(r["pc"], {"n": 0, "bad": 0, "long": False, "ram": None, "vram": None})
+        p["n"] += 1
+        p["bad"] += r["result"] in ("caiu", "nao_abriu")
+        p["long"] |= r["result"] == "ok" and (r["minutes"] or 0) >= 15
+        if r["ram"]:
+            p["ram"] = r["ram"]  # o mais recente
+        if r["vram"]:
+            p["vram"] = r["vram"]
+    good = [p for p in by_pc.values() if p["long"] and p["bad"] / p["n"] < 0.3]
+
+    def stats(key):
+        vals = sorted(p[key] for p in good if p[key])
+        if len(vals) < 5:
+            return None
+        return {"p25": vals[len(vals) // 4], "median": vals[len(vals) // 2]}
+    return {"port": port, "days": days, "pcs": len(good), "ram": stats("ram"), "vram": stats("vram")}
+
+
 def _fail_upper(failed, sessions, z=1.96):
     """
     O pior que a taxa de falha pode ser, com 95% de confiança (limite de cima de Wilson). Assim, 0 quedas em 38

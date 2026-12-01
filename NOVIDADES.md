@@ -8,6 +8,13 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 💾 Save pronto: a mensagem agora diz em qual port ele entrou (cada port tem os saves dele) e o launcher confere se os arquivos ficaram no lugar. Com outros ports instalados, aparece COLOCAR TAMBÉM NO (outros ports).
+- 🖥️ "Seu PC está pronto?" compara o seu PC com o de quem joga bem o port (RAM e memória da placa, pelos dados do launcher) e, se estiver abaixo, oferece o preset mais leve.
+- 📋 Depois de uma queda, o botão COPIAR DIAGNÓSTICO copia a placa, a versão, as configurações e o erro, para colar no Discord ou numa issue do autor do port.
+- 🎛️ Preset para todos os ports: marque "Usar este preset em todos os ports" no CONFIGURAR e cada port recebe esse preset quando você abrir ele.
+- ⏳ Opção "Preparar sozinho antes de jogar" (no PRÉ-COMPILAR): quando o port ou o driver de vídeo mudar, o JOGAR pré-compila antes, com a barra, e abre o jogo quando terminar.
+- 🪟 JOGAR do mandy sem a janela de PowerShell.
+- 🧪 CONFIGURAR → AVANÇADO: variáveis extras de cada port (para quem sabe o que está fazendo).
 - ⏳ PRÉ-COMPILAR do foxhound: o launcher agora mostra a etapa, a barra e quanto falta (lidos da janela dele), e avisa quando terminou. Antes ficava "preparando os shaders" para sempre, mesmo depois de pronto. No JOGAR do foxhound, a preparação antes de abrir o jogo também aparece com a barra.
 - ⏳ PRÉ-COMPILAR do VIctory AMD, do mandy e do ScarlettPort agora roda dentro do launcher, sem abrir janela de terminal: a tela mostra as etapas, a barra e a porcentagem, dá para esconder e parar, e o log fica salvo (Pastas → logs do launcher). No JOGAR do mandy, a preparação antes de abrir o jogo também aparece com a barra.
 

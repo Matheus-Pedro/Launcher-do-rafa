@@ -282,6 +282,8 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/doar/status":
             code, obj = doacao.status(parse_qs(url.query).get("id", [""])[0])
             self.reply(code, obj)
+        elif url.path == "/requisitos":
+            self.reply(200, relatorios.requirements(parse_qs(url.query).get("port", ["nvidia"])[0][:20]))
         elif url.path == "/recomenda":
             q = parse_qs(url.query)
             self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))

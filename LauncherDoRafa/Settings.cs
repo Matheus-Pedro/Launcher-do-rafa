@@ -173,6 +173,14 @@ public sealed class Settings
     public HashSet<string> PcCheckIgnored { get; set; } = new();
     /// <summary>Avisos de "versão caindo muito" que a pessoa dispensou: "port|versão".</summary>
     public HashSet<string> AdviceDismissed { get; set; } = new();
+    /// <summary>CONFIGURAR → AVANÇADO: as variáveis extras de cada port (NOME=valor por linha). O foxhound fica no launcher.ini dele.</summary>
+    public Dictionary<string, string> ExtraEnv { get; set; } = new();
+    /// <summary>PRÉ-COMPILAR antes do JOGAR, sozinho, quando a versão do port ou o driver de vídeo mudar.</summary>
+    public bool PreloadBeforePlay { get; set; }
+    /// <summary>PRESET PARA TODOS OS PORTS: 0 Qualidade, 1 Equilíbrio, 2 Desempenho (o mais leve); -1 = cada port com o seu.</summary>
+    public int DefaultPreset { get; set; } = -1;
+    /// <summary>Que preset padrão cada port já recebeu (recebe uma vez; depois a pessoa muda à vontade).</summary>
+    public Dictionary<string, int> PresetApplied { get; set; } = new();
     /// <summary>As últimas partidas (de todos os ports), só neste PC.</summary>
     public List<SessionLog> Sessions { get; set; } = new();
     /// <summary>Campanha das estrelas: a pessoa disse que já deu estrela (não mostra mais) e quando a tela apareceu por último.</summary>

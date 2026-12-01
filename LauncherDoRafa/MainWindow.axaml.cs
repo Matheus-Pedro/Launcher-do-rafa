@@ -203,6 +203,7 @@ public partial class MainWindow : Window
         VersionsLatestBtn.Click += async (_, _) => await ChooseVersionAsync(null);
         LauncherVersion.PointerPressed += (_, e) => { e.Handled = true; OpenWhatsNew(Changelog.All().Take(6).ToList(), updated: false); };
         ReadySaveTipUseBtn.Click += async (_, _) => await UseReadySaveFromTipAsync();
+        SavesAllPortsBtn.Click += async (_, _) => await ReadySaveToOtherPortsAsync();
         ReadySaveTipHideBtn.Click += (_, _) => HideReadySaveTip();
         SetupPortSaveTip();
         StreamlineTipUseBtn.Click += async (_, _) => await InstallStreamlineAsync();
@@ -236,6 +237,7 @@ public partial class MainWindow : Window
         PreloadOpenBtn.Click += (_, _) => OpenPreload();
         PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
         PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
+        PreloadBeforePlayCheck.IsCheckedChanged += (_, _) => { _settings.PreloadBeforePlay = PreloadBeforePlayCheck.IsChecked == true; _settings.Save(); };
         BindingsOpenBtn.Click += (_, _) => { if (IsFoxhound || IsVamd) OpenPortWindow(); else OpenBindings(); };
         ControlsKeysBtn.Click += (_, _) => OpenBindings();
         BindingsPortBtn.Click += (_, _) => OpenFoxhoundWindow("");
@@ -526,6 +528,7 @@ public partial class MainWindow : Window
                 When = before?.Tag == rel.Tag ? before.When : DateTime.Now,
             }, port);
             _settings.Save();
+            ApplyDefaultPreset(); // port novo: já com o preset de todos os ports
             SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
         }
         catch (OperationCanceledException) { }
@@ -656,6 +659,7 @@ public partial class MainWindow : Window
     {
         ShowPortPage();
         ShowLastSession();
+        Avalonia.Threading.Dispatcher.UIThread.Post(ApplyDefaultPreset); // o preset de todos os ports, se este ainda não recebeu
         var amd = IsAmd;
         var six = IsSixmoon;
         var fox = IsCoolFox;
@@ -774,6 +778,21 @@ public partial class MainWindow : Window
     /// <summary>O JOGAR: com o mod menu quando a chavinha está ligada (e o port tem mod menu).</summary>
     private Task LaunchAsync() => LaunchAsync(withMods: _settings.ModMenuOn && ModPlayBtn.IsVisible);
 
+    /// <summary>O JOGAR que esperou o preparar antes de jogar (com ou sem mod menu). null = nenhum esperando.</summary>
+    private bool? _playAfterPreload;
+    /// <summary>O preparar antes de jogar já rodou para este JOGAR (não roda de novo se acabou sem nada para montar).</summary>
+    private bool _preloadDoneForPlay;
+
+    /// <summary>Os ports que preparam os shaders sozinhos a cada JOGAR (foxhound e mandy) não precisam do launcher.</summary>
+    private bool PortPreparesOnPlay => IsFoxhound || IsMandy;
+
+    private bool NeedsPreloadBeforePlay()
+    {
+        if (_preloadDoneForPlay) { _preloadDoneForPlay = false; return false; }
+        if (!_settings.PreloadBeforePlay || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
+        return PreloadRec is null || PreloadStaleReason() is not null;
+    }
+
     /// <param name="withMods">JOGAR COM MOD MENU: instala o mod menu se faltar (ou se tem um mais novo) e liga o carregador.</param>
     private async Task LaunchAsync(bool withMods, bool skipVersionCheck = false)
     {
@@ -783,6 +802,15 @@ public partial class MainWindow : Window
         if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
         if (PcBlockers().Count > 0) { OpenPcCheck(beforePlay: true); return; } // algo vermelho: avisa antes (dá para jogar mesmo assim)
         if (withMods && !skipVersionCheck && ShowModVersionAdvice()) return; // tem uma versão mais estável para o mod menu
+        if (NeedsPreloadBeforePlay())
+        {
+            // preparar antes de jogar (ligado em PRÉ-COMPILAR): versão nova do port, driver novo ou nunca feito. Abre a
+            // tela com as etapas e, quando terminar, o JOGAR continua sozinho.
+            _playAfterPreload = withMods;
+            OpenPreload();
+            await StartOrStopPreloadAsync();
+            return;
+        }
         _launching = true;
         try { await LaunchCoreAsync(withMods); }
         finally { _launching = false; ModMenu.SetForNextLaunch(false); }
@@ -812,6 +840,14 @@ public partial class MainWindow : Window
             else if (IsVamd) StartVamd("-NoGui");
             else if (IsMandy) StartMandy();
             else if (IsScarlett) StartScarlett();
+            else if (HasExtraEnv("nvidia"))
+            {
+                // com variáveis extras (AVANÇADO): sem o shell, para passar as variáveis
+                var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! };
+                PortEnv.Clean(psi, "nvidia");
+                ApplyExtraEnv(psi, "nvidia");
+                Process.Start(psi);
+            }
             else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
             ModMenu.SetForNextLaunch(false);
             WatchGame();
@@ -868,6 +904,7 @@ public partial class MainWindow : Window
         var bat = Xen.PrepareLaunchBat(dir) ? Xen.RafaLaunchBat : Xen.LaunchBat;
         var psi = Xen.BatStartInfo(dir, bat, "--no-gui");
         PortEnv.Clean(psi, "amd"); // nada do Victory NVIDIA nem do sixmoon (ele usa a pasta e as opções dele)
+        ApplyExtraEnv(psi, "amd");
         TrackStarter(Process.Start(psi));
     }
 
@@ -2014,7 +2051,8 @@ public partial class MainWindow : Window
                                                    GameSettings = settingsNow, ModMenuOn = withMods, Minutes = played.TotalMinutes });
                 if (known is not null) ShowKnownProblem(known);
                 // caiu ou não abriu: o que pode resolver (preset mais leve, ou voltar para a versão de antes)
-                if (r is not null && port == PortKey && IsVisible && !_inBackground) OfferAfterCrash(known, version, seen);
+                if (r is not null && port == PortKey && IsVisible && !_inBackground)
+                    OfferAfterCrash(known, version, seen, BuildDiagnostic(port, version, result, played.TotalMinutes, avg, low, crash, known, settingsNow, fresh));
             });
         });
     }
@@ -2123,7 +2161,9 @@ public partial class MainWindow : Window
         var dir = MandyDir;
         if (!File.Exists(System.IO.Path.Combine(dir, Mandy.Script)))
             throw new InvalidOperationException(T("Não achei o script do mandy. Clique em tentar de novo para baixar outra vez."));
-        TrackStarter(Process.Start(Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings))));
+        var psi = Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings));
+        ApplyExtraEnv(psi, "mandy");
+        TrackStarter(Process.Start(psi));
     }
 
     /// <summary>JOGAR do ScarlettPort: a engine dele direto, com as opções do CONFIGURAR (e o mouse e teclado se não tem controle).</summary>
@@ -2131,7 +2171,9 @@ public partial class MainWindow : Window
     {
         var exe = ScarlettExe ?? throw new InvalidOperationException(T("Não achei a engine do ScarlettPort. Clique em tentar de novo para baixar outra vez."));
         var scan = Controllers.Scan();
-        TrackStarter(Process.Start(Scarlett.PlayInfo(exe, _settings.GamePath, Scarlett.Current(_settings), scan.Xbox + scan.PlayStation.Count)));
+        var psi = Scarlett.PlayInfo(exe, _settings.GamePath, Scarlett.Current(_settings), scan.Xbox + scan.PlayStation.Count);
+        ApplyExtraEnv(psi, "scarlett");
+        TrackStarter(Process.Start(psi));
     }
 
     /// <summary>JANELA DO PORT (do CONFIGURAR): a janela do próprio foxhound ou VIctory AMD, para o avançado.</summary>
@@ -2174,7 +2216,9 @@ public partial class MainWindow : Window
         var dir = System.IO.Path.Combine(_settings.GamePath, CoolFox.Folder);
         var script = CoolFox.ScriptFor(CoolFoxProfileNow);
         if (!File.Exists(System.IO.Path.Combine(dir, script))) throw new InvalidOperationException(F("Não achei o {0} do cool_fox. Clique em tentar de novo para baixar outra vez.", script));
-        TrackStarter(Process.Start(CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings))));
+        var psi = CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings));
+        ApplyExtraEnv(psi, "coolfox");
+        TrackStarter(Process.Start(psi));
     }
 
     /// <summary>Abre o jogo pelo sixmoon: "sixmoon.exe play &lt;game_scarlett_master.exe&gt;" (sem perguntar onde está o jogo).</summary>
@@ -2186,6 +2230,7 @@ public partial class MainWindow : Window
         psi.ArgumentList.Add("play");
         psi.ArgumentList.Add(game);
         PortEnv.Clean(psi, "sixmoon"); // nada das VICTORY_* dos outros ports
+        ApplyExtraEnv(psi, "sixmoon");
         Process.Start(psi);
     }
 
@@ -2919,6 +2964,7 @@ public partial class MainWindow : Window
         StatusDot.Fill = dot;
         StatusActionBtn.IsVisible = false; // o botão de ação é do aviso anterior: quem mostra um novo põe o dele depois
         StatusAction2Btn.IsVisible = false;
+        CopyDiagBtn.IsVisible = false;
     }
 
     private void SetBusy(string text, bool indeterminate)
@@ -3041,6 +3087,7 @@ public partial class MainWindow : Window
             row.Children.Add(combo);
             SettingsList.Children.Add(row);
         }
+        if (BuildExtraEnvRow() is { } extra) SettingsList.Children.Add(extra); // AVANÇADO: variáveis extras do port
     }
 
     /// <summary>Preenchendo as listas ao abrir: não conta como mudança.</summary>
@@ -3048,9 +3095,9 @@ public partial class MainWindow : Window
     /// <summary>O que estava valendo ao abrir (ou no último salvamento): só o que muda disso é gravado.</summary>
     private Dictionary<string, string> _settingsShown = new();
 
-    private void OpenSettings()
+    /// <summary>As opções gravadas do port escolhido nas listas do CONFIGURAR (sem contar como mudança).</summary>
+    private void LoadSettingsIntoCombos()
     {
-        if (IsVamd && !PreviewMode && (!HasGame || Installed is null)) { SetStatus(T("Instale o VIctory AMD primeiro (o botão principal)."), Yellow); return; }
         var current = IsFoxhound ? FoxhoundSettings.Current() : IsVamd ? VamdSettings.Current(VamdDir)
             : IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
             : IsCoolFox ? CoolFoxSettings.Current(_settings)
@@ -3062,10 +3109,35 @@ public partial class MainWindow : Window
         foreach (var (key, combo) in _settingsCombos)
         {
             var opt = (VictoryOption)combo.Tag!;
-            combo.SelectedIndex = Math.Max(0, Array.FindIndex(opt.Values, v => v.Value == current[key]));
+            combo.SelectedIndex = Math.Max(0, Array.FindIndex(opt.Values, v => v.Value == current.GetValueOrDefault(key, "")));
         }
         _settingsLoading = false;
         _settingsShown = SelectedSettings();
+    }
+
+    /// <summary>
+    /// PRESET PARA TODOS OS PORTS: o port escolhido (instalado) que ainda não recebeu o preset padrão recebe agora, uma
+    /// vez. Depois a pessoa pode mudar as opções dele à vontade: não volta sozinho.
+    /// </summary>
+    private void ApplyDefaultPreset()
+    {
+        if (PreviewMode || _settings.DefaultPreset is < 0 or > 2 || Presets.Length < 3 || Installed is null) return;
+        if (_settings.PresetApplied.GetValueOrDefault(PortKey, -1) == _settings.DefaultPreset) return;
+        try
+        {
+            if (_settingsCombos.Count == 0) BuildSettingsPanel();
+            LoadSettingsIntoCombos();
+            ApplyPreset(Presets[_settings.DefaultPreset].Values);
+            _settings.PresetApplied[PortKey] = _settings.DefaultPreset;
+            _settings.Save();
+        }
+        catch { /* arquivo do port sem permissão: fica para a próxima */ }
+    }
+
+    private void OpenSettings()
+    {
+        if (IsVamd && !PreviewMode && (!HasGame || Installed is null)) { SetStatus(T("Instale o VIctory AMD primeiro (o botão principal)."), Yellow); return; }
+        LoadSettingsIntoCombos();
         SettingsNote.Text = "";
         if (IsCoolFox)
         {
@@ -3190,6 +3262,18 @@ public partial class MainWindow : Window
     ];
 
     private readonly List<Button> _presetButtons = new();
+    private CheckBox? _presetAll;
+
+    /// <summary>O preset padrão de todos os ports (-1 = nenhum). O port escolhido já fica com ele; os outros, ao abrir.</summary>
+    private void SetDefaultPreset(int index)
+    {
+        _settings.DefaultPreset = index;
+        _settings.PresetApplied.Clear();
+        if (index >= 0) _settings.PresetApplied[PortKey] = index;
+        _settings.Save();
+        SettingsNote.Foreground = Green;
+        SettingsNote.Text = index >= 0 ? F("✓ {0} em todos os ports: cada um recebe quando você abrir ele.", T(Presets[index].Name)) : T("Cada port com as opções dele.");
+    }
     private TextBlock? _presetNote;
 
     private Border BuildPresetsRow()
@@ -3205,16 +3289,42 @@ public partial class MainWindow : Window
             content.Children.Add(new TextBlock { Text = T(detail), FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
             var b = new Button { Content = content, Margin = new Thickness(i == 0 ? 0 : 4, 0, i == Presets.Length - 1 ? 0 : 4, 0) };
             b.Classes.Add("preset");
-            b.Click += (_, _) => ApplyPreset(values);
+            var index = i;
+            b.Click += (_, _) =>
+            {
+                ApplyPreset(values);
+                if (_presetAll?.IsChecked == true) SetDefaultPreset(index); // o padrão de todos acompanha o escolhido
+            };
             Grid.SetColumn(b, i);
             grid.Children.Add(b);
             _presetButtons.Add(b);
         }
         _presetNote = new TextBlock { FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#8CFFFFFF")), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        // o mesmo preset em todos os ports: cada port recebe na primeira vez que for aberto (depois pode mudar à vontade)
+        _presetAll = new CheckBox
+        {
+            Content = new TextBlock { Text = T("Usar este preset em todos os ports (cada um recebe quando você abrir ele)"), FontSize = 10.5, TextWrapping = TextWrapping.Wrap },
+            IsChecked = _settings.DefaultPreset >= 0, Margin = new Thickness(0, 4, 0, 0), Foreground = new SolidColorBrush(Color.Parse("#B3FFFFFF")),
+        };
+        _presetAll.IsCheckedChanged += (_, _) =>
+        {
+            if (_settingsLoading) return;
+            var chosen = _presetButtons.FindIndex(b => b.Classes.Contains("chosen"));
+            if (_presetAll.IsChecked == true && chosen < 0)
+            {
+                // nenhum preset aceso: precisa escolher um antes
+                _settingsLoading = true; _presetAll.IsChecked = false; _settingsLoading = false;
+                SettingsNote.Foreground = Yellow;
+                SettingsNote.Text = T("Escolha um preset (Qualidade, Equilíbrio ou Desempenho) e marque de novo.");
+                return;
+            }
+            SetDefaultPreset(_presetAll.IsChecked == true ? chosen : -1);
+        };
         var box = new StackPanel();
         box.Children.Add(new TextBlock { Text = T("PRESET RÁPIDO"), FontSize = 10, FontWeight = FontWeight.Bold, LetterSpacing = 2, Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")) });
         box.Children.Add(grid);
         box.Children.Add(_presetNote);
+        if (Presets.Length >= 3) box.Children.Add(_presetAll);
         return new Border { Child = box, Margin = new Thickness(0, 0, 0, 6) };
     }
 
@@ -3809,6 +3919,8 @@ public partial class MainWindow : Window
 
     private void OpenPreload()
     {
+        PreloadBeforePlayCheck.IsChecked = _settings.PreloadBeforePlay;
+        PreloadBeforePlayCheck.IsVisible = !PortPreparesOnPlay;
         if (ExternalPrepRunning(PortKey)) { SetStatus(F("A janela do {0} ainda está aberta preparando os shaders · {1}. Espere ela terminar.", _prepName, PrepElapsed), Yellow); return; }
         if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na janela dele (o launcher lê o progresso)
         // VIctory AMD, mandy e ScarlettPort: a preparação deles roda aqui dentro, sem janela de terminal
@@ -3868,7 +3980,7 @@ public partial class MainWindow : Window
                     var dir = MandyDir;
                     if (!File.Exists(System.IO.Path.Combine(dir, Mandy.Script)))
                         throw new InvalidOperationException(T("Não achei o script do mandy. Clique em tentar de novo para baixar outra vez."));
-                    steps = [Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings), prepareOnly: true, embedded: true)];
+                    steps = [Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings), prepareOnly: true)];
                 }
                 else
                 {
@@ -3911,6 +4023,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        // as variáveis extras do port (AVANÇADO) também na pré-compilação: algumas mudam a tradução dos shaders
+        foreach (var p in steps ?? [psi]) ApplyExtraEnv(p, PortKey);
         _preloadRunning = true;
         _preloadStarted = DateTime.Now;
         _preloadLast = null;
@@ -3940,6 +4054,17 @@ public partial class MainWindow : Window
         _preloadTimer.Stop();
         TickPreload();
         ShowPreloadState(st);
+        if (_playAfterPreload is { } mods)
+        {
+            _playAfterPreload = null;
+            if (st.Finished || st.NothingYet)
+            {
+                // pronto (ou nada para montar ainda): fecha a tela e abre o jogo
+                PreloadOverlay.IsVisible = false;
+                _preloadDoneForPlay = true;
+                Avalonia.Threading.Dispatcher.UIThread.Post(async () => await LaunchAsync(mods));
+            }
+        }
 
         if (st.Finished && !st.NothingYet) // sem nada montado não conta como feito
         {
@@ -4243,6 +4368,8 @@ public partial class MainWindow : Window
     private void OpenSaves()
     {
         _restoreArmed = null;
+        _readyForOthers = null;
+        SavesAllPortsBtn.IsVisible = false;
         SavesNote.Text = "";
         SavesAutoCheck.IsChecked = _settings.AutoSaveBackup;
         RefreshSaves();
@@ -4555,12 +4682,16 @@ public partial class MainWindow : Window
             var dest = SaveDest;
             var path = zipPath ?? (tmp = await Task.Run(() => ready!.ExtractToTemp()));
             var safety = await Task.Run(() => SaveBackups.Restore(path, src, dest, keepGameSettings: ready is not null || doneText is not null));
+            // confere: o save tem que estar na pasta que o port lê (senão o jogo não vê nada e parece que "não foi")
+            if (ready is not null && !await Task.Run(() => SaveBackups.LastSaved(src) is not null))
+                throw new InvalidOperationException(F("os arquivos não ficaram em {0}", src));
             SavesNote.Foreground = Green;
             var done = doneText is not null ? doneText
                 : ready is not null
-                ? F("✓ Pronto: \"{0}\" em {1} (suas configurações do jogo ficaram). No jogo, carregue o último save. Na primeira vez num lugar novo a tela pode ficar preta alguns minutos montando shaders: pré-compilar antes ajuda.", T(ready.Title), src)
+                ? F("✓ Pronto: \"{0}\" no {1} ({2}). Suas configurações do jogo ficaram. Cada port tem os saves dele: jogue pelo {1}, e no jogo carregue o último save (Carregar jogo). Na primeira vez num lugar novo a tela pode ficar preta alguns minutos montando shaders: pré-compilar antes ajuda.", T(ready.Title), EngineName, src)
                 : T("✓ Save restaurado.");
             SavesNote.Text = safety is null ? done : done + " " + F("O anterior ficou em {0}", System.IO.Path.GetFileName(safety));
+            if (ready is not null) OfferReadySaveToOtherPorts(ready);
         }
         catch (Exception ex)
         {
@@ -4571,6 +4702,64 @@ public partial class MainWindow : Window
         {
             if (tmp is not null) try { File.Delete(tmp); } catch { /* temporário */ }
             _savesBusy = false;
+            RefreshSaves();
+        }
+    }
+
+    /// <summary>O save pronto que acabou de entrar no port escolhido, esperando o "colocar também nos outros".</summary>
+    private ReadySave? _readyForOthers;
+
+    /// <summary>A pasta que o jogo lê com este port (a escolhida à mão, ou a do id deste dump na pasta de dados dele).</summary>
+    private string? SaveTargetOf(string port) =>
+        _settings.CustomSaveDir(port) is { Length: > 0 } custom ? custom
+        : DataRootFor(port) is { } root && HasFolder ? System.IO.Path.Combine(root, SaveBackups.TitleFolderFor(_settings.GamePath)) : null;
+
+    /// <summary>Os outros ports instalados nesta pasta do jogo (cada um com a sua pasta de saves).</summary>
+    private List<string> OtherInstalledPorts() =>
+        HasFolder ? AllPorts.Where(p => p != PortKey && _settings.InstalledFor(_settings.GamePath, p) is not null && SaveTargetOf(p) is not null).ToList() : [];
+
+    private void OfferReadySaveToOtherPorts(ReadySave ready)
+    {
+        var others = OtherInstalledPorts();
+        _readyForOthers = others.Count > 0 ? ready : null;
+        SavesAllPortsBtn.IsVisible = others.Count > 0;
+        if (others.Count > 0) SavesAllPortsBtn.Content = F("COLOCAR TAMBÉM NO {0}", string.Join(", ", others.Select(PortName)).ToUpper(Tr.Culture));
+    }
+
+    /// <summary>O mesmo save pronto nos outros ports instalados (o save de cada um vira backup antes).</summary>
+    private async Task ReadySaveToOtherPortsAsync()
+    {
+        if (_readyForOthers is not { } ready || _savesBusy) return;
+        if (SaveBackups.GameRunning()) { SavesNote.Foreground = Yellow; SavesNote.Text = T("Feche o jogo antes de restaurar: aberto, ele grava o save de novo por cima."); return; }
+        _savesBusy = true;
+        SavesAllPortsBtn.IsVisible = false;
+        string? tmp = null;
+        var ok = new List<string>();
+        var failed = new List<string>();
+        try
+        {
+            tmp = await Task.Run(() => ready.ExtractToTemp());
+            var dest = SaveDest;
+            foreach (var port in OtherInstalledPorts())
+            {
+                var target = SaveTargetOf(port)!;
+                try
+                {
+                    await Task.Run(() => SaveBackups.Restore(tmp, target, dest, keepGameSettings: true));
+                    (SaveBackups.LastSaved(target) is not null ? ok : failed).Add(PortName(port));
+                }
+                catch { failed.Add(PortName(port)); }
+            }
+            SavesNote.Foreground = failed.Count == 0 ? Green : Yellow;
+            SavesNote.Text = (ok.Count > 0 ? F("✓ \"{0}\" também no {1}.", T(ready.Title), string.Join(", ", ok)) : "")
+                             + (failed.Count > 0 ? " " + F("Não deu no {0} (pasta sem permissão?).", string.Join(", ", failed)) : "");
+        }
+        catch (Exception ex) { SavesNote.Foreground = Red; SavesNote.Text = F("Não deu para restaurar: {0}", ex.Message); }
+        finally
+        {
+            if (tmp is not null) try { File.Delete(tmp); } catch { /* temporário */ }
+            _savesBusy = false;
+            _readyForOthers = null;
             RefreshSaves();
         }
     }

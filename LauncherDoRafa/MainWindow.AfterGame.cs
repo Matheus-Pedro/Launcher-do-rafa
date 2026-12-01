@@ -67,9 +67,16 @@ public partial class MainWindow
     /// placa que parou de responder: o preset mais leve, se ainda não está nele. Senão, se a versão foi trocada há
     /// pouco: VOLTAR PARA A ANTERIOR (o problema pode ser a versão nova).
     /// </summary>
-    private void OfferAfterCrash(KnownProblem? known, string version, bool opened)
+    private void OfferAfterCrash(KnownProblem? known, string version, bool opened, string diagnostic)
     {
         if (Progress.IsVisible || _gameWatch is not null) return; // outra coisa na tela (instalando, jogo aberto de novo)
+        _diagnostic = diagnostic;
+        try { OfferAfterCrashButtons(known, version, opened); }
+        finally { CopyDiagBtn.IsVisible = true; } // depois do SetStatus de lá (que esconde os botões)
+    }
+
+    private void OfferAfterCrashButtons(KnownProblem? known, string version, bool opened)
+    {
         if (known is null) SetStatus(opened ? F("O jogo caiu ({0} {1}).", EngineName, version).Replace(" )", ")") : T("O jogo não abriu. Tente de novo."), Yellow);
         if (known?.Code is "sem_memoria" or "driver_caiu" && LightPreset is { } light && !LightPresetOn)
         {
@@ -92,6 +99,53 @@ public partial class MainWindow
         if (_settingsCombos.Count == 0) BuildSettingsPanel();
         ApplyPreset(light.Values);
         SetStatus(F("✓ Preset {0} aplicado. Vale no próximo JOGAR (dá para mudar em CONFIGURAR).", T(light.Name)), Green);
+    }
+
+    // ------------------------------------------------------------------ copiar diagnóstico
+
+    private string _diagnostic = "";
+
+    /// <summary>
+    /// O resumo da queda, em texto para colar no Discord ou numa issue: o que aconteceu, a versão, o PC, as
+    /// configurações do port e a linha do erro. Nada da pessoa (sem nome, sem pastas do usuário).
+    /// </summary>
+    private string BuildDiagnostic(string port, string version, string result, double minutes, double? avg, double? low,
+                                   string? crash, KnownProblem? known, IReadOnlyDictionary<string, string> settings, string? log)
+    {
+        var ramBytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        var b = new System.Text.StringBuilder();
+        b.AppendLine($"**{PortName(port)} {version}** · Launcher do Rafa v{AppInfo.Version.ToString(3)}");
+        b.AppendLine("Resultado: " + (result == "nao_abriu" ? "não abriu" : result == "caiu" ? $"caiu depois de {minutes:0} min" : $"fechou depois de {minutes:0} min")
+                     + (avg is { } a ? $" · {a:0} FPS (mín. {low ?? a:0})" : ""));
+        b.AppendLine($"Placa: {ErrorReports.MainGpu()}" + (GpuInfo.VideoMemory > 0 ? $" · {GpuInfo.VideoMemory / (double)(1UL << 30):0} GB" : ""));
+        b.AppendLine($"PC: {ErrorReports.CpuName()} · {(ramBytes > 0 ? $"{ramBytes / (double)(1L << 30):0} GB de RAM" : "RAM ?")} · {Environment.OSVersion.VersionString}");
+        if (settings.Count > 0) b.AppendLine("Configurações: " + string.Join(", ", settings.Select(p => $"{p.Key}={p.Value}")));
+        if (known is not null) b.AppendLine("Problema conhecido: " + known.Code);
+        if (crash is { Length: > 0 })
+        {
+            b.AppendLine("Erro:");
+            b.AppendLine("```");
+            b.AppendLine(crash.Length > 1500 ? crash[..1500] : crash);
+            b.AppendLine("```");
+        }
+        if (log is not null) b.AppendLine("Log: " + System.IO.Path.GetFileName(log) + " (em PASTAS → logs do port)");
+        // sem o nome da pessoa: as pastas do usuário viram %USERPROFILE%
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var text = b.ToString();
+        return profile.Length > 3 ? text.Replace(profile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase) : text;
+    }
+
+    private async Task CopyDiagnosticAsync()
+    {
+        if (_diagnostic.Length == 0) return;
+        try
+        {
+            if (Clipboard is { } cb) await cb.SetTextAsync(_diagnostic);
+            CopyDiagBtn.Content = T("✓ COPIADO");
+            await Task.Delay(2500);
+        }
+        catch { CopyDiagBtn.Content = T("NÃO DEU PARA COPIAR"); await Task.Delay(2500); }
+        CopyDiagBtn.Content = T("COPIAR DIAGNÓSTICO");
     }
 
     // ------------------------------------------------------------------ sua última partida
@@ -218,6 +272,8 @@ public partial class MainWindow
 
     private void OfferAfterCrashDemo(KnownProblem known)
     {
+        _diagnostic = BuildDiagnostic(PortKey, _latest?.Tag ?? "", "caiu", 87, 58, 41, "memory allocation of 268435456 bytes failed", known, new Dictionary<string, string>(), null);
+        CopyDiagBtn.IsVisible = true;
         if (LightPreset is not { } light) return;
         StatusText.Text += "\n" + F("Dica: o preset {0} pesa menos na memória e na placa.", T(light.Name));
         ShowStatusAction2(FixAction.PresetPerformance, F("USAR O PRESET {0}", T(light.Name).ToUpper(Tr.Culture)));
@@ -232,5 +288,6 @@ public partial class MainWindow
             if (fix == FixAction.PresetPerformance) ApplyLightPreset();
             else if (fix == FixAction.Rollback) await RollbackAsync(PortKey);
         };
+        CopyDiagBtn.Click += async (_, _) => await CopyDiagnosticAsync();
     }
 }
