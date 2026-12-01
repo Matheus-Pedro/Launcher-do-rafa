@@ -10,7 +10,7 @@ AppBuilder.Configure<LauncherDoRafa.App>()
     .SetupWithoutStarting();
 LauncherDoRafa.MainWindow.PreviewMode = true;
 
-var states = new[] { "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave", "streamline", "reports", "mandy", "mandysettings", "mandyfolders", "starsnag", "library", "librarymin", "donate", "foxhoundsettings", "vamdsettings", "vamdkeys", "mandykeys", "foxhoundkeys" };
+var states = new[] { "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave", "streamline", "reports", "mandy", "mandysettings", "mandyfolders", "starsnag", "library", "librarymin", "donate", "foxhoundsettings", "vamdsettings", "vamdkeys", "mandykeys", "foxhoundkeys", "scarlett", "scarlettsettings", "scarlettkeys" };
 
 // --check [largura altura]: verificador de layout (textos que vazam ou ficam por cima de botões), sem gerar imagens
 if (args.Length > 0 && args[0] == "--check")
@@ -76,6 +76,57 @@ if (args.Length > 1 && args[0] == "--film")
         for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
         w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], $"f{i:D4}.png"));
     }
+    return;
+}
+
+// --dots: clicar no ⋯ de um card não pode abrir o port (tem que continuar na biblioteca)
+if (args.Length > 0 && args[0] == "--dots")
+{
+    var w = new LauncherDoRafa.MainWindow(autoStart: false) { Width = 980, Height = 580 };
+    w.Show();
+    w.DemoState("library");
+    for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    var grid = w.FindControl<Avalonia.Controls.Primitives.UniformGrid>("LibraryGrid")!;
+    var lib = w.FindControl<Avalonia.Controls.Grid>("LibraryView")!;
+    var dots = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(grid).OfType<Avalonia.Controls.Button>().First(b => b.Classes.Contains("win"));
+    dots.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    Console.WriteLine("depois do ⋯, ainda na biblioteca: " + lib.IsVisible);
+    var card = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(grid).OfType<Avalonia.Controls.Button>().First(b => b.Classes.Contains("libcard"));
+    card.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    Console.WriteLine("depois do card, na biblioteca: " + lib.IsVisible + " (tem que ser False)");
+    return;
+}
+
+// --sidebar <pasta>: quadros da transição da barra lateral (recolher e abrir de novo)
+if (args.Length > 1 && args[0] == "--sidebar")
+{
+    LauncherDoRafa.MainWindow.SidebarAnimSeconds = 3; // câmera lenta: a janela sem tela é lenta para desenhar
+    var w = new LauncherDoRafa.MainWindow(autoStart: false) { Width = 980, Height = 580 };
+    w.Show();
+    w.DemoState("library");
+    void Pump() { for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); } }
+    Pump();
+    var i = 0;
+    foreach (var _ in new[] { 1, 2 })
+    {
+        w.DemoToggleSidebar();
+        var start = DateTime.Now;
+        var widths = new List<string>();
+        var shot = false;
+        while ((DateTime.Now - start).TotalSeconds < 3.6)
+        {
+            Pump();
+            var sb = w.FindControl<Avalonia.Controls.Border>("Sidebar")!;
+            widths.Add(sb.Bounds.Width.ToString("0"));
+            // um quadro no meio da transição
+            if (!shot && sb.Bounds.Width is > 90 and < 170) { w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], $"meio{i++}.png")); shot = true; }
+            Thread.Sleep(15);
+        }
+        Console.WriteLine(string.Join(" ", widths));
+    }
+    Console.WriteLine($"{i} quadros");
     return;
 }
 

@@ -319,6 +319,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource Vamd(Config c) =>
         new(c.VamdOwner, c.VamdRepo, c.VamdAssetName, "victory.exe", c.VamdMirrorTagPrefix, LauncherDoRafa.VictoryAmd.Folder);
 
+    /// <summary>O ScarlettPort fica em &lt;pasta do jogo&gt;\scarlettport (o ScarlettPort.exe e a pasta runtime com a engine).</summary>
+    public static PortSource Scarlett(Config c) =>
+        new(c.ScarlettOwner, c.ScarlettRepo, c.ScarlettAssetName, LauncherDoRafa.Scarlett.RuntimeExe, c.ScarlettMirrorTagPrefix, LauncherDoRafa.Scarlett.Folder);
+
     /// <summary>O mandy fica em &lt;pasta do jogo&gt;\mandy (a estrutura do repositório dele, com o leonida.exe compilado).</summary>
     public static PortSource Mandy(Config c) =>
         new(c.MandyOwner, c.MandyRepo, c.MandyAssetName, LauncherDoRafa.Mandy.ExeName, c.MandyMirrorTagPrefix, LauncherDoRafa.Mandy.Folder) { MirrorOnly = true };

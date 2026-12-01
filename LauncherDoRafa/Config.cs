@@ -85,6 +85,13 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do VIctory AMD no repositório do launcher (ex.: vamd-v2026.11.30.5).</summary>
     public string VamdMirrorTagPrefix { get; set; } = "vamd-";
 
+    // ---- ScarlettPort: releases do repositório oficial (um zip com o ScarlettPort.exe e a pasta runtime)
+    public string ScarlettOwner { get; set; } = "ZigZagBoi1";
+    public string ScarlettRepo { get; set; } = "ScarlettPort";
+    public string ScarlettAssetName { get; set; } = "win64.zip";
+    /// <summary>Prefixo das tags de backup do ScarlettPort no repositório do launcher (ex.: scarlett-v0.6.0).</summary>
+    public string ScarlettMirrorTagPrefix { get; set; } = "scarlett-";
+
     // ---- mandy (Leonida Continued): não publica o programa pronto; o build-mandy.yml compila e publica aqui
     public string MandyOwner { get; set; } = "ProjectLeonida";
     public string MandyRepo { get; set; } = "mandy";

@@ -18,7 +18,7 @@ Só a biblioteca padrão do Python 3 (nenhum pip install). Tudo fica na memória
 volta sozinha (os launchers reconectam). Nenhum IP é guardado em disco (só na memória, para limitar quantos
 códigos cada IP pode mandar).
 
-    POST /ping    {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|coolfox|foxhound|vamd|mandy", "playing": true|false}
+    POST /ping    {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|coolfox|foxhound|vamd|mandy|scarlett", "playing": true|false}
     POST /bye     {"id": "<32 hex>"}
     GET  /online  → {"online": 248, "playing": 97, "ports": {"nvidia": {"online": 120, "playing": 50}, ...}, "peak": 310,
                      "stars": 163}
@@ -67,7 +67,7 @@ MAX_STREAMS = 5_000     # teto de conexões abertas no /stream (cada uma é uma 
 MAX_BODY = 1024
 MAX_REPORT = 700_000    # um relatório de erro, com o fim do log
 REPORTS_PER_HOUR = 30   # por IP (relatórios de erro + partidas): ninguém enche o banco
-PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy"}
+PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett"}
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 TRUST_PROXY = os.environ.get("TRUST_PROXY") == "1"
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "RParagon/Launcher-do-rafa")  # de onde vêm as estrelas
@@ -222,15 +222,38 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def read_json(self, limit=MAX_BODY):
+    def read_body(self, limit):
+        """O corpo do pedido: pelo Content-Length ou, sem ele, em pedaços (Transfer-Encoding: chunked, o jeito do
+        PostAsJsonAsync do .NET). None se faltar, se vier quebrado ou se passar do limite."""
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+            body = b""
+            while True:
+                line = self.rfile.readline(64)
+                try:
+                    size = int(line.split(b";")[0].strip(), 16)
+                except ValueError:
+                    return None
+                if size == 0:
+                    self.rfile.readline(64)  # a linha vazia do fim
+                    return body or None
+                if len(body) + size > limit:
+                    return None
+                body += self.rfile.read(size)
+                self.rfile.readline(64)  # o \r\n de cada pedaço
         try:
             n = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             return None
         if n <= 0 or n > limit:
             return None
+        return self.rfile.read(n)
+
+    def read_json(self, limit=MAX_BODY):
+        raw = self.read_body(limit)
+        if raw is None:
+            return None
         try:
-            data = json.loads(self.rfile.read(n))
+            data = json.loads(raw)
             return data if isinstance(data, dict) else None
         except (ValueError, UnicodeDecodeError):
             return None

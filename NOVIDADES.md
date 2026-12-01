@@ -8,6 +8,10 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🆕 Port novo (em teste): **ScarlettPort**, com a engine baseada no Victory NVIDIA, para NVIDIA e AMD, com DLSS, geração de quadros e importação de save do PS5. Opções no CONFIGURAR (com preset rápido), teclas editáveis em TECLAS e PRÉ-COMPILAR.
+- 🛠️ Corrigido: clicar no ⋯ de um port na Biblioteca abria o port; agora abre só o menu.
+- 🛠️ Corrigido: a caixinha de Natal mostrava "Não deu para gerar o Pix".
+- ✨ O menu da esquerda agora recolhe e abre com uma transição suave.
 
 ## v3.0.53 · 30/11/2026
 - 🎛️ Preset rápido (Qualidade, Equilíbrio, Desempenho) também no mandy, no VIctory AMD e no foxhound.

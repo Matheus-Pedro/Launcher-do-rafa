@@ -21,8 +21,9 @@ public partial class MainWindow
         };
         var b = new Button { Classes = { "win" }, Width = 26, Height = 20, Padding = new Thickness(0), Content = dots, VerticalAlignment = VerticalAlignment.Top };
         ToolTip.SetTip(b, T("Mais opções"));
-        b.Click += (_, _) =>
+        b.Click += (_, e) =>
         {
+            e.Handled = true; // não deixa o clique chegar no card (que abriria o port)
             var fly = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
             fly.Content = CardMenu(port, fly);
             fly.ShowAt(b);
@@ -38,7 +39,7 @@ public partial class MainWindow
             Padding = new Thickness(10, 7), BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Content = new TextBlock { Text = text, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse(color ?? "#E6FFFFFF")) },
         };
-        b.Click += (_, _) => click();
+        b.Click += (_, e) => { e.Handled = true; click(); };
         return b;
     }
 
@@ -115,6 +116,7 @@ public partial class MainWindow
             "foxhound" => Foxhound.InstallDir(game),
             "vamd" => System.IO.Path.Combine(game, VictoryAmd.Folder),
             "mandy" => System.IO.Path.Combine(game, Mandy.Folder),
+            "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
             _ => null,
         };
     }

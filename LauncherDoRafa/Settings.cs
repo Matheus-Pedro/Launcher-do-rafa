@@ -55,6 +55,9 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledFoxhound { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledVamd { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledMandy { get; set; } = new();
+    public Dictionary<string, InstallRecord> InstalledScarlett { get; set; } = new();
+    /// <summary>Opções do ScarlettPort escolhidas na ⚙ (SCARLETT_*, viram parâmetros do "play" da engine; vazio = o padrão).</summary>
+    public Dictionary<string, string> ScarlettOptions { get; set; } = new();
     /// <summary>Opções do mandy escolhidas na ⚙ (MANDY_*, viram parâmetros do script dele; vazio = o padrão).</summary>
     public Dictionary<string, string> MandyOptions { get; set; } = new();
     /// <summary>Perfil do cool_fox: "auto" (pela placa), "default", "amd", "4gb" ou "rtx5070ti".</summary>
@@ -184,7 +187,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));
