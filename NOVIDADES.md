@@ -14,6 +14,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 - ❓ Quando o jogo fecha em menos de 3 minutos, o launcher pergunta o que houve (tela preta, travou ou só testando). Se foi tela preta, já oferece o PRÉ-COMPILAR.
 - 🎮 Mod menu: corrigido o CRIAR VEÍCULO que trazia outro veículo (pedia a moto e vinha o barco, ou o modelo anterior).
 - 🛠️ Quando o jogo não abre, o relatório agora leva o que o port escreveu (antes dizia só "não apareceu em 60 segundos"). E o antivírus bloqueando o sixmoon passa a ser reconhecido, com o botão que resolve.
+
+## v3.0.58 · 01/12/2026
 - ✅ ScarlettPort saiu do "em teste": tem ido bem para quem joga.
 - ✨ Ao clicar JOGAR, o terminal aparece e ganha a tela toda, com uma transição suave (os cartões de baixo saem). RECOLHER traz os cartões de volta.
 - 🎮 MOD MENU também no mandy e no ScarlettPort (em teste, como nos outros).
