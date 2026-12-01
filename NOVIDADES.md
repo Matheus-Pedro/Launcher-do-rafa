@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: a caixinha de Natal mostrava "Não deu para gerar o Pix".
 - ✨ O menu da esquerda agora recolhe e abre com uma transição suave.
 - 🎛️ Preset rápido (Qualidade, Equilíbrio, Desempenho) também no mandy, no VIctory AMD e no foxhound.
 - ⌨️ Botão TECLAS em todos os ports, na linha CONTROLE: no Victory troca as teclas; nos outros mostra as teclas de cada um (e no foxhound leva para a janela onde se trocam).

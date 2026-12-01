@@ -124,8 +124,8 @@ public partial class MainWindow
         DonateSendBtn.IsEnabled = false;
         try
         {
-            using var resp = await GitHub.Http.PostAsJsonAsync($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/mensagem",
-                new { id = _donatePaidId, apelido = (DonateNick.Text ?? "").Trim(), mensagem = msg }, _cts.Token);
+            using var resp = await GitHub.Http.PostAsync($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/mensagem",
+                Json(new { id = _donatePaidId, apelido = (DonateNick.Text ?? "").Trim(), mensagem = msg }), _cts.Token);
             if (resp.IsSuccessStatusCode)
             {
                 DonateSendNote.Text = T("✓ No mural! Valeu demais.");
@@ -169,6 +169,13 @@ public partial class MainWindow
         DonateAmounts.Children.Add(other);
     }
 
+    /// <summary>
+    /// O corpo em JSON com o tamanho (Content-Length). O PostAsJsonAsync manda em pedaços (chunked), que o servidor
+    /// antigo recusava ("pedido inválido"): era o "Não deu para gerar o Pix".
+    /// </summary>
+    private static StringContent Json(object body) =>
+        new(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
+
     private static string Money(decimal v) => v.ToString("C" + (v % 1 == 0 ? "0" : "2"), System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
 
     /// <summary>O Pix do valor escolhido: do servidor (Mercado Pago) ou, sem ele, da chave fixa.</summary>
@@ -186,7 +193,7 @@ public partial class MainWindow
             if (req != _donateReq) return;
             try
             {
-                using var resp = await GitHub.Http.PostAsJsonAsync($"{_cfg.OnlineUrl.TrimEnd('/')}/doar", new { valor = value }, _cts.Token);
+                using var resp = await GitHub.Http.PostAsync($"{_cfg.OnlineUrl.TrimEnd('/')}/doar", Json(new { valor = value }), _cts.Token);
                 using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(_cts.Token));
                 if (req != _donateReq) return;
                 if (resp.IsSuccessStatusCode && doc.RootElement.TryGetProperty("pix", out var pix) && pix.GetString() is { Length: > 0 } code)
