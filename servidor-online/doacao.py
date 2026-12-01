@@ -49,8 +49,9 @@ def _call(method, url, body=None):
         return json.loads(r.read())
 
 
-def create(valor, ip):
-    """Cria o Pix. Devolve (código HTTP, resposta)."""
+def create(valor, ip, description="Caixinha de Natal - Launcher do Rafa"):
+    """Cria o Pix. Devolve (código HTTP, resposta). A descrição separa os Pix: o do mural só aceita os da caixinha,
+    e o do vídeo dos ports (videos.py) só os dele."""
     if not TOKEN:
         return 503, {"erro": "caixinha desligada"}
     try:
@@ -71,7 +72,7 @@ def create(valor, ip):
     expira = now + EXPIRE_MIN * 60
     body = {
         "transaction_amount": valor,
-        "description": "Caixinha de Natal - Launcher do Rafa",
+        "description": description,
         "payment_method_id": "pix",
         "payer": {"email": PAYER_EMAIL},
         "date_of_expiration": time.strftime("%Y-%m-%dT%H:%M:%S.000-00:00", time.gmtime(expira)),
@@ -91,6 +92,16 @@ def create(valor, ip):
     with _lock:
         _made[str(r["id"])] = now
     return 200, {"id": str(r["id"]), "pix": pix, "valor": valor, "expira": int(expira)}
+
+
+def payment(pid):
+    """O pagamento no Mercado Pago (só dos Pix criados por este servidor, ou que ele já viu): dict ou None."""
+    if not TOKEN:
+        return None
+    try:
+        return _call("GET", f"{API}/{str(pid)[:30]}")
+    except Exception:
+        return None
 
 
 def status(pid):

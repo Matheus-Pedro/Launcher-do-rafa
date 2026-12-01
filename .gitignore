@@ -6,6 +6,8 @@ out/
 launcher.json
 # o webhook de deploy do Easypanel (publicar.ps1): é uma senha, fica só no seu PC
 deploy.txt
+# o webhook do canal de novidades do Discord (publicar.ps1): também é uma senha
+discord.txt
 publicar.local.txt
 preview-*.png
 

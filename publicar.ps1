@@ -4,6 +4,7 @@
 #      "launcher-vX.Y.Z" no GitHub. Os launchers instalados se atualizam sozinhos.
 #   3. o servidor (servidor-online) mudou desde a última versão? Faz o deploy no Easypanel (pelo webhook de deploy).
 #   4. o mod menu (mods/) mudou desde o último pacote? Publica o pacote novo (workflow "Mod menu").
+#   5. avisa o que mudou no canal de novidades do Discord (webhook no discord.txt, fora do git).
 #
 # Uso:  .\publicar.ps1                 -> próxima versão automática (ex.: 3.0.4 -> 3.0.5)
 #       .\publicar.ps1 3.1.0           -> versão escolhida
@@ -64,6 +65,42 @@ function Deploy {
         catch { Start-Sleep -Seconds 5 }
     }
     Write-Host "Mandei o deploy, mas o servidor ainda não respondeu. Confira no Easypanel." -ForegroundColor Yellow
+}
+
+# --- aviso no Discord (canal de novidades): o webhook fica num discord.txt na pasta do projeto, fora do git (é uma senha)
+$DiscordFile = Join-Path $Raiz "discord.txt"
+function AvisarDiscord([string]$versao, [string[]]$itens, [string]$link) {
+    $hook = ""
+    if (Test-Path $DiscordFile) { $hook = (Get-Content $DiscordFile -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^https://' -or $_ -eq 'nao' } | Select-Object -First 1) }
+    if ($hook -eq 'nao') { return }  # escolheu não avisar
+    if (-not $hook) {
+        Write-Host ""
+        Write-Host "Para avisar as novidades no Discord a cada versão, cole o webhook do canal de novidades" -ForegroundColor Cyan
+        Write-Host "(Discord > canal > Editar canal > Integrações > Webhooks). Fica só neste PC, em discord.txt." -ForegroundColor Cyan
+        $hook = (Read-Host "Webhook do Discord (Enter para pular desta vez, ""nao"" para nunca)").Trim()
+        if ($hook -eq 'nao') { [IO.File]::WriteAllText($DiscordFile, "nao`n"); return }
+        if ($hook -notmatch '^https://(discord|discordapp)\.com/api/webhooks/') { Write-Host "Aviso no Discord pulado." -ForegroundColor Yellow; return }
+        [IO.File]::WriteAllText($DiscordFile, "$hook`n")
+    }
+    $texto = ($itens -join "`n")
+    if ($texto.Length -gt 3900) { $texto = $texto.Substring(0, 3900) + "`n…" }
+    $corpo = @{
+        username = "Launcher do Rafa"
+        # marca todo mundo do servidor (o webhook precisa de "allowed_mentions" para o @everyone notificar de verdade)
+        content = "@everyone"
+        allowed_mentions = @{ parse = @("everyone") }
+        embeds = @(@{
+            title = "🚀 Launcher do Rafa v$versao"
+            url = $link
+            description = "$texto`n`nQuem já tem o launcher recebe sozinho ao abrir."
+            color = 16722541
+        })
+    } | ConvertTo-Json -Depth 5
+    try {
+        Invoke-RestMethod -Uri $hook -Method Post -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($corpo)) -TimeoutSec 30 | Out-Null
+        Write-Host "Novidades avisadas no Discord." -ForegroundColor Green
+    }
+    catch { Write-Host "Não deu para avisar no Discord ($($_.Exception.Message)). Confira o endereço no discord.txt." -ForegroundColor Yellow }
 }
 
 if ($SoDeploy) { Deploy; exit 0 }
@@ -240,6 +277,9 @@ if ($novidades.Count -gt 0 -and -not $Beta) {
         Write-Host "Atualizei o NOVIDADES.md (v$Versao). Faça commit e push dele no main." -ForegroundColor Yellow
     }
 }
+
+# --- Discord: o que mudou nesta versão no canal de novidades
+if ($novidades.Count -gt 0 -and -not $Beta) { AvisarDiscord $Versao $novidades "https://github.com/$Repo/releases/tag/$Tag" }
 
 # --- mod menu: o pacote novo (o workflow compila e publica; os launchers baixam sozinhos)
 if ($MudouMods) {

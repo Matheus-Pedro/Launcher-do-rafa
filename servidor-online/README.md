@@ -67,6 +67,10 @@ No app `online`:
      permissão **Actions: Read and write** (GitHub → Settings → Developer settings → Fine-grained tokens). Com ele:
      as estrelas nunca batem no limite do GitHub e o servidor confere a cada 20 minutos se o mandy tem commit novo e,
      se tiver, dispara a compilação (o agendamento do próprio GitHub atrasa e pula horários). Sem ele, só o agendamento.
+   - (opcional) Vídeos dos ports (`videos.py`, aba VÍDEOS do painel). Os padrões já servem: `VIDEO_MAX_MB` (300),
+     `VIDEO_MAX_APPROVED` (3 por port), `VIDEO_MAX_PENDING` (10 esperando aprovação, somando todos os ports),
+     `VIDEO_REPLACE_DAYS` (2) e `VIDEO_PIX` (1 = Pix de R$ 1 por envio, com o `MP_ACCESS_TOKEN`; 0 = sem Pix). Os
+     arquivos ficam em `/data/videos`: no pior caso, uns 10 GB (24 aprovados + 10 na fila, de 300 MB cada).
 2. **Mounts** → **Add Volume**: nome `dados`, **Mount Path `/data`**. Sem isso, o banco some a cada deploy.
 3. **Deploy**.
 

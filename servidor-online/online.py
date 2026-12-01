@@ -33,6 +33,8 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /doar/ativo · POST /doar {"valor": 10} · GET /doar/status?id=   caixinha de Natal (doacao.py, MP_ACCESS_TOKEN)
     GET  /doar/mural?uid= · POST /doar/mensagem {"id", "apelido", "mensagem"}   o mural de quem ajudou (só com Pix pago)
     POST /doar/reagir {"id", "uid", "emoji"}                              liga/desliga uma reação no mural
+    GET  /videos?port=&uid= · POST /videos/pix · POST /videos/enviar · GET /videos/arquivo/<id>   vídeos dos ports (videos.py)
+    GET  /api/videos · /api/videos/arquivo?id= · /api/videos/decidir?id=&ok=1|0 · /api/videos/remover?id= (senha)
     GET  /api/mural · /api/mural/ocultar?pid=&oculto=1|0 (senha)          moderar o mural
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
@@ -58,6 +60,7 @@ from urllib.parse import parse_qs, urlparse
 
 import boletim
 import doacao
+import videos
 import relatorios
 
 WINDOW = 75             # segundos sem "estou aqui" até sair da conta (o launcher novo manda a cada 25, o antigo a cada 60)
@@ -349,7 +352,26 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/recomenda":
             q = parse_qs(url.query)
             self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))
-        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar"):
+        elif url.path == "/videos":
+            q = parse_qs(url.query)
+            self.reply(200, videos.listing(q.get("port", [""])[0][:20], q.get("uid", [""])[0]))
+        elif url.path.startswith("/videos/miniatura/"):
+            t = videos.thumb_of(url.path.rsplit("/", 1)[-1])
+            if t:
+                with open(t, "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+            else:
+                self.reply(404, {"erro": "sem miniatura"})
+        elif url.path.startswith("/videos/arquivo/"):
+            self.send_video(videos.file_of(url.path.rsplit("/", 1)[-1]))
+        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar",
+                          "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
@@ -393,6 +415,48 @@ class Handler(BaseHTTPRequestHandler):
     def cookie(self, value, max_age):
         return f"painel={value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={max_age}"
 
+    def send_video(self, path):
+        """Um vídeo (MP4), com Range: o player pede pedaços para começar logo e pular para qualquer ponto."""
+        if not path:
+            self.reply(404, {"erro": "vídeo não encontrado"})
+            return
+        size = os.path.getsize(path)
+        start, end = 0, size - 1
+        m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range", "").strip())
+        partial = bool(m and (m.group(1) or m.group(2)))
+        if partial:
+            if m.group(1):
+                start = int(m.group(1))
+                end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if partial:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.end_headers()
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    chunk = f.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, socket.timeout):
+            pass  # o player fechou ou pulou para outro ponto
+
     def admin(self, path, q):
         """Painel e API de leitura: só com a senha (ADMIN_KEY). Sem ADMIN_KEY configurada, não existem."""
         if path == "/painel/app.js":
@@ -427,6 +491,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, {"mensagens": doacao.mural(200, admin=True)})
         elif path == "/api/mural/ocultar":
             self.reply(200, doacao.hide(q.get("pid", [""])[0], q.get("oculto", ["1"])[0] == "1"))
+        elif path == "/api/videos":
+            self.reply(200, videos.admin_list())
+        elif path == "/api/videos/arquivo":
+            self.send_video(videos.file_of(q.get("id", [""])[0], admin=True))
+        elif path == "/api/videos/decidir":
+            code, obj = videos.decide(q.get("id", [""])[0], q.get("ok", ["0"])[0] == "1")
+            self.reply(code, obj)
+        elif path == "/api/videos/remover":
+            code, obj = videos.remove(q.get("id", [""])[0])
+            self.reply(code, obj)
         elif path == "/api/logs":
             self.reply(200, relatorios.error_logs(q.get("sig", [""])[0][:64]))
         elif path == "/api/boletim":
@@ -532,6 +606,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(400, {"erro": "pedido inválido"})
                 return
             code, obj = doacao.post_message(data.get("id"), data.get("apelido"), data.get("mensagem"))
+            self.reply(code, obj)
+            return
+        if path == "/videos/pix":
+            data = self.read_json(1024)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            code, obj = videos.create_pix(str(data.get("port", ""))[:20], data.get("uid"), self.client_ip())
+            self.reply(code, obj)
+            return
+        if path == "/videos/enviar":
+            q = parse_qs(urlparse(self.path).query)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            code, obj = videos.upload(q.get("port", [""])[0][:20], q.get("uid", [""])[0], q.get("pid", [""])[0][:30],
+                                      q.get("nick", [""])[0], self.headers.get("X-Specs", "")[:8192], length, self.rfile,
+                                      self.client_ip())
+            if code != 200:
+                self.close_connection = True  # o corpo não foi lido: a conexão não serve para o próximo pedido
             self.reply(code, obj)
             return
         if path == "/doar/reagir":

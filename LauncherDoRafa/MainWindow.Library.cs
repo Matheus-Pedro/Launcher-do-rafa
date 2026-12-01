@@ -50,14 +50,14 @@ public partial class MainWindow
         BuildLibrary();
         RefreshContinue();
         LibraryView.IsVisible = true;
-        ContentGrid.IsVisible = false;
+        PortScroll.IsVisible = false;
         NavHomeBtn.Classes.Set("selected", true);
     }
 
     private void ShowPortView()
     {
         LibraryView.IsVisible = false;
-        ContentGrid.IsVisible = true;
+        PortScroll.IsVisible = true;
         NavHomeBtn.Classes.Set("selected", false);
     }
 

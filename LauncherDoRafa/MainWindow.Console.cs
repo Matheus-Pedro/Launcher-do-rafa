@@ -136,6 +136,8 @@ public partial class MainWindow
         ConsoleBox.IsVisible = on;
         HeroButtons.IsVisible = !on;
         PortPageTags.IsVisible = !on;
+        VideosBtn.IsVisible = VideosSection.IsVisible = !on; // jogando ou pré-compilando: o terminal fica sozinho na tela
+        if (on) PortScroll.Offset = new Vector(0, 0);
         JuvitandoBanner.Opacity = on ? 0.25 : 1;
         _terminalExpanded = _settings.TerminalExpanded;
         AnimateCards(show: !(on && _terminalExpanded)); // expandido: os cartões saem com a transição; fora do modo terminal, sempre voltam

@@ -160,6 +160,7 @@ public partial class MainWindow
         else PortPageHealthBox.IsVisible = false;
         PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
         PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
+        PortVideosChanged();
         if (LibraryShown) RefreshContinue(); // a saúde chegou com a biblioteca aberta (a grade se refaz quando chegar tudo)
     }
 

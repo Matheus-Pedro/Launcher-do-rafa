@@ -166,6 +166,7 @@ public partial class MainWindow : Window
         InitConsole();
         InitDonate();
         InitMural();
+        InitVideos();
         ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
@@ -1770,7 +1771,7 @@ public partial class MainWindow : Window
         // para dentro, em vez de grudar nas bordas da tela
         var extraW = DesignRoot.Width - DesignW; var extraH = DesignRoot.Height - DesignH;
         var side = Math.Round(extraW * 0.1);
-        ContentGrid.Margin = new Thickness(16 + side, 4 + Math.Round(extraH * 0.04), 16 + side, 14 + Math.Round(extraH * 0.08));
+        PortScroll.Margin = new Thickness(16 + side, 4 + Math.Round(extraH * 0.04), 16 + side, 14 + Math.Round(extraH * 0.08));
     }
 
     /// <summary>
@@ -6373,6 +6374,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoMuralBadge(state == "muralmenumin");
+                break;
+            case "videos" or "videosenviar":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoVideos(state == "videosenviar");
                 break;
             case "mural":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
