@@ -2844,7 +2844,9 @@ public partial class MainWindow : Window
         var newer = latest is { Length: > 0 } && installed is { Length: > 0 } && latest != installed;
         VersionLatest.IsVisible = newer;
         if (newer) VersionLatest.Text = F("→ {0} disponível", latest);
-        HeroTagline.Text = PinnedTag is { } pin ? F("Fixado na {0} (VERSÕES).", pin) : T("Sempre na última versão.");
+        HeroTagline.Text = PinnedTag is { } pin ? F("Fixado na {0} (VERSÕES).", pin)
+            : IsReVictory ? T("Mínimo: 32 GB de RAM e processador com AVX2 (64 GB recomendados). Feito na RX 9070 XT: 25 a 30 fps.")
+            : T("Sempre na última versão.");
         if (installed is { Length: > 0 } && latest == installed)
             VersionInstalled.Text = PinnedTag == installed ? F("{0} · fixada 📌", installed) : F("{0} · a mais recente ✓", installed);
         else if (newer) VersionInstalled.Text = installed!; // sem o "a mais recente ✓" de antes: tem uma nova

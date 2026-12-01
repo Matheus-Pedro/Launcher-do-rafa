@@ -58,6 +58,9 @@ public static class PcCheck
         // memória: RAM + memória virtual
         items.Add(Memory());
 
+        // o que o ReVIctory pede além dos outros (o README dele: 32 GB de RAM no mínimo, processador com AVX2, feito na RX 9070 XT)
+        if (port == "revictory") items.AddRange(ReVictoryNeeds(gpuName, amdCard, nvCard));
+
         // Frame Generation ligado: precisa do agendamento de GPU acelerado por hardware
         if (frameGen && HardwareScheduling() is false)
             items.Add(new PcItem("hags", PcItem.Warn, Tr.T("Frame Generation sem o agendamento de GPU"),
@@ -158,6 +161,44 @@ public static class PcCheck
                 FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA"));
         }
         catch { return null; }
+    }
+
+    // ------------------------------------------------------------------ ReVIctory
+
+    /// <summary>A RAM do PC em GB (arredondada). null = não deu para saber.</summary>
+    public static ulong? RamGb()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var st = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+        return GlobalMemoryStatusEx(ref st) ? (st.TotalPhys + GB / 2) / GB : null;
+    }
+
+    /// <summary>
+    /// Os requisitos do ReVIctory (README dele): 32 GB de RAM no mínimo e 64 recomendados (cada partida reserva uns
+    /// 30 GB), processador com AVX2, placa D3D12 com mesh shaders; feito e medido numa RX 9070 XT (FSR 4 só nas RX 9000).
+    /// </summary>
+    private static IEnumerable<PcItem> ReVictoryNeeds(string gpuName, bool amdCard, bool nvCard)
+    {
+        if (RamGb() is { } ram)
+            yield return ram < 31
+                ? new PcItem("rev-ram", PcItem.Bad, Tr.T("Pouca RAM para o ReVIctory"),
+                    Tr.F("{0} GB de RAM: o ReVIctory pede 32 GB no mínimo (64 recomendados). Cada partida reserva uns 30 GB, e com menos o jogo cai por falta de memória. Use outro port da AMD (VIctory AMD ou RAZDA4A XEN).", ram),
+                    FixAction.ChangePort, Tr.T("TROCAR PARA AMD"))
+                : ram < 62
+                    ? new PcItem("rev-ram", PcItem.Warn, Tr.T("RAM no mínimo do ReVIctory"),
+                        Tr.F("{0} GB de RAM: é o mínimo do ReVIctory (o autor recomenda 64 GB). Feche o navegador, o Discord e gravadores de tela antes de jogar: eles tiram memória da placa e do jogo.", ram))
+                    : new PcItem("rev-ram", PcItem.Ok, Tr.T("RAM para o ReVIctory"), Tr.F("{0} GB de RAM (ele pede 32 GB, recomenda 64).", ram));
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("rev-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.T("O ReVIctory precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre."),
+                FixAction.ChangePort, Tr.T("TROCAR PARA AMD"));
+        if (nvCard && !amdCard)
+            yield return new PcItem("port", PcItem.Warn, Tr.T("Port feito para AMD"),
+                Tr.T("O ReVIctory é feito e testado em placas AMD RX 9000. Em outras placas pode funcionar, mas ninguém testou: para NVIDIA, o recomendado é o Victory NVIDIA ou o sixmoon."),
+                FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA"));
+        else if (amdCard && !System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*9\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            yield return new PcItem("rev-gpu", PcItem.Warn, Tr.T("Placa fora da que o ReVIctory mira"),
+                Tr.F("O ReVIctory é feito na RX 9070 XT. A {0} pode rodar, mas sem o FSR 4: em CONFIGURAR, use o FSR 3.1 (versão do FSR e geração de quadros). Para RX 6000 e 7000, o VIctory AMD costuma ir melhor.", gpuName));
     }
 
     // ------------------------------------------------------------------ memória
