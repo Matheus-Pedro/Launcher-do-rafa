@@ -63,7 +63,10 @@ No app `online`:
      launcher. Este fica só aqui.
    - (opcional) `DISCORD_ALERTS_WEBHOOK` = o webhook de um canal só da equipe, para os alertas de erro novo.
    - (opcional) `BOLETIM_HORA` = a hora do boletim, de 0 a 23, horário de Brasília (padrão 21).
-   - (opcional) `GITHUB_TOKEN` = um token sem nenhuma permissão, para as estrelas nunca baterem no limite do GitHub.
+   - (recomendado) `GITHUB_TOKEN` = um token **fine-grained** do GitHub só para o repositório Launcher-do-rafa, com a
+     permissão **Actions: Read and write** (GitHub → Settings → Developer settings → Fine-grained tokens). Com ele:
+     as estrelas nunca batem no limite do GitHub e o servidor confere a cada 20 minutos se o mandy tem commit novo e,
+     se tiver, dispara a compilação (o agendamento do próprio GitHub atrasa e pula horários). Sem ele, só o agendamento.
 2. **Mounts** → **Add Volume**: nome `dados`, **Mount Path `/data`**. Sem isso, o banco some a cada deploy.
 3. **Deploy**.
 
