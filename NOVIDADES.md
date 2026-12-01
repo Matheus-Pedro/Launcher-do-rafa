@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Terminal sem códigos estranhos: as cores que os ports mandam para a janela preta ("[32m INFO[0m") não aparecem mais cruas no meio do texto.
+- 🛠️ PRÉ-COMPILAR numa versão nova (VIctory AMD e outros): quando os shaders ficam prontos mas ainda não tem pipeline para montar, o launcher agora mostra "✓ shaders prontos, pode jogar" (os pipelines vêm depois da primeira partida), em vez de parecer que deu errado.
 
 ## v3.0.66 · 01/12/2026
 - 🎬 Novo: VÍDEOS DA COMUNIDADE na página de cada port, logo abaixo dos cartões, como nas lojas de jogos: a miniatura de cada vídeo com o play, quem gravou e o PC (placa, RAM e FPS; o resto ao passar o mouse). Clique para assistir. Mande o seu: MP4 de até 300 MB, com um Pix de R$ 1 contra spam. Cada vídeo é conferido antes de aparecer, cada port mostra até 3, e você pode trocar o seu a cada 2 dias. Port cheio? O launcher leva você para o canal de specs e prints do Discord.
