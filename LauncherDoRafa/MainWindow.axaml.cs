@@ -1771,7 +1771,7 @@ public partial class MainWindow : Window
         // para dentro, em vez de grudar nas bordas da tela
         var extraW = DesignRoot.Width - DesignW; var extraH = DesignRoot.Height - DesignH;
         var side = Math.Round(extraW * 0.1);
-        ContentGrid.Margin = new Thickness(16 + side, 4 + Math.Round(extraH * 0.04), 16 + side, 14 + Math.Round(extraH * 0.08));
+        PortScroll.Margin = new Thickness(16 + side, 4 + Math.Round(extraH * 0.04), 16 + side, 14 + Math.Round(extraH * 0.08));
     }
 
     /// <summary>
@@ -6375,11 +6375,11 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoMuralBadge(state == "muralmenumin");
                 break;
-            case "videos":
+            case "videos" or "videosenviar":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
-                DemoVideos();
+                DemoVideos(state == "videosenviar");
                 break;
             case "mural":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

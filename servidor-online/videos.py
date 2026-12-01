@@ -20,6 +20,7 @@ Arquivos em DATA_DIR/videos/<id>.mp4 (o volume /data no Easypanel).
     POST /videos/enviar?port=&uid=&pid=&nick=   o vídeo no corpo (video/mp4); especificações no cabeçalho X-Specs
                                             (JSON em base64)
     GET  /videos/arquivo/<id>               o vídeo aprovado (com Range: dá para pular no player)
+    GET  /videos/miniatura/<id>             a miniatura (JPEG, feita com o ffmpeg ao receber o vídeo)
     painel (senha): /api/videos · /api/videos/arquivo?id= · /api/videos/decidir?id=&ok=1|0
 """
 
@@ -28,6 +29,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import threading
 import time
 
@@ -70,6 +73,28 @@ def _db():
 
 def _path(vid):
     return os.path.join(DIR, f"{int(vid)}.mp4")
+
+
+def _thumb(vid):
+    return os.path.join(DIR, f"{int(vid)}.jpg")
+
+
+def make_thumb(vid):
+    """A miniatura do vídeo (um quadro a 5 s, ou o primeiro se for curto), 640 de largura, com o ffmpeg. Sem ffmpeg,
+    o launcher mostra a arte do port no lugar."""
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        return False
+    for at in ("5", "1", "0"):
+        try:
+            subprocess.run([ff, "-y", "-loglevel", "error", "-ss", at, "-i", _path(vid), "-frames:v", "1",
+                            "-vf", "scale=640:-2", "-q:v", "4", _thumb(vid)], timeout=60, check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if os.path.isfile(_thumb(vid)) and os.path.getsize(_thumb(vid)) > 0:
+                return True
+        except (subprocess.SubprocessError, OSError):
+            continue
+    return False
 
 
 def _clean(s, n):
@@ -130,7 +155,7 @@ def listing(port, uid):
         meu = {"id": mine["id"], "status": mine["status"], "ts": mine["ts"],
                "pode_em": mine["ts"] + REPLACE_DAYS * 86400}
     return {"videos": [{"id": r["id"], "nick": r["nick"], "specs": json.loads(r["specs"] or "{}"), "ts": r["ts"],
-                        "mb": round(r["size"] / 1048576, 1)} for r in rows],
+                        "mb": round(r["size"] / 1048576, 1), "thumb": os.path.isfile(_thumb(r["id"]))} for r in rows],
             "aberto": ok, "motivo": why, "codigo": code, "meu": meu, "pix": pix_required(), "preco": PRICE,
             "max_mb": MAX_MB, "max": MAX_APPROVED, "troca_dias": REPLACE_DAYS}
 
@@ -212,6 +237,7 @@ def upload(port, uid, pid, nick, specs_raw, length, rfile, ip):
                 vid = cur.lastrowid
                 c.commit()
             os.replace(tmp, _path(vid))
+            threading.Thread(target=make_thumb, args=(vid,), daemon=True).start()
             return 200, {"ok": True, "id": vid}
         except (OSError, ValueError) as e:
             try:
@@ -236,6 +262,15 @@ def file_of(vid, admin=False):
         return None
     p = _path(vid)
     return p if os.path.isfile(p) else None
+
+
+def thumb_of(vid):
+    """A miniatura de um vídeo aprovado (feita na hora se ainda não existir). None se não tem."""
+    p = file_of(vid)
+    if not p:
+        return None
+    t = _thumb(int(vid))
+    return t if os.path.isfile(t) or make_thumb(int(vid)) else None
 
 
 def admin_list():
@@ -278,10 +313,11 @@ def decide(vid, approve):
             gone.append(vid)
         c.commit()
     for g in gone:
-        try:
-            os.remove(_path(g))
-        except OSError:
-            pass
+        for f in (_path(g), _thumb(g)):
+            try:
+                os.remove(f)
+            except OSError:
+                pass
     return 200, {"ok": True}
 
 
@@ -295,8 +331,9 @@ def remove(vid):
         c = _db()
         c.execute("UPDATE videos SET status='removido', decided=? WHERE id=? AND status='aprovado'", (time.time(), vid))
         c.commit()
-    try:
-        os.remove(_path(vid))
-    except OSError:
-        pass
+    for f in (_path(vid), _thumb(vid)):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
     return 200, {"ok": True}

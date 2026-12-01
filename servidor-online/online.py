@@ -355,6 +355,19 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/videos":
             q = parse_qs(url.query)
             self.reply(200, videos.listing(q.get("port", [""])[0][:20], q.get("uid", [""])[0]))
+        elif url.path.startswith("/videos/miniatura/"):
+            t = videos.thumb_of(url.path.rsplit("/", 1)[-1])
+            if t:
+                with open(t, "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+            else:
+                self.reply(404, {"erro": "sem miniatura"})
         elif url.path.startswith("/videos/arquivo/"):
             self.send_video(videos.file_of(url.path.rsplit("/", 1)[-1]))
         elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar",

@@ -160,11 +160,9 @@ public partial class MainWindow
         else PortPageHealthBox.IsVisible = false;
         PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
         PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
-        if (_videosCountPort != PortKey) { _videosCountPort = PortKey; VideosBtnText.Text = T("VÍDEOS"); _ = RefreshVideosCountAsync(); }
+        PortVideosChanged();
         if (LibraryShown) RefreshContinue(); // a saúde chegou com a biblioteca aberta (a grade se refaz quando chegar tudo)
     }
-
-    private string _videosCountPort = "";
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
     private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett"];
