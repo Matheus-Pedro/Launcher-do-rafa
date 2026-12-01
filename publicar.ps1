@@ -86,6 +86,9 @@ function AvisarDiscord([string]$versao, [string[]]$itens, [string]$link) {
     if ($texto.Length -gt 3900) { $texto = $texto.Substring(0, 3900) + "`n…" }
     $corpo = @{
         username = "Launcher do Rafa"
+        # marca todo mundo do servidor (o webhook precisa de "allowed_mentions" para o @everyone notificar de verdade)
+        content = "@everyone"
+        allowed_mentions = @{ parse = @("everyone") }
         embeds = @(@{
             title = "🚀 Launcher do Rafa v$versao"
             url = $link
