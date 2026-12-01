@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.67 · 01/12/2026
 - ✨ Alerta de procurado mais bonito: os botões de baixo ficam juntos e do mesmo tamanho, e para quem já deu estrela o convite aparece à vista, com o botão COPIAR O CONVITE.
 - 🛠️ Terminal sem códigos estranhos: as cores que os ports mandam para a janela preta ("[32m INFO[0m") não aparecem mais cruas no meio do texto.
 - 🛠️ PRÉ-COMPILAR numa versão nova (VIctory AMD e outros): quando os shaders ficam prontos mas ainda não tem pipeline para montar, o launcher agora mostra "✓ shaders prontos, pode jogar" (os pipelines vêm depois da primeira partida), em vez de parecer que deu errado.
