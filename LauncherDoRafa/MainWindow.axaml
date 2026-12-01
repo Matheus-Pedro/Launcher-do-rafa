@@ -671,6 +671,12 @@
                   <TextBlock Text="Relatórios" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Classes="navlabel"/>
                 </StackPanel>
               </Button>
+              <Button x:Name="NavMuralBtn" Classes="nav" IsVisible="False" ToolTip.Tip="Recados de quem ajudou o projeto: reaja com um clique">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M2,0 L14,0 C15.1,0 16,0.9 16,2 L16,10 C16,11.1 15.1,12 14,12 L6,12 L2,15.5 L2,12 C0.9,12 0,11.1 0,10 L0,2 C0,0.9 0.9,0 2,0 Z"/>
+                  <TextBlock Text="Mural" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Classes="navlabel"/>
+                </StackPanel>
+              </Button>
               <Button x:Name="ModsBtn" Classes="gift" IsVisible="False" HorizontalAlignment="Stretch" Margin="0,8,0,4"
                       ToolTip.Tip="Presente de Natal para baixar">
                 <Grid ColumnDefinitions="Auto,*,Auto">
@@ -1314,7 +1320,7 @@
       </Border>
       <!-- ===================== BACKUP DOS SAVES ===================== -->
       <!-- ===================== CAIXINHA DE NATAL (Pix com o valor escolhido; ninguém é obrigado) ===================== -->
-      <Border x:Name="DonateOverlay" IsVisible="False" Background="#CC05010C">
+      <Border x:Name="DonateOverlay" IsVisible="False" Background="#CC05010C" ZIndex="30">
         <Border Width="640" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FA0E0620" BorderBrush="#55FF6B9D"
                 BorderThickness="1" CornerRadius="16" Padding="22,16,22,18">
           <StackPanel Spacing="10">
@@ -1365,7 +1371,7 @@
         </Border>
       </Border>
       <!-- ===================== CAMPANHA DAS ESTRELAS (depois da abertura, por um tempo) ===================== -->
-      <Border x:Name="StarsNagOverlay" IsVisible="False" Background="#E605010C">
+      <Border x:Name="StarsNagOverlay" IsVisible="False" Background="#E605010C" ZIndex="31">
         <Border Width="600" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FA0E0620" BorderBrush="#FFC857"
                 BorderThickness="1.5" CornerRadius="18" Padding="30,24,30,22" BoxShadow="0 0 60 0 #66FF2A6D">
           <StackPanel Spacing="12">
@@ -1406,9 +1412,9 @@
                 </ProgressBar.Foreground>
               </ProgressBar>
             </StackPanel>
-            <TextBlock FontSize="12" Foreground="#CCFFFFFF" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
+            <TextBlock x:Name="StarsNagWhy" FontSize="12" Foreground="#CCFFFFFF" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
                        Text="O launcher é de graça e feito na raça. Cada estrela faz ele aparecer pra mais gente no GitHub e dá gás pra quem faz os ports continuar. É grátis e leva 10 segundos."/>
-            <TextBlock FontSize="11" Foreground="#99FFFFFF" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
+            <TextBlock x:Name="StarsNagSteps" FontSize="11" Foreground="#99FFFFFF" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center"
                        Text="1. Clique no botão  ·  2. Entre no GitHub (criar conta é grátis)  ·  3. Clique em &quot;Star&quot;"/>
             <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D" HorizontalAlignment="Center" Margin="0,4,0,0">
               <Button x:Name="StarsNagGoBtn" Classes="primary" Height="52" MinWidth="320" RenderTransformOrigin="50%,50%">
@@ -1449,6 +1455,38 @@
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel x:Name="ReportsList" Spacing="8" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+      <!-- ===================== MURAL (recados de quem ajudou, com reações) ===================== -->
+      <Border x:Name="MuralOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="680" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="MURAL" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="MuralCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Recados de quem ajudou o projeto pela caixinha. Gostou de algum? Reaja com um clique."/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+              <TextBlock x:Name="MuralNote" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <Button Grid.Column="1" x:Name="MuralLeaveBtn" Classes="ghost" Padding="12,5" FontSize="11" IsVisible="False"
+                      ToolTip.Tip="Abre a caixinha: depois do Pix dá para deixar o seu recado aqui">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Path Width="11" Height="10" Stretch="Uniform" Fill="#FF7AA2" VerticalAlignment="Center"
+                        Data="M8,15 L1.5,8.5 C-0.5,6.5 -0.5,3.2 1.5,1.3 C3.4,-0.5 6.4,-0.4 8,1.6 C9.6,-0.4 12.6,-0.5 14.5,1.3 C16.5,3.2 16.5,6.5 14.5,8.5 Z"/>
+                  <TextBlock Text="Deixar um recado" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel x:Name="MuralList" Spacing="8" Margin="0,0,12,0"/>
             </ScrollViewer>
           </DockPanel>
         </Border>

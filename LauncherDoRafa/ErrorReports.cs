@@ -317,6 +317,42 @@ public static class ErrorReports
         return null;
     }
 
+    /// <summary>Código de saída de queda: exceção do Windows (0xC00000xx/0xC0000xxx), breakpoint, placa removida, abort.</summary>
+    public static bool CrashExitCode(int code)
+    {
+        var u = unchecked((uint)code);
+        return (u & 0xF0000000) == 0xC0000000 || u is 0x80000003 or 0x887A0005 or 0x887A0006 or 0x887A0007 or 3;
+    }
+
+    public static string ExitCodeText(int code)
+    {
+        var u = unchecked((uint)code);
+        var what = u switch
+        {
+            0xC0000005 => "acesso inválido à memória",
+            0xC0000094 => "divisão por zero",
+            0xC0000409 => "estouro de pilha (stack buffer)",
+            0xC00000FD => "estouro de pilha",
+            0xC0000135 => "DLL faltando (Visual C++?)",
+            0xC0000017 => "sem memória",
+            0x80000003 => "breakpoint (assert do jogo)",
+            0x887A0005 or 0x887A0006 or 0x887A0007 => "a placa de vídeo parou de responder (device removed)",
+            3 => "abort",
+            _ => "queda",
+        };
+        return $"O jogo saiu com o código 0x{u:X8} ({what}).";
+    }
+
+    /// <summary>
+    /// Linha que é queda mesmo com o jogo saindo com 0: a placa caiu ou a memória acabou (o jogo pode fechar "limpo" depois
+    /// disso). Um "panicked at" ou uma exceção perto do fechamento, com saída 0, foi tratada: o jogo seguiu ou fechou normal.
+    /// </summary>
+    public static bool HardCrash(string line)
+    {
+        var low = line.ToLowerInvariant();
+        return low.Contains("device removed") || low.Contains("dxgi_error_device") || low.Contains("memory allocation of");
+    }
+
     private static string Clip(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 
     private static string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s))).ToLowerInvariant();

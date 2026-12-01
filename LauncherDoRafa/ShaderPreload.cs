@@ -43,7 +43,7 @@ public sealed class ShaderPreload
     /// <summary>Victory NVIDIA: o victory.exe como o JOGAR abre, com VICTORY_PRELOAD=1.</summary>
     public static ProcessStartInfo VictoryStartInfo(string victoryExe)
     {
-        var psi = new ProcessStartInfo(victoryExe, "play")
+        var psi = new ProcessStartInfo(victoryExe)
         {
             WorkingDirectory = Path.GetDirectoryName(victoryExe)!,
             UseShellExecute = false,
@@ -56,8 +56,10 @@ public sealed class ShaderPreload
             StandardOutputEncoding = System.Text.Encoding.UTF8,
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
+        psi.ArgumentList.Add("play");
         PortEnv.Clean(psi, "nvidia"); // nada das SIXMOON_* do sixmoon
         psi.Environment["VICTORY_PRELOAD"] = "1";
+        PreloadGuard.LimitPlayPreload(psi, "VICTORY_"); // quantos processos de uma vez, pela RAM do PC
         return psi;
     }
 
@@ -69,10 +71,11 @@ public sealed class ShaderPreload
     public static ProcessStartInfo SixmoonStartInfo(string sixmoonExe, string gameExe)
     {
         var psi = VictoryStartInfo(sixmoonExe);
-        psi.Arguments = "";
+        psi.ArgumentList.Clear();
         psi.ArgumentList.Add("play");
         psi.ArgumentList.Add(gameExe);
         psi.ArgumentList.Add("--preload");
+        PreloadGuard.LimitPlayPreload(psi, "SIXMOON_");
         PortEnv.Clean(psi, "sixmoon"); // nada das VICTORY_* dos outros ports (inclui o VICTORY_PRELOAD de cima)
         psi.Environment["SIXMOON_PRELOAD_CONSOLE"] = "1";
         return psi;
@@ -96,6 +99,7 @@ public sealed class ShaderPreload
         catch { log = null; }
         using var _log = log;
         _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
+        PreloadGuard.TieToLauncher(_proc); // nada da pré-compilação continua rodando escondido se o launcher fechar
         _proc.StandardInput.Close();
 
         var gate = new object();
@@ -161,6 +165,7 @@ public sealed class ShaderPreload
             {
                 log?.WriteLine("> " + Path.GetFileName(psi.FileName) + " " + string.Join(' ', psi.ArgumentList.Count > 0 ? psi.ArgumentList : [psi.Arguments]));
                 _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
+                PreloadGuard.TieToLauncher(_proc); // nada da pré-compilação continua rodando escondido se o launcher fechar
                 try { _proc.StandardInput.Close(); } catch { /* sem entrada */ }
                 void OnLine(string? line)
                 {

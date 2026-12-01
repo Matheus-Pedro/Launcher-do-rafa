@@ -79,7 +79,7 @@ public sealed class Settings
     public Dictionary<string, string> ScarlettOptions { get; set; } = new();
     /// <summary>Opções do mandy escolhidas na ⚙ (MANDY_*, viram parâmetros do script dele; vazio = o padrão).</summary>
     public Dictionary<string, string> MandyOptions { get; set; } = new();
-    /// <summary>Perfil do cool_fox: "auto" (pela placa), "default", "amd", "4gb" ou "rtx5070ti".</summary>
+    /// <summary>Perfil do cool_fox: "auto" (pela placa), "default", "amd", "4gb" ou "16gb" (o "rtx5070ti" antigo vale como "16gb").</summary>
     public string CoolFoxProfile { get; set; } = "auto";
     /// <summary>Opções do cool_fox escolhidas na ⚙ (VICTORY_*; vazio = a do perfil).</summary>
     public Dictionary<string, string> CoolFoxOptions { get; set; } = new();
@@ -203,6 +203,8 @@ public sealed class Settings
     public DateTime? StarsNagLast { get; set; }
     /// <summary>Quantas vezes o alerta já apareceu depois do "JÁ DEI ESTRELA" (os lembretes de agradecimento).</summary>
     public int StarsNagAfterDone { get; set; }
+    /// <summary>Depois do "JÁ DEI ESTRELA": quantas vezes o launcher abriu desde o último alerta (volta a cada 5).</summary>
+    public int StarsNagStarts { get; set; }
     /// <summary>Como a janela estava ao fechar: "normal", "maximized" ou "fullscreen" (abre do mesmo jeito).</summary>
     public string WindowMode { get; set; } = "normal";
     /// <summary>Tamanho da janela normal (0 = o padrão, 980x580).</summary>

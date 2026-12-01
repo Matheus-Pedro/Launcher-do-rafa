@@ -6,13 +6,13 @@ using Avalonia.Media;
 namespace LauncherDoRafa;
 
 /// <summary>
-/// Saves, Pastas, Presente de Natal e Relatórios como páginas: aparecem no lugar da biblioteca (a área de conteúdo),
+/// Saves, Pastas, Presente de Natal, Relatórios e Mural como páginas: aparecem no lugar da biblioteca (a área de conteúdo),
 /// com a barra lateral e a de cima ainda à vista e clicáveis, em vez de janelas por cima de tudo. O item do menu acende
 /// com a página aberta. São as mesmas telas de antes, só que encaixadas nessa área.
 /// </summary>
 public partial class MainWindow
 {
-    private (Border Page, Button? Nav)[] Pages => [(SavesOverlay, NavSavesBtn), (FoldersOverlay, NavFoldersBtn), (ModsOverlay, ModsBtn), (ReportsOverlay, NavReportsBtn)];
+    private (Border Page, Button? Nav)[] Pages => [(SavesOverlay, NavSavesBtn), (FoldersOverlay, NavFoldersBtn), (ModsOverlay, ModsBtn), (ReportsOverlay, NavReportsBtn), (MuralOverlay, NavMuralBtn)];
 
     private void InitPages()
     {

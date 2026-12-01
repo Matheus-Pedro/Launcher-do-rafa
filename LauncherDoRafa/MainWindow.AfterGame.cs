@@ -41,7 +41,7 @@ public partial class MainWindow
     {
         var prev = PreviousOf(port);
         if (prev.Length == 0) return;
-        if (UpdateBusy) { SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow); return; }
+        if (UpdateBusy) { WarnWhileBusy(T("Espere terminar o que está rodando para trocar.")); return; }
         if (SaveBackups.GameRunning()) { SetStatus(T("Feche o jogo antes de trocar de versão."), Yellow); return; }
         if (port == PortKey)
         {

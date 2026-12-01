@@ -129,6 +129,8 @@ public partial class MainWindow
             if (resp.IsSuccessStatusCode)
             {
                 DonateSendNote.Text = T("✓ No mural! Valeu demais.");
+                NavMuralBtn.IsVisible = true; // o MURAL do menu já mostra o recado
+                _ = LoadMuralItemsAsync();
                 DonateMsg.IsEnabled = DonateNick.IsEnabled = false;
                 await LoadMuralAsync();
                 return;

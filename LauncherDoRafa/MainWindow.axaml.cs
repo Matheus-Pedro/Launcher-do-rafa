@@ -164,6 +164,7 @@ public partial class MainWindow : Window
         InitAfterGame();
         InitConsole();
         InitDonate();
+        InitMural();
         ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
@@ -636,7 +637,7 @@ public partial class MainWindow : Window
         if (_settings.Gpu == gpu) return;
         if (Progress.IsVisible || _preloadRunning)
         {
-            SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow);
+            WarnWhileBusy(T("Espere terminar o que está rodando para trocar."));
             return;
         }
         _settings.Gpu = gpu;
@@ -1527,7 +1528,7 @@ public partial class MainWindow : Window
     private bool GameRunningCheap()
     {
         if (_gameProcs.Any(Alive)) return true;
-        foreach (var p in _gameProcs) p.Dispose();
+        foreach (var p in _gameProcs) { NoteExit(p); p.Dispose(); }
         _gameProcs = SaveBackups.GameProcesses();
         return _gameProcs.Length > 0;
 
@@ -1535,6 +1536,24 @@ public partial class MainWindow : Window
         {
             try { return !p.HasExited; } catch { return false; }
         }
+    }
+
+    /// <summary>
+    /// Como o jogo saiu (o código de saída do processo): null = não deu para saber. Um código de queda do Windows
+    /// (0xC00000xx, 0x80000003, 0x887A0005 placa removida) vale mais que um 0 de um processo auxiliar.
+    /// </summary>
+    private int? _gameExitCode;
+
+    private void NoteExit(Process p)
+    {
+        try
+        {
+            if (!p.HasExited) return;
+            var code = p.ExitCode;
+            if (_gameExitCode is null || ErrorReports.CrashExitCode(code) || !ErrorReports.CrashExitCode(_gameExitCode.Value) && code != 0)
+                _gameExitCode = code;
+        }
+        catch { /* sem permissão para ler: fica o log */ }
     }
 
     /// <summary>O programa que o JOGAR abriu para o port abrir o jogo (script, launcher do port). null = abriu o jogo direto.</summary>
@@ -1599,6 +1618,7 @@ public partial class MainWindow : Window
         if (restart || _gameWatch is null)
         {
             _gameStarted = DateTime.Now;
+            _gameExitCode = null;
             _gameSeen = GameRunningCheap();
             // o programa do port já abre no JOGAR (Victory, sixmoon): a partida começa agora, não "quando aparecer"
             if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
@@ -2035,12 +2055,28 @@ public partial class MainWindow : Window
         _gameWithMods = false;
         var gameDir = _settings.GamePath;
         var modTag = _settings.ModMenuTag;
+        var exitCode = _gameExitCode;
+        _gameExitCode = null;
         _ = Task.Run(async () =>
         {
             await Task.Delay(3000); // o port termina de escrever o log
             var log = ErrorReports.NewestLog(dir);
             var fresh = log is not null && File.GetLastWriteTime(log) >= started.AddSeconds(-5) ? log : null; // é desta partida
             var crash = fresh is null ? null : ErrorReports.CrashLine(fresh);
+            // o código de saída decide quando dá para ler: o mandy e o cool_fox escrevem "panicked at" de erros que eles
+            // mesmos tratam (o jogo segue), e saída 0 é jogo fechado normal. Já uma queda que só foi para o stderr (o
+            // arquivo do JOGAR) ou para o crashes.log não aparecia no log da partida e passava como "ok".
+            if (seen && exitCode is { } code)
+            {
+                if (code == 0 && crash is not null && !ErrorReports.HardCrash(crash)) crash = null;
+                else if (crash is null && ErrorReports.CrashExitCode(code))
+                {
+                    var console = File.Exists(GameLogFile(port)) && File.GetLastWriteTime(GameLogFile(port)) >= started.AddSeconds(-5)
+                        ? ErrorReports.CrashLine(GameLogFile(port)) : null;
+                    crash = console ?? ErrorReports.ExitCodeText(code);
+                    if (console is not null) fresh = GameLogFile(port);
+                }
+            }
             // mandy que nem abriu o jogo: o motivo está no que o script dele escreveu (sem jogo, não tem log do jogo)
             if (!seen && port == "mandy" && crash is null && Mandy.StartProblem(started) is { } why)
             {
@@ -2248,7 +2284,7 @@ public partial class MainWindow : Window
     private void StartCoolFox()
     {
         var dir = System.IO.Path.Combine(_settings.GamePath, CoolFox.Folder);
-        var script = CoolFox.ScriptFor(CoolFoxProfileNow);
+        var script = CoolFox.ScriptIn(dir, CoolFoxProfileNow);
         if (!File.Exists(System.IO.Path.Combine(dir, script))) throw new InvalidOperationException(F("Não achei o {0} do cool_fox. Clique em tentar de novo para baixar outra vez.", script));
         var psi = CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings));
         ApplyExtraEnv(psi, "coolfox");
@@ -2845,7 +2881,7 @@ public partial class MainWindow : Window
     /// <summary>Fixa a versão (null = volta para a mais recente) e já instala.</summary>
     private async Task ChooseVersionAsync(string? tag)
     {
-        if (UpdateBusy) { SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow); return; }
+        if (UpdateBusy) { WarnWhileBusy(T("Espere terminar o que está rodando para trocar.")); return; }
         if (SaveBackups.GameRunning()) { SetStatus(T("Feche o jogo antes de trocar de versão."), Yellow); return; }
         if (tag is null) _settings.PinnedVersion.Remove(_settings.Gpu);
         else _settings.PinnedVersion[_settings.Gpu] = tag;
@@ -3001,6 +3037,28 @@ public partial class MainWindow : Window
         CopyDiagBtn.IsVisible = false;
         ShortReasonBox.IsVisible = false;
     }
+
+    private int _warnSeq;
+
+    /// <summary>
+    /// Aviso rápido enquanto algo está rodando (trocar de port no meio de uma atualização): aparece por 3 s e o texto do
+    /// andamento volta. Antes o aviso ficava no lugar do andamento para sempre, e ao voltar para o port que estava
+    /// atualizando não dava mais para ver o que ele estava fazendo.
+    /// </summary>
+    private async void WarnWhileBusy(string text)
+    {
+        var seq = ++_warnSeq;
+        var (before, dot) = StatusText.Text == text ? (_warnBefore, _warnDot) : (StatusText.Text, StatusDot.Fill);
+        _warnBefore = before; _warnDot = dot;
+        StatusText.Text = text;
+        StatusDot.Fill = Yellow;
+        await Task.Delay(3000);
+        if (seq != _warnSeq || StatusText.Text != text) return; // outro texto já entrou (o andamento seguiu): fica ele
+        StatusText.Text = before;
+        StatusDot.Fill = dot;
+    }
+    private string? _warnBefore;
+    private IBrush? _warnDot;
 
     private void SetBusy(string text, bool indeterminate)
     {
@@ -4100,7 +4158,7 @@ public partial class MainWindow : Window
                 // com as mesmas opções do perfil da partida (algumas fazem parte da chave do cache de shaders)
                 if (SaveBackups.GameRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
                 var dir = System.IO.Path.Combine(_settings.GamePath, CoolFox.Folder);
-                psi = CoolFox.PreloadStartInfo(dir, exe, _settings.GamePath, CoolFox.ScriptFor(CoolFoxProfileNow), CoolFoxSettings.Current(_settings));
+                psi = CoolFox.PreloadStartInfo(dir, exe, _settings.GamePath, CoolFox.ScriptIn(dir, CoolFoxProfileNow), CoolFoxSettings.Current(_settings));
             }
             else if (IsSixmoon)
             {
@@ -6217,6 +6275,19 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoStarsNag();
+                break;
+            case "starsamigo": // quem já deu estrela: o pedido para indicar um amigo
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _settings.StarsNagDone = true;
+                DemoStarsNag();
+                break;
+            case "mural":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoMural();
                 break;
             case "stars":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

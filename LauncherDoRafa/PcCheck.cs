@@ -47,6 +47,11 @@ public static class PcCheck
         // port certo para a placa
         if (port is "amd" or "vamd" && nvCard && !amdCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("O RAZDA4A XEN é para placas AMD. Com NVIDIA, escolha NVIDIA (Victory), SIXMOON ou COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
+        else if (port == "coolfox" && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000)
+            // o README do cool_fox: "On Windows 10 the prebuilt release does not run" (0x80070057 nas root signatures)
+            items.Add(new PcItem("win10", PcItem.Bad, Tr.T("O cool_fox não roda no Windows 10"),
+                Tr.T("O próprio autor avisa: a versão pronta do cool_fox só roda no Windows 11 (no 10, o Direct3D 12 recusa o jogo e ele fecha). No Windows 10, use outro port."),
+                FixAction.ChangePort, amdCard && !nvCard ? Tr.T("TROCAR PARA AMD") : Tr.T("TROCAR PARA NVIDIA")));
         else if (port is "nvidia" or "sixmoon" or "foxhound" && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA. Com AMD, o recomendado é o AMD (RAZDA4A XEN) ou o COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 

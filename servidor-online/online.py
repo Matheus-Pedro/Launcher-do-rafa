@@ -31,7 +31,8 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /painel?key=<ADMIN_KEY>[&dias=30]      o painel (compatibilidade por placa e os erros mais comuns)
     GET  /api/resumo?key=<ADMIN_KEY>[&dias=30]  o mesmo, em JSON
     GET  /doar/ativo · POST /doar {"valor": 10} · GET /doar/status?id=   caixinha de Natal (doacao.py, MP_ACCESS_TOKEN)
-    GET  /doar/mural · POST /doar/mensagem {"id", "apelido", "mensagem"}   o mural de quem ajudou (só com Pix pago)
+    GET  /doar/mural?uid= · POST /doar/mensagem {"id", "apelido", "mensagem"}   o mural de quem ajudou (só com Pix pago)
+    POST /doar/reagir {"id", "uid", "emoji"}                              liga/desliga uma reação no mural
     GET  /api/mural · /api/mural/ocultar?pid=&oculto=1|0 (senha)          moderar o mural
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
@@ -204,6 +205,25 @@ def mandy_loop():
         time.sleep(MANDY_EVERY)
 
 
+REACTIONS_PER_HOUR = 120  # reações no mural por IP (separado dos relatórios)
+reacted_by_ip = {}
+
+
+def allow_reaction(ip):
+    """No máximo REACTIONS_PER_HOUR reações por IP por hora. Chamar com o lock na mão."""
+    hour = int(time.time() // 3600)
+    h, n = reacted_by_ip.get(ip, (hour, 0))
+    if h != hour:
+        h, n = hour, 0
+    if n >= REACTIONS_PER_HOUR:
+        return False
+    reacted_by_ip[ip] = (h, n + 1)
+    if len(reacted_by_ip) > 50_000:
+        for k in [k for k, v in reacted_by_ip.items() if v[0] != hour]:
+            del reacted_by_ip[k]
+    return True
+
+
 def allow_report(ip):
     """No máximo REPORTS_PER_HOUR relatórios por IP por hora. Chamar com o lock na mão."""
     hour = int(time.time() // 3600)
@@ -319,7 +339,8 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/doar/ativo":
             self.reply(200, {"ativo": doacao.active()})
         elif url.path == "/doar/mural":
-            self.reply(200, {"mensagens": doacao.mural()})
+            self.reply(200, {"mensagens": doacao.mural(uid=(parse_qs(url.query).get("uid") or [""])[0]),
+                             "reacoes": doacao.REACTIONS})
         elif url.path == "/doar/status":
             code, obj = doacao.status(parse_qs(url.query).get("id", [""])[0])
             self.reply(code, obj)
@@ -511,6 +532,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(400, {"erro": "pedido inválido"})
                 return
             code, obj = doacao.post_message(data.get("id"), data.get("apelido"), data.get("mensagem"))
+            self.reply(code, obj)
+            return
+        if path == "/doar/reagir":
+            data = self.read_json(1024)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            with lock:
+                ok = allow_reaction(self.client_ip())
+            if not ok:
+                self.reply(429, {"erro": "devagar"})
+                return
+            code, obj = doacao.react(data.get("id"), data.get("uid"), data.get("emoji"))
             self.reply(code, obj)
             return
         if path == "/doar":
