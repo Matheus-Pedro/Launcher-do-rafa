@@ -23,19 +23,20 @@ internal static class Program
         // Uma instância só. Abrir de novo com uma rodando (ex.: escondida perto do relógio, terminando um
         // download) avisa a que está rodando para aparecer, e esta sai. Espera um pouco antes de desistir:
         // na auto-atualização, no "abrir como administrador" e na troca de idioma a anterior está fechando.
-        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignal);
+        // o sinal com nome só existe no Windows: no Linux, a segunda abertura só sai (a primeira continua aberta)
+        using var show = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignal) : null;
         using var mutex = new Mutex(false, InstanceName);
         var mine = false;
         try { mine = mutex.WaitOne(0); } catch (AbandonedMutexException) { mine = true; }
         if (!mine)
         {
-            show.Set();
+            show?.Set();
             try { mine = mutex.WaitOne(TimeSpan.FromSeconds(4)); } catch (AbandonedMutexException) { mine = true; }
             if (!mine) return; // a outra está viva e já apareceu
         }
         var listener = new Thread(() =>
         {
-            while (show.WaitOne())
+            while (show?.WaitOne() == true)
             {
                 UiReady.Wait();
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => BringBack?.Invoke());

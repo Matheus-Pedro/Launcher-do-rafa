@@ -234,6 +234,22 @@ if (-not (Test-Path $Exe)) { Falha "LauncherDoRafa.exe não foi gerado." }
 $tamanho = (Get-Item $Exe).Length
 if ($tamanho -ge 2GB) { Falha "O .exe passou de 2 GB, limite de arquivo das releases do GitHub." }
 
+# --- a versão de Linux (só o VIctory xmem roda nela): um arquivo só, LauncherDoRafa-linux-x64. Se falhar, só avisa:
+# a release do Windows sai do mesmo jeito.
+$Linux = Join-Path $Out "LauncherDoRafa-linux-x64"
+$OutLinux = Join-Path $Out "linux"
+Write-Host "Compilando a versão de Linux..." -ForegroundColor Cyan
+dotnet publish $Proj -c Release -r linux-x64 --self-contained true `
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+    -p:DebugType=none -p:Version=$Versao -p:LauncherChannel=$Canal -o $OutLinux
+if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $OutLinux "LauncherDoRafa"))) {
+    Move-Item (Join-Path $OutLinux "LauncherDoRafa") $Linux -Force
+    $Extras = @($Linux)
+} else {
+    Write-Host "A versão de Linux não compilou: a release sai só com a do Windows." -ForegroundColor Yellow
+    $Extras = @()
+}
+
 # --- publicar
 $hash = (Get-FileHash $Exe -Algorithm SHA256).Hash.ToLower()
 $ShaFile = Join-Path $Out "LauncherDoRafa.exe.sha256"
@@ -244,7 +260,7 @@ if ($novidades.Count -gt 0) { $mudou = "### O que mudou`n`n" + ($novidades -join
 $texto = @"
 **Launcher do Rafa v$Versao$(if ($Beta) { " (BETA: visual novo)" })**
 
-$($mudou)Baixe o ``LauncherDoRafa.exe``, coloque onde quiser e abra. Quem já tem o launcher recebe esta versão sozinho ao abrir.
+$($mudou)Baixe o ``LauncherDoRafa.exe``, coloque onde quiser e abra. Quem já tem o launcher recebe esta versão sozinho ao abrir.$(if ($Extras.Count -gt 0) { "`n`n**Linux (placa AMD, VIctory xmem):** baixe o ``LauncherDoRafa-linux-x64``, rode ``chmod +x LauncherDoRafa-linux-x64`` e abra." })
 
 SHA-256: ``$hash``
 "@
@@ -253,9 +269,9 @@ SHA-256: ``$hash``
 Write-Host ("Enviando para o GitHub ({0:N1} MB)..." -f ($tamanho / 1MB)) -ForegroundColor Cyan
 if ($Beta) {
     # pré-lançamento: não vira a "latest" (a estável continua sendo a que todo mundo recebe)
-    gh release create $Tag $Exe $ShaFile -R $Repo --title "Launcher do Rafa v$Versao (beta)" --notes-file $Notes --prerelease --latest=false
+    gh release create $Tag $Exe $ShaFile @Extras -R $Repo --title "Launcher do Rafa v$Versao (beta)" --notes-file $Notes --prerelease --latest=false
 } else {
-    gh release create $Tag $Exe $ShaFile -R $Repo --title "Launcher do Rafa v$Versao" --notes-file $Notes --latest
+    gh release create $Tag $Exe $ShaFile @Extras -R $Repo --title "Launcher do Rafa v$Versao" --notes-file $Notes --latest
 }
 if ($LASTEXITCODE -ne 0) { Falha "Não foi possível criar a release." }
 

@@ -344,6 +344,9 @@ public partial class MainWindow
                 files = [GameLogFile("vamd-preparo"), GameLogFile("vamd-preparo-erros"), GameLogFile("vamd"), GameLogFile("vamd-erros")];
                 if (PortLogDir("vamd") is { } vl) dirs.Add((vl, "run-*.log"));
                 break;
+            case "xmem": // o run.sh grava cada partida em local\run\<modo>-<hora>.log
+                dirs.Add((Xmem.LogDir, "*.log"));
+                break;
             case "revictory": // a saída do victory.exe e o log da partida em %LOCALAPPDATA%\revictory\logs\play-<hora>.log
                 dirs.Add((ReVictory.LogDir, "play-*.log"));
                 break;

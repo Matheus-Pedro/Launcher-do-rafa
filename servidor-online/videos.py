@@ -45,7 +45,7 @@ REPLACE_DAYS = float(os.environ.get("VIDEO_REPLACE_DAYS", "2"))
 PIX_ON = os.environ.get("VIDEO_PIX", "1") != "0"
 PRICE = 1.0
 DESCRIPTION = "Video do port - Launcher do Rafa"
-PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory"}
+PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", "xmem"}
 DIR = os.path.join(relatorios.DATA_DIR, "videos")
 UPLOADS_PER_IP_HOUR = 3
 

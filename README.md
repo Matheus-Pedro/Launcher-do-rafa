@@ -15,6 +15,7 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **NVIDIA e AMD** (em teste) | [mandy (Leonida Continued)](https://github.com/ProjectLeonida/mandy) | compilado pelo launcher (o mandy não publica o programa pronto) |
 | **NVIDIA e AMD** (em teste) | [ScarlettPort](https://github.com/ZigZagBoi1/ScarlettPort) | releases do repositório oficial |
 | **AMD RX 9000** (em teste) | [ReVIctory](https://github.com/ReTerryDavis/ReVIctory) | compilado pelo launcher (o ReVIctory não publica o programa pronto) |
+| **Linux, AMD** (em teste) | [VIctory xmem](https://github.com/lobomfz/VIctory-xmem) | branch `main`, preparado no seu PC pelo `setup.sh` dele |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.
 
@@ -64,6 +65,17 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
    - **SCARLETTPORT:** fica em `<pasta do jogo>\scarlettport` (o `ScarlettPort.exe` e a pasta `runtime` com a engine). O launcher abre a engine direto (`ScarlettPort-Runtime.exe play ...`) com as opções do CONFIGURAR (perfil Series S/X, resolução, DLSS, geração de quadros, FPS, mouse e teclado) e pré-compila com o comando `preload` dela (nas versões antes da 0.6.0, `shaders` e `warm`). Tem mod menu, como os outros. Saves, cache, logs e as teclas (`bindings.ini`, o mesmo formato do Victory, editado em TECLAS) ficam em `%LOCALAPPDATA%\scarlett`. O Streamline da NVIDIA vai para `runtime\nvidia-sdk`, onde a engine procura.
 
 Se a pasta não tiver o `game_scarlett_master.exe`, o launcher instala o port mesmo assim, mas avisa e não deixa jogar até você apontar a pasta certa.
+
+## Linux (placa AMD)
+
+No Linux o launcher mostra só o **VIctory xmem**, o único port que roda nele (os outros são programas de Windows). Ele usa um driver Mesa modificado que põe a memória do jogo direto na placa AMD, e roda o jogo pelo Wine ou pelo Proton.
+
+1. Baixe o `LauncherDoRafa-linux-x64` na [última release](https://github.com/RParagon/Launcher-do-rafa/releases/latest), rode `chmod +x LauncherDoRafa-linux-x64` e abra.
+2. Em **PASTA DO JOGO**, escolha a pasta do seu dump.
+3. O launcher baixa o xmem (pelo `git`) em `~/.local/share/LauncherDoRafa/xmem` e roda o `setup.sh` dele, que compila o Mesa, o vkd3d-proton, um wineserver e o VIctory. **Na primeira vez demora bastante.** Se faltar alguma ferramenta no sistema (clang, mingw, wine...), o launcher mostra quais instalar.
+4. **JOGAR** roda o `run.sh play`; **PRÉ-COMPILAR**, o `run.sh shaders` e o `warm`; **CONFIGURAR** tem as opções do README dele (console, resolução de saída, FSR 4, geração de quadros, ray tracing, pular os vídeos, preparar os pipelines antes, RAM livre, sem som). Saves, cache e logs ficam na pasta `local` dele.
+
+A auto-atualização do launcher ainda é só no Windows: no Linux, baixe a versão nova na página de releases.
 
 ## O que ele faz
 
