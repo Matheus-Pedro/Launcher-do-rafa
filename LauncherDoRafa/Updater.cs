@@ -483,7 +483,14 @@ public sealed class Updater(Config cfg, PortSource src)
 
     private ReleaseInfo FromRelease(JsonElement root, string tagPrefix, bool fromMirror)
     {
-        var assets = GitHub.Assets(root);
+        var all = GitHub.Assets(root);
+        // o zip do código-fonte nunca é o port: a release do VIctory AMD traz os dois ("VIctory-AMD-....zip" e
+        // "victory-amd-...-source.zip"), e com o ".zip" o launcher pegava o primeiro da lista. Quando o GitHub listava
+        // o código-fonte antes, instalava ele (sem o victory.exe) e o port ficava "não instalado".
+        static bool IsSource(ReleaseAsset a) =>
+            a.Name.Contains("source", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("-src", StringComparison.OrdinalIgnoreCase)
+            || a.Name.Contains("_src", StringComparison.OrdinalIgnoreCase);
+        var assets = all.Where(a => !IsSource(a)).ToList() is { Count: > 0 } builds ? builds : all;
         var chosen = (!string.IsNullOrWhiteSpace(src.AssetName)
                          ? assets.FirstOrDefault(a => a.Name.Equals(src.AssetName, StringComparison.OrdinalIgnoreCase))
                            ?? assets.FirstOrDefault(a => a.Name.Contains(src.AssetName, StringComparison.OrdinalIgnoreCase))
@@ -526,6 +533,10 @@ public sealed class Updater(Config cfg, PortSource src)
                                   ? exes.FirstOrDefault(e => e.Name.Equals(src.ExeName, StringComparison.OrdinalIgnoreCase))
                                   : exes.FirstOrDefault())?.FullName;
                 }
+                // o zip não tem o programa do port (veio o arquivo errado, ou o autor mudou o pacote): para aqui, sem
+                // gravar uma instalação que não abre
+                if (mainExe is null && !string.IsNullOrWhiteSpace(src.ExeName))
+                    throw new InvalidOperationException($"O arquivo {rel.Asset.Name} não tem o {src.ExeName}. Tente outra versão em VERSÕES.");
                 var into = src.SubDir.Length > 0 ? Path.Combine(gameDir, src.SubDir) : gameDir;
                 Directory.CreateDirectory(into);
                 ZipFile.ExtractToDirectory(tmp, into, overwriteFiles: true);
