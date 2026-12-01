@@ -303,8 +303,19 @@ public partial class MainWindow
     /// Abre o programa do port: sem janela preta, com a saída no arquivo do TERMINAL (o padrão), ou do jeito antigo, com
     /// a janela de console dele (PASTAS → "Abrir os ports sem janela preta" desligado), se algum port não se der bem.
     /// </summary>
-    private Process? StartPort(ProcessStartInfo psi, string port) =>
-        Process.Start(_settings.HideConsoleWindows ? HiddenRun.ToFile(psi, GameLogFile(port)) : psi);
+    private Process? StartPort(ProcessStartInfo psi, string port)
+    {
+        if (!_settings.HideConsoleWindows) return Process.Start(psi);
+        // filho direto do launcher, sem janela, saída no arquivo (o Windows deixa o jogo ficar na frente com o foco);
+        // se o Windows recusar esse jeito, o cmd escondido (a janela do jogo é posta na frente depois, de qualquer forma)
+        try
+        {
+            var (started, p) = DirectRun.StartToFile(psi, GameLogFile(port));
+            if (started) return p; // abriu (mesmo que já tenha saído: abrir de novo daria dois)
+        }
+        catch { /* não abriu: segue pelo cmd */ }
+        return Process.Start(HiddenRun.ToFile(psi, GameLogFile(port)));
+    }
 
     /// <summary>Os arquivos que o JOGAR de cada port escreve (o terminal mostra estes).</summary>
     private (List<string> Files, List<(string, string)> Dirs) GameConsoleSources(string port)
