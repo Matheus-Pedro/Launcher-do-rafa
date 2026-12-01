@@ -1589,6 +1589,7 @@ public partial class MainWindow : Window
             // VIctory AMD) estiver aberto preparando o jogo (até 10 minutos). Antes, um XEN que demorava mais de 60 s
             // para abrir virava "o jogo não abriu" com o jogo abrindo logo depois.
             var opening = DateTime.Now - _gameStarted;
+            if (!_gameSeen) UpdatePortLoading(); // foxhound: a etapa da preparação dele, com a barra
             if (!_gameSeen && (opening < TimeSpan.FromSeconds(60) || StarterAlive() && opening < TimeSpan.FromMinutes(10))) return;
             // mandy: o script dele abre o leonida.exe duas vezes (primeiro só prepara os shaders, depois o jogo) e
             // espera o jogo fechar. Entre os dois, o jogo ainda não fechou: antes a partida virava "curta" e a queda
@@ -2087,25 +2088,29 @@ public partial class MainWindow : Window
     /// O Foxhound.exe do foxhound: "--play" abre o jogo com as opções salvas, "--prepare" só pré-compila, "" abre a
     /// janela de opções dele. Antes, garante os saves e o cache na pasta dele (separados do Victory NVIDIA).
     /// </summary>
-    private void StartFoxhound(string mode)
+    private Process? StartFoxhound(string mode)
     {
         var exe = System.IO.Path.Combine(Foxhound.InstallDir(_settings.GamePath), Foxhound.LauncherExe);
         if (!File.Exists(exe)) throw new InvalidOperationException(F("Não achei o {0} do foxhound. Clique em tentar de novo para baixar outra vez.", Foxhound.LauncherExe));
         Foxhound.EnsureSeparateFolders();
-        TrackStarter(Process.Start(Foxhound.StartInfo(_settings.GamePath, mode)));
+        var p = Process.Start(Foxhound.StartInfo(_settings.GamePath, mode));
+        if (mode != "--prepare") TrackStarter(p); // a preparação tem o acompanhamento dela (o JOGAR não pode descartar esse processo)
+        return p;
     }
 
     /// <summary>
     /// O launcher do VIctory AMD (VIctory.ps1): "-NoGui" abre o jogo, "-Warm" só pré-compila, "" abre a janela de
     /// opções dele. Antes, põe a pasta do jogo no victory.ini dele.
     /// </summary>
-    private void StartVamd(string mode)
+    private Process? StartVamd(string mode)
     {
         var dir = VamdDir;
         if (!File.Exists(System.IO.Path.Combine(dir, VictoryAmd.Script)))
             throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", VictoryAmd.Script));
         VictoryAmd.SetGameDir(dir, _settings.GamePath);
-        TrackStarter(Process.Start(VictoryAmd.StartInfo(dir, mode)));
+        var p = Process.Start(VictoryAmd.StartInfo(dir, mode));
+        if (mode != "-Warm") TrackStarter(p); // a preparação tem o acompanhamento dela
+        return p;
     }
 
     /// <summary>
@@ -2136,8 +2141,7 @@ public partial class MainWindow : Window
         if (ScarlettExe is not { } exe) { SetStatus(T("Instale o ScarlettPort primeiro (o botão principal)."), Yellow); return; }
         try
         {
-            Process.Start(Scarlett.PrepareInfo(exe, _settings.GamePath));
-            SetStatus(T("O ScarlettPort está preparando os shaders numa janela própria (minutos na primeira vez). Quando ela disser que está pronto, é só jogar."), Green);
+            WatchExternalPrep(Process.Start(Scarlett.PrepareInfo(exe, _settings.GamePath)));
         }
         catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
@@ -2153,8 +2157,7 @@ public partial class MainWindow : Window
             var dir = MandyDir;
             if (!File.Exists(System.IO.Path.Combine(dir, Mandy.Script)))
                 throw new InvalidOperationException(T("Não achei o script do mandy. Clique em tentar de novo para baixar outra vez."));
-            Process.Start(Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings), prepareOnly: true));
-            SetStatus(T("O mandy está preparando os shaders numa janela própria (minutos na primeira vez). Quando ela disser que está pronto, é só jogar."), Green);
+            WatchExternalPrep(Process.Start(Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings), prepareOnly: true)));
         }
         catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
@@ -2172,9 +2175,9 @@ public partial class MainWindow : Window
         if (SaveBackups.GameRunning()) { SetStatus(T("O jogo já está aberto. Feche ele antes."), Yellow); return; }
         try
         {
-            StartVamd(mode);
-            SetStatus(mode == "-Warm" ? T("O VIctory AMD está preparando os shaders numa janela própria. Quando acabar, é só jogar.")
-                : T("A janela do VIctory AMD acabou de abrir: lá ficam as opções avançadas, consertar shaders e os logs."), Green);
+            var p = StartVamd(mode);
+            if (mode == "-Warm") WatchExternalPrep(p); // acompanha até a janela fechar (e avisa)
+            else SetStatus(T("A janela do VIctory AMD acabou de abrir: lá ficam as opções avançadas, consertar shaders e os logs."), Green);
         }
         catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
@@ -2186,9 +2189,9 @@ public partial class MainWindow : Window
         if (SaveBackups.GameRunning()) { SetStatus(T("O foxhound já está aberto. Feche a janela dele (ou o jogo) antes."), Yellow); return; }
         try
         {
-            StartFoxhound(mode);
-            SetStatus(mode == "--prepare" ? T("O foxhound está preparando os shaders na janela dele. Quando acabar, é só jogar.")
-                : T("A janela do foxhound acabou de abrir: lá ficam as opções avançadas, as teclas e os logs."), Green);
+            var p = StartFoxhound(mode);
+            if (mode == "--prepare") WatchExternalPrep(p); // acompanha até a janela fechar (e avisa)
+            else SetStatus(T("A janela do foxhound acabou de abrir: lá ficam as opções avançadas, as teclas e os logs."), Green);
         }
         catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
@@ -3753,6 +3756,7 @@ public partial class MainWindow : Window
     /// <summary>A linha da tela principal: feito (com esta versão do Victory), por fazer, ou rodando.</summary>
     private void RefreshPreloadStatus()
     {
+        if (ShowExternalPrepRow()) return; // a janela do port está preparando agora
         if (IsScarlett)
         {
             // o PRÉ-COMPILAR roda o "shaders" e o "warm" da engine dele, numa janela
@@ -3840,6 +3844,7 @@ public partial class MainWindow : Window
 
     private void OpenPreload()
     {
+        if (ExternalPrepRunning(PortKey)) { SetStatus(F("A janela do {0} ainda está aberta preparando os shaders · {1}. Espere ela terminar.", _prepName, PrepElapsed), Yellow); return; }
         if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na tela de espera dele
         if (IsVamd) { OpenVamdWindow("-Warm"); return; }
         if (IsMandy) { PrepareMandy(); return; }
@@ -5538,7 +5543,8 @@ public partial class MainWindow : Window
         if (state.StartsWith("scarlett", StringComparison.Ordinal)) state = state.Length > 8 ? state[8..] : "scarlett";
         if (state.StartsWith("mandy", StringComparison.Ordinal)) state = state.Length > 5 ? state[5..] : "mandy";
         if (state is "foxhoundsettings" or "vamdsettings") state = "settings"; // o CONFIGURAR com o foxhound / VIctory AMD
-        if (state is "foxhoundkeys" or "vamdkeys") state = "keys"; // a tela TECLAS desses ports
+        if (state is "foxhoundkeys" or "vamdkeys") state = "keys";
+        if (state == "foxhoundprep") state = "prep"; // a tela TECLAS desses ports
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";
@@ -5771,6 +5777,13 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 StreamlineTip.IsVisible = true;
+                break;
+            case "prep": // "foxhoundprep": o PRÉ-COMPILAR do foxhound com o progresso lido do log dele (um log de exemplo)
+                Directory.CreateDirectory(Foxhound.LogDir);
+                File.WriteAllText(Foxhound.PrepareLog, "> victory.exe shaders \"D:\\Jogos\"\n25758 shaders in the cache, 0 do not translate, 212 s\n> victory.exe warm\n3412 pipelines known, 0 made before; 3412 to make, 8 processes\n1286 of 3412, 95 s\n");
+                VersionInstalled.Text = _latest!.Tag;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                WatchExternalPrep(Process.Start(new ProcessStartInfo("sleep", "20") { UseShellExecute = false }));
                 break;
             case "lastsession" or "aftercrash" or "rollback" or "trust" or "saveguard":
                 DemoAfterGame(state);

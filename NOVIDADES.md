@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⏳ PRÉ-COMPILAR do foxhound: o launcher agora mostra a etapa, a barra e quanto falta (lidos da janela dele), e avisa quando terminou. Antes ficava "preparando os shaders" para sempre, mesmo depois de pronto. No JOGAR do foxhound, a preparação antes de abrir o jogo também aparece com a barra.
+- ⏳ PRÉ-COMPILAR do VIctory AMD, do mandy e do ScarlettPort: o launcher mostra há quanto tempo a janela está preparando e avisa quando ela fecha.
 - 💾 Antes de trocar a versão de um port, o launcher faz um backup do seu save e confere se ele ficou certo, arquivo por arquivo. Se não der (disco cheio, por exemplo), não troca nada e mostra o botão ATUALIZAR SEM BACKUP.
 - ↩️ Voltar para a versão anterior com um clique: no ⋯ do port na Biblioteca. E se o jogo cair ou não abrir logo depois de trocar de versão, o aviso já mostra VOLTAR PARA A (versão de antes).
 - 📊 SUA ÚLTIMA PARTIDA, no card NA SUA PLACA: quanto tempo jogou, o FPS médio e o mínimo, como terminou e se a versão nova está melhor ou pior que a de antes no seu PC. Fica só no seu PC.
