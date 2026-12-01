@@ -232,7 +232,9 @@ public partial class MainWindow : Window
         PreloadOpenBtn.Click += (_, _) => OpenPreload();
         PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
         PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
-        BindingsOpenBtn.Click += (_, _) => OpenBindings();
+        BindingsOpenBtn.Click += (_, _) => { if (IsFoxhound || IsVamd) OpenPortWindow(); else OpenBindings(); };
+        ControlsKeysBtn.Click += (_, _) => OpenBindings();
+        BindingsPortBtn.Click += (_, _) => OpenFoxhoundWindow("");
         BindingsCloseBtn.Click += (_, _) => CloseBindings();
         BindingsDoneBtn.Click += (_, _) => CloseBindings();
         BindingsResetBtn.Click += (_, _) => ResetBindings();
@@ -646,7 +648,7 @@ public partial class MainWindow : Window
             : six ? T("Apaga o sixmoon-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
             : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
         // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN; sixmoon: as teclas ficam no F1 dele (CONTROLES)
-        BindingsOpenBtn.IsVisible = !six && !mandy; // cool_fox: mostra as teclas fixas dele (como as do XEN); mandy: teclas no F1 dele
+        BindingsOpenBtn.IsVisible = true; // Victory: troca as teclas; os outros: as teclas deles (foxhound/VIctory AMD: a janela do port)
         PreloadIntro.Text = amd
             ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
             : fox ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, com as opções do perfil escolhido, para o jogo não parar para fazer isso enquanto você joga. Os pipelines só aparecem depois de jogar um pouco pelo launcher. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do cool_fox, outro perfil ou um driver novo podem pedir de novo.")
@@ -2045,6 +2047,12 @@ public partial class MainWindow : Window
         catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
 
+    /// <summary>JANELA DO PORT (do CONFIGURAR): a janela do próprio foxhound ou VIctory AMD, para o avançado.</summary>
+    private void OpenPortWindow()
+    {
+        if (IsFoxhound) OpenFoxhoundWindow(""); else OpenVamdWindow("");
+    }
+
     /// <summary>CONFIGURAR, PRÉ-COMPILAR e TECLAS do VIctory AMD: ficam na janela do launcher dele.</summary>
     private void OpenVamdWindow(string mode)
     {
@@ -2992,7 +3000,44 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ presets (NVIDIA)
 
     private (string Name, string Detail, Dictionary<string, string> Values)[] Presets =>
-        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsCoolFox || IsFoxhound || IsVamd || IsMandy ? [] : VictoryPresets;
+        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsMandy ? MandyPresets : IsVamd ? VamdPresets : IsFoxhound ? FoxhoundPresets
+        : IsCoolFox ? [] : VictoryPresets;
+
+    /// <summary>mandy: os perfis do script dele (Series X é o padrão, de 1080 a 1440 linhas pelo próprio jogo).</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] MandyPresets =
+    [
+        ("Qualidade", "Series X · 1440p fixo", new() { ["MANDY_PROFILE"] = "", ["MANDY_RESOLUTION"] = "1440", ["MANDY_LOWEST"] = "", ["MANDY_FRAMEGEN"] = "", ["MANDY_RAYTRACING"] = "" }),
+        ("Equilíbrio", "Series X · 1080p a 1440p", new() { ["MANDY_PROFILE"] = "", ["MANDY_RESOLUTION"] = "", ["MANDY_LOWEST"] = "", ["MANDY_FRAMEGEN"] = "", ["MANDY_RAYTRACING"] = "" }),
+        ("Desempenho", "Series S · 720p", new() { ["MANDY_PROFILE"] = "S", ["MANDY_RESOLUTION"] = "", ["MANDY_LOWEST"] = "", ["MANDY_FRAMEGEN"] = "", ["MANDY_RAYTRACING"] = "" }),
+    ];
+
+    /// <summary>VIctory AMD: os valores do victory.ini dele (os mesmos da janela do VIctory.ps1).</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] VamdPresets =
+    [
+        ("Qualidade", "Series X · FSR 4 Quality · FG", new()
+        {
+            ["Quality"] = "High", ["Console"] = "Series X (heavier)", ["Upscaler"] = "FSR 4", ["UpscaleQuality"] = "Quality",
+            ["FrameGen"] = "Auto (newest for this card)", ["Performance"] = "Off",
+        }),
+        ("Equilíbrio", "Automático (o padrão dele)", new()
+        {
+            ["Quality"] = "Auto", ["Console"] = "Auto", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Performance",
+            ["FrameGen"] = "Off", ["Performance"] = "Off",
+        }),
+        ("Desempenho", "Series S · Baixa · modo desempenho", new()
+        {
+            ["Quality"] = "Low", ["Console"] = "Series S", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Performance",
+            ["FrameGen"] = "Off", ["Performance"] = "On",
+        }),
+    ];
+
+    /// <summary>foxhound: os valores do launcher.ini dele (os mesmos da janela do Foxhound.exe).</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] FoxhoundPresets =
+    [
+        ("Qualidade", "1440p · DLSS Quality", new() { ["resolution"] = "1440", ["dlss"] = "quality", ["framegen"] = "0" }),
+        ("Equilíbrio", "1440p · DLSS Balanced (o padrão dele)", new() { ["resolution"] = "1440", ["dlss"] = "balanced", ["framegen"] = "0" }),
+        ("Desempenho", "Series S · DLSS Performance · 2x", new() { ["resolution"] = "1080", ["dlss"] = "performance", ["framegen"] = "1" }),
+    ];
 
     /// <summary>Os mesmos três do Victory, com as opções do sixmoon (no Series S ele não tem resolução à parte).</summary>
     private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] SixmoonPresets =
@@ -4927,23 +4972,26 @@ public partial class MainWindow : Window
 
     private void OpenBindings()
     {
-        if (IsFoxhound) { OpenFoxhoundWindow(""); return; } // as teclas ficam na janela do launcher dele
-        if (IsVamd) { OpenVamdWindow(""); return; }
-        if (IsMandy) { SetStatus(T("No mandy as teclas ficam no F1 dentro do jogo. Mouse e teclado seguem o GTA V de PC: clique na janela para o jogo pegar o mouse; Esc pausa e solta."), Green); return; }
         var amd = IsAmd;
-        var fixedKeys = amd || IsCoolFox; // XEN e cool_fox: teclas fixas, só para ver
+        // XEN, cool_fox, VIctory AMD, mandy, foxhound e sixmoon: as teclas deles, só para ver (o Victory troca aqui)
+        var fixedKeys = !IsVictory;
+        BindingsPortBtn.IsVisible = IsFoxhound;
         SensitivityRow.IsVisible = !fixedKeys;
         BindingsResetBtn.IsVisible = !fixedKeys;
         BindingsIntro.Text = amd
             ? T("No RAZDA4A XEN as teclas são fixas (ele não tem arquivo de teclas). A sensibilidade do mouse e o eixo Y ficam em CONFIGURAR. O controle funciona junto com o teclado.")
             : IsCoolFox ? T("No cool_fox as teclas são fixas e o teclado vira um controle de Xbox. Ele não lê o mouse: a câmera fica nas teclas I, J, K e L (ou no controle). O controle funciona junto com o teclado.")
+            : IsVamd ? T("No VIctory AMD as teclas são fixas (as do RAZDA4A XEN). O mouse e teclado liga e desliga em CONFIGURAR. O controle funciona junto com o teclado.")
+            : IsMandy ? T("No mandy o mouse e teclado segue o GTA V de PC. Para trocar uma tecla, use o F1 dentro do jogo. O controle funciona junto com o teclado.")
+            : IsFoxhound ? T("As teclas do foxhound agora (o teclado vira um controle de Xbox). Para trocar, use o botão TROCAR NA JANELA DO FOXHOUND: a mudança vale até com o jogo aberto.")
+            : IsSixmoon ? T("No sixmoon as teclas se trocam no F1 dentro do jogo (CONTROLES). O controle funciona junto com o teclado.")
             : T("Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR.");
         if (fixedKeys)
         {
             _capture = null;
             BindingsNote.Text = "";
             BindingsMnkOff.IsVisible = false;
-            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : Xen.Keys);
+            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : IsMandy ? PortKeys.Mandy : IsFoxhound ? PortKeys.Foxhound() : IsSixmoon ? [] : IsVamd ? PortKeys.Vamd : Xen.Keys);
             BindingsOverlay.IsVisible = true;
             return;
         }
@@ -5344,6 +5392,7 @@ public partial class MainWindow : Window
         _settings.Gpu = amd ? "amd" : six ? "sixmoon" : fox ? "coolfox" : state.StartsWith("foxhound", StringComparison.Ordinal) || state == "streamline" ? "foxhound" : state.StartsWith("vamd", StringComparison.Ordinal) ? "vamd" : state.StartsWith("mandy", StringComparison.Ordinal) ? "mandy" : "nvidia";
         if (state.StartsWith("mandy", StringComparison.Ordinal)) state = state.Length > 5 ? state[5..] : "mandy";
         if (state is "foxhoundsettings" or "vamdsettings") state = "settings"; // o CONFIGURAR com o foxhound / VIctory AMD
+        if (state is "foxhoundkeys" or "vamdkeys") state = "keys"; // a tela TECLAS desses ports
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";
