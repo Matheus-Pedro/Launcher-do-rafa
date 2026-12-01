@@ -926,7 +926,18 @@
                 <!-- modo terminal (JOGAR, PRÉ-COMPILAR): o banner escurece e o terminal aparece no lugar dos botões -->
                 <Border x:Name="HeroDim" IsVisible="False" IsHitTestVisible="False" Background="#D905010C"/>
                 <StackPanel x:Name="HeroContent" VerticalAlignment="Bottom" Margin="24,0,22,18" Spacing="6">
-                  <WrapPanel x:Name="PortPageTags"/>
+                  <StackPanel Orientation="Horizontal">
+                    <WrapPanel x:Name="PortPageTags" VerticalAlignment="Center"/>
+                    <!-- VÍDEOS de quem joga o port (selo clicável, ao lado das etiquetas) -->
+                    <Button x:Name="VideosBtn" Padding="9,2" Margin="0,0,0,2" CornerRadius="9" VerticalAlignment="Center" Cursor="Hand"
+                            Background="#40FF2A6D" BorderBrush="#FF7AA2" BorderThickness="1"
+                            ToolTip.Tip="Vídeos de quem joga este port, com o PC de cada um (e mande o seu)">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <Path Width="7" Height="8" Stretch="Uniform" Fill="White" Data="M0,0 L10,6 L0,12 Z" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="VideosBtnText" Text="VÍDEOS" FontSize="10" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <!-- a logo do port, quando ele tem uma (o mandy) -->
                     <Image x:Name="HeroLogo" IsVisible="False" Height="62" Stretch="Uniform" VerticalAlignment="Bottom" Margin="0,0,2,-6"
@@ -1471,6 +1482,61 @@
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel x:Name="ReportsList" Spacing="8" Margin="0,0,12,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+      <!-- ===================== VÍDEOS DO PORT (de quem joga, aprovados no painel) ===================== -->
+      <Border x:Name="VideosOverlay" IsVisible="False" Background="#CC05010C">
+        <Border Width="680" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
+                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="VideosTitle" Text="VÍDEOS" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="VideosCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+                </Button>
+              </Grid>
+              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                         Text="Gente de verdade jogando este port, com o PC de cada um. Cada vídeo é conferido antes de aparecer aqui."/>
+            </StackPanel>
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+              <TextBlock x:Name="VideosNote" FontSize="11" Foreground="#99FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="VideosDiscordBtn" Classes="ghost" Content="ABRIR O DISCORD" IsVisible="False"/>
+                <Button x:Name="VideosSendBtn" Classes="ghost" Content="ENVIAR MEU VÍDEO" Background="#55FF2A6D" BorderBrush="#FF2A6D" IsVisible="False"/>
+              </StackPanel>
+            </Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="8" Margin="0,0,12,0">
+                <!-- enviar: o que precisa, escolher o arquivo, o Pix de R$ 1 e o envio -->
+                <Border x:Name="VideosSendPanel" IsVisible="False" Background="#D90D0619" BorderBrush="#55FF6B9D" BorderThickness="1"
+                        CornerRadius="12" Padding="14,12">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="MANDAR O SEU VÍDEO" FontSize="10" FontWeight="Black" LetterSpacing="2" Foreground="#FF7AA2"/>
+                    <TextBlock x:Name="VideosRules" FontSize="11.5" Foreground="#D9FFFFFF" TextWrapping="Wrap"/>
+                    <TextBox x:Name="VideosNick" Watermark="Seu apelido (opcional)" MaxLength="24" FontSize="12"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock x:Name="VideosFileText" FontSize="11" Foreground="#99FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      <Button Grid.Column="1" x:Name="VideosPickBtn" Classes="ghost" Content="ESCOLHER O VÍDEO" Padding="12,6"/>
+                    </Grid>
+                    <StackPanel x:Name="VideosPixPanel" IsVisible="False" Orientation="Horizontal" Spacing="14">
+                      <Border Background="White" CornerRadius="10" Padding="7">
+                        <Image x:Name="VideosQr" Width="132" Height="132" RenderOptions.BitmapInterpolationMode="None"/>
+                      </Border>
+                      <StackPanel VerticalAlignment="Center" Spacing="8">
+                        <TextBlock Text="Pix de R$ 1,00" FontSize="18" FontWeight="Black" FontStyle="Italic" Foreground="#FFD166"/>
+                        <TextBlock Text="No app do banco: Pix → Ler QR code. O envio começa sozinho quando o Pix cair." FontSize="11" Foreground="#B3FFFFFF" TextWrapping="Wrap" MaxWidth="320"/>
+                        <Button x:Name="VideosCopyPixBtn" Classes="ghost" Content="COPIAR PIX" HorizontalAlignment="Left" Padding="12,6"/>
+                      </StackPanel>
+                    </StackPanel>
+                    <ProgressBar x:Name="VideosProgress" IsVisible="False" Height="6" Minimum="0" Maximum="100" Foreground="#FF2A6D" Background="#26FFFFFF"/>
+                    <TextBlock x:Name="VideosSendNote" FontSize="11" Foreground="#99FFFFFF" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+                <StackPanel x:Name="VideosList" Spacing="8"/>
+              </StackPanel>
             </ScrollViewer>
           </DockPanel>
         </Border>

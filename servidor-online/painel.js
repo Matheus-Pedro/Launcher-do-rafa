@@ -184,7 +184,7 @@ function render() {
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
-                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural() };
+                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural(), videos: () => viewVideos() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
 }
 
@@ -208,6 +208,48 @@ function viewMural() {
           el("div", { text: m.msg })), btn);
     }) : [el("p", { class: "small muted", text: "Nenhuma mensagem ainda." })]));
   }).catch(() => list.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar o mural." })));
+  return card;
+}
+
+/** Vídeos dos ports: os que esperam aprovação (com o player) e os aprovados de cada port. */
+function viewVideos() {
+  const card = el("section", { class: "card" }, el("h2", { text: "VÍDEOS DOS PORTS" }),
+    el("p", { class: "small muted", text: "Quem joga manda um vídeo (até 300 MB, com Pix de R$ 1) e ele aparece na página do port, com as especificações do PC. Até 3 aprovados por port; o dono pode trocar a cada 2 dias (o novo volta para cá)." }));
+  const list = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
+  card.append(list);
+  const act = async (url) => {
+    const r = await fetch(url, { credentials: "same-origin" });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) alert(d.erro || "Não deu.");
+    render();
+  };
+  fetch("/api/videos", { credentials: "same-origin" }).then(r => r.json()).then(d => {
+    const vids = d.videos || [];
+    const pend = vids.filter(v => v.status === "pendente").length;
+    document.getElementById("c-videos").textContent = pend || "";
+    list.replaceChildren(...(vids.length ? vids.map(v => {
+      const specs = Object.entries(v.specs || {}).map(([k, x]) => `${k}: ${x}`).join(" · ");
+      const head = el("div", {}, el("b", { text: `${v.nick} · ${v.port}` }), " ",
+        el("span", { class: "small muted", text: `${ago(v.ts)} · ${v.mb} MB · ${v.status === "pendente" ? "ESPERANDO APROVAÇÃO" : "no ar"}` }),
+        el("div", { class: "small", text: specs || "(sem especificações)" }));
+      const box = el("div", { class: "err-item", style: "padding:10px 0" }, head);
+      if (v.status === "pendente") {
+        const player = el("video", { controls: "", preload: "metadata", style: "width:100%;max-width:640px;margin-top:8px;border-radius:8px;background:#000" });
+        player.src = `/api/videos/arquivo?id=${v.id}`;
+        const ok = el("button", { type: "button", class: "copybtn", text: "APROVAR" });
+        const no = el("button", { type: "button", class: "copybtn", style: "background:#3a3550", text: "RECUSAR" });
+        ok.addEventListener("click", () => act(`/api/videos/decidir?id=${v.id}&ok=1`));
+        no.addEventListener("click", () => { if (confirm("Recusar e apagar este vídeo?")) act(`/api/videos/decidir?id=${v.id}&ok=0`); });
+        box.append(player, el("div", { style: "display:flex;gap:8px;margin-top:6px" }, ok, no));
+      } else {
+        const ver = el("a", { href: `/videos/arquivo/${v.id}`, target: "_blank", rel: "noopener", class: "small", text: "ASSISTIR" });
+        const off = el("button", { type: "button", class: "copybtn", style: "background:#3a3550", text: "TIRAR DO AR" });
+        off.addEventListener("click", () => { if (confirm("Tirar do ar e apagar este vídeo? A vaga do port abre.")) act(`/api/videos/remover?id=${v.id}`); });
+        box.append(el("div", { style: "display:flex;gap:12px;align-items:center;margin-top:6px" }, ver, off));
+      }
+      return box;
+    }) : [el("p", { class: "small muted", text: "Nenhum vídeo ainda." })]));
+  }).catch(() => list.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar os vídeos." })));
   return card;
 }
 

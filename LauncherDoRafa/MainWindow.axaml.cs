@@ -166,6 +166,7 @@ public partial class MainWindow : Window
         InitConsole();
         InitDonate();
         InitMural();
+        InitVideos();
         ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
@@ -6373,6 +6374,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoMuralBadge(state == "muralmenumin");
+                break;
+            case "videos":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoVideos();
                 break;
             case "mural":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

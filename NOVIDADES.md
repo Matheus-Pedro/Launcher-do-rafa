@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎬 Novo: VÍDEOS na página de cada port. Veja gente de verdade jogando, com o PC de cada um (placa, processador, RAM, Windows, versão e FPS médio), e mande o seu: MP4 de até 300 MB, com um Pix de R$ 1 contra spam. Cada vídeo é conferido antes de aparecer, cada port mostra até 3, e você pode trocar o seu a cada 2 dias. Port cheio? O launcher leva você para o canal de specs e prints do Discord.
 
 ## v3.0.65 · 01/12/2026
 - 📥 Novo: IMPORTAR SAVE na tela de Saves. Traga o seu save de outro PC, de outro launcher ou de um .zip que mandaram: escolha o arquivo ou a pasta (pode ser a pasta "data" inteira) e o launcher acha o save lá dentro e põe no port que você joga. O save que estava antes fica guardado nos backups.
