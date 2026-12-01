@@ -105,7 +105,7 @@ public static class Scarlett
     public static ProcessStartInfo PrepareInfo(string exe, string game)
     {
         static string Q(string v) => "'" + v.Replace("'", "''") + "'";
-        var jobs = Math.Max(1, Environment.ProcessorCount / 2).ToString();
+        var jobs = Math.Min(Math.Max(1, Environment.ProcessorCount / 2), PreloadGuard.Jobs()).ToString(); // pela RAM também
         var g = game.TrimEnd('\\', '/');
         var psi = new ProcessStartInfo("powershell.exe") { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
         foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
@@ -127,7 +127,7 @@ public static class Scarlett
     /// </remarks>
     public static ProcessStartInfo[] PreloadSteps(string exe, string game, string? tag)
     {
-        var jobs = Math.Max(1, Environment.ProcessorCount / 2).ToString();
+        var jobs = Math.Min(Math.Max(1, Environment.ProcessorCount / 2), PreloadGuard.Jobs()).ToString(); // pela RAM também
         var g = game.TrimEnd('\\', '/');
         ProcessStartInfo Step(params string[] args)
         {

@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛡️ PRÉ-COMPILAR mais leve: o número de processos que compilam os shaders ao mesmo tempo agora segue a RAM do seu PC (antes podiam ser 8 de uma vez e, em PCs de 16 GB, a memória ia a 100%). E nada da pré-compilação continua rodando escondido: se o launcher fechar, tudo para junto.
 - 🛠️ Corrigido: "Guardando o seu save antes de trocar..." ficava rodando sem fim para quem não tinha save. Agora só faz o backup quando tem save de verdade, e a pasta de dados grandes do jogo (storage) não entra mais no zip.
 - 🛠️ Corrigido: trocar de port no meio de uma atualização deixava o aviso "Espere terminar..." no lugar do andamento para sempre. Agora o aviso some em 3 segundos e o andamento volta.
 - 💬 Novo: MURAL no menu da esquerda, com os recados de quem ajudou o projeto. Dá para reagir a cada recado com um clique (❤️ 🔥 😂 👏 🙏) e, discretamente lá embaixo, deixar o seu (pela caixinha).

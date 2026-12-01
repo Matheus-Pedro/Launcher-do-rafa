@@ -130,7 +130,7 @@ public static class CoolFox
     /// </summary>
     public static ProcessStartInfo PreloadStartInfo(string installDir, string exe, string gameDir, string script, IReadOnlyDictionary<string, string> options)
     {
-        var warm = HasEarlyList() ? "warm --used" : "warm";
+        var warm = (HasEarlyList() ? "warm --used" : "warm") + $" --jobs {PreloadGuard.Jobs()}"; // pela RAM: sem isso, 2/3 dos núcleos de uma vez
         var psi = new ProcessStartInfo("cmd.exe")
         {
             // "&" e não "&&": se a tradução dos shaders sair com erro, os pipelines anotados ainda dão para montar
