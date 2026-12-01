@@ -36,12 +36,13 @@ public static class ModMenu
     private static readonly byte[] LoaderMarker = Encoding.ASCII.GetBytes("Carregador do Rafa");
 
     /// <summary>
-    /// Os ports com mod menu: todos. Conferido nos .exe de cada um (30/11/2026): todos importam o d3dcompiler_47.dll
-    /// (o carregador entra no lugar dele, ao lado do .exe) e carregam o jogo preparado ("victory-image-..." ou
-    /// "sixmoon-image-...") pelo LoadLibraryExW, que o carregador troca. O cool_fox, o foxhound e o VIctory AMD abrem
-    /// pelo launcher deles (script ou .exe próprio), que passa a variável LAUNCHERDORAFA_MODS para o jogo.
+    /// Os ports com mod menu: todos. Conferido nos .exe de cada um (30/11/2026; mandy e ScarlettPort em 01/12/2026):
+    /// todos importam o d3dcompiler_47.dll (o carregador entra no lugar dele, ao lado do .exe) e carregam o jogo
+    /// preparado ("victory-image-...", "sixmoon-image-...", "leonida-image-...", "scarlett-image-...") pelo
+    /// LoadLibraryExW, que o carregador troca. O cool_fox, o foxhound, o VIctory AMD e o mandy abrem pelo launcher ou
+    /// script deles, que passa a variável LAUNCHERDORAFA_MODS para o jogo.
     /// </summary>
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd"];
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett"];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -56,6 +57,8 @@ public static class ModMenu
         "coolfox" => ExeDir(Path.Combine(game, CoolFox.Folder), "victory.exe"),
         "foxhound" => ExeDir(Path.Combine(game, Foxhound.Folder), "victory.exe"),
         "vamd" => ExeDir(Path.Combine(game, VictoryAmd.Folder), "victory.exe"),
+        "mandy" => ExeDir(Path.Combine(Mandy.Dir(game), "d3d12", "target", "diag"), Mandy.ExeName), // o leonida.exe compilado
+        "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         _ => null,
     };
 
