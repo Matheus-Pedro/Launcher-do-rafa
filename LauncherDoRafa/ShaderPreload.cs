@@ -182,8 +182,7 @@ public sealed class ShaderPreload
                 if (st.Error is not null) break;
                 if (code != 0)
                 {
-                    lock (gate)
-                        st.Error = st.LastLines.LastOrDefault(l => l.Length > 0) is { } last ? $"{last} (código {code})" : $"{Path.GetFileName(psi.FileName)} saiu (código {code})";
+                    lock (gate) st.Error = ExitMessage(st.LastLines, Path.GetFileName(psi.FileName), code);
                     break;
                 }
             }
@@ -196,6 +195,22 @@ public sealed class ShaderPreload
         finally { log?.Dispose(); }
         onChange(st);
         return st;
+    }
+
+    /// <summary>
+    /// O motivo de um programa ter saído com erro, em palavras: a linha "error: ..." que ele escreveu (o "For more
+    /// information, try '--help'" que vem depois não diz nada), e a explicação do código 2 (argumento que a versão
+    /// instalada não conhece).
+    /// </summary>
+    public static string ExitMessage(IReadOnlyList<string> lines, string program, int code)
+    {
+        var said = lines.LastOrDefault(l => l.StartsWith("error", StringComparison.OrdinalIgnoreCase) || l.StartsWith("Error:", StringComparison.Ordinal))
+                   ?? lines.LastOrDefault(l => l.Length > 0 && !l.Contains("--help", StringComparison.OrdinalIgnoreCase))
+                   ?? lines.LastOrDefault(l => l.Length > 0);
+        var text = said is not null ? $"{said} (código {code})" : $"{program} saiu (código {code})";
+        if (code == 2 && lines.Any(l => l.Contains("--help", StringComparison.OrdinalIgnoreCase)))
+            text += "\n" + Tr.T("Essa versão do port não aceitou o comando de pré-compilar do launcher. Atualize o port (VERSÕES) ou mande o COPIAR DIAGNÓSTICO para a equipe.");
+        return text;
     }
 
     /// <summary>Saída redirecionada para o launcher ler, sem janela de terminal.</summary>

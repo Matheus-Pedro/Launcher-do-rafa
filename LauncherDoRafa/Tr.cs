@@ -1425,5 +1425,6 @@ public static class Tr
         ["⤢ EXPANDIR"] = ("⤢ EXPAND", "⤢ EXPANDIR", "⤢ РАЗВЕРНУТЬ"),
         ["⤡ RECOLHER"] = ("⤡ COLLAPSE", "⤡ CONTRAER", "⤡ СВЕРНУТЬ"),
         ["Mais espaço para ler: os cartões de baixo saem e o terminal desce até o fim da tela"] = ("More room to read: the cards below go away and the terminal reaches the bottom of the screen", "Más espacio para leer: las tarjetas de abajo se van y la terminal baja hasta el final de la pantalla", "Больше места: нижние карточки скрываются, и терминал опускается до низа экрана"),
+        ["Essa versão do port não aceitou o comando de pré-compilar do launcher. Atualize o port (VERSÕES) ou mande o COPIAR DIAGNÓSTICO para a equipe."] = ("This version of the port didn't accept the launcher's precompile command. Update the port (VERSIONS) or send COPY DIAGNOSTICS to the team.", "Esta versión del port no aceptó el comando de precompilar del launcher. Actualiza el port (VERSIONES) o envía COPIAR DIAGNÓSTICO al equipo.", "Эта версия порта не приняла команду компиляции лаунчера. Обновите порт (ВЕРСИИ) или отправьте диагностику команде."),
     };
 }

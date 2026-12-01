@@ -4013,7 +4013,7 @@ public partial class MainWindow : Window
                 else
                 {
                     var sexe = ScarlettExe ?? throw new InvalidOperationException(T("Instale o ScarlettPort primeiro (o botão principal)."));
-                    steps = Scarlett.PreloadSteps(sexe, _settings.GamePath);
+                    steps = Scarlett.PreloadSteps(sexe, _settings.GamePath, Installed?.Tag);
                 }
                 psi = steps[0];
             }
