@@ -77,6 +77,8 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledScarlett { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledReVictory { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledXmem { get; set; } = new();
+    /// <summary>Os extras do painel que o launcher pôs na pasta do jogo (caminho completo em minúsculas → SHA-256): só esses ele troca.</summary>
+    public Dictionary<string, string> ServerExtrasInstalled { get; set; } = new();
     /// <summary>Opções do VIctory xmem escolhidas na ⚙ (viram VAR=valor no run.sh dele; vazio = o padrão dele).</summary>
     public Dictionary<string, string> XmemOptions { get; set; } = new();
     /// <summary>Opções do ReVIctory escolhidas na ⚙ (REV_*, viram as VICTORY_* da partida; vazio = o padrão dele).</summary>

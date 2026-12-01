@@ -186,7 +186,7 @@ function render() {
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
-                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural(), videos: () => viewVideos() };
+                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural(), videos: () => viewVideos(), extras: () => viewExtras() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
 }
 
@@ -210,6 +210,99 @@ function viewMural() {
           el("div", { text: m.msg })), btn);
     }) : [el("p", { class: "small muted", text: "Nenhuma mensagem ainda." })]));
   }).catch(() => list.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar o mural." })));
+  return card;
+}
+
+const mb = n => n >= 1048576 ? `${(n / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+/**
+ * Extras: sobe os arquivos (com o caminho dentro da pasta do jogo) para o rascunho, que nenhum launcher vê; PUBLICAR
+ * manda o rascunho para os launchers (baixam ao abrir). .torrent e magnet.txt viram o download do presente.
+ */
+function viewExtras() {
+  const card = el("section", { class: "card" }, el("h2", { text: "EXTRAS" }),
+    el("p", { class: "small muted", text: "Os arquivos que o launcher põe na pasta do jogo, sem lançar launcher novo. Suba aqui (fica no rascunho, quietinho) e, quando estiver tudo certo, PUBLICAR: cada launcher baixa o que falta ou mudou na próxima vez que abrir. Um .torrent ou um magnet.txt vira o download do presente, como os extras de dentro do .exe." }));
+  const body = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
+  card.append(body);
+
+  const folder = el("input", { class: "search", type: "text", placeholder: "Pasta dentro do jogo (vazio = a pasta do jogo)", style: "flex:1;min-width:220px" });
+  const files = el("input", { type: "file", multiple: "", style: "flex:1;min-width:220px;color:#ccc" });
+  const send = el("button", { type: "button", class: "copybtn", text: "SUBIR PARA O RASCUNHO" });
+  const progress = el("div", { class: "small muted" });
+  const upload = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px" }, folder, files, send);
+
+  const put = (file, path) => new Promise(resolve => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/extras/enviar?caminho=${encodeURIComponent(path)}`);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = ev => { if (ev.lengthComputable) progress.textContent = `Subindo ${path}: ${pct(ev.loaded, ev.total)}% de ${mb(ev.total)}`; };
+    xhr.onload = () => { let d = {}; try { d = JSON.parse(xhr.responseText); } catch { /* sem corpo */ } resolve({ ok: xhr.status === 200, erro: d.erro }); };
+    xhr.onerror = () => resolve({ ok: false, erro: "a conexão caiu" });
+    xhr.send(file);
+  });
+  send.addEventListener("click", async () => {
+    if (!files.files.length) { alert("Escolha um ou mais arquivos."); return; }
+    const base = folder.value.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+    send.disabled = true;
+    const fails = [];
+    for (const f of files.files) {
+      const path = base ? `${base}/${f.name}` : f.name;
+      const r = await put(f, path);
+      if (!r.ok) fails.push(`${path}: ${r.erro || "não deu"}`);
+    }
+    send.disabled = false;
+    progress.textContent = fails.length ? `Não subiram: ${fails.join(" · ")}` : "Pronto: está no rascunho (ainda não publicado).";
+    files.value = "";
+    refresh();
+  });
+
+  const act = async (url, ask) => {
+    if (ask && !confirm(ask)) return;
+    const r = await fetch(url, { credentials: "same-origin" });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) alert(d.erro || "Não deu.");
+    refresh();
+  };
+
+  const row = (x, removable) => {
+    const kind = x.receita ? el("span", { class: "pill", text: "TORRENT DO PRESENTE" }) : el("span", { class: "small muted", text: "arquivo" });
+    const kids = [el("div", { style: "flex:1;min-width:0" }, el("b", { text: x.caminho, style: "word-break:break-all" }), " ",
+      el("span", { class: "small muted", text: `${mb(x.tamanho)} · ${ago(x.ts)}` })), kind];
+    if (removable) {
+      const rm = el("button", { type: "button", class: "copybtn", style: "background:#3a3550", text: "TIRAR" });
+      rm.addEventListener("click", () => act(`/api/extras/remover?caminho=${encodeURIComponent(x.caminho)}`));
+      kids.push(rm);
+    }
+    return el("div", { class: "err-item", style: "display:flex;gap:12px;align-items:center;padding:8px 0" }, ...kids);
+  };
+
+  function refresh() {
+    fetch("/api/extras", { credentials: "same-origin", cache: "no-store" }).then(r => r.json()).then(d => {
+      const ch = d.mudancas, pub = d.publicado;
+      const pending = ch.novos.length + ch.trocados.length + ch.saem.length;
+      document.getElementById("c-extras").textContent = pending || "";
+      const summary = pending
+        ? [ch.novos.length && `${ch.novos.length} novo(s)`, ch.trocados.length && `${ch.trocados.length} trocado(s)`, ch.saem.length && `${ch.saem.length} sai(em)`].filter(Boolean).join(" · ")
+        : "o rascunho é igual ao publicado";
+      const publishBtn = el("button", { type: "button", class: "copybtn", text: `PUBLICAR (versão ${pub.versao + 1})` });
+      publishBtn.disabled = !pending;
+      publishBtn.addEventListener("click", () => act("/api/extras/publicar",
+        `Publicar para todos os launchers?\n\n${summary}\n\nCada launcher baixa na próxima vez que abrir.`));
+      const unpublishBtn = el("button", { type: "button", class: "copybtn", style: "background:#3a3550", text: "DESPUBLICAR TUDO" });
+      unpublishBtn.disabled = !pub.arquivos.length;
+      unpublishBtn.addEventListener("click", () => act("/api/extras/despublicar",
+        "Tirar todos os extras do ar? Os launchers param de baixar (o que já baixaram fica). O rascunho continua aqui."));
+      body.replaceChildren(
+        upload, progress,
+        el("h3", { text: `RASCUNHO · ${d.rascunho.length} arquivo(s)`, style: "margin-top:18px" }),
+        el("p", { class: "small muted", text: `Até ${fmt(d.max_mb)} MB por arquivo. Mudanças: ${summary}.` }),
+        ...(d.rascunho.length ? d.rascunho.map(x => row(x, true)) : [el("p", { class: "small muted", text: "Vazio. Suba os arquivos acima." })]),
+        el("div", { style: "display:flex;gap:8px;margin:12px 0 18px" }, publishBtn, unpublishBtn),
+        el("h3", { text: pub.versao ? `NO AR · versão ${pub.versao} · ${ago(pub.ts)}` : "NO AR · nada publicado ainda" }),
+        ...(pub.arquivos.length ? pub.arquivos.map(x => row(x, false)) : [el("p", { class: "small muted", text: "Nenhum extra no ar." })]));
+    }).catch(() => body.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar os extras." })));
+  }
+  refresh();
   return card;
 }
 

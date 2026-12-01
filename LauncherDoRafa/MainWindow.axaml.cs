@@ -392,6 +392,7 @@ public partial class MainWindow : Window
         _ = LoadRecommendAsync();
         _ = LoadPortHealthAsync(); // a bolinha de saúde de cada port e a etiqueta da página
         _ = LoadPortOriginsAsync(); // os ports cujo repositório oficial saiu do ar (só pelo backup)
+        _ = SyncServerExtrasAsync(); // os extras publicados pelo painel (em segundo plano)
         await CheckAndUpdateAsync();
         if (_settings.PendingTip.Length > 0)
         {
@@ -825,6 +826,29 @@ public partial class MainWindow : Window
             ReportLauncherError("Erro ao copiar os arquivos extras", ex);
         }
         return false;
+    }
+
+    private bool _extrasSyncing;
+
+    /// <summary>
+    /// Os extras publicados pelo painel (ServerExtras): baixa em segundo plano o que falta ou mudou na pasta do jogo e as
+    /// receitas de torrent do presente. Sem servidor ou sem internet: fica para a próxima abertura.
+    /// </summary>
+    private async Task SyncServerExtrasAsync()
+    {
+        if (_extrasSyncing || PreviewMode) return;
+        _extrasSyncing = true;
+        try
+        {
+            var installed = new Dictionary<string, string>(_settings.ServerExtrasInstalled); // uma cópia: o original é da tela
+            var game = HasFolder ? _settings.GamePath : null;
+            var (files, recipes) = await Task.Run(() => ServerExtras.SyncAsync(_cfg, game, installed, _cts.Token));
+            if (!installed.SequenceEqual(_settings.ServerExtrasInstalled)) { _settings.ServerExtrasInstalled = installed; _settings.Save(); }
+            if (recipes) { TorrentDownloads.Reload(); RefreshModsButton(); } // um presente novo (ou que saiu do ar)
+        }
+        catch (OperationCanceledException) { }
+        catch { /* servidor fora do ar: tenta na próxima abertura */ }
+        finally { _extrasSyncing = false; }
     }
 
     /// <summary>O JOGAR: com o mod menu quando a chavinha está ligada (e o port tem mod menu).</summary>
@@ -2448,6 +2472,7 @@ public partial class MainWindow : Window
         _settings.GamePath = path;
         _settings.Save();
         RefreshPath();
+        _ = SyncServerExtrasAsync(); // pasta nova: os extras do painel vão para ela
         await CheckAndUpdateAsync();
     }
 
@@ -5711,6 +5736,7 @@ public partial class MainWindow : Window
         _ = LoadRecommendAsync();
         _ = LoadPortHealthAsync();
         _ = LoadPortOriginsAsync();
+        _ = SyncServerExtrasAsync();
         await CheckAndUpdateAsync();
         StartUpdateWatch();
     }

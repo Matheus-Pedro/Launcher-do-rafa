@@ -3,7 +3,7 @@ FROM python:3.12-alpine
 WORKDIR /app
 # ffmpeg: a miniatura dos vídeos dos ports (videos.py)
 RUN apk add --no-cache ffmpeg
-COPY online.py relatorios.py boletim.py doacao.py videos.py painel.html painel.js logo.png ./
+COPY online.py relatorios.py boletim.py doacao.py videos.py extras.py painel.html painel.js logo.png ./
 # Easypanel (Traefik) fica na frente com o HTTPS: o IP de verdade vem no X-Forwarded-For
 ENV TRUST_PROXY=1 PORT=8787 PYTHONUNBUFFERED=1 DATA_DIR=/data
 # o banco dos relatórios: monte um volume aqui no Easypanel (Mounts → Volume → /data) para não perder num deploy

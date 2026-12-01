@@ -60,6 +60,7 @@ from urllib.parse import parse_qs, urlparse
 
 import boletim
 import doacao
+import extras
 import videos
 import relatorios
 
@@ -370,8 +371,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(404, {"erro": "sem miniatura"})
         elif url.path.startswith("/videos/arquivo/"):
             self.send_video(videos.file_of(url.path.rsplit("/", 1)[-1]))
+        elif url.path == "/extras":
+            self.reply(200, extras.public_list())
+        elif url.path.startswith("/extras/arquivo/"):
+            self.send_video(extras.file_of(url.path.rsplit("/", 1)[-1]), "application/octet-stream")
         elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar",
-                          "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover"):
+                          "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover",
+                          "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
@@ -415,10 +421,11 @@ class Handler(BaseHTTPRequestHandler):
     def cookie(self, value, max_age):
         return f"painel={value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={max_age}"
 
-    def send_video(self, path):
-        """Um vídeo (MP4), com Range: o player pede pedaços para começar logo e pular para qualquer ponto."""
+    def send_video(self, path, ctype="video/mp4"):
+        """Um vídeo (MP4) ou um extra, com Range: o player pede pedaços para começar logo e pular para qualquer ponto
+        (e o launcher continua um download parado)."""
         if not path:
-            self.reply(404, {"erro": "vídeo não encontrado"})
+            self.reply(404, {"erro": "arquivo não encontrado"})
             return
         size = os.path.getsize(path)
         start, end = 0, size - 1
@@ -437,7 +444,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
         self.send_response(206 if partial else 200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         if partial:
@@ -500,6 +507,17 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(code, obj)
         elif path == "/api/videos/remover":
             code, obj = videos.remove(q.get("id", [""])[0])
+            self.reply(code, obj)
+        elif path == "/api/extras":
+            self.reply(200, extras.admin_state())
+        elif path == "/api/extras/remover":
+            code, obj = extras.remove(q.get("caminho", [""])[0])
+            self.reply(code, obj)
+        elif path == "/api/extras/publicar":
+            code, obj = extras.publish()
+            self.reply(code, obj)
+        elif path == "/api/extras/despublicar":
+            code, obj = extras.unpublish()
             self.reply(code, obj)
         elif path == "/api/logs":
             self.reply(200, relatorios.error_logs(q.get("sig", [""])[0][:64]))
@@ -614,6 +632,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(400, {"erro": "pedido inválido"})
                 return
             code, obj = videos.create_pix(str(data.get("port", ""))[:20], data.get("uid"), self.client_ip())
+            self.reply(code, obj)
+            return
+        if path == "/api/extras/enviar":
+            # um extra para o rascunho (só pelo painel): o corpo do pedido é o arquivo
+            q = parse_qs(urlparse(self.path).query)
+            if not self.authed(q):
+                self.close_connection = True
+                self.reply(403, {"erro": "senha errada"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            code, obj = extras.upload(q.get("caminho", [""])[0], length, self.rfile)
+            if code != 200:
+                self.close_connection = True  # o corpo pode não ter sido lido inteiro
             self.reply(code, obj)
             return
         if path == "/videos/enviar":
