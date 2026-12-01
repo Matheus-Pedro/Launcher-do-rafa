@@ -581,6 +581,10 @@ def main():
     threading.Thread(target=cleaner, daemon=True, name="cleaner").start()
     threading.Thread(target=boletim.loop, daemon=True, name="boletim").start()
     threading.Thread(target=mandy_loop, daemon=True, name="mandy").start()
+    try:
+        relatorios.fix_first_chance()  # quedas contadas por engano (first-chance) voltam a ser partidas que deram certo
+    except Exception as e:
+        print(f"first-chance: não deu para corrigir ({e})", flush=True)
     print(f"Relatórios em {relatorios.DB_PATH}" + ("" if relatorios.ADMIN_KEY else " (painel desligado: falta ADMIN_KEY)"), flush=True)
     httpd = ThreadingHTTPServer((a.host, a.port), Handler)
     httpd.daemon_threads = True

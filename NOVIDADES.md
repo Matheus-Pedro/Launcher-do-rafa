@@ -8,10 +8,11 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 📊 Corrigido: o launcher contava como queda um aviso que não é queda ("first-chance exception", que o foxhound e o mod menu escrevem no log). Por isso o foxhound aparecia "com problemas" sem cair. As contas do servidor também foram corrigidas.
 - ⏳ "Preparar sozinho antes de jogar" agora vem ligado: na primeira vez e quando o port ou o driver mudar, o JOGAR pré-compila antes (com a barra) e abre o jogo quando termina. Dá para desligar no PRÉ-COMPILAR.
 - 🚫 Placa que não roda o jogo (sem mesh shaders, como GTX 10 e RX 580) agora aparece já na Biblioteca: "SUA PLACA NÃO RODA" nos cartões.
 - ❓ Quando o jogo fecha em menos de 3 minutos, o launcher pergunta o que houve (tela preta, travou ou só testando). Se foi tela preta, já oferece o PRÉ-COMPILAR.
-- 🎮 Mod menu: corrigido o CRIAR VEÍCULO que trazia outro veículo (pedia a moto e vinha o barco, ou o modelo anterior). E no foxhound saíram "encher o pente" e "matar os pedestres", que derrubavam o jogo lá.
+- 🎮 Mod menu: corrigido o CRIAR VEÍCULO que trazia outro veículo (pedia a moto e vinha o barco, ou o modelo anterior).
 - 🛠️ Quando o jogo não abre, o relatório agora leva o que o port escreveu (antes dizia só "não apareceu em 60 segundos"). E o antivírus bloqueando o sixmoon passa a ser reconhecido, com o botão que resolve.
 - ✅ ScarlettPort saiu do "em teste": tem ido bem para quem joga.
 - ✨ Ao clicar JOGAR, o terminal aparece e ganha a tela toda, com uma transição suave (os cartões de baixo saem). RECOLHER traz os cartões de volta.

@@ -309,6 +309,9 @@ public static class ErrorReports
         for (var i = lines.Length - 1; i >= 0 && i >= lines.Length - 400; i--)
         {
             var low = lines[i].ToLowerInvariant();
+            // "first-chance exception": o programa trata e segue (o foxhound escreve; o ScriptHook VI do mod menu gera
+            // de propósito ao ler memória protegida). Não é queda: contado assim, o foxhound aparecia com 15% de quedas.
+            if (low.Contains("first-chance") || low.Contains("first chance")) continue;
             if (marks.Any(low.Contains)) return lines[i].Trim();
         }
         return null;
