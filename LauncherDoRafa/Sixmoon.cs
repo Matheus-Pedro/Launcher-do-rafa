@@ -60,6 +60,7 @@ public static class SixmoonSettings
             OffOn, Section: "DESEMPENHO"),
         new("SIXMOON_MOUSE_LOOK", "Mouse na câmera", "O mouse gira a câmera; botão esquerdo atira e o direito mira. As teclas mudam no F1, CONTROLES.",
             [("", "Desligado"), ("1", "Normal"), ("0.5", "Lento"), ("2", "Rápido")], Section: "CONTROLES"),
+        new("SIXMOON_MNK", "Mouse e teclado", "No sixmoon 1.x, com ele ligado o controle só funciona no F1. Com um controle de Xbox conectado, o launcher desliga sozinho.", OffOn),
         new("SIXMOON_MOUSE_CAPTURE", "Prender o mouse na janela", "", OffOn),
         new("SIXMOON_FULLSCREEN", "Tela cheia (sem borda)", "", OffOn, Section: "SISTEMA"),
         new("SIXMOON_FPS_LINE", "FPS no topo da tela", "", [("0", "Desligado"), ("1", "Ligado")]),
@@ -82,4 +83,7 @@ public static class SixmoonSettings
 
     /// <summary>Volta tudo ao padrão do sixmoon (apaga o arquivo; a configuração recomendada dele pergunta de novo).</summary>
     public static void Reset() => File.Reset();
+
+    /// <summary>O SIXMOON_MNK gravado agora ("1" = mouse e teclado ligado).</summary>
+    public static string Mnk() => File.Read().LastOrDefault(p => p.Key == "SIXMOON_MNK").Value ?? "";
 }

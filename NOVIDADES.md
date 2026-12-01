@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: no sixmoon 1.x, com o "Mouse e teclado" ligado (a configuração recomendada dele liga), o controle só funcionava no F1 e o jogo não aceitava o A na tela de início, nem aberto pelo sixmoon.exe. Agora, com um controle de Xbox conectado, o launcher desliga o mouse e teclado do sixmoon sozinho (como já fazia no Victory) e liga de volta quando você jogar sem controle. A opção também aparece em CONFIGURAR.
 
 ## v3.0.61 · 01/12/2026
 - 🛠️ Corrigido: aberto sem janela preta, o jogo às vezes ficava sem o foco do Windows e o controle e o teclado não respondiam ("não dá para apertar A para começar"). Agora o launcher abre o jogo direto (o Windows deixa ele na frente) e, nos ports que abrem por script, confere que o jogo ficou com o foco quando a janela aparece.
