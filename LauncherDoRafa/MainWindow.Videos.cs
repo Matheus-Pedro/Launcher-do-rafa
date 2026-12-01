@@ -49,7 +49,27 @@ public partial class MainWindow
             VideosCopyPixBtn.Content = T("COPIAR PIX");
         };
         // a primeira tela da página do port (banner e cartões) tem a altura da janela; a galeria fica logo abaixo
-        PortScroll.SizeChanged += (_, e) => ContentGrid.Height = e.NewSize.Height;
+        PortScroll.SizeChanged += (_, e) => { ContentGrid.Height = e.NewSize.Height; UpdateScrollHint(); };
+        // a sombra de baixo: mostra que a página continua (os vídeos), e some ao rolar
+        PortScroll.ScrollChanged += (_, _) => UpdateScrollHint();
+        PortScroll.PropertyChanged += (_, e) => { if (e.Property == Visual.IsVisibleProperty || e.Property == Layoutable.MarginProperty) UpdateScrollHint(); };
+        PortScrollHintBtn.Click += (_, _) => ScrollToVideos();
+    }
+
+    /// <summary>
+    /// A sombra na borda de baixo da página do port: aparece enquanto tem conteúdo embaixo (os vídeos) e a pessoa ainda
+    /// está no topo; some suave ao rolar. Fica na mesma margem da PortScroll (que muda com o tamanho da janela).
+    /// </summary>
+    private void UpdateScrollHint()
+    {
+        var m = PortScroll.Margin;
+        PortScrollHint.Margin = new Thickness(m.Left, 0, m.Right, m.Bottom);
+        var below = PortScroll.Extent.Height - PortScroll.Viewport.Height - PortScroll.Offset.Y;
+        var show = PortScroll.IsVisible && below > 24;
+        PortScrollHint.IsVisible = show || PortScrollHint.Opacity > 0.01 && PortScroll.IsVisible;
+        PortScrollHint.Opacity = show ? (PortScroll.Offset.Y < 40 ? 1 : 0.55) : 0;
+        PortScrollHintBtn.IsVisible = show && PortScroll.Offset.Y < 40 && VideosSection.IsVisible; // o atalho só no topo
+        PortScrollHintText.Text = T("VÍDEOS DA COMUNIDADE");
     }
 
     private string VideosBase => $"{_cfg.OnlineUrl.TrimEnd('/')}/videos";

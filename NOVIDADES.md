@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ✨ Na tela do port, uma sombra suave embaixo dos cartões mostra que dá para rolar até os vídeos da comunidade (e o atalho ⌄ VÍDEOS DA COMUNIDADE leva direto). Some quando você rola.
 
 ## v3.0.70 · 01/12/2026
 - 🐧 Launcher no **Linux** (em teste), para placa AMD: o port de lá é o **VIctory xmem**. O launcher baixa e prepara tudo pelo setup.sh dele (na primeira vez demora; se faltar alguma ferramenta, ele diz quais instalar), com JOGAR, PRÉ-COMPILAR e CONFIGURAR. Baixe o LauncherDoRafa-linux-x64 na página de releases.

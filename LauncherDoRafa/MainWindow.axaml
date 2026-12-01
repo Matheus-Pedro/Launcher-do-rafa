@@ -1236,6 +1236,31 @@
           </StackPanel>
           </StackPanel>
           </ScrollViewer>
+          <!-- dá para rolar: uma sombra suave na borda de baixo (a cor do fundo) e o atalho para os vídeos. Some ao rolar
+               ou quando não tem nada embaixo (MainWindow.Videos, UpdateScrollHint); acompanha a margem da PortScroll -->
+          <Panel x:Name="PortScrollHint" Grid.Row="1" VerticalAlignment="Bottom" Height="40" IsHitTestVisible="False" IsVisible="False">
+            <Panel.Transitions>
+              <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.25"/>
+              </Transitions>
+            </Panel.Transitions>
+            <Border CornerRadius="0,0,16,16">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Color="#000B0912" Offset="0"/>
+                  <GradientStop Color="#730B0912" Offset="0.6"/>
+                  <GradientStop Color="#F20B0912" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+            <Button x:Name="PortScrollHintBtn" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,4" Padding="12,3"
+                    CornerRadius="10" Background="#990B0912" BorderBrush="#33FF6B9D" BorderThickness="1" Cursor="Hand" IsHitTestVisible="True">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="⌄" FontSize="12" FontWeight="Bold" Foreground="#FF7AA2" VerticalAlignment="Center" Margin="0,-4,0,0"/>
+                <TextBlock x:Name="PortScrollHintText" Text="VÍDEOS DA COMUNIDADE" FontSize="9" FontWeight="Bold" LetterSpacing="1.5" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </Panel>
         </Grid>
       </Grid>
 
