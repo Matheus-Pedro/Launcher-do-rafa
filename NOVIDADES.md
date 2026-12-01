@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.51 · 30/11/2026
 - 💬 Mural de quem ajudou: quem faz um Pix pela caixinha pode deixar um apelido e um recado curto, que todo mundo vê na caixinha (o valor não aparece).
 - ❤️ Caixinha de Natal (opcional): o coraçãozinho lá em cima abre um Pix com o valor que você escolher. As doações ajudam a montar um PC para testar os ports de perto. Ninguém é obrigado.
 - 🏆 Os ports agora aparecem do mais estável para o menos (na barra lateral e na Biblioteca), pelos dados de quem joga pelo launcher.
