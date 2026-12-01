@@ -1,0 +1,233 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// A BIBLIOTECA (a primeira tela): "continuar jogando" com o port escolhido por último (o botão espelha o principal da
+/// tela do port: JOGAR, ATUALIZAR, ESCOLHER PASTA...) e a grade com a capa de cada port. Clicar num card abre a tela do
+/// port. E a barra lateral que recolhe (só os ícones), lembrada nas preferências.
+/// </summary>
+public partial class MainWindow
+{
+    private string _libFilter = "all";
+    private readonly Dictionary<string, Border> _libCovers = [];
+
+    private void InitLibrary()
+    {
+        NavHomeBtn.Click += (_, _) => ShowLibrary();
+        ContinueOpenBtn.Click += (_, _) => ShowPortView();
+        ContinuePlayBtn.Click += async (_, _) =>
+        {
+            ShowPortView(); // o que acontecer (baixar, atualizar, abrir) aparece na tela do port
+            if (_primaryAction is not null && PrimaryBtn.IsEnabled) await _primaryAction();
+        };
+        SidebarToggleBtn.Click += (_, _) => { _settings.SidebarCollapsed = !_settings.SidebarCollapsed; _settings.Save(); ApplySidebar(); };
+        LibraryGrid.SizeChanged += (_, _) => SizeLibraryCovers();
+        LibraryScroll.SizeChanged += (_, _) => SizeLibraryCovers();
+        BuildLibraryFilters();
+        ApplySidebar();
+    }
+
+    private bool LibraryShown => LibraryView.IsVisible;
+
+    private void ShowLibrary()
+    {
+        if (SettingsOverlay.IsVisible) CloseSettings();
+        BuildLibrary();
+        RefreshContinue();
+        LibraryView.IsVisible = true;
+        ContentGrid.IsVisible = false;
+        NavHomeBtn.Classes.Set("selected", true);
+    }
+
+    private void ShowPortView()
+    {
+        LibraryView.IsVisible = false;
+        ContentGrid.IsVisible = true;
+        NavHomeBtn.Classes.Set("selected", false);
+    }
+
+    // ------------------------------------------------------------------ barra lateral recolhida
+
+    private void ApplySidebar()
+    {
+        var collapsed = _settings.SidebarCollapsed;
+        Sidebar.Classes.Set("collapsed", collapsed);
+        ShellGrid.ColumnDefinitions[0].Width = new GridLength(collapsed ? 64 : 196);
+        LeftColumn.Margin = collapsed ? new Thickness(10, 10, 10, 10) : new Thickness(12, 10, 12, 10);
+        SidebarToggleIcon.Data = Geometry.Parse(collapsed ? "M0,0 L6,5 L0,10 M6,0 L12,5 L6,10" : "M6,0 L0,5 L6,10 M12,0 L6,5 L12,10");
+        ToolTip.SetTip(SidebarToggleBtn, collapsed ? T("Abrir o menu") : T("Recolher o menu"));
+        foreach (var b in new[] { NavHomeBtn, NavSavesBtn, NavFoldersBtn, NavSettingsBtn, NavReportsBtn })
+            b.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        ModsBtn.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+    }
+
+    // ------------------------------------------------------------------ continuar jogando
+
+    /// <summary>O port escolhido por último, com o botão principal dele (o mesmo texto e o mesmo estado).</summary>
+    private void RefreshContinue()
+    {
+        var info = InfoOf(PortKey);
+        var mandy = PortKey == "mandy";
+        ContinueTitle.Text = HeroTitle.Text + (HeroSub.IsVisible ? " " + HeroSub.Text : "");
+        ContinueLogo.Source = mandy ? MandyLogo() : null;
+        ContinueLogo.IsVisible = ContinueLogo.Source is not null;
+        ContinueMeta.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "  ·  " + T("ainda não instalado"));
+        ContinueText.Text = PrimaryText.Text;
+        ContinueIcon.Data = PrimaryIcon.Data;
+        ContinueIcon.IsVisible = PrimaryIcon.IsVisible;
+        ContinuePlayBtn.IsEnabled = PrimaryBtn.IsEnabled;
+        if (_portHealth.TryGetValue(PortKey, out var h))
+        {
+            var (color, label) = HealthLook(h.Rate, h.Sessions);
+            ContinueHealth.Text = label;
+            ContinueHealthDot.Fill = new SolidColorBrush(Color.Parse(color));
+            ContinueHealthBox.Background = new SolidColorBrush(Color.Parse(color)) { Opacity = 0.16 };
+            ContinueHealthBox.IsVisible = true;
+        }
+        else ContinueHealthBox.IsVisible = false;
+    }
+
+    // ------------------------------------------------------------------ a grade
+
+    private void BuildLibraryFilters()
+    {
+        LibraryFilters.Children.Clear();
+        foreach (var (key, label) in new[] { ("all", T("Todos")), ("nvidia", "NVIDIA"), ("amd", "AMD"), ("installed", T("Instalados")) })
+        {
+            var b = new Button { Classes = { "libfilter" }, Content = new TextBlock { Text = label } };
+            b.Classes.Set("selected", key == _libFilter);
+            b.Click += (_, _) => { _libFilter = key; BuildLibraryFilters(); BuildLibrary(); };
+            LibraryFilters.Children.Add(b);
+        }
+    }
+
+    /// <summary>De que placa é o port: "nvidia", "amd" ou "both".</summary>
+    private static string VendorOf(string port) => port switch { "amd" or "vamd" => "amd", "coolfox" or "mandy" => "both", _ => "nvidia" };
+
+    /// <summary>O port que a biblioteca destaca para a placa da pessoa: o da marca dela que menos cai (com dados suficientes).</summary>
+    private string? RecommendedPort()
+    {
+        var mine = SuggestedGpu();
+        if (mine is null) return null;
+        return AllPorts.Where(p => VendorOf(p) == mine || VendorOf(p) == "both")
+            .Select(p => (p, h: _portHealth.TryGetValue(p, out var h) ? h : default))
+            .Where(x => x.h.Sessions >= 50)
+            .OrderBy(x => x.h.Rate).Select(x => x.p).FirstOrDefault();
+    }
+
+    private void BuildLibrary()
+    {
+        LibraryGrid.Children.Clear();
+        _libCovers.Clear();
+        var mine = SuggestedGpu();
+        var recommended = RecommendedPort();
+        var order = new[] { "nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy" };
+        foreach (var port in order.Where(AllPorts.Contains))
+        {
+            var installed = HasFolder && _settings.InstalledFor(_settings.GamePath, port) is not null;
+            var vendor = VendorOf(port);
+            if (_libFilter == "installed" && !installed) continue;
+            if (_libFilter is "nvidia" or "amd" && vendor != _libFilter && vendor != "both") continue;
+            LibraryGrid.Children.Add(BuildLibraryCard(port, installed, mine, recommended == port));
+        }
+        LibraryGrid.Columns = Math.Max(1, Math.Min(7, LibraryGrid.Children.Count is var n && n < 5 ? 5 : n));
+        SizeLibraryCovers();
+    }
+
+    private Button BuildLibraryCard(string port, bool installed, string? mine, bool recommended)
+    {
+        var info = InfoOf(port);
+        var testing = info.Tags.Contains(T("EM TESTE"));
+        var cover = new Border { Classes = { "libcover" }, CornerRadius = new CornerRadius(12), ClipToBounds = true, BorderThickness = new Thickness(2), Height = 132 };
+        var layers = new Grid();
+        var img = new Image { Source = Cover(), Stretch = Stretch.UniformToFill };
+        RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+        layers.Children.Add(img);
+        layers.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse(info.Color)) { Opacity = 0.32 } }); // a cor do port
+        layers.Children.Add(new Border
+        {
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 1, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#F207020F"), 0), new GradientStop(Color.Parse("#0007020F"), 0.62) },
+            },
+        });
+        var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(9, 0, 8, 8), Spacing = 2 };
+        if (port == "mandy" && MandyLogo() is { } logo)
+            bottom.Children.Add(new Image { Source = logo, Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform });
+        bottom.Children.Add(new TextBlock
+        {
+            Text = info.Name, FontSize = info.Name.Length > 10 ? 13 : 15, FontWeight = FontWeight.Black, FontStyle = FontStyle.Italic,
+            TextWrapping = TextWrapping.Wrap, LineHeight = 15,
+            Foreground = new LinearGradientBrush // a paleta do jogo, como o título do banner
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#FF6FA6"), 0), new GradientStop(Color.Parse("#FFA45C"), 0.55), new GradientStop(Color.Parse("#FFD45C"), 1) },
+            },
+            Effect = new DropShadowEffect { BlurRadius = 6, OffsetX = 0, OffsetY = 2, Color = Colors.Black, Opacity = 0.9 },
+        });
+        layers.Children.Add(bottom);
+        var badge = recommended ? (T("PARA SUA PLACA"), "#7EF0BD") : testing ? (T("EM TESTE"), "#FFD166") : ((string, string)?)null;
+        if (badge is { } bd)
+            layers.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#B0000000")), CornerRadius = new CornerRadius(6), Padding = new Thickness(5, 2),
+                Margin = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Child = new TextBlock { Text = bd.Item1, FontSize = 7.5, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse(bd.Item2)) },
+            });
+        var hasHealth = _portHealth.TryGetValue(port, out var h);
+        if (hasHealth && h.Sessions >= 20)
+            layers.Children.Add(new Ellipse
+            {
+                Width = 8, Height = 8, Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Fill = new SolidColorBrush(Color.Parse(HealthLook(h.Rate, h.Sessions).Color)), Stroke = new SolidColorBrush(Color.Parse("#99000000")), StrokeThickness = 2,
+            });
+        cover.Child = layers;
+        _libCovers[port] = cover;
+
+        // embaixo: o estado para a pessoa e a saúde
+        var vendor = VendorOf(port);
+        var wrongCard = mine is not null && vendor != "both" && vendor != mine;
+        var unstable = hasHealth && h.Sessions >= 20 && h.Rate >= 0.25;
+        var (status, color) = unstable ? (T("Instável agora"), "#FF9AA5")
+            : wrongCard ? (vendor == "amd" ? T("Para placas AMD") : T("Para placas NVIDIA"), "#FFD166")
+            : installed ? (T("Pronto para jogar"), "#7EF0BD")
+            : (T("Instalar"), "#B7AFC6");
+        var small = hasHealth && h.Sessions >= 20 ? F("{0}% sem cair", Math.Round(100 * (1 - h.Rate))) : T("Poucos dados ainda");
+        var meta = new StackPanel { Spacing = 0, Margin = new Thickness(2, 6, 0, 0) };
+        meta.Children.Add(new TextBlock { Text = status, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(color)), TextTrimming = TextTrimming.CharacterEllipsis });
+        meta.Children.Add(new TextBlock { Text = small, FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#8C9B93AB")), TextTrimming = TextTrimming.CharacterEllipsis });
+
+        var card = new Button { Classes = { "libcard" }, Margin = new Thickness(5, 0, 5, 10) };
+        card.Classes.Set("selected", port == PortKey);
+        card.Content = new StackPanel { Children = { cover, meta } };
+        ToolTip.SetTip(card, info.About);
+        card.Click += async (_, _) => { ShowPortView(); await SwitchVendorAsync(port); };
+        return card;
+    }
+
+    /// <summary>As capas em pé (3:4), pela largura que cada coluna da grade ficou.</summary>
+    private void SizeLibraryCovers()
+    {
+        if (LibraryGrid.Bounds.Width <= 0 || LibraryGrid.Columns <= 0) return;
+        var col = LibraryGrid.Bounds.Width / LibraryGrid.Columns - 10;
+        // em pé como um pôster (2:3), sem passar da altura que sobra na tela (embaixo vão o estado e a saúde)
+        var room = LibraryScroll.Bounds.Height > 0 ? LibraryScroll.Bounds.Height - 50 : 220;
+        var height = Math.Clamp(Math.Min(col * 1.62, room), 110, 260);
+        foreach (var c in _libCovers.Values) c.Height = height;
+    }
+
+    /// <summary>Para as prévias: a biblioteca (com a barra lateral recolhida ou não).</summary>
+    internal void DemoLibrary(bool collapsed)
+    {
+        _settings.SidebarCollapsed = collapsed;
+        ApplySidebar();
+        ShowLibrary();
+    }
+}

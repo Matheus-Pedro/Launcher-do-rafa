@@ -153,6 +153,8 @@ public sealed class Settings
     public HashSet<string> AdviceDismissed { get; set; } = new();
     /// <summary>Campanha das estrelas: a pessoa disse que já deu estrela (não mostra mais) e quando a tela apareceu por último.</summary>
     public bool StarsNagDone { get; set; }
+    /// <summary>A barra lateral recolhida (só os ícones).</summary>
+    public bool SidebarCollapsed { get; set; }
     public DateTime? StarsNagLast { get; set; }
     /// <summary>Como a janela estava ao fechar: "normal", "maximized" ou "fullscreen" (abre do mesmo jeito).</summary>
     public string WindowMode { get; set; } = "normal";

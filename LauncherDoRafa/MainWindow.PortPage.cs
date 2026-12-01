@@ -99,10 +99,12 @@ public partial class MainWindow
             {
                 Text = info.Name, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#D9FFFFFF")),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+                Classes = { "navlabel" }, // some com a barra recolhida
             };
             Grid.SetColumn(name, 1);
             grid.Children.Add(name);
-            var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center };
+            var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center, Classes = { "navlabel" } };
+            ToolTip.SetTip(b, info.Name);
             Grid.SetColumn(dot, 2);
             grid.Children.Add(dot);
             b.Content = grid;
@@ -156,6 +158,7 @@ public partial class MainWindow
         else PortPageHealthBox.IsVisible = false;
         PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
         PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
+        if (LibraryShown) { BuildLibrary(); RefreshContinue(); } // a saúde chegou com a biblioteca aberta
     }
 
     /// <summary>A saúde dos 6 ports (o /recomenda de cada um: todas as placas, 14 dias). Sem servidor: os cartões ficam sem bolinha.</summary>

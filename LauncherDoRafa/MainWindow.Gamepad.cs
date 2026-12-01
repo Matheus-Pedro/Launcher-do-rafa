@@ -87,7 +87,7 @@ public partial class MainWindow
                 PadBack();
                 break;
             case PadButton.Start when main:
-                PadActivate(PrimaryBtn);
+                PadActivate(LibraryShown ? ContinuePlayBtn : PrimaryBtn);
                 break;
             case PadButton.Y when main:
                 PadActivate(SettingsBtn);
@@ -152,7 +152,8 @@ public partial class MainWindow
         var current = PadFocused(layer);
         if (current is null)
         {
-            PadFocus(layer == DesignRoot && PrimaryBtn.IsEffectivelyEnabled ? PrimaryBtn : PadDefault(targets, layer));
+            PadFocus(layer == DesignRoot && LibraryShown && ContinuePlayBtn.IsEffectivelyEnabled ? ContinuePlayBtn
+                : layer == DesignRoot && PrimaryBtn.IsEffectivelyVisible && PrimaryBtn.IsEffectivelyEnabled ? PrimaryBtn : PadDefault(targets, layer));
             return;
         }
         if (Center(current, layer) is not { } from) return;
@@ -175,9 +176,10 @@ public partial class MainWindow
             }
             else if (dir == PadButton.Right && inSide)
             {
-                if (PrimaryBtn.IsEffectivelyVisible && PrimaryBtn.IsEffectivelyEnabled && targets.Contains(PrimaryBtn))
+                var main = LibraryShown ? (Control)ContinuePlayBtn : PrimaryBtn;
+                if (main.IsEffectivelyVisible && main.IsEffectivelyEnabled && targets.Contains(main))
                 {
-                    PadFocus(PrimaryBtn);
+                    PadFocus(main);
                     return;
                 }
             }
@@ -259,7 +261,11 @@ public partial class MainWindow
     private void PadBack()
     {
         if (LanguageBtn.Flyout is { IsOpen: true } fly) { fly.Hide(); LanguageBtn.Focus(NavigationMethod.Directional); return; }
-        if (PadLayer() == DesignRoot) return;
+        if (PadLayer() == DesignRoot)
+        {
+            if (!LibraryShown) { ShowLibrary(); Dispatcher.UIThread.Post(() => PadFocus(ContinuePlayBtn), DispatcherPriority.Background); } // B na tela do port: volta à biblioteca
+            return;
+        }
         RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Key = Key.Escape, Source = this });
         Dispatcher.UIThread.Post(() =>
         {

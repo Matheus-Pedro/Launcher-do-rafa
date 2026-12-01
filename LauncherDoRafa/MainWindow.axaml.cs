@@ -152,11 +152,12 @@ public partial class MainWindow : Window
         StartControllerWatch();
         BuildStars();
         BuildPortCards(); // a lista dos ports na barra lateral e o banner do port (MainWindow.PortPage)
-        NavHomeBtn.Click += (_, _) => { if (SettingsOverlay.IsVisible) CloseSettings(); };
         NavSavesBtn.Click += (_, _) => OpenSaves();
         NavFoldersBtn.Click += (_, _) => OpenFolders();
         NavReportsBtn.Click += (_, _) => OpenReports();
         InitStarsNag();
+        InitLibrary();
+        ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         NavSettingsBtn.Click += (_, _) => OpenSettings();
@@ -567,6 +568,7 @@ public partial class MainWindow : Window
     /// <summary>Troca entre NVIDIA, AMD e sixmoon: cada um tem a sua versão, as suas configurações e a sua pré-compilação.</summary>
     private async Task SwitchVendorAsync(string gpu)
     {
+        ShowPortView(); // escolher um port abre a tela dele
         if (_settings.Gpu == gpu) return;
         if (Progress.IsVisible || _preloadRunning)
         {
@@ -2660,6 +2662,7 @@ public partial class MainWindow : Window
         var isPlay = action is not null ? action == (Func<Task>)LaunchAsync : PreviewMode && text == T("JOGAR"); // a prévia não tem ação
         _primaryIsPlay = enabled && isPlay;
         UpdateModPlay();
+        if (LibraryShown) RefreshContinue(); // o "continuar jogando" espelha este botão
     }
 
     /// <summary>
@@ -4518,7 +4521,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void PrepareReveal()
     {
-        var parts = new List<Control> { Sidebar, TopBar, HeroContent, JuvitandoBanner };
+        var parts = new List<Control> { Sidebar, TopBar, HeroContent, JuvitandoBanner, LibraryView };
         parts.AddRange(InfoCards.Children.OfType<Control>());
         _revealParts = parts.Select((c, i) =>
         {
@@ -5280,6 +5283,7 @@ public partial class MainWindow : Window
 
     public void DemoState(string state)
     {
+        ShowPortView();
         _settings.GamePath = "";
         // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
@@ -5565,6 +5569,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 IntroOverlay.IsVisible = true;
                 SetIntroAt(Environment.GetEnvironmentVariable("LAUNCHERDORAFA_INTRO_T") is { } it && double.TryParse(it, System.Globalization.CultureInfo.InvariantCulture, out var itv) ? itv : 1.55); // um instante do meio (com o vermelho do giroflex aceso): logo assentada, nome entrando, barra crescendo
+                break;
+            case "library" or "librarymin":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoLibrary(state == "librarymin");
                 break;
             case "starsnag":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
