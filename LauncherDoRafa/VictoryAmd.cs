@@ -4,46 +4,112 @@ using System.Text;
 namespace LauncherDoRafa;
 
 /// <summary>
-/// VIctory AMD (eikkapine/victory-amd): fork do RAZDA4A XEN (partiu da Wave 13) para placas AMD RX 6000 ou mais novas,
+/// VIctory AMD, hoje "jaxe" (eikkapine/victory-amd): fork do RAZDA4A XEN (partiu da Wave 13) para placas AMD RX 6000 ou mais novas,
 /// com FSR 4 também nas RX 6000/7000, ajuste automático pela placa, mouse e teclado no carro e ultrawide. Código aberto
 /// (GPL-3.0). Fica em &lt;pasta do jogo&gt;\victory-amd.
 ///
-/// O launcher dele (release\VIctory.ps1, PowerShell) escolhe as opções pela placa, pela VRAM e pela RAM a cada versão.
+/// O launcher dele (jaxe.ps1; VIctory.ps1 nas versões antes de 01/12/2026, PowerShell) escolhe as opções pela placa, pela VRAM e pela RAM a cada versão.
 /// Por isso o Launcher do Rafa abre o script dele:
 ///   -NoGui   abre o jogo com as opções salvas (antes compila os shaders das partidas anteriores, numa janela)
 ///   -Warm    só traduz os shaders e monta os pipelines, e fecha
 ///   (nada)   a janela de opções dele (qualidade, resolução, FSR, Frame Generation, mouse e teclado...)
-/// Ele mesmo tira as VICTORY_* que herda e guarda tudo na pasta dele (data, cache, logs, victory.ini): nada se mistura
+/// Ele mesmo tira as JAXE_* (antes VICTORY_*) que herda e guarda tudo na pasta dele (data, cache, logs, jaxe.ini): nada se mistura
 /// com os outros ports.
 /// </summary>
 public static class VictoryAmd
 {
     public const string Folder = "victory-amd";
-    public const string Script = "VIctory.ps1";
 
-    /// <summary>A pasta onde ficou o VIctory.ps1 (o zip pode ter uma pasta dentro): a do victory.exe instalado.</summary>
+    // Em 01/12/2026 o VIctory AMD passou a se chamar "jaxe": jaxe.exe, jaxe.ps1, jaxe.ini e as variáveis JAXE_*. O
+    // resto é igual (-NoGui, -Warm, data, cache, logs\run-*.log). As versões de antes (fixadas em VERSÕES) continuam
+    // com victory.exe, VIctory.ps1 e victory.ini: o launcher usa os nomes da versão que está instalada na pasta.
+    public const string Script = "jaxe.ps1";
+    public const string LegacyScript = "VIctory.ps1";
+    public const string Exe = "jaxe.exe";
+    public const string LegacyExe = "victory.exe";
+    private const string Ini = "jaxe.ini";
+    private const string LegacyIni = "victory.ini";
+
+    /// <summary>Os .exe do port, o novo primeiro (a instalação aceita qualquer um dos dois).</summary>
+    public const string ExeNames = Exe + "|" + LegacyExe;
+
+    /// <summary>A pasta tem a versão nova (jaxe) instalada?</summary>
+    public static bool IsJaxe(string dir) => File.Exists(Path.Combine(dir, Script)) || !File.Exists(Path.Combine(dir, LegacyScript));
+
+    /// <summary>O script que abre o port nesta pasta (jaxe.ps1, ou o VIctory.ps1 das versões antigas).</summary>
+    public static string ScriptPath(string dir) => Path.Combine(dir, IsJaxe(dir) ? Script : LegacyScript);
+
+    /// <summary>A pasta onde ficou o script (o zip pode ter uma pasta dentro): a do .exe instalado.</summary>
     public static string Dir(string game, string? installedExe)
     {
+        static bool HasScript(string d) => File.Exists(Path.Combine(d, Script)) || File.Exists(Path.Combine(d, LegacyScript));
         if (installedExe is { Length: > 0 })
         {
             var d = Path.GetDirectoryName(Path.Combine(game, installedExe));
-            if (d is not null && File.Exists(Path.Combine(d, Script))) return d;
+            if (d is not null && HasScript(d)) return d;
         }
         var root = Path.Combine(game, Folder);
         try
         {
-            if (File.Exists(Path.Combine(root, Script))) return root;
-            var found = Directory.EnumerateFiles(root, Script, SearchOption.AllDirectories).FirstOrDefault();
-            if (found is not null) return Path.GetDirectoryName(found)!;
+            if (HasScript(root)) return root;
+            foreach (var name in new[] { Script, LegacyScript })
+                if (Directory.EnumerateFiles(root, name, SearchOption.AllDirectories).FirstOrDefault() is { } found)
+                    return Path.GetDirectoryName(found)!;
         }
         catch { /* ainda não instalado */ }
         return root;
     }
 
+    /// <summary>
+    /// Depois de instalar uma versão: tira os arquivos de programa da outra geração (jaxe ou VIctory) que ficaram na
+    /// pasta, para nunca abrir o script de uma versão com o .exe da outra. Saves, cache, logs e as opções ficam.
+    /// </summary>
+    public static void RemoveOtherGeneration(string dir, string installedExe)
+    {
+        var jaxe = Path.GetFileName(installedExe).Equals(Exe, StringComparison.OrdinalIgnoreCase);
+        var stale = jaxe ? new[] { LegacyExe, LegacyScript, "VIctory Launcher.cmd" } : new[] { Exe, Script, "jaxe Launcher.cmd" };
+        foreach (var f in stale)
+            try { File.Delete(Path.Combine(dir, f)); } catch { /* aberto ou sem permissão: o IsJaxe ainda decide pelo script */ }
+        // o jaxe.ps1 copia o victory.ini uma vez; voltando para uma versão antiga, as opções mudadas no jaxe voltam junto
+        if (!jaxe)
+            try
+            {
+                var newer = Path.Combine(dir, Ini);
+                if (File.Exists(newer)) File.Copy(newer, Path.Combine(dir, LegacyIni), overwrite: true);
+            }
+            catch { /* fica com o victory.ini que já tinha */ }
+    }
+
+    /// <summary>O que fica na pasta ao desinstalar: saves (data), cache de shaders, logs e as opções.</summary>
+    public static bool KeepOnUninstall(string name) =>
+        new[] { "data", "cache", "logs", Ini, LegacyIni }.Any(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
+
     public static string DataDir(string dir) => Path.Combine(dir, "data");
     public static string CacheDir(string dir) => Path.Combine(dir, "cache");
     public static string LogDir(string dir) => Path.Combine(dir, "logs");
-    private static string IniPath(string dir) => Path.Combine(dir, "victory.ini");
+
+    /// <summary>O arquivo de opções para ler: o jaxe.ini; no jaxe ainda sem ele, o victory.ini (que o jaxe.ps1 copia).</summary>
+    private static string IniPath(string dir)
+    {
+        if (!IsJaxe(dir)) return Path.Combine(dir, LegacyIni);
+        var ini = Path.Combine(dir, Ini);
+        var legacy = Path.Combine(dir, LegacyIni);
+        return !File.Exists(ini) && File.Exists(legacy) ? legacy : ini;
+    }
+
+    /// <summary>
+    /// O arquivo de opções para gravar. No jaxe, antes de criar o jaxe.ini, copia o victory.ini como o jaxe.ps1 faz
+    /// (senão, com o jaxe.ini já criado pelo launcher, o script não traria as opções de antes).
+    /// </summary>
+    private static string IniPathForWrite(string dir)
+    {
+        if (!IsJaxe(dir)) return Path.Combine(dir, LegacyIni);
+        var ini = Path.Combine(dir, Ini);
+        var legacy = Path.Combine(dir, LegacyIni);
+        if (!File.Exists(ini) && File.Exists(legacy))
+            try { File.Copy(legacy, ini); } catch { /* grava um jaxe.ini novo */ }
+        return ini;
+    }
 
     public static Dictionary<string, string> ReadIni(string dir)
     {
@@ -63,7 +129,7 @@ public static class VictoryAmd
     /// <summary>A pasta do jogo no victory.ini dele (GameDir), sem mexer nas outras opções.</summary>
     public static void SetGameDir(string dir, string game)
     {
-        var path = IniPath(dir);
+        var path = IniPathForWrite(dir);
         var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
         var entry = "GameDir=" + game.TrimEnd('\\', '/');
         var at = lines.FindIndex(l => l.TrimStart('﻿').StartsWith("GameDir=", StringComparison.OrdinalIgnoreCase));
@@ -75,8 +141,8 @@ public static class VictoryAmd
     /// <summary>Grava opções no victory.ini dele (chave=valor), sem mexer nas outras linhas.</summary>
     public static void SetValues(string dir, IReadOnlyDictionary<string, string> values)
     {
-        var path = IniPath(dir);
         Directory.CreateDirectory(dir);
+        var path = IniPathForWrite(dir);
         var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
         foreach (var (key, value) in values)
         {
@@ -94,7 +160,7 @@ public static class VictoryAmd
     public static ProcessStartInfo WarmEmbedded(string dir)
     {
         var psi = ShaderPreload.Embedded(new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir });
-        foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(dir, Script), "-Warm" }) psi.ArgumentList.Add(a);
+        foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ScriptPath(dir), "-Warm" }) psi.ArgumentList.Add(a);
         PortEnv.Clean(psi, "vamd");
         return psi;
     }
@@ -109,8 +175,8 @@ public static class VictoryAmd
         static string Q(string v) => "'" + v.Replace("'", "''") + "'";
         var psi = new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-                     HiddenRun.PowerShellStartProcessOverride(("victory*.exe", gameOut, gameErr), ("*.cmd", prepOut, prepErr))
-                     + $"& {Q(Path.Combine(dir, Script))} -NoGui; exit $LASTEXITCODE" })
+                     HiddenRun.PowerShellStartProcessOverride(("jaxe*.exe", gameOut, gameErr), ("victory*.exe", gameOut, gameErr), ("*.cmd", prepOut, prepErr))
+                     + $"& {Q(ScriptPath(dir))} -NoGui; exit $LASTEXITCODE" })
             psi.ArgumentList.Add(a);
         PortEnv.Clean(psi, "vamd");
         return psi;
@@ -122,7 +188,7 @@ public static class VictoryAmd
         var gui = mode.Length == 0;
         var psi = new ProcessStartInfo("powershell.exe")
         {
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass {(gui ? "-WindowStyle Hidden " : "")}-File \"{Path.Combine(dir, Script)}\"{(gui ? "" : " " + mode)}",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass {(gui ? "-WindowStyle Hidden " : "")}-File \"{ScriptPath(dir)}\"{(gui ? "" : " " + mode)}",
             WorkingDirectory = dir,
             UseShellExecute = false,
             CreateNoWindow = !gui && mode == "-NoGui", // jogar: sem console; pré-compilar mostra a janela de progresso dele

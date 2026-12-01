@@ -145,7 +145,18 @@ public partial class MainWindow
                     // só uma pasta de dentro da pasta do jogo, nunca a própria
                     if (!full.StartsWith(game + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException(T("A pasta do port não está dentro da pasta do jogo."));
-                    if (Directory.Exists(full)) Directory.Delete(full, true);
+                    if (!Directory.Exists(full)) { }
+                    else if (port is "amd" or "vamd")
+                    {
+                        // o XEN e o VIctory AMD guardam saves, cache, logs e opções dentro da própria pasta: só o programa sai
+                        Func<string, bool> keep = port == "amd" ? Xen.KeepOnUpdate : VictoryAmd.KeepOnUninstall;
+                        foreach (var entry in Directory.EnumerateFileSystemEntries(full).ToList())
+                        {
+                            if (keep(System.IO.Path.GetFileName(entry))) continue;
+                            if (Directory.Exists(entry)) Directory.Delete(entry, true); else File.Delete(entry);
+                        }
+                    }
+                    else Directory.Delete(full, true);
                 }
                 else if (rec?.Exe is { Length: > 0 } exe)
                 {

@@ -57,16 +57,90 @@ public static class GitHub
             using var resp = await Http.SendAsync(req, ct);
             if (resp.StatusCode == System.Net.HttpStatusCode.NotModified && cached is not null)
                 return JsonDocument.Parse(cached.Body);
+            if (IsGoneStatus(resp.StatusCode))
+                throw new GoneException(resp.StatusCode); // o repositório saiu do ar: a resposta guardada não vale mais
             resp.EnsureSuccessStatusCode();
             var body = await resp.Content.ReadAsStringAsync(ct);
             var doc = JsonDocument.Parse(body);
             WriteCache(url, resp.Headers.ETag?.ToString(), body);
             return doc;
         }
-        catch (Exception ex) when (cached is not null && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception ex) when (cached is not null && ex is not GoneException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
             return JsonDocument.Parse(cached.Body); // GitHub fora do ar / limite por hora / sem internet
         }
+    }
+
+    /// <summary>404, 410 ou 451 (bloqueado por motivo legal): o endereço não existe mais, não é falha passageira.</summary>
+    private static bool IsGoneStatus(System.Net.HttpStatusCode code) =>
+        code is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Gone || (int)code == 451;
+
+    /// <summary>A API respondeu que aquilo não existe mais (404/410/451): quem chama não usa a resposta guardada.</summary>
+    public sealed class GoneException(System.Net.HttpStatusCode code)
+        : HttpRequestException($"GitHub: {(int)code}", null, code);
+
+    // ---- o repositório oficial de cada port ainda existe? (pela página do github.com, sem gastar a cota da API)
+
+    /// <summary>Ok; Renamed (o GitHub redireciona para outro nome); Gone (404: apagado ou privado); Blocked (451); Unknown (sem resposta).</summary>
+    public enum RepoState { Unknown, Ok, Renamed, Gone, Blocked }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (RepoState State, string? NewName, DateTime At)> RepoStates = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>O que aconteceu com o repositório (guardado por 30 minutos). NewName: "dono/repo" novo, no Renamed.</summary>
+    public static async Task<(RepoState State, string? NewName)> RepoStateAsync(string owner, string repo, CancellationToken ct)
+    {
+        var key = owner + "/" + repo;
+        if (RepoStates.TryGetValue(key, out var had) && DateTime.UtcNow - had.At < TimeSpan.FromMinutes(30)) return (had.State, had.NewName);
+        var result = (State: RepoState.Unknown, NewName: (string?)null);
+        try
+        {
+            using var resp = await Page.GetAsync($"https://github.com/{owner}/{repo}", HttpCompletionOption.ResponseHeadersRead, ct);
+            var code = (int)resp.StatusCode;
+            if (code is >= 200 and < 300) result = (RepoState.Ok, null);
+            else if (code is 301 or 302 or 307 or 308 && resp.Headers.Location is { } to)
+            {
+                var path = (to.IsAbsoluteUri ? to.AbsolutePath : to.OriginalString).Trim('/').Split('/');
+                result = path.Length >= 2 && !$"{path[0]}/{path[1]}".Equals(key, StringComparison.OrdinalIgnoreCase)
+                    ? (RepoState.Renamed, $"{path[0]}/{path[1]}") : (RepoState.Ok, null);
+            }
+            else if (code == 451) result = (RepoState.Blocked, null);
+            else if (code is 404 or 410) result = (RepoState.Gone, null);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* sem internet: Unknown, e tenta a origem como sempre */ }
+        if (result.State != RepoState.Unknown) RepoStates[key] = (result.State, result.NewName, DateTime.UtcNow);
+        return result;
+    }
+
+    /// <summary>A origem saiu do ar (apagada, privada ou bloqueada): o port só vem do backup do Launcher do Rafa.</summary>
+    public static async Task<bool> UpstreamGoneAsync(string owner, string repo, CancellationToken ct) =>
+        (await RepoStateAsync(owner, repo, ct)).State is RepoState.Gone or RepoState.Blocked;
+
+    /// <summary>
+    /// Versão de teste ("-test", "-pre", "-rc", "-beta", "-alpha" ou marcada como pré-lançamento): o "latest" do GitHub
+    /// não escolhe essas, então o backup também não (os backups antigos não guardaram a marca de pré-lançamento).
+    /// </summary>
+    public static bool IsPreview(JsonElement release) =>
+        (release.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True)
+        || System.Text.RegularExpressions.Regex.IsMatch(Str(release, "tag_name"), @"[-_.](test|pre|rc|beta|alpha)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// As releases do repositório do launcher, página por página (100 cada), até <paramref name="enough"/> dizer que
+    /// já basta ou acabar. O mandy publica várias por dia, então os backups dos outros ports passam das 100 mais novas.
+    /// </summary>
+    public static async Task<List<JsonElement>> ReleasePagesAsync(string owner, string repo, CancellationToken ct,
+        Func<List<JsonElement>, bool>? enough = null, int maxPages = 6, TimeSpan? maxAge = null)
+    {
+        var all = new List<JsonElement>();
+        for (var page = 1; page <= maxPages; page++)
+        {
+            var url = page == 1 ? ReleasesUrl(owner, repo) : ReleasesUrl(owner, repo) + "&page=" + page;
+            using var doc = await GetJsonAsync(url, ct, maxAge: maxAge ?? (page == 1 ? null : TimeSpan.FromMinutes(30)));
+            var count = 0;
+            foreach (var r in doc.RootElement.EnumerateArray()) { all.Add(r.Clone()); count++; }
+            if (count < 100 || (enough?.Invoke(all) ?? false)) break;
+        }
+        return all;
     }
 
     private sealed record CacheEntry(string? ETag, string Body);
@@ -120,26 +194,52 @@ public static class GitHub
     {
         // A lista de releases da página (sem cota) diz qual é a mais nova; se a guardada já tem ela, nem pergunta à API.
         var newest = (await ReleaseTagsAsync(owner, repo, ct)).FirstOrDefault(t => t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
-        using var doc = await GetJsonAsync(ReleasesUrl(owner, repo), ct,
-            newest is null ? null : list => BestWithPrefix(list, prefix) is { } b && Str(b, "tag_name") == newest);
-        return BestWithPrefix(doc.RootElement, prefix);
+        using (var doc = await GetJsonAsync(ReleasesUrl(owner, repo), ct,
+                   newest is null ? null : list => BestWithPrefix(list.EnumerateArray(), prefix) is { } b && Str(b, "tag_name") == newest))
+            if (BestWithPrefix(doc.RootElement.EnumerateArray(), prefix, stableOnly: true) is { } best) return best;
+        // passou das 100 mais novas (ou só tem versão de teste na primeira página): as páginas seguintes
+        var all = await ReleasePagesAsync(owner, repo, ct, list => BestWithPrefix(list, prefix, stableOnly: true) is not null);
+        return BestWithPrefix(all, prefix, stableOnly: true) ?? BestWithPrefix(all, prefix);
     }
 
     /// <summary>A lista de releases de um repositório (as 100 mais novas). O mesmo endereço em todo lugar: um cache só.</summary>
     public static string ReleasesUrl(string owner, string repo) => $"https://api.github.com/repos/{owner}/{repo}/releases?per_page=100";
 
-    private static JsonElement? BestWithPrefix(JsonElement list, string prefix)
+    private static JsonElement? BestWithPrefix(IEnumerable<JsonElement> list, string prefix, bool stableOnly = false)
     {
         JsonElement? best = null;
         DateTimeOffset bestDate = DateTimeOffset.MinValue;
-        foreach (var r in list.EnumerateArray())
+        foreach (var r in list)
         {
             if (r.TryGetProperty("draft", out var d) && d.GetBoolean()) continue;
             if (!Str(r, "tag_name").StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (stableOnly && IsPreview(r)) continue;
             var date = DateTimeOffset.TryParse(Str(r, "published_at"), out var p) ? p : DateTimeOffset.MinValue;
-            if (best is null || date > bestDate) { best = r.Clone(); bestDate = date; }
+            // pela versão; a data só desempata (os backups de várias versões saem juntos, fora de ordem)
+            var cmp = best is null ? 1 : CompareVersions(Str(r, "tag_name")[prefix.Length..], Str(best.Value, "tag_name")[prefix.Length..]);
+            if (cmp > 0 || (cmp == 0 && date > bestDate)) { best = r.Clone(); bestDate = date; }
         }
         return best;
+    }
+
+    /// <summary>
+    /// Compara o número da versão no começo da tag ("v0.6.0" &gt; "v0.5.9"; "v2026.12.01" &gt; "v2026.11.30.8"). Tags
+    /// sem número (o commit do XEN) ou com o mesmo número (várias do mandy no mesmo dia) dão 0: aí decide a data.
+    /// </summary>
+    public static int CompareVersions(string a, string b)
+    {
+        static long[] Nums(string t) =>
+            System.Text.RegularExpressions.Regex.Match(t, @"^[vV]?(\d+(?:\.\d+)*)") is { Success: true } m
+                ? m.Groups[1].Value.Split('.').Select(n => long.TryParse(n, out var v) ? v : 0).ToArray() : [];
+        var x = Nums(a);
+        var y = Nums(b);
+        if (x.Length == 0 || y.Length == 0) return 0;
+        for (var i = 0; i < Math.Max(x.Length, y.Length); i++)
+        {
+            var c = (i < x.Length ? x[i] : 0).CompareTo(i < y.Length ? y[i] : 0);
+            if (c != 0) return c;
+        }
+        return 0;
     }
 
     // ---- páginas do github.com (não são a API: não entram nas 60 consultas por hora)
@@ -301,7 +401,7 @@ public static class GitHub
 /// De onde vem um port que sai em releases do GitHub (Victory NVIDIA, sixmoon) e onde ele fica.
 /// </summary>
 /// <param name="AssetName">Parte do nome do arquivo da release (.exe ou .zip).</param>
-/// <param name="ExeName">Se for .zip: qual .exe de dentro é o principal. Vazio = o primeiro.</param>
+/// <param name="ExeName">Se for .zip: qual .exe de dentro é o principal (vários separados por "|": o primeiro que tiver). Vazio = o primeiro.</param>
 /// <param name="MirrorPrefix">Prefixo das tags de backup no repositório do Launcher do Rafa.</param>
 /// <param name="SubDir">Pasta dentro da pasta do jogo onde o zip é extraído. Vazio = a própria pasta do jogo.</param>
 public sealed record PortSource(string Owner, string Repo, string AssetName, string ExeName, string MirrorPrefix, string SubDir = "")
@@ -329,9 +429,12 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource Foxhound(Config c) =>
         new(c.FoxhoundOwner, c.FoxhoundRepo, c.FoxhoundAssetName, "victory.exe", c.FoxhoundMirrorTagPrefix, LauncherDoRafa.Foxhound.Folder);
 
-    /// <summary>O VIctory AMD fica em &lt;pasta do jogo&gt;\victory-amd (o victory.exe e o VIctory.ps1 dele).</summary>
+    /// <summary>
+    /// O VIctory AMD fica em &lt;pasta do jogo&gt;\victory-amd: o jaxe.exe e o jaxe.ps1 dele (o victory.exe e o VIctory.ps1
+    /// nas versões antes do nome novo).
+    /// </summary>
     public static PortSource Vamd(Config c) =>
-        new(c.VamdOwner, c.VamdRepo, c.VamdAssetName, "victory.exe", c.VamdMirrorTagPrefix, LauncherDoRafa.VictoryAmd.Folder);
+        new(c.VamdOwner, c.VamdRepo, c.VamdAssetName, LauncherDoRafa.VictoryAmd.ExeNames, c.VamdMirrorTagPrefix, LauncherDoRafa.VictoryAmd.Folder);
 
     /// <summary>O ScarlettPort fica em &lt;pasta do jogo&gt;\scarlettport (o ScarlettPort.exe e a pasta runtime com a engine).</summary>
     public static PortSource Scarlett(Config c) =>
@@ -358,6 +461,9 @@ public sealed class Updater(Config cfg, PortSource src)
     public async Task<ReleaseInfo> GetLatestAsync(CancellationToken ct)
     {
         if (src.MirrorOnly) return await GetMirrorAsync(ct) ?? throw new HttpRequestException("Ainda não tem versão compilada");
+        // a origem saiu do ar (apagada ou bloqueada): direto o backup, sem a resposta antiga guardada da origem
+        if (await GitHub.UpstreamGoneAsync(src.Owner, src.Repo, ct))
+            return await GetMirrorAsync(ct) ?? throw new HttpRequestException(Tr.F("O repositório do {0} saiu do ar e ainda não tem backup", src.Repo));
         try { return await GetUpstreamAsync(ct); }
         catch (OperationCanceledException) { throw; }
         catch (Exception upstreamError)
@@ -408,17 +514,17 @@ public sealed class Updater(Config cfg, PortSource src)
                 ? had with { Published = had.Published ?? date, Official = had.Official || official, Backup = had.Backup || backup }
                 : new VersionChoice(tag, date, official, backup);
         }
-        static IEnumerable<(string Tag, DateTimeOffset? Date)> Releases(JsonElement list) =>
-            list.EnumerateArray()
+        static IEnumerable<(string Tag, DateTimeOffset? Date)> Releases(IEnumerable<JsonElement> list) =>
+            list
                 .Where(r => !(r.TryGetProperty("draft", out var d) && d.GetBoolean()))
                 .Select(r => (GitHub.Str(r, "tag_name"),
                               DateTimeOffset.TryParse(GitHub.Str(r, "published_at"), out var p) ? (DateTimeOffset?)p : null));
 
-        if (!src.MirrorOnly)
+        if (!src.MirrorOnly && !await GitHub.UpstreamGoneAsync(src.Owner, src.Repo, ct))
         try
         {
             using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(src.Owner, src.Repo), ct, maxAge: TimeSpan.FromMinutes(10));
-            foreach (var (tag, date) in Releases(doc.RootElement)) Add(tag, date, true, false);
+            foreach (var (tag, date) in Releases(doc.RootElement.EnumerateArray())) Add(tag, date, true, false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch
@@ -428,21 +534,31 @@ public sealed class Updater(Config cfg, PortSource src)
         }
         try
         {
-            using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(cfg.LauncherOwner, cfg.LauncherRepo), ct, maxAge: TimeSpan.FromMinutes(10));
-            foreach (var (tag, date) in Releases(doc.RootElement))
+            // todas as páginas: os backups mais antigos passam das 100 releases mais novas do repositório do launcher
+            var list = await GitHub.ReleasePagesAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct, maxAge: TimeSpan.FromMinutes(10));
+            foreach (var (tag, date) in Releases(list))
                 if (tag.StartsWith(src.MirrorPrefix, StringComparison.OrdinalIgnoreCase))
                     Add(tag[src.MirrorPrefix.Length..], date, false, true); // a data da origem, se já veio, fica
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { /* sem a lista dos backups: só as da origem */ }
         if (all.Count == 0) throw new HttpRequestException("GitHub sem resposta");
-        return all.Values.OrderByDescending(v => v.Published ?? DateTimeOffset.MinValue).ThenByDescending(v => v.Tag, StringComparer.OrdinalIgnoreCase).ToList();
+        // da mais nova para a mais velha pelo número da versão (os backups saem fora de ordem); a data desempata
+        var sorted = all.Values.ToList();
+        sorted.Sort((a, b) =>
+        {
+            var c = GitHub.CompareVersions(b.Tag, a.Tag);
+            if (c == 0) c = (b.Published ?? DateTimeOffset.MinValue).CompareTo(a.Published ?? DateTimeOffset.MinValue);
+            return c != 0 ? c : StringComparer.OrdinalIgnoreCase.Compare(b.Tag, a.Tag);
+        });
+        return sorted;
     }
 
     /// <summary>Uma versão escolhida na tela VERSÕES: da origem; se ela não tiver mais (ou não responder), do backup.</summary>
     public async Task<ReleaseInfo> GetVersionAsync(string tag, CancellationToken ct)
     {
-        if (src.MirrorOnly) return await GetMirrorOfAsync(tag, ct) ?? throw new HttpRequestException(Tr.F("A versão {0} não está mais disponível", tag));
+        if (src.MirrorOnly || await GitHub.UpstreamGoneAsync(src.Owner, src.Repo, ct))
+            return await GetMirrorOfAsync(tag, ct) ?? throw new HttpRequestException(Tr.F("A versão {0} não está mais disponível", tag));
         try
         {
             using var doc = await GitHub.GetJsonAsync(
@@ -530,13 +646,15 @@ public sealed class Updater(Config cfg, PortSource src)
                 {
                     var exes = zip.Entries.Where(e => e.FullName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
                     mainExe = (!string.IsNullOrWhiteSpace(src.ExeName)
-                                  ? exes.FirstOrDefault(e => e.Name.Equals(src.ExeName, StringComparison.OrdinalIgnoreCase))
+                                  ? src.ExeName.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                                       .Select(name => exes.FirstOrDefault(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                                       .FirstOrDefault(e => e is not null)
                                   : exes.FirstOrDefault())?.FullName;
                 }
                 // o zip não tem o programa do port (veio o arquivo errado, ou o autor mudou o pacote): para aqui, sem
                 // gravar uma instalação que não abre
                 if (mainExe is null && !string.IsNullOrWhiteSpace(src.ExeName))
-                    throw new InvalidOperationException($"O arquivo {rel.Asset.Name} não tem o {src.ExeName}. Tente outra versão em VERSÕES.");
+                    throw new InvalidOperationException($"O arquivo {rel.Asset.Name} não tem o {src.ExeName.Split('|')[0]}. Tente outra versão em VERSÕES.");
                 var into = src.SubDir.Length > 0 ? Path.Combine(gameDir, src.SubDir) : gameDir;
                 Directory.CreateDirectory(into);
                 ZipFile.ExtractToDirectory(tmp, into, overwriteFiles: true);

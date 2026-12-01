@@ -2,14 +2,14 @@ namespace LauncherDoRafa;
 
 /// <summary>
 /// As opções do VIctory AMD e do foxhound no CONFIGURAR do launcher (antes abria a janela de cada um, a do VIctory AMD
-/// junto com um terminal). Os valores são exatamente os que os launchers deles gravam (victory.ini do VIctory.ps1;
+/// junto com um terminal). Os valores são exatamente os que os launchers deles gravam (jaxe.ini do jaxe.ps1, antes victory.ini do VIctory.ps1;
 /// launcher.ini do Foxhound.exe), então as duas janelas continuam lendo o mesmo e a do port segue para o avançado.
 /// </summary>
 public static class VamdSettings
 {
     private static readonly (string, string)[] OffOn = [("Off", "Desligado"), ("On", "Ligado")];
 
-    /// <summary>Os padrões do VIctory.ps1 ($Defaults).</summary>
+    /// <summary>Os padrões do jaxe.ps1 ($Defaults, os mesmos do VIctory.ps1).</summary>
     public static readonly Dictionary<string, string> Defaults = new()
     {
         ["Quality"] = "Auto", ["Resolution"] = "Auto", ["Console"] = "Auto", ["FrameRate"] = "Locked 30", ["RayTracing"] = "Off",

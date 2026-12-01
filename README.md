@@ -11,11 +11,13 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **NVIDIA** | [sixmoon](https://github.com/srmooon/sixmoon) | releases do repositório oficial |
 | **NVIDIA e AMD** | [cool_fox](https://github.com/DoubleGhosty/cool_fox) | releases do repositório oficial |
 | **NVIDIA** (em teste) | [foxhound](https://github.com/readmet3xt-lab/foxhound) | releases do repositório oficial |
-| **AMD** | [VIctory AMD](https://github.com/eikkapine/victory-amd) | releases do repositório oficial |
+| **AMD** | [VIctory AMD, hoje jaxe](https://github.com/eikkapine/jaxe) | releases do repositório oficial |
 | **NVIDIA e AMD** (em teste) | [mandy (Leonida Continued)](https://github.com/ProjectLeonida/mandy) | compilado pelo launcher (o mandy não publica o programa pronto) |
 | **NVIDIA e AMD** (em teste) | [ScarlettPort](https://github.com/ZigZagBoi1/ScarlettPort) | releases do repositório oficial |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.
+
+> **Ports sem repositório oficial:** em 01/12/2026 os repositórios do Victory NVIDIA e do ScarlettPort foram bloqueados no GitHub, e o do RAZDA4A XEN saiu do ar. O launcher percebe isso sozinho, marca o port com **SÓ BACKUP** e instala pelas versões guardadas aqui (os backups abaixo).
 
 <p align="center">
   <a href="https://github.com/RParagon/Launcher-do-rafa/releases/latest/download/LauncherDoRafa.exe"><img src="https://img.shields.io/badge/Baixar-LauncherDoRafa.exe-FF2A6D?style=for-the-badge&logo=windows&logoColor=white" alt="Baixar o LauncherDoRafa.exe" height="40"></a>
@@ -55,7 +57,7 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
    - **COOL FOX:** fica em `<pasta do jogo>\cool_fox` (o `victory.exe` dele não encosta no do Victory NVIDIA). O launcher abre o script do perfil da sua placa (`Play-VIctory*.cmd`) e guarda saves e cache em `%LOCALAPPDATA%\cool_fox`, separados do Victory NVIDIA. No CONFIGURAR: perfil, limite de FPS, resolução e escala.
    - **SIXMOON:** o `sixmoon.exe` fica em `<pasta do jogo>\sixmoon`. As principais opções do F1 dele dão para mudar no CONFIGURAR do launcher (gravadas no mesmo `sixmoon-settings.txt`) e a linha **SHADERS** pré-traduz os shaders como o F1 faz; as teclas mudam no F1, em CONTROLES. Saves, logs e cache ficam em `%LOCALAPPDATA%\sixmoon`.
    - **FOXHOUND (em teste):** fica em `<pasta do jogo>\foxhound`. O launcher abre o `Foxhound.exe` dele, e CONFIGURAR e PRÉ-COMPILAR abrem a janela de opções dele.
-   - **VICTORY AMD:** fica em `<pasta do jogo>\victory-amd`. O launcher abre o `VIctory.ps1` dele (com `-NoGui` para jogar e `-Warm` para pré-compilar); saves, cache, logs e o `victory.ini` ficam nessa pasta. CONFIGURAR abre a janela de opções dele.
+   - **VICTORY AMD (hoje jaxe):** fica em `<pasta do jogo>\victory-amd`. O launcher abre o `jaxe.ps1` dele (com `-NoGui` para jogar e `-Warm` para pré-compilar); saves, cache, logs e o `jaxe.ini` ficam nessa pasta. As versões de antes do nome novo (`VIctory.ps1`, `victory.ini`) continuam abrindo pela tela VERSÕES. CONFIGURAR abre a janela de opções dele.
    - **MANDY (em teste):** fica em `<pasta do jogo>\mandy`, com a estrutura do repositório dele e o `leonida.exe` compilado pelo workflow `build-mandy.yml` (sem o DLSS de imagem, que liga uma biblioteca da NVIDIA que não pode ser repassada; o Frame Generation funciona com o Streamline que o launcher baixa). O launcher abre o `scripts\play-d3d12.ps1` dele com as opções do CONFIGURAR; ele prepara os shaders que faltam antes de abrir. Saves e cache em `%LOCALAPPDATA%\Leonida\d3d12`, logs em `%LOCALAPPDATA%\Leonida\logs`. No Windows 10, baixa antes o Direct3D 12 novo da Microsoft (o `get-d3d12.ps1` dele).
    - **SCARLETTPORT:** fica em `<pasta do jogo>\scarlettport` (o `ScarlettPort.exe` e a pasta `runtime` com a engine). O launcher abre a engine direto (`ScarlettPort-Runtime.exe play ...`) com as opções do CONFIGURAR (perfil Series S/X, resolução, DLSS, geração de quadros, FPS, mouse e teclado) e pré-compila com o comando `preload` dela (nas versões antes da 0.6.0, `shaders` e `warm`). Tem mod menu, como os outros. Saves, cache, logs e as teclas (`bindings.ini`, o mesmo formato do Victory, editado em TECLAS) ficam em `%LOCALAPPDATA%\scarlett`. O Streamline da NVIDIA vai para `runtime\nvidia-sdk`, onde a engine procura.
 

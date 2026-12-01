@@ -33,7 +33,7 @@ public partial class MainWindow
         "scarlett" => new("scarlett", "ScarlettPort", _cfg.ScarlettOwner, _cfg.ScarlettRepo, "GPL", ["NVIDIA", "AMD", "DLSS", "Frame Gen"],
             T("Runtime próprio com a engine baseada no Victory NVIDIA, para NVIDIA e AMD, com DLSS, geração de quadros e importação de save do PS5."), "#FF2D95"),
         "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4"],
-            T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro."), "#D8434F"),
+            T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro. Desde 01/12/2026 se chama jaxe."), "#D8434F"),
         _ => new("nvidia", "Victory NVIDIA", _cfg.Owner, _cfg.Repo, "GPL-3.0", ["NVIDIA RTX", "GTX 16", "DLSS", "Frame Gen"],
             T("O port mais usado: feito para placas NVIDIA RTX e GTX 16, com DLSS, geração de quadros e o menu F1 completo."), "#338CED"),
     };
@@ -135,8 +135,26 @@ public partial class MainWindow
             }
         }
         var info = InfoOf(PortKey);
-        PortPageBy.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "");
+        var backup = OnlyBackup(PortKey);
+        var newName = NewNameOf(PortKey);
+        PortPageBy.Text = info.Name + (newName is null ? "" : " " + F("(agora {0})", newName)) + "  ·  " + F("por {0}", info.Owner)
+                          + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "") + (backup ? "  ·  " + T("pelo backup do launcher") : "");
         PortPageTags.Children.Clear();
+        // os avisos da origem vêm antes, na paleta do jogo (rosa e laranja do título), para quem passa o olho na capa
+        var notices = new List<(string Text, string? Tip)>();
+        if (backup) notices.Add((T("SÓ BACKUP"), OnlyBackupTip(PortKey)));
+        if (newName is not null) notices.Add((F("AGORA: {0}", newName.ToUpperInvariant()), F("O port mudou de nome para {0}. O launcher já usa o nome novo e continua abrindo as versões antigas.", newName)));
+        foreach (var (text, tip) in notices)
+        {
+            var chip = new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#B307020F")), BorderBrush = new SolidColorBrush(Color.Parse("#FF6FA6")), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2), Margin = new Thickness(0, 0, 6, 2),
+                Child = new TextBlock { Text = text, FontSize = 10, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#FFA45C")) },
+            };
+            if (tip is not null) ToolTip.SetTip(chip, tip);
+            PortPageTags.Children.Add(chip);
+        }
         foreach (var t in info.Tags)
         {
             var test = t == T("EM TESTE");
@@ -174,7 +192,8 @@ public partial class MainWindow
     private string[] RankedPorts() =>
         DefaultPortOrder.Where(AllPorts.Contains)
             .Select((p, i) => (p, i, h: _portHealth.TryGetValue(p, out var h) && h.Sessions >= 20 ? h.Rate : double.MaxValue))
-            .OrderBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
+            .OrderBy(x => OnlyBackup(x.p)) // os que perderam o repositório oficial (só pelo backup) depois dos que continuam
+            .ThenBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
 
     /// <summary>A barra lateral na ordem do mais estável (os mesmos botões, só mudam de lugar).</summary>
     private void SortSidebarPorts()
@@ -186,6 +205,51 @@ public partial class MainWindow
         if (now.SequenceEqual(wanted)) return;
         foreach (var b in wanted) list.Children.Remove(b);
         list.Children.AddRange(wanted);
+    }
+
+    // ------------------------------------------------------------------ a origem de cada port
+
+    /// <summary>O que aconteceu com o repositório oficial de cada port (pela página do GitHub, sem a cota da API).</summary>
+    private readonly Dictionary<string, (GitHub.RepoState State, string? NewName)> _origins = [];
+
+    /// <summary>O repositório oficial do port saiu do ar (apagado, privado ou bloqueado): ele só vem do backup do launcher.</summary>
+    private bool OnlyBackup(string port) => _origins.TryGetValue(port, out var o) && o.State is GitHub.RepoState.Gone or GitHub.RepoState.Blocked;
+
+    /// <summary>O nome novo de um port que mudou de nome (o VIctory AMD virou jaxe), para a etiqueta. null = o mesmo.</summary>
+    private string? NewNameOf(string port) =>
+        port == "vamd" ? "jaxe"
+        : _origins.TryGetValue(port, out var o) && o is { State: GitHub.RepoState.Renamed, NewName: { } n } ? n[(n.IndexOf('/') + 1)..] : null;
+
+    /// <summary>A explicação do "SÓ BACKUP" (dica da etiqueta e do cartão).</summary>
+    private string OnlyBackupTip(string port) =>
+        (_origins.TryGetValue(port, out var o) && o.State == GitHub.RepoState.Blocked
+            ? F("O repositório oficial do {0} foi bloqueado no GitHub.", InfoOf(port).Name)
+            : F("O repositório oficial do {0} saiu do GitHub (apagado ou fechado).", InfoOf(port).Name))
+        + " " + T("O launcher instala e atualiza pelas versões guardadas no backup dele (em VERSÕES dá para escolher qualquer uma). Versão nova só se o autor voltar a publicar.");
+
+    /// <summary>Confere a origem de cada port (uma vez por abertura) e reorganiza a lista: os que só têm backup vão para o fim.</summary>
+    private async Task LoadPortOriginsAsync()
+    {
+        var changed = false;
+        foreach (var port in AllPorts)
+        {
+            var info = InfoOf(port);
+            try
+            {
+                var state = await GitHub.RepoStateAsync(info.Owner, info.Repo, _cts.Token);
+                if (state.State == GitHub.RepoState.Unknown) continue; // sem resposta: não marca nada
+                if (_origins.TryGetValue(port, out var had) && had == state) continue;
+                _origins[port] = state;
+                changed = true;
+            }
+            catch (OperationCanceledException) { return; }
+            catch { /* segue */ }
+        }
+        if (!changed) return;
+        ShowPortPage();
+        SortSidebarPorts();
+        BuildLibraryFilters(); // o filtro "Só backup" aparece mesmo com a biblioteca fechada
+        if (LibraryShown) BuildLibrary();
     }
 
     /// <summary>A saúde dos 6 ports (o /recomenda de cada um: todas as placas, 14 dias). Sem servidor: os cartões ficam sem bolinha.</summary>

@@ -47,7 +47,13 @@ jobs:
           set -euo pipefail
 
           # O histórico do main sem os arquivos (só baixa o WAVE.json de cada commit, quando lê)
-          git clone -q --filter=blob:none --no-checkout --single-branch -b main "https://github.com/$UPSTREAM" up
+          # A origem saiu do ar (o clone pede login: apagada, privada ou bloqueada): não é falha daqui. Os backups já
+          # guardados continuam valendo (o launcher instala por eles), então avisa sem deixar o workflow vermelho.
+          if ! GIT_TERMINAL_PROMPT=0 git clone -q --filter=blob:none --no-checkout --single-branch -b main "https://github.com/$UPSTREAM" up; then
+            if gh api "repos/$UPSTREAM" >/dev/null 2>&1; then echo "O clone do $UPSTREAM falhou." >&2; exit 1; fi
+            echo "::notice::A origem $UPSTREAM saiu do ar. Nada novo para guardar; os backups daqui continuam valendo."
+            exit 0
+          fi
 
           # A wave de cada commit: o WAVE.json (da 13 em diante) ou o assunto do commit "release...Wave N" (antes).
           # Um commit sem nada disso fica na wave do anterior. Saída: "wave sha", do mais velho para o mais novo.

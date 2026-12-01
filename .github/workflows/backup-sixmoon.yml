@@ -72,13 +72,23 @@ jobs:
               cat upstream-notes.md
             } > notes.md
 
-            gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" \
+            # pré-lançamento na origem (versão de teste) continua pré-lançamento aqui: o launcher não instala sozinho
+            extra=()
+            if [ "$(gh api "repos/$UPSTREAM/releases/tags/$tag" -q .prerelease 2>/dev/null || echo false)" = true ]; then extra+=(--prerelease); fi
+            gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" "${extra[@]}" \
               --title "sixmoon $tag (backup)" --notes-file notes.md --latest=false
           }
           export -f backup_one
 
           if [ -n "$TAG_IN" ]; then tags="$TAG_IN"
-          else tags=$(gh api "repos/$UPSTREAM/releases?per_page=10" -q '.[] | select(.draft | not) | .tag_name'); fi
+          elif ! tags=$(gh api "repos/$UPSTREAM/releases?per_page=10" -q '.[] | select(.draft | not) | .tag_name' 2>upstream-err.txt); then
+            # a origem saiu do ar (apagada: 404; bloqueada: 451): não é falha daqui. Os backups já guardados continuam
+            # valendo (o launcher instala por eles), então avisa sem deixar o workflow vermelho de hora em hora.
+            if grep -qE 'HTTP (404|451)' upstream-err.txt; then
+              echo "::notice::A origem $UPSTREAM saiu do ar ($(tr -d '\n' < upstream-err.txt)). Nada novo para guardar; os backups daqui continuam valendo."
+              tags=""
+            else cat upstream-err.txt >&2; exit 1; fi
+          fi
           echo "Releases da origem: $(echo $tags)"
           failed=0 first=1
           for t in $tags; do
