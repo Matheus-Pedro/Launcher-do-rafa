@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.69 · 01/12/2026
 - 🛠️ VIctory AMD voltou a funcionar: o port mudou de nome para **jaxe** (jaxe.exe e jaxe.ps1) e o launcher dava "não tem o victory.exe" e não deixava jogar nem pré-compilar. Agora instala o jaxe na mesma pasta do VIctory AMD, leva junto as suas opções, e as versões antigas (em VERSÕES) continuam abrindo.
 - 🏷️ Ports que perderam o repositório oficial (hoje: Victory NVIDIA, ScarlettPort e RAZDA4A XEN) aparecem marcados com **SÓ BACKUP** e vão para o fim da lista, com o filtro "Só backup" na Biblioteca. Eles continuam instalando e atualizando pelas versões que o launcher guardou. O VIctory AMD mostra o nome novo (AGORA: JAXE).
 - 🛠️ Ports só pelo backup instalam sempre a versão mais nova de verdade (antes podia vir uma versão mais velha, ou a versão de teste do Victory NVIDIA), e a tela VERSÕES mostra todas as versões guardadas, da mais nova para a mais velha.
