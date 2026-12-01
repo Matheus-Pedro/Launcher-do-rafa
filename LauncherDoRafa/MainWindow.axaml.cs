@@ -1993,6 +1993,18 @@ public partial class MainWindow : Window
         catch { /* sem servidor: não mostra */ }
     }
 
+    /// <summary>A última linha com texto de um log escrito desde "since" (o arquivo do TERMINAL). null = nada.</summary>
+    private static string? LastMeaningfulLine(string file, DateTime since)
+    {
+        try
+        {
+            if (!File.Exists(file) || File.GetLastWriteTime(file) < since.AddSeconds(-5)) return null;
+            var last = Tail(file).Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0);
+            return last is null ? null : last.Length > 300 ? last[..300] : last;
+        }
+        catch { return null; }
+    }
+
     /// <summary>"1 queda a cada 3 h" / "2 quedas por hora": o que se entende na hora.</summary>
     private static string CrashesPerHour(double perHour) =>
         perHour >= 1 ? F("{0} quedas por hora", Math.Round(perHour, perHour < 10 ? 1 : 0).ToString(Tr.Culture))
@@ -2029,6 +2041,13 @@ public partial class MainWindow : Window
             {
                 crash = "mandy: " + why;
                 fresh = Mandy.StartOutput;
+            }
+            // os outros que não abriram: o que o port escreveu no TERMINAL (o arquivo do JOGAR) diz o porquê. Antes, o
+            // relatório dizia só "não apareceu em 60 segundos" (150 relatórios assim em 3 dias, sem pista nenhuma).
+            if (!seen && crash is null && LastMeaningfulLine(GameLogFile(port), started) is { } said)
+            {
+                crash = said;
+                fresh = GameLogFile(port);
             }
             var known = ErrorReports.Classify(crash);
             _settings.LogCheckedUntil[port] = DateTime.Now;

@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Quando o jogo não abre, o relatório agora leva o que o port escreveu (antes dizia só "não apareceu em 60 segundos"). E o antivírus bloqueando o sixmoon passa a ser reconhecido, com o botão que resolve.
 - ✅ ScarlettPort saiu do "em teste": tem ido bem para quem joga.
 - ✨ Ao clicar JOGAR, o terminal aparece e ganha a tela toda, com uma transição suave (os cartões de baixo saem). RECOLHER traz os cartões de volta.
 - 🎮 MOD MENU também no mandy e no ScarlettPort (em teste, como nos outros).
