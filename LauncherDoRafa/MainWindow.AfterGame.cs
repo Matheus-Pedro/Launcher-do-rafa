@@ -131,6 +131,12 @@ public partial class MainWindow
             SetStatus(T("Valeu! Tela preta no começo costuma ser o jogo montando os shaders: o PRÉ-COMPILAR faz isso antes, com a barra."), Green);
             ShowStatusAction(FixAction.ShowPreload, T("PRÉ-COMPILAR"));
         }
+        else if (reason == "não deu para começar")
+        {
+            // a tela de início só ouve o controle e o teclado com a janela do jogo na frente (com o foco)
+            SetStatus(T("Valeu! Na próxima vez, se a tela de início não aceitar o botão, clique uma vez na janela do jogo e aperte A (ou Enter). Se mesmo assim não for, mande o terminal: VER O TERMINAL, COPIAR."), Green);
+            ConsoleJumpBtn.IsVisible = true;
+        }
         else SetStatus(F("Valeu! Anotado: {0}.", label), Green);
     }
 
@@ -325,5 +331,6 @@ public partial class MainWindow
         ShortBlackBtn.Click += (_, _) => AnswerShortReason("tela preta", T("tela preta"));
         ShortFrozeBtn.Click += (_, _) => AnswerShortReason("travou ou lento", T("travou ou lento"));
         ShortTestBtn.Click += (_, _) => AnswerShortReason("só testando", T("só testando"));
+        ShortStartBtn.Click += (_, _) => AnswerShortReason("não deu para começar", T("não deu para começar"));
     }
 }
