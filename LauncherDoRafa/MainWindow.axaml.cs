@@ -2018,6 +2018,23 @@ public partial class MainWindow : Window
         TrackStarter(Process.Start(Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings))));
     }
 
+    /// <summary>PRÉ-COMPILAR do mandy: o script dele prepara os shaders numa janela e para antes de abrir o jogo.</summary>
+    private void PrepareMandy()
+    {
+        if (!HasGame) { SetNeedGame(); return; }
+        if (Installed is null) { SetStatus(T("Instale o mandy primeiro (o botão principal)."), Yellow); return; }
+        if (SaveBackups.GameRunning()) { SetStatus(T("O jogo já está aberto. Feche ele antes."), Yellow); return; }
+        try
+        {
+            var dir = MandyDir;
+            if (!File.Exists(System.IO.Path.Combine(dir, Mandy.Script)))
+                throw new InvalidOperationException(T("Não achei o script do mandy. Clique em tentar de novo para baixar outra vez."));
+            Process.Start(Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings), prepareOnly: true));
+            SetStatus(T("O mandy está preparando os shaders numa janela própria (minutos na primeira vez). Quando ela disser que está pronto, é só jogar."), Green);
+        }
+        catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
+    }
+
     /// <summary>CONFIGURAR, PRÉ-COMPILAR e TECLAS do VIctory AMD: ficam na janela do launcher dele.</summary>
     private void OpenVamdWindow(string mode)
     {
@@ -3548,9 +3565,10 @@ public partial class MainWindow : Window
         if (IsMandy)
         {
             // o script do mandy prepara os shaders sozinho antes de cada partida
-            PreloadStatus.Text = T("Automático no JOGAR ✓");
+            PreloadStatus.Text = T("Também no JOGAR ✓");
             PreloadStatus.Foreground = Green;
-            PreloadOpenBtn.Content = T("COMO FUNCIONA");
+            PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
+            ToolTip.SetTip(PreloadOpenBtn, T("Prepara os shaders do mandy agora, sem abrir o jogo (o JOGAR também prepara o que faltar)."));
             return;
         }
         var rec = PreloadRec;
@@ -3624,12 +3642,7 @@ public partial class MainWindow : Window
     {
         if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na tela de espera dele
         if (IsVamd) { OpenVamdWindow("-Warm"); return; }
-        if (IsMandy)
-        {
-            // o script do mandy já prepara os shaders que faltam antes de cada partida (é a janela que abre no JOGAR)
-            SetStatus(T("O mandy prepara os shaders sozinho antes de abrir o jogo: na primeira vez leva alguns minutos (a janela mostra o progresso), depois segundos."), Green);
-            return;
-        }
+        if (IsMandy) { PrepareMandy(); return; }
         if (_preloadRows.Count == 0) BuildPreloadSteps();
         if (!_preloadRunning)
         {
@@ -5317,6 +5330,7 @@ public partial class MainWindow : Window
         _portHealth["sixmoon"] = (0.04, 1456, "v1.0.0"); _portHealth["coolfox"] = (0.51, 1350, null);
         _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null); _portHealth["mandy"] = (0.09, 61, null);
         _myCompat = (_settings.Gpu, 41, 48);
+        SortSidebarPorts();
         BuildSettingsPanel();
         _preloadRows.Clear();
         ApplyVendorUi();

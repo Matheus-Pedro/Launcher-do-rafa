@@ -92,7 +92,12 @@ public static class Mandy
     /// O script deles: abre o jogo (antes prepara os shaders que faltam, numa janela com o progresso). Com -Log, o log
     /// do jogo vai para %LOCALAPPDATA%\Leonida\logs (para o relatório de erro e para pedir ajuda).
     /// </summary>
-    public static ProcessStartInfo StartInfo(string dir, string game, IReadOnlyDictionary<string, string> options)
+    /// <param name="prepareOnly">
+    /// PRÉ-COMPILAR: o script deles faz tudo o que faz antes de jogar (traduz os shaders e monta os pipelines das
+    /// partidas anteriores, com as opções do CONFIGURAR) e, no lugar de abrir o jogo, avisa que está pronto. O script não
+    /// tem um modo só de preparar: o Start-Process que abriria o leonida.exe é trocado, só nesta janela, por um aviso.
+    /// </param>
+    public static ProcessStartInfo StartInfo(string dir, string game, IReadOnlyDictionary<string, string> options, bool prepareOnly = false)
     {
         var psi = new ProcessStartInfo("powershell.exe")
         {
@@ -101,7 +106,7 @@ public static class Mandy
             CreateNoWindow = false, // a janela mostra a preparação dos shaders (pode levar minutos na primeira vez)
         };
         var args = new List<string> { "-Game", game.TrimEnd('\\', '/'), "-Log" };
-        args.AddRange(ArgsFor(options));
+        args.AddRange(ArgsFor(options).Where(a => !(prepareOnly && a == "-NoPrecompile")));
         var getD3d12 = Path.Combine(dir, "d3d12", "scripts", "get-d3d12.ps1");
         static string Q(string v) => "'" + v.Replace("'", "''") + "'";
         var play = $"& {Q(Path.Combine(dir, Script))} {string.Join(' ', args.Select(x => x.StartsWith('-') ? x : Q(x)))}"; // os nomes (-Game) sem aspas: com aspas viram texto
@@ -112,6 +117,17 @@ public static class Mandy
         var output = Q(StartOutput);
         psi.ArgumentList.Add("-NoProfile"); psi.ArgumentList.Add("-ExecutionPolicy"); psi.ArgumentList.Add("Bypass");
         psi.ArgumentList.Add("-Command");
+        if (prepareOnly)
+        {
+            const string skipGame =
+                "function Start-Process { $i = [array]::IndexOf($args, '-FilePath'); " +
+                "if ($i -ge 0 -and [IO.Path]::GetFileName([string]$args[$i + 1]) -like 'leonida*.exe') { return } " +
+                "Microsoft.PowerShell.Management\\Start-Process @args }; ";
+            psi.ArgumentList.Add(skipGame + $"& {{ {body} }}; Write-Host ''; Write-Host 'Shaders prontos! Pode fechar esta janela e jogar pelo launcher.' -ForegroundColor Green; " +
+                                 "Read-Host 'Aperte Enter para fechar' | Out-Null");
+            PortEnv.Clean(psi, "mandy");
+            return psi;
+        }
         psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -Variable mandyOut; " +
                              $"$mandyOut | Out-File -LiteralPath {output} -Encoding utf8");
         PortEnv.Clean(psi, "mandy"); // nada dos outros ports

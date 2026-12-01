@@ -291,7 +291,9 @@ public partial class MainWindow
     /// <summary>LB/RB na tela principal: o port anterior ou o próximo (NVIDIA, AMD, SIXMOON, COOL FOX).</summary>
     private void PadSwitchPort(int step)
     {
-        Button[] ports = [VendorNvidiaBtn, VendorAmdBtn, VendorSixmoonBtn, VendorCoolFoxBtn, VendorFoxhoundBtn, VendorVamdBtn, VendorMandyBtn];
+        // na ordem em que aparecem na barra lateral (do mais estável para o menos)
+        var ports = RankedPorts().Where(_cards.ContainsKey).Select(p => _cards[p].Button).ToArray();
+        if (ports.Length == 0) return;
         var now = Array.FindIndex(ports, p => p.Classes.Contains("selected"));
         var next = ports[((now < 0 ? 0 : now) + step + ports.Length) % ports.Length];
         PadActivate(next);

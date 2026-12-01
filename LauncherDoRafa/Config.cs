@@ -92,8 +92,7 @@ public sealed class Config
     /// <summary>Prefixo das releases do mandy compiladas pelo launcher (ex.: mandy-v2026.11.30-eec86d0).</summary>
     public string MandyMirrorTagPrefix { get; set; } = "mandy-";
 
-    // ---- Campanha das estrelas: a tela depois da abertura pedindo uma estrela no GitHub, até esse dia (aaaa-mm-dd) ou a meta
-    public string StarsCampaignUntil { get; set; } = "2027-01-15";
+    // ---- O "alerta de procurado": a tela pedindo uma estrela no GitHub, enquanto tiver mais gente online do que estrelas
     public int StarsGoal { get; set; } = 1000;
 
     // ---- Pasta do jogo

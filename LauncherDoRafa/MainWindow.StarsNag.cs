@@ -5,15 +5,15 @@ using Avalonia.Media;
 namespace LauncherDoRafa;
 
 /// <summary>
-/// A campanha das estrelas: depois da abertura, uma tela pedindo uma estrela no GitHub, com os números de agora (quantos
-/// estão com o launcher aberto e quantas estrelas tem) e a barra até a meta. Insistente, mas sem prender: o "Agora não"
-/// libera em poucos segundos, volta no máximo a cada 6 horas, e some de vez com "JÁ DEI ESTRELA", quando bate a meta ou
-/// quando a campanha acaba (Config.StarsCampaignUntil). Só o próprio GitHub dá a estrela: o botão abre o repositório.
+/// O "alerta de procurado": depois da abertura, de vez em quando, uma tela pedindo uma estrela no GitHub, com os números
+/// de agora (quantos estão com o launcher aberto e quantas estrelas tem) e a barra até a meta. Só aparece enquanto tem
+/// mais gente online do que estrelas, no máximo a cada 2 dias; o "Agora não" libera em poucos segundos, e some de vez
+/// com "JÁ DEI ESTRELA" ou quando bate a meta (Config.StarsGoal). Só o GitHub dá a estrela: o botão abre o repositório.
 /// </summary>
 public partial class MainWindow
 {
     private const int StarsNagWait = 4;              // segundos até liberar o "Agora não" e o ✕
-    private static readonly TimeSpan StarsNagEvery = TimeSpan.FromHours(6);
+    private static readonly TimeSpan StarsNagEvery = TimeSpan.FromDays(2);
     private int? _nagOnline;
     private int? _nagStars;
     private Avalonia.Threading.DispatcherTimer? _nagTimer;
@@ -21,9 +21,9 @@ public partial class MainWindow
     private readonly List<Path> _nagStarShapes = [];
     private bool _nagClicked;
 
+    /// <summary>Vale pedir: a pessoa não disse que já deu, não bateu a meta, e tem mais gente online agora do que estrelas.</summary>
     private bool StarsCampaignOn =>
-        DateTime.TryParse(_cfg.StarsCampaignUntil, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var until)
-        && DateTime.Now.Date <= until.Date && !_settings.StarsNagDone && !(_nagStars >= _cfg.StarsGoal);
+        !_settings.StarsNagDone && _nagOnline is { } on && _nagStars is { } st && on > st && st < _cfg.StarsGoal;
 
     private void InitStarsNag()
     {
@@ -55,8 +55,10 @@ public partial class MainWindow
     /// <summary>Depois da abertura: mostra a tela se a campanha está valendo e não apareceu nas últimas horas.</summary>
     private async Task MaybeShowStarsNagAsync()
     {
-        if (PreviewMode || !StarsCampaignOn) return;
+        if (PreviewMode || _settings.StarsNagDone) return;
         if (_settings.StarsNagLast is { } last && DateTime.Now - last < StarsNagEvery) return;
+        // os números (online e estrelas) chegam do servidor logo depois da abertura: espera até 30 s por eles
+        for (var i = 0; i < 30 && (_nagOnline is null || _nagStars is null); i++) await Task.Delay(1000);
         await Task.Delay(900); // deixa a tela assentar
         if (!StarsCampaignOn || SaveBackups.GameRunning() || IntroOverlay.IsVisible) return;
         ShowStarsNag();
