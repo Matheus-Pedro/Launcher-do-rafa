@@ -13,6 +13,7 @@ Nada da pessoa vai para o Mercado Pago: o e-mail do pagador é um genérico (MP_
 
 import json
 import os
+import hashlib
 import re
 import threading
 import time
@@ -161,12 +162,59 @@ def post_message(pid, nick, msg):
     return 200, {"ok": True}
 
 
-def mural(limit=30, admin=False):
+# Reações no mural: cada launcher (o código anônimo dele, guardado só como hash) liga ou desliga cada emoji de uma
+# mensagem. Só estes emojis.
+REACTIONS = ["❤️", "🔥", "😂", "👏", "🙏"]
+
+
+def _uid(uid):
+    uid = str(uid or "").strip()[:64]
+    return hashlib.sha256(("mural:" + uid).encode()).hexdigest()[:24] if len(uid) >= 8 else None
+
+
+def _reactions_db(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS mural_reacoes (
+        mid INTEGER, uid TEXT, emoji TEXT, ts REAL, PRIMARY KEY (mid, uid, emoji))""")
+    return c
+
+
+def mural(limit=30, admin=False, uid=None):
+    me = _uid(uid)
     with relatorios._db_lock:
-        c = _mural_db()
-        rows = c.execute(("SELECT pid, ts, nick, msg, hidden FROM mural" if admin else
-                          "SELECT ts, nick, msg FROM mural WHERE hidden=0") + " ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+        c = _reactions_db(_mural_db())
+        rows = c.execute(("SELECT rowid AS id, pid, ts, nick, msg, hidden FROM mural" if admin else
+                          "SELECT rowid AS id, ts, nick, msg FROM mural WHERE hidden=0") + " ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+        out = [dict(r) for r in rows]
+        for m in out:
+            counts = c.execute("SELECT emoji, COUNT(*) AS n FROM mural_reacoes WHERE mid=? GROUP BY emoji", (m["id"],)).fetchall()
+            m["reacoes"] = {r["emoji"]: r["n"] for r in counts if r["emoji"] in REACTIONS}
+            m["minhas"] = [r["emoji"] for r in c.execute(
+                "SELECT emoji FROM mural_reacoes WHERE mid=? AND uid=?", (m["id"], me)).fetchall()] if me else []
+    return out
+
+
+def react(mid, uid, emoji):
+    """Liga ou desliga a reação deste launcher numa mensagem do mural. Devolve (código HTTP, resposta)."""
+    me = _uid(uid)
+    if emoji not in REACTIONS or me is None:
+        return 400, {"erro": "reação inválida"}
+    try:
+        mid = int(mid)
+    except (TypeError, ValueError):
+        return 400, {"erro": "mensagem inválida"}
+    with relatorios._db_lock:
+        c = _reactions_db(_mural_db())
+        if not c.execute("SELECT 1 FROM mural WHERE rowid=? AND hidden=0", (mid,)).fetchone():
+            return 404, {"erro": "mensagem não existe"}
+        if c.execute("SELECT 1 FROM mural_reacoes WHERE mid=? AND uid=? AND emoji=?", (mid, me, emoji)).fetchone():
+            c.execute("DELETE FROM mural_reacoes WHERE mid=? AND uid=? AND emoji=?", (mid, me, emoji))
+            on = False
+        else:
+            c.execute("INSERT INTO mural_reacoes (mid, uid, emoji, ts) VALUES (?,?,?,?)", (mid, me, emoji, time.time()))
+            on = True
+        c.commit()
+        n = c.execute("SELECT COUNT(*) FROM mural_reacoes WHERE mid=? AND emoji=?", (mid, emoji)).fetchone()[0]
+    return 200, {"ok": True, "ligada": on, "total": n}
 
 
 def hide(pid, hidden):

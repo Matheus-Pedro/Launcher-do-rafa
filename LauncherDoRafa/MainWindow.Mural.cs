@@ -1,0 +1,202 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// MURAL no menu da esquerda: os recados de quem ajudou pela caixinha (os mesmos do mural da caixinha), com reações. Cada
+/// launcher liga ou desliga cada emoji de um recado (o servidor guarda só um hash do código anônimo dele). Deixar um
+/// recado é pelo botão discreto lá embaixo, que abre a caixinha: o recado vem depois do Pix (o servidor confere o
+/// pagamento). O item do menu só aparece quando tem recado no mural ou a caixinha está ligada.
+/// </summary>
+public partial class MainWindow
+{
+    private static readonly string[] MuralDefaultReactions = ["❤️", "🔥", "😂", "👏", "🙏"];
+
+    private sealed class MuralItem
+    {
+        public long Id;
+        public string Nick = "", Msg = "";
+        public double Ts;
+        public Dictionary<string, int> Counts = new();
+        public HashSet<string> Mine = new();
+    }
+
+    private List<MuralItem> _mural = new();
+    private string[] _muralReactions = MuralDefaultReactions;
+    private bool _muralDemo;
+
+    private void InitMural()
+    {
+        NavMuralBtn.Click += (_, _) => OpenPage(MuralOverlay, OpenMural);
+        MuralCloseBtn.Click += (_, _) => MuralOverlay.IsVisible = false;
+        MuralLeaveBtn.Click += (_, _) => OpenDonate();
+        Opened += (_, _) => _ = RefreshMuralNavAsync();
+    }
+
+    /// <summary>Na abertura: o item MURAL aparece se tem recado (ou a caixinha está ligada para deixar o primeiro).</summary>
+    private async Task RefreshMuralNavAsync()
+    {
+        if (PreviewMode) return;
+        await LoadMuralItemsAsync();
+        // a caixinha responde depois: dá um tempo para o DonateOn valer
+        for (var i = 0; i < 10 && _mural.Count == 0 && !DonateOn; i++) await Task.Delay(1000);
+        NavMuralBtn.IsVisible = _mural.Count > 0 || DonateOn;
+    }
+
+    private async Task LoadMuralItemsAsync()
+    {
+        if (_muralDemo || !Online.Enabled(_cfg)) return;
+        try
+        {
+            var url = $"{_cfg.OnlineUrl.TrimEnd('/')}/doar/mural?uid={Uri.EscapeDataString(_settings.InstallId)}";
+            using var doc = await GitHub.Http.GetFromJsonAsync<JsonDocument>(url, _cts.Token);
+            if (doc is null) return;
+            var root = doc.RootElement;
+            if (root.TryGetProperty("reacoes", out var r) && r.ValueKind == JsonValueKind.Array)
+            {
+                var list = r.EnumerateArray().Select(e => e.GetString() ?? "").Where(e => e.Length > 0).ToArray();
+                if (list.Length > 0) _muralReactions = list;
+            }
+            var items = new List<MuralItem>();
+            foreach (var m in root.GetProperty("mensagens").EnumerateArray())
+            {
+                var it = new MuralItem
+                {
+                    Id = m.TryGetProperty("id", out var id) ? id.GetInt64() : 0,
+                    Nick = m.GetProperty("nick").GetString() ?? "",
+                    Msg = m.GetProperty("msg").GetString() ?? "",
+                    Ts = m.GetProperty("ts").GetDouble(),
+                };
+                if (m.TryGetProperty("reacoes", out var c) && c.ValueKind == JsonValueKind.Object)
+                    foreach (var p in c.EnumerateObject()) it.Counts[p.Name] = p.Value.GetInt32();
+                if (m.TryGetProperty("minhas", out var mine) && mine.ValueKind == JsonValueKind.Array)
+                    foreach (var e in mine.EnumerateArray()) it.Mine.Add(e.GetString() ?? "");
+                items.Add(it);
+            }
+            _mural = items;
+        }
+        catch { /* sem mural agora: fica o que já tinha */ }
+    }
+
+    private void OpenMural()
+    {
+        MuralOverlay.IsVisible = true;
+        MuralLeaveBtn.IsVisible = DonateOn;
+        ShowMural();
+        if (!_muralDemo) _ = LoadMuralItemsAsync().ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(ShowMural));
+    }
+
+    private void ShowMural()
+    {
+        MuralList.Children.Clear();
+        MuralNote.Text = _mural.Count == 0 ? "" : F("{0} recados", _mural.Count);
+        if (_mural.Count == 0)
+        {
+            MuralList.Children.Add(new TextBlock
+            {
+                Text = DonateOn ? T("Ainda vazio. Que tal ser o primeiro?") : T("Ainda não tem recado no mural."),
+                FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")), TextWrapping = TextWrapping.Wrap,
+            });
+            return;
+        }
+        foreach (var it in _mural) MuralList.Children.Add(MuralCard(it));
+    }
+
+    private Control MuralCard(MuralItem it)
+    {
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        head.Children.Add(new TextBlock { Text = it.Nick, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#FFD166")) });
+        head.Children.Add(new TextBlock { Text = Ago(it.Ts), FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#66FFFFFF")), VerticalAlignment = VerticalAlignment.Center });
+        var reactions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var emoji in _muralReactions) reactions.Children.Add(ReactionChip(it, emoji));
+        var box = new StackPanel { Spacing = 3 };
+        box.Children.Add(head);
+        box.Children.Add(new TextBlock { Text = it.Msg, FontSize = 13, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+        box.Children.Add(reactions);
+        return new Border
+        {
+            Background = new SolidColorBrush(Color.Parse("#D90D0619")), BorderBrush = new SolidColorBrush(Color.Parse("#26FFFFFF")),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), Child = box,
+        };
+    }
+
+    private Button ReactionChip(MuralItem it, string emoji)
+    {
+        var n = it.Counts.GetValueOrDefault(emoji);
+        var mine = it.Mine.Contains(emoji);
+        var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        label.Children.Add(new TextBlock { Text = emoji, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji") });
+        if (n > 0)
+            label.Children.Add(new TextBlock
+            {
+                Text = n.ToString("N0", Tr.Culture), FontSize = 11, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = new SolidColorBrush(Color.Parse(mine ? "#FFFFFF" : "#B3FFFFFF")),
+            });
+        var chip = new Button
+        {
+            Content = label, Padding = new Thickness(9, 3), Margin = new Thickness(0, 0, 6, 4), CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(Color.Parse(mine ? "#55FF2A6D" : "#14FFFFFF")),
+            BorderBrush = new SolidColorBrush(Color.Parse(mine ? "#FF7AA2" : "#26FFFFFF")), BorderThickness = new Thickness(1),
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+        };
+        ToolTip.SetTip(chip, mine ? T("Tirar a sua reação") : T("Reagir"));
+        chip.Click += async (_, _) => await ToggleReactionAsync(it, emoji);
+        return chip;
+    }
+
+    /// <summary>Liga ou desliga a reação: muda na tela na hora e confere com o servidor (volta se não deu).</summary>
+    private async Task ToggleReactionAsync(MuralItem it, string emoji)
+    {
+        var on = !it.Mine.Contains(emoji);
+        void Apply(bool turnOn)
+        {
+            if (turnOn) { it.Mine.Add(emoji); it.Counts[emoji] = it.Counts.GetValueOrDefault(emoji) + 1; }
+            else { it.Mine.Remove(emoji); it.Counts[emoji] = Math.Max(0, it.Counts.GetValueOrDefault(emoji) - 1); }
+        }
+        Apply(on);
+        ShowMural();
+        if (_muralDemo || !Online.Enabled(_cfg)) return;
+        try
+        {
+            using var resp = await GitHub.Http.PostAsync($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/reagir",
+                Json(new { id = it.Id, uid = _settings.InstallId, emoji }), _cts.Token);
+            if (resp.IsSuccessStatusCode)
+            {
+                using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(_cts.Token));
+                var root = doc.RootElement;
+                if (root.TryGetProperty("ligada", out var l))
+                {
+                    if (l.GetBoolean()) it.Mine.Add(emoji); else it.Mine.Remove(emoji);
+                }
+                if (root.TryGetProperty("total", out var t)) it.Counts[emoji] = t.GetInt32();
+                ShowMural();
+                return;
+            }
+        }
+        catch { /* sem servidor agora */ }
+        Apply(!on); // não ficou: volta como estava
+        ShowMural();
+        MuralNote.Text = T("Não deu para reagir agora. Tente de novo daqui a pouco.");
+    }
+
+    /// <summary>Para as prévias: o mural com recados e reações de exemplo.</summary>
+    internal void DemoMural()
+    {
+        _muralDemo = true;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        _mural =
+        [
+            new() { Id = 1, Nick = "Juvitando", Msg = "Bora tropa! Launcher brabo demais, valeu Rafa!", Ts = now - 600, Counts = new() { ["❤️"] = 24, ["🔥"] = 11 }, Mine = ["❤️"] },
+            new() { Id = 2, Nick = "Anônimo", Msg = "Feliz Natal pra galera dos ports", Ts = now - 7200, Counts = new() { ["🙏"] = 6, ["👏"] = 3 } },
+            new() { Id = 3, Nick = "Kaique", Msg = "Rodando liso no sixmoon com o controle, top demais", Ts = now - 90000, Counts = new() { ["🔥"] = 8, ["😂"] = 1 } },
+        ];
+        NavMuralBtn.IsVisible = true;
+        OpenPage(MuralOverlay, OpenMural);
+        MuralLeaveBtn.IsVisible = true;
+    }
+}

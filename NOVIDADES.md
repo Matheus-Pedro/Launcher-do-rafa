@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 💬 Novo: MURAL no menu da esquerda, com os recados de quem ajudou o projeto. Dá para reagir a cada recado com um clique (❤️ 🔥 😂 👏 🙏) e, discretamente lá embaixo, deixar o seu (pela caixinha).
+- ⭐ Quem já deu estrela agora vê o alerta de procurado a cada 5 aberturas, com um botão que copia um convite para mandar a um amigo.
+- 🛠️ Corrigido: a caixinha (o coração) abria por trás das telas de Relatórios, Pastas e Saves.
 
 ## v3.0.62 · 01/12/2026
 - 🛠️ Corrigido: no sixmoon 1.x, com o "Mouse e teclado" ligado (a configuração recomendada dele liga), o controle só funcionava no F1 e o jogo não aceitava o A na tela de início, nem aberto pelo sixmoon.exe. Agora, com um controle de Xbox conectado, o launcher desliga o mouse e teclado do sixmoon sozinho (como já fazia no Victory) e liga de volta quando você jogar sem controle. A opção também aparece em CONFIGURAR.

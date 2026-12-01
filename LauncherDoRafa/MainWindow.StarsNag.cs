@@ -8,17 +8,16 @@ namespace LauncherDoRafa;
 /// O "alerta de procurado": depois da abertura, de vez em quando, uma tela pedindo uma estrela no GitHub, com os números
 /// de agora (quantos estão com o launcher aberto e quantas estrelas tem) e a barra até a meta. Só aparece enquanto tem
 /// mais gente online do que estrelas, no máximo a cada 2 dias; o "Agora não" libera em poucos segundos. Quem diz "JÁ DEI
-/// ESTRELA" ainda vê mais algumas vezes (StarsNagAfterDone, uma por semana), com um texto de agradecimento que pede para
-/// conferir a estrela e chamar mais gente; some de vez depois disso ou quando bate a meta (Config.StarsGoal). Só o
-/// GitHub dá a estrela: o botão abre o repositório.
+/// ESTRELA" continua vendo a cada 5 aberturas do launcher, com o agradecimento e o pedido para indicar um amigo (o botão
+/// copia um convite com o link); some de vez quando bate a meta (Config.StarsGoal). Só o GitHub dá a estrela: o botão
+/// abre o repositório.
 /// </summary>
 public partial class MainWindow
 {
     private const int StarsNagWait = 4;              // segundos até liberar o "Agora não" e o ✕
     private static readonly TimeSpan StarsNagEvery = TimeSpan.FromDays(2);
-    /// <summary>Depois do "JÁ DEI ESTRELA": mais quantas vezes e de quanto em quanto tempo (para reforçar).</summary>
-    private const int StarsNagAfterDoneTimes = 3;
-    private static readonly TimeSpan StarsNagAfterDoneEvery = TimeSpan.FromDays(7);
+    /// <summary>Depois do "JÁ DEI ESTRELA": volta a cada quantas aberturas do launcher (indicar um amigo).</summary>
+    private const int StarsNagDoneEveryStarts = 5;
     private int? _nagOnline;
     private int? _nagStars;
     private Avalonia.Threading.DispatcherTimer? _nagTimer;
@@ -32,8 +31,17 @@ public partial class MainWindow
 
     private void InitStarsNag()
     {
-        StarsNagGoBtn.Click += (_, _) =>
+        StarsNagGoBtn.Click += async (_, _) =>
         {
+            if (_settings.StarsNagDone)
+            {
+                // quem já deu estrela: o convite para um amigo vai para a área de transferência
+                if (Clipboard is { } cb) await cb.SetTextAsync(InviteText);
+                _nagClicked = true;
+                StarsNagGoText.Text = T("✓ CONVITE COPIADO");
+                StarsNagLaterBtn.IsEnabled = StarsNagCloseBtn.IsEnabled = true;
+                return;
+            }
             OpenUrl(RepoUrl);
             _nagClicked = true;
             StarsNagGoText.Text = T("VALEU! JÁ DEI A ESTRELA");
@@ -43,6 +51,7 @@ public partial class MainWindow
         };
         StarsNagDoneBtn.Click += (_, _) =>
         {
+            if (_settings.StarsNagDone) { OpenUrl(RepoUrl); return; } // CONFERIR MINHA ESTRELA
             // a partir daqui só os lembretes de agradecimento (poucos, uma vez por semana)
             if (!_settings.StarsNagDone) { _settings.StarsNagDone = true; _settings.StarsNagAfterDone = 0; }
             _settings.Save();
@@ -69,22 +78,36 @@ public partial class MainWindow
     private async Task MaybeShowStarsNagAsync()
     {
         if (PreviewMode) return;
-        if (_settings.StarsNagDone && _settings.StarsNagAfterDone >= StarsNagAfterDoneTimes) return;
-        var every = _settings.StarsNagDone ? StarsNagAfterDoneEvery : StarsNagEvery;
-        if (_settings.StarsNagLast is { } last && DateTime.Now - last < every) return;
+        if (_settings.StarsNagDone)
+        {
+            // quem já deu estrela: uma vez a cada 5 aberturas, pedindo para indicar um amigo
+            _settings.StarsNagStarts++;
+            _settings.Save();
+            if (_settings.StarsNagStarts < StarsNagDoneEveryStarts) return;
+        }
+        else if (_settings.StarsNagLast is { } last && DateTime.Now - last < StarsNagEvery) return;
         // os números (online e estrelas) chegam do servidor logo depois da abertura: espera até 30 s por eles
         for (var i = 0; i < 30 && (_nagOnline is null || _nagStars is null); i++) await Task.Delay(1000);
         await Task.Delay(900); // deixa a tela assentar
-        if (!StarsCampaignOn || SaveBackups.GameRunning() || IntroOverlay.IsVisible) return;
+        var on = _settings.StarsNagDone ? _nagStars is not { } st || st < _cfg.StarsGoal : StarsCampaignOn;
+        if (!on || SaveBackups.GameRunning() || IntroOverlay.IsVisible) return;
         ShowStarsNag();
     }
 
     private void ShowStarsNag()
     {
         _nagClicked = false;
-        StarsNagGoText.Text = _settings.StarsNagDone ? T("CONFERIR MINHA ESTRELA") : T("DAR MINHA ESTRELA");
-        StarsNagDoneBtn.IsVisible = !_settings.StarsNagDone;
-        if (_settings.StarsNagDone && !PreviewMode) _settings.StarsNagAfterDone++;
+        var done = _settings.StarsNagDone;
+        StarsNagGoText.Text = done ? T("COPIAR CONVITE PARA UM AMIGO") : T("DAR MINHA ESTRELA");
+        StarsNagDoneBtn.Content = done ? T("CONFERIR MINHA ESTRELA") : T("JÁ DEI ESTRELA ✓");
+        StarsNagTitle.Text = done ? T("AGORA CHAMA UM AMIGO!") : T("O LAUNCHER PRECISA DE VOCÊ!");
+        StarsNagWhy.Text = done
+            ? T("Manda o convite no grupo, no Discord ou pra aquele amigo que ainda joga sem o launcher. Quanto mais gente usando e dando estrela, mais os ports melhoram.")
+            : T("O launcher é de graça e feito na raça. Cada estrela faz ele aparecer pra mais gente no GitHub e dá gás pra quem faz os ports continuar. É grátis e leva 10 segundos.");
+        StarsNagSteps.Text = done
+            ? T("1. Copie o convite  ·  2. Mande pra um amigo  ·  3. Peça pra ele dar a estrela também")
+            : T("1. Clique no botão  ·  2. Entre no GitHub (criar conta é grátis)  ·  3. Clique em \"Star\"");
+        if (done && !PreviewMode) { _settings.StarsNagAfterDone++; _settings.StarsNagStarts = 0; }
         StarsNagLaterBtn.IsEnabled = StarsNagCloseBtn.IsEnabled = false;
         UpdateStarsNag();
         StarsNagOverlay.IsVisible = true;
@@ -111,9 +134,9 @@ public partial class MainWindow
         StarsNagFact.Text = _settings.StarsNagDone
             ? (_nagOnline, stars) switch
             {
-                ({ } on, { } st) => F("Valeu pela estrela! Agora são {0} pessoas com o launcher aberto e só {1} estrelas: confere se a sua ficou marcada e manda o link pra quem joga com você.",
+                ({ } on, { } st) => F("Valeu pela estrela! Agora são {0} pessoas com o launcher aberto e só {1} estrelas. Indica o launcher pra quem joga com você?",
                     on.ToString("N0", Tr.Culture), st.ToString("N0", Tr.Culture)),
-                _ => T("Valeu pela estrela! Confere se ela ficou marcada e manda o link pra quem joga com você: cada estrela ajuda o projeto a crescer."),
+                _ => T("Valeu pela estrela! Indica o launcher pra quem joga com você: cada amigo que chega e dá estrela ajuda o projeto a crescer."),
             }
             : (_nagOnline, stars) switch
         {
@@ -158,6 +181,9 @@ public partial class MainWindow
             else StarsNagLaterBtn.Content = F("Agora não ({0})", left);
         }
     }
+
+    /// <summary>O convite que vai para a área de transferência (para colar no grupo ou mandar pra um amigo).</summary>
+    private string InviteText => F("Bora jogar GTA VI no PC com o Launcher do Rafa! Instala e atualiza os ports com um clique: {0} (e dá uma estrela lá ⭐)", RepoUrl);
 
     /// <summary>Para as prévias: a tela no meio da animação, com números de exemplo.</summary>
     internal void DemoStarsNag()
