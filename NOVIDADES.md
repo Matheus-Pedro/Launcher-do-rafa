@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: o VIctory AMD às vezes era instalado com o arquivo errado (o código-fonte, que vem junto na release), e o launcher dizia "precisa estar instalado na pasta do jogo". Agora ele sempre pega o pacote certo, e quem ficou assim é consertado sozinho ao abrir o launcher.
 
 ## v3.0.67 · 01/12/2026
 - ✨ Alerta de procurado mais bonito: os botões de baixo ficam juntos e do mesmo tamanho, e para quem já deu estrela o convite aparece à vista, com o botão COPIAR O CONVITE.
