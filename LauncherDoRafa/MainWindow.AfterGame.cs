@@ -189,7 +189,8 @@ public partial class MainWindow
     private async Task<bool> ConfirmTrustAsync(string port)
     {
         var info = InfoOf(port);
-        if (!info.Tags.Contains(T("EM TESTE")) || _settings.TrustedPorts.Contains(port) || PreviewMode) return true;
+        // o mandy não pergunta: o launcher compila o código deles aqui, a pedido do Rafa
+        if (port == "mandy" || !info.Tags.Contains(T("EM TESTE")) || _settings.TrustedPorts.Contains(port) || PreviewMode) return true;
         FillTrust(port);
         _trustAnswer = new TaskCompletionSource<bool>();
         TrustOverlay.IsVisible = true;
@@ -208,9 +209,7 @@ public partial class MainWindow
     {
         var info = InfoOf(port);
         TrustTitle.Text = F("{0} ESTÁ EM TESTE", info.Name.ToUpper(Tr.Culture));
-        TrustText.Text = port == "mandy"
-            ? F("O {0} é feito por {1} (github.com/{1}/{2}). Eles não publicam o programa pronto: o launcher compila o código deles no GitHub, sem mudar nada, e instala.", info.Name, info.Owner, info.Repo)
-            : F("O {0} é feito por {1} (github.com/{1}/{2}). O launcher baixa o programa direto de lá (ou do backup da mesma versão), sem mudar nada, e instala.", info.Name, info.Owner, info.Repo);
+        TrustText.Text = F("O {0} é feito por {1} (github.com/{1}/{2}). O launcher baixa o programa direto de lá (ou do backup da mesma versão), sem mudar nada, e instala.", info.Name, info.Owner, info.Repo);
         TrustDetail.Text = T("Ninguém revisa esse código antes: é um port novo, ainda em teste. Ele roda no seu PC como qualquer programa. Instale se confia no autor. Os seus saves ficam separados dos outros ports.");
         TrustRepoBtn.Tag = $"https://github.com/{info.Owner}/{info.Repo}";
     }
