@@ -40,6 +40,7 @@ public partial class MainWindow
         _prepKey = HasFolder ? PreloadRecKey : "";
         _prepTag = Installed?.Tag ?? "";
         _prepStarted = DateTime.Now;
+        if (_prepPort == "foxhound") StartConsole("foxhound", T("PRÉ-COMPILAR"), [Foxhound.PrepareLog]);
         _prepTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => TickPrep());
         _prepTimer.Start();
         SetPrepStatus();
@@ -134,6 +135,7 @@ public partial class MainWindow
         }
 
         _prepTimer?.Stop();
+        StopConsoleSoon(_prepPort);
         if (_prepBar) { Progress.IsVisible = false; _prepBar = false; }
         _progStep = 0;
         var took = DateTime.Now - _prepStarted;

@@ -162,6 +162,7 @@ public partial class MainWindow : Window
         InitLibrary();
         InitPages();
         InitAfterGame();
+        InitConsole();
         InitDonate();
         ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
@@ -234,7 +235,7 @@ public partial class MainWindow : Window
         };
         UpdateBannerBtn.Click += async (_, _) => await ApplyBannerUpdateAsync();
         UpdateBannerClose.Click += (_, _) => DismissBanner();
-        PreloadOpenBtn.Click += (_, _) => OpenPreload();
+        PreloadOpenBtn.Click += async (_, _) => await PreloadButtonAsync();
         PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
         PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
         PreloadBeforePlayCheck.IsCheckedChanged += (_, _) => { _settings.PreloadBeforePlay = PreloadBeforePlayCheck.IsChecked == true; _settings.Save(); };
@@ -659,6 +660,7 @@ public partial class MainWindow : Window
     {
         ShowPortPage();
         ShowLastSession();
+        RefreshTerminalMode(); // o terminal do port que ficou escolhido (se ele tem algo rodando)
         Avalonia.Threading.Dispatcher.UIThread.Post(ApplyDefaultPreset); // o preset de todos os ports, se este ainda não recebeu
         var amd = IsAmd;
         var six = IsSixmoon;
@@ -807,7 +809,7 @@ public partial class MainWindow : Window
             // preparar antes de jogar (ligado em PRÉ-COMPILAR): versão nova do port, driver novo ou nunca feito. Abre a
             // tela com as etapas e, quando terminar, o JOGAR continua sozinho.
             _playAfterPreload = withMods;
-            OpenPreload();
+            if (!PreparePreload()) { _playAfterPreload = null; UpdatePreloadButtons(); PreloadOverlay.IsVisible = true; return; }
             await StartOrStopPreloadAsync();
             return;
         }
@@ -833,6 +835,8 @@ public partial class MainWindow : Window
             // o port herda a variável do launcher na hora em que abre: "1" só durante esse Start
             ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey));
             _gameWithMods = withMods && ModMenu.Supported(PortKey);
+            var (consoleFiles, consoleDirs) = GameConsoleSources(PortKey);
+            StartConsole(PortKey, T("JOGAR"), consoleFiles, consoleDirs); // o TERMINAL da página mostra o que o port escreve
             if (IsAmd) StartXen();
             else if (IsSixmoon) StartSixmoon(exe);
             else if (IsCoolFox) StartCoolFox();
@@ -840,15 +844,14 @@ public partial class MainWindow : Window
             else if (IsVamd) StartVamd("-NoGui");
             else if (IsMandy) StartMandy();
             else if (IsScarlett) StartScarlett();
-            else if (HasExtraEnv("nvidia"))
+            else
             {
-                // com variáveis extras (AVANÇADO): sem o shell, para passar as variáveis
+                // sem janela preta: o que o Victory escreve vai para o TERMINAL da página (e as variáveis extras do AVANÇADO)
                 var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! };
                 PortEnv.Clean(psi, "nvidia");
                 ApplyExtraEnv(psi, "nvidia");
-                Process.Start(psi);
+                TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("nvidia"))));
             }
-            else Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! });
             ModMenu.SetForNextLaunch(false);
             WatchGame();
             if (ModsRunning || _settings.ReturnAfterGame || Online.Enabled(_cfg)) // com o contador: fica para contar "jogando"
@@ -905,7 +908,7 @@ public partial class MainWindow : Window
         var psi = Xen.BatStartInfo(dir, bat, "--no-gui");
         PortEnv.Clean(psi, "amd"); // nada do Victory NVIDIA nem do sixmoon (ele usa a pasta e as opções dele)
         ApplyExtraEnv(psi, "amd");
-        TrackStarter(Process.Start(psi));
+        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("amd")))); // sem a janela do console: vai para o TERMINAL
     }
 
     // ------------------------------------------------------------------ pastas (tudo do port num lugar só)
@@ -2002,6 +2005,7 @@ public partial class MainWindow : Window
     private void CheckGameEnded(bool seen, TimeSpan since)
     {
         var port = PortKey;
+        StopConsoleSoon(port);
         var started = _gameStarted;
         var portName = PortWithVersion;
         var version = Installed?.Tag ?? "";
@@ -2147,7 +2151,10 @@ public partial class MainWindow : Window
         if (!File.Exists(System.IO.Path.Combine(dir, VictoryAmd.Script)))
             throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", VictoryAmd.Script));
         VictoryAmd.SetGameDir(dir, _settings.GamePath);
-        var p = Process.Start(VictoryAmd.StartInfo(dir, mode));
+        // JOGAR: o script dele sem janela, e o jogo e a preparação dele no console escondido (saída para o TERMINAL)
+        var p = Process.Start(mode == "-NoGui"
+            ? VictoryAmd.PlayHidden(dir, GameLogFile("vamd"), GameLogFile("vamd-erros"), GameLogFile("vamd-preparo"), GameLogFile("vamd-preparo-erros"))
+            : VictoryAmd.StartInfo(dir, mode));
         if (mode != "-Warm") TrackStarter(p); // a preparação tem o acompanhamento dela
         return p;
     }
@@ -2173,7 +2180,7 @@ public partial class MainWindow : Window
         var scan = Controllers.Scan();
         var psi = Scarlett.PlayInfo(exe, _settings.GamePath, Scarlett.Current(_settings), scan.Xbox + scan.PlayStation.Count);
         ApplyExtraEnv(psi, "scarlett");
-        TrackStarter(Process.Start(psi));
+        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("scarlett"))));
     }
 
     /// <summary>JANELA DO PORT (do CONFIGURAR): a janela do próprio foxhound ou VIctory AMD, para o avançado.</summary>
@@ -2218,7 +2225,7 @@ public partial class MainWindow : Window
         if (!File.Exists(System.IO.Path.Combine(dir, script))) throw new InvalidOperationException(F("Não achei o {0} do cool_fox. Clique em tentar de novo para baixar outra vez.", script));
         var psi = CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings));
         ApplyExtraEnv(psi, "coolfox");
-        TrackStarter(Process.Start(psi));
+        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("coolfox"))));
     }
 
     /// <summary>Abre o jogo pelo sixmoon: "sixmoon.exe play &lt;game_scarlett_master.exe&gt;" (sem perguntar onde está o jogo).</summary>
@@ -2231,7 +2238,7 @@ public partial class MainWindow : Window
         psi.ArgumentList.Add(game);
         PortEnv.Clean(psi, "sixmoon"); // nada das VICTORY_* dos outros ports
         ApplyExtraEnv(psi, "sixmoon");
-        Process.Start(psi);
+        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("sixmoon"))));
     }
 
     /// <summary>
@@ -3924,6 +3931,27 @@ public partial class MainWindow : Window
         if (ExternalPrepRunning(PortKey)) { SetStatus(F("A janela do {0} ainda está aberta preparando os shaders · {1}. Espere ela terminar.", _prepName, PrepElapsed), Yellow); return; }
         if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na janela dele (o launcher lê o progresso)
         // VIctory AMD, mandy e ScarlettPort: a preparação deles roda aqui dentro, sem janela de terminal
+        PreparePreload();
+        UpdatePreloadButtons();
+        PreloadOverlay.IsVisible = true;
+    }
+
+    /// <summary>
+    /// O botão PRÉ-COMPILAR da linha SHADERS: começa direto, com as etapas na barra de baixo do JOGAR e o terminal no
+    /// banner (VER DETALHES abre a tela com as três barras). Rodando, ele vira VER. Se faltar algo (o port não
+    /// instalado), abre a tela com o aviso.
+    /// </summary>
+    private async Task PreloadButtonAsync()
+    {
+        if (_preloadRunning || IsFoxhound || ExternalPrepRunning(PortKey)) { OpenPreload(); return; }
+        if (!PreparePreload()) { UpdatePreloadButtons(); PreloadOverlay.IsVisible = true; return; }
+        await StartOrStopPreloadAsync();
+        if (PreloadErrorBox.IsVisible && !_preloadRunning) { UpdatePreloadButtons(); PreloadOverlay.IsVisible = true; } // não começou: mostra por quê
+    }
+
+    /// <summary>Zera a tela de PRÉ-COMPILAR para uma rodada nova. false = falta o port instalado (o aviso fica na tela).</summary>
+    private bool PreparePreload()
+    {
         if (_preloadRows.Count == 0) BuildPreloadSteps();
         if (!_preloadRunning)
         {
@@ -3941,10 +3969,10 @@ public partial class MainWindow : Window
                 PreloadErrorBox.IsVisible = true;
                 PreloadErrorText.Text = F("Primeiro o {0} precisa estar instalado na pasta do jogo (a com o game_scarlett_master.exe).", EngineName);
                 ShowPreloadFix(null);
+                return false;
             }
         }
-        UpdatePreloadButtons();
-        PreloadOverlay.IsVisible = true;
+        return true;
     }
 
     private void UpdatePreloadButtons()
@@ -4025,6 +4053,8 @@ public partial class MainWindow : Window
 
         // as variáveis extras do port (AVANÇADO) também na pré-compilação: algumas mudam a tradução dos shaders
         foreach (var p in steps ?? [psi]) ApplyExtraEnv(p, PortKey);
+        var preloadLog = PreloadLogFile(PortKey);
+        StartConsole(PortKey, T("PRÉ-COMPILAR"), [preloadLog]);
         _preloadRunning = true;
         _preloadStarted = DateTime.Now;
         _preloadLast = null;
@@ -4042,14 +4072,15 @@ public partial class MainWindow : Window
         {
             void OnState(PreloadState s) => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPreloadState(s));
             st = steps is not null
-                ? await _preload.RunStepsAsync(steps, OnState, System.IO.Path.Combine(Settings.Dir, "logs", $"precompilar-{PortKey}.log"))
-                : await _preload.RunAsync(psi, OnState);
+                ? await _preload.RunStepsAsync(steps, OnState, preloadLog)
+                : await _preload.RunAsync(psi, OnState, preloadLog);
         }
         catch (Exception ex)
         {
             st = new PreloadState { Error = ex.Message };
         }
         _preloadRunning = false;
+        StopConsoleSoon(PortKey);
         AfterLongTask();
         _preloadTimer.Stop();
         TickPreload();
@@ -4098,6 +4129,51 @@ public partial class MainWindow : Window
         }
         UpdatePreloadButtons();
         RefreshPreloadStatus();
+        ShowPreloadResultInMain(st);
+    }
+
+    /// <summary>O fim do PRÉ-COMPILAR na barra de baixo do JOGAR: o resultado no status (o erro com VER DETALHES).</summary>
+    private void ShowPreloadResultInMain(PreloadState st)
+    {
+        if (_preloadBarShown) { Progress.IsVisible = false; _preloadBarShown = false; }
+        if (_launching || _gameWatch is not null || Progress.IsVisible) return; // o JOGAR que esperava já seguiu: ele manda no status
+        if (st.Finished && !st.NothingYet) SetStatus(PreloadNote.Text ?? "", Green);
+        else if (st.NothingYet || st.Stopped) SetStatus(PreloadNote.Text ?? "", Yellow);
+        else
+        {
+            SetStatus(F("O PRÉ-COMPILAR parou: {0}", st.Error ?? "?"), Red);
+            ShowStatusAction(FixAction.ShowPreload, T("VER DETALHES"));
+        }
+    }
+
+    /// <summary>A barra de baixo do JOGAR está mostrando o PRÉ-COMPILAR (para sumir no fim).</summary>
+    private bool _preloadBarShown;
+
+    /// <summary>
+    /// As etapas na barra de baixo do JOGAR, uma por uma: "Pré-compilando · etapa 2 de 3: montar os pipelines · 40%".
+    /// VER DETALHES abre a tela com as três barras.
+    /// </summary>
+    private void ShowPreloadInMain(PreloadState st)
+    {
+        if (_launching || _gameWatch is not null) return;
+        var steps = PreloadSteps;
+        var i = Math.Max(0, Array.FindIndex(steps, x => x.Stage == st.Stage));
+        var name = System.Text.RegularExpressions.Regex.Replace(T(steps[i].Name), @"^\d+\.\s*", "");
+        var known = PreloadRec?.Shaders ?? 0;
+        double? pct = st.Stage == PreloadStage.Shaders && st.ShaderPct is { } sp ? sp
+            : st.Total > 0 ? st.Count * 100.0 / st.Total
+            : st.Stage == PreloadStage.Shaders && known > 0 ? Math.Min(99, st.Count * 100.0 / known) : null;
+        var text = F("Pré-compilando · etapa {0} de {1}: {2}", i + 1, steps.Length, name) + (pct is { } p ? $" · {p:0}%" : "");
+        if (!_preloadBarShown)
+        {
+            SetStatus(text, Pink);
+            ShowStatusAction(FixAction.ShowPreload, T("VER DETALHES"));
+            _preloadBarShown = true;
+        }
+        else StatusText.Text = text;
+        Progress.IsVisible = true;
+        Progress.IsIndeterminate = pct is null;
+        if (pct is { } v) Progress.Value = v;
     }
 
     private void TickPreload()
@@ -4112,6 +4188,7 @@ public partial class MainWindow : Window
     private void ShowPreloadState(PreloadState? st)
     {
         if (_preloadRows.Count == 0) BuildPreloadSteps();
+        if (st is not null && _preloadRunning) ShowPreloadInMain(st);
         if (st is not null) _preloadLast = st;
         var known = PreloadRec?.Shaders ?? 0; // total da última vez: dá para estimar a etapa 1
         for (var i = 0; i < PreloadSteps.Length; i++)
@@ -5975,6 +6052,27 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 WatchExternalPrep(Process.Start(new ProcessStartInfo("sleep", "20") { UseShellExecute = false }));
                 break;
+            case "terminal" or "precompilando" or "terminalexpandido": // o banner no modo terminal: abrindo o jogo, ou o PRÉ-COMPILAR na barra de baixo
+            {
+                var expanded = state == "terminalexpandido";
+                if (expanded) state = "terminal";
+                var demoLog = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"rafa-demo-{state}.log");
+                File.WriteAllText(demoLog, state == "terminal"
+                    ? "victory 2026.11.28.01 (diag)\ncard           NVIDIA GeForce RTX 4070, 12 GB, driver 571.96\ntitle          7952987A, storage 512 MB\nshaders        25758 in the cache\npipelines      3412 known, 3412 made before\nconsole        series-x, 2560x1440, DLSS quality, frame generation 2x\nwindow         2560x1440 fullscreen\nPress F1 for settings, F3 for the panel.\nloading        streaming 214 files\nframe 120      16.4 ms  61 fps\n"
+                    : "> victory.exe shaders \"D:\\Jogos\\MeuBuild\"\n4000 shaders in the cache, 37 s\n8000 shaders in the cache, 71 s\n12000 shaders in the cache, 108 s\n16000 shaders in the cache, 142 s\n");
+                VersionInstalled.Text = _latest!.Tag;
+                SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
+                if (state == "terminal") { SetBusy(T("Abrindo o jogo..."), true); }
+                else
+                {
+                    _preloadRunning = true;
+                    _preloadStarted = DateTime.Now.AddMinutes(-2);
+                    ShowPreloadInMain(new PreloadState { Stage = PreloadStage.Shaders, Count = 16000 });
+                }
+                StartConsole(PortKey, state == "terminal" ? T("JOGAR") : T("PRÉ-COMPILAR"), [demoLog]);
+                if (expanded) { _terminalExpanded = true; InfoCards.IsVisible = false; ConsoleExpandBtn.Content = T("⤡ RECOLHER"); Avalonia.Threading.Dispatcher.UIThread.Post(FitConsoleHeight, Avalonia.Threading.DispatcherPriority.Loaded); }
+                break;
+            }
             case "lastsession" or "aftercrash" or "rollback" or "trust" or "saveguard":
                 DemoAfterGame(state);
                 break;

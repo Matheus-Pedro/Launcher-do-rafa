@@ -99,6 +99,23 @@ public static class VictoryAmd
         return psi;
     }
 
+    /// <summary>
+    /// JOGAR sem janela preta: o VIctory.ps1 -NoGui com o Start-Process dele trocado (só nesta execução) por um que abre
+    /// o victory.exe e a preparação dos shaders (o .cmd temporário) no console escondido, com a saída nos arquivos do
+    /// launcher (o TERMINAL da página mostra). O log do jogo continua no logs\run-*.log dele.
+    /// </summary>
+    public static ProcessStartInfo PlayHidden(string dir, string gameOut, string gameErr, string prepOut, string prepErr)
+    {
+        static string Q(string v) => "'" + v.Replace("'", "''") + "'";
+        var psi = new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true };
+        foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                     HiddenRun.PowerShellStartProcessOverride(("victory*.exe", gameOut, gameErr), ("*.cmd", prepOut, prepErr))
+                     + $"& {Q(Path.Combine(dir, Script))} -NoGui; exit $LASTEXITCODE" })
+            psi.ArgumentList.Add(a);
+        PortEnv.Clean(psi, "vamd");
+        return psi;
+    }
+
     /// <summary>O script dele ("-NoGui" joga, "-Warm" pré-compila, "" abre a janela de opções).</summary>
     public static ProcessStartInfo StartInfo(string dir, string mode)
     {

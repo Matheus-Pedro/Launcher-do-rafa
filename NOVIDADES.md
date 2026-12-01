@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🖥️ Nenhum port abre mais janela preta: ao clicar JOGAR ou PRÉ-COMPILAR, o banner escurece e mostra um TERMINAL com o que o port está escrevendo, ao vivo. Dá para EXPANDIR (o terminal desce até o fim da tela), COPIAR, ABRIR O LOG ou ESCONDER; depois, VER O TERMINAL mostra de novo. Os logs ficam salvos.
+- ⏳ PRÉ-COMPILAR começa direto no botão: as etapas aparecem uma a uma na barra de baixo do JOGAR, e VER DETALHES abre a tela com as três barras.
 - ✨ Menu da esquerda: o topo (Biblioteca, Saves, Pastas, Relatórios) fica fixo e só a lista de ports rola, com uma barra de rolagem fina na cor do launcher.
 - 🛠️ Corrigido: o download do mandy às vezes falhava com "618 (jwt:expired)"; agora o launcher tenta de novo sozinho.
 - 💾 Save pronto: a mensagem agora diz em qual port ele entrou (cada port tem os saves dele) e o launcher confere se os arquivos ficaram no lugar. Com outros ports instalados, aparece COLOCAR TAMBÉM NO (outros ports).

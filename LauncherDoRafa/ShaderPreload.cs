@@ -80,10 +80,21 @@ public sealed class ShaderPreload
 
     /// <summary>Roda até terminar, dar erro ou Stop(); cada linha nova atualiza o estado e chama onChange.</summary>
     /// <param name="psi">VictoryStartInfo (NVIDIA) ou Xen.WarmStartInfo (AMD): os dois escrevem o progresso igual (warm.rs).</param>
-    public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange)
+    public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange, string? logPath = null)
     {
         var st = new PreloadState();
         _stopping = false;
+        StreamWriter? log = null;
+        try
+        {
+            if (logPath is not null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+                log = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }; // o TERMINAL lê
+            }
+        }
+        catch { log = null; }
+        using var _log = log;
         _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
         _proc.StandardInput.Close();
 
@@ -92,7 +103,7 @@ public sealed class ShaderPreload
         {
             if (line is null) return;
             bool end;
-            lock (gate) end = Parse(st, line);
+            lock (gate) { try { log?.WriteLine(line); } catch { /* disco cheio: só o log */ } end = Parse(st, line); }
             onChange(st);
             if (end) Kill(); // terminou: o Victory abriria o jogo agora
         }
