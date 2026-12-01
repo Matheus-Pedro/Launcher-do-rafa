@@ -92,6 +92,14 @@ public sealed class Config
     /// <summary>Prefixo das releases do mandy compiladas pelo launcher (ex.: mandy-v2026.11.30-eec86d0).</summary>
     public string MandyMirrorTagPrefix { get; set; } = "mandy-";
 
+    // ---- Caixinha de Natal: Pix com o valor que a pessoa escolhe (sem a chave, o botão não aparece). Só a chave Pix
+    // (de preferência a aleatória), o nome e a cidade de quem recebe: nada de token do Mercado Pago, que é segredo.
+    public string DonationPixKey { get; set; } = "";
+    public string DonationName { get; set; } = "";
+    public string DonationCity { get; set; } = "";
+    /// <summary>Até quando o botão aparece (aaaa-mm-dd); de 1º de dezembro até esse dia.</summary>
+    public string DonationUntil { get; set; } = "2027-01-06";
+
     // ---- O "alerta de procurado": a tela pedindo uma estrela no GitHub, enquanto tiver mais gente online do que estrelas
     public int StarsGoal { get; set; } = 1000;
 

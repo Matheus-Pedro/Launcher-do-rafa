@@ -30,6 +30,7 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /compat?gpu=<placa>   público: por port, quantos PCs com essa placa rodaram / não abriram, e o FPS médio
     GET  /painel?key=<ADMIN_KEY>[&dias=30]      o painel (compatibilidade por placa e os erros mais comuns)
     GET  /api/resumo?key=<ADMIN_KEY>[&dias=30]  o mesmo, em JSON
+    GET  /doar/ativo · POST /doar {"valor": 10} · GET /doar/status?id=   caixinha de Natal (doacao.py, MP_ACCESS_TOKEN)
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
     GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
@@ -53,6 +54,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import boletim
+import doacao
 import relatorios
 
 WINDOW = 75             # segundos sem "estou aqui" até sair da conta (o launcher novo manda a cada 25, o antigo a cada 60)
@@ -248,6 +250,11 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 days = 7
             self.reply(200, relatorios.public_issues(q.get("port", ["nvidia"])[0][:20], days))
+        elif url.path == "/doar/ativo":
+            self.reply(200, {"ativo": doacao.active()})
+        elif url.path == "/doar/status":
+            code, obj = doacao.status(parse_qs(url.query).get("id", [""])[0])
+            self.reply(code, obj)
         elif url.path == "/recomenda":
             q = parse_qs(url.query)
             self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))
@@ -423,6 +430,14 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/painel/entrar":
             self.login()
+            return
+        if path == "/doar":
+            data = self.read_json(1024)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            code, obj = doacao.create(data.get("valor"), self.client_ip())
+            self.reply(code, obj)
             return
         if path in ("/report", "/session"):
             data = self.read_json(MAX_REPORT if path == "/report" else 8192)

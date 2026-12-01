@@ -157,6 +157,7 @@ public partial class MainWindow : Window
         NavReportsBtn.Click += (_, _) => OpenReports();
         InitStarsNag();
         InitLibrary();
+        InitDonate();
         ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
         ReportsDoneBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
@@ -249,6 +250,7 @@ public partial class MainWindow : Window
             else if (e.Key == Key.Escape && SavesOverlay.IsVisible) SavesOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && ReportsOverlay.IsVisible) ReportsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && StarsNagOverlay.IsVisible) CloseStarsNag();
+            else if (e.Key == Key.Escape && DonateOverlay.IsVisible) DonateOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && PreloadOverlay.IsVisible) PreloadOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && BindingsOverlay.IsVisible) CloseBindings();
             else if (e.Key == Key.Escape && ModsOverlay.IsVisible) ModsOverlay.IsVisible = false;
@@ -4225,7 +4227,7 @@ public partial class MainWindow : Window
     {
         if (_eggBitmap is null || _eggTimer is not null) return;
         // não atrapalha: nem com uma tela aberta por cima, nem durante a introdução
-        if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible || ReportsOverlay.IsVisible || StarsNagOverlay.IsVisible
+        if (IntroOverlay.IsVisible || SettingsOverlay.IsVisible || ModsOverlay.IsVisible || SavesOverlay.IsVisible || FoldersOverlay.IsVisible || ReportsOverlay.IsVisible || StarsNagOverlay.IsVisible || DonateOverlay.IsVisible
             || InstallOverlay.IsVisible || NoticeOverlay.IsVisible || WhatsNewOverlay.IsVisible || PreloadOverlay.IsVisible || VersionsOverlay.IsVisible || PcCheckOverlay.IsVisible) return;
         EasterEggBox.IsVisible = true;
         _eggStart = DateTime.Now;
@@ -5607,6 +5609,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoLibrary(state == "librarymin");
+                break;
+            case "donate":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoDonate();
                 break;
             case "starsnag":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

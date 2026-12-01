@@ -1,0 +1,104 @@
+"""
+Caixinha de Natal: Pix com o valor que a pessoa escolhe, pela API do Mercado Pago.
+
+O token (MP_ACCESS_TOKEN) fica só aqui no servidor, numa variável de ambiente do Easypanel: nunca no launcher nem no
+GitHub (o launcher é público). Sem a variável, a caixinha fica desligada (o launcher esconde o botão).
+
+    GET  /doar/ativo              {"ativo": true|false}
+    POST /doar {"valor": 10}      cria o Pix: {"id": ..., "pix": "<copia e cola>", "expira": <unix>}
+    GET  /doar/status?id=<id>     {"status": "pending"|"approved"|...} (só dos Pix criados por este servidor)
+
+Nada da pessoa vai para o Mercado Pago: o e-mail do pagador é um genérico (MP_PAYER_EMAIL), o que a API exige.
+"""
+
+import json
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+TOKEN = os.environ.get("MP_ACCESS_TOKEN", "").strip()
+PAYER_EMAIL = os.environ.get("MP_PAYER_EMAIL", "caixinha@launcherdorafa.app").strip()
+API = "https://api.mercadopago.com/v1/payments"
+MIN, MAX = 1, 1000           # reais
+PER_IP_HOUR = 8              # Pix criados por IP por hora (ninguém enche a conta de cobranças)
+EXPIRE_MIN = 30
+
+_lock = threading.Lock()
+_made = {}                   # id -> criado em (para o /status só responder dos nossos)
+_by_ip = {}                  # ip -> [horários]
+
+
+def active():
+    return bool(TOKEN)
+
+
+def _call(method, url, body=None):
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None)
+    req.add_header("Authorization", "Bearer " + TOKEN)
+    req.add_header("Content-Type", "application/json")
+    if method == "POST":
+        req.add_header("X-Idempotency-Key", str(uuid.uuid4()))
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read())
+
+
+def create(valor, ip):
+    """Cria o Pix. Devolve (código HTTP, resposta)."""
+    if not TOKEN:
+        return 503, {"erro": "caixinha desligada"}
+    try:
+        valor = round(float(valor), 2)
+    except (TypeError, ValueError):
+        return 400, {"erro": "valor inválido"}
+    if not MIN <= valor <= MAX:
+        return 400, {"erro": f"o valor vai de R$ {MIN} a R$ {MAX}"}
+    now = time.time()
+    with _lock:
+        hits = [t for t in _by_ip.get(ip, []) if now - t < 3600]
+        if len(hits) >= PER_IP_HOUR:
+            return 429, {"erro": "muitos Pix nesta hora"}
+        hits.append(now)
+        _by_ip[ip] = hits
+        for k in [k for k, t in _made.items() if now - t > 86400]:
+            del _made[k]
+    expira = now + EXPIRE_MIN * 60
+    body = {
+        "transaction_amount": valor,
+        "description": "Caixinha de Natal - Launcher do Rafa",
+        "payment_method_id": "pix",
+        "payer": {"email": PAYER_EMAIL},
+        "date_of_expiration": time.strftime("%Y-%m-%dT%H:%M:%S.000-00:00", time.gmtime(expira)),
+    }
+    try:
+        r = _call("POST", API, body)
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode("utf-8", "replace")
+        print(f"[doacao] Mercado Pago recusou ({e.code}): {detail}", flush=True)
+        return 502, {"erro": "o Mercado Pago não aceitou agora"}
+    except Exception as e:  # sem rede, tempo esgotado
+        print(f"[doacao] erro: {e}", flush=True)
+        return 502, {"erro": "sem resposta do Mercado Pago"}
+    pix = ((r.get("point_of_interaction") or {}).get("transaction_data") or {}).get("qr_code")
+    if not pix or not r.get("id"):
+        return 502, {"erro": "o Mercado Pago não mandou o Pix"}
+    with _lock:
+        _made[str(r["id"])] = now
+    return 200, {"id": str(r["id"]), "pix": pix, "valor": valor, "expira": int(expira)}
+
+
+def status(pid):
+    if not TOKEN:
+        return 503, {"erro": "caixinha desligada"}
+    pid = str(pid)[:30]
+    with _lock:
+        ours = pid in _made
+    if not ours:
+        return 404, {"erro": "não existe"}
+    try:
+        r = _call("GET", f"{API}/{pid}")
+        return 200, {"status": r.get("status", "")}
+    except Exception:
+        return 502, {"erro": "sem resposta do Mercado Pago"}

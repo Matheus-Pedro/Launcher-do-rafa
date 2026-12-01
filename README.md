@@ -101,6 +101,7 @@ O Action **Release do launcher** ficou só como reserva, manual, e gera o `.exe`
 - **Backup do Victory NVIDIA:** roda sozinho a cada 3 horas; cada backup leva o `victory.exe`, o código-fonte daquela versão (o Victory é GPL-3.0), um `SHA256SUMS.txt` e o link da release original.
 - **Backup do cool_fox:** igual ao do sixmoon, como `coolfox-<tag>`, com o código-fonte (GPL-3.0-or-later).
 - **Backup do VIctory AMD:** a cada hora, como `vamd-<tag>`, com o código-fonte (GPL-3.0) e o link da origem.
+- **Caixinha de Natal:** o servidor gera o Pix com o valor escolhido pela API do Mercado Pago. O token fica só na variável `MP_ACCESS_TOKEN` do servidor no Easypanel, nunca no launcher nem no GitHub. Sem a variável, o launcher usa `DonationPixKey` do launcher.json, se tiver; sem nenhum dos dois, o botão não aparece.
 - **Compilação do mandy:** a cada 3 horas, se o `main` do mandy tem commit novo, o GitHub compila e publica `mandy-v<data>-<commit>`, com o código-fonte (GPL-3.0), o link da origem e a lista do que mudou.
 - **Backup do sixmoon:** roda a cada 3 horas, igual ao do Victory, e guarda cada versão nova como `sixmoon-<tag>`, com o código-fonte (GPL-3.0-or-later) e o link da origem.
 - **Backup do RAZDA4A XEN:** roda a cada 3 horas, confere o `main` do XEN e, se mudou, guarda a versão como `xen-<commit>`, com o código-fonte (o XEN também é GPL-3.0) e o link da origem.
