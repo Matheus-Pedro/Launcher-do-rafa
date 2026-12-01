@@ -33,9 +33,9 @@ public partial class MainWindow
     }
 
     /// <summary>As páginas ocupam só a área de conteúdo (à direita da barra lateral e abaixo da barra de cima).</summary>
-    private void PlacePages()
+    private void PlacePages(double? width = null)
     {
-        var left = _settings.SidebarCollapsed ? 64 : 196;
+        var left = width ?? ShellGrid.ColumnDefinitions[0].Width.Value;
         foreach (var (page, _) in Pages) page.Margin = new Thickness(left, 44, 0, 0);
     }
 

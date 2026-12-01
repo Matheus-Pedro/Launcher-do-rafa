@@ -79,6 +79,37 @@ if (args.Length > 1 && args[0] == "--film")
     return;
 }
 
+// --sidebar <pasta>: quadros da transição da barra lateral (recolher e abrir de novo)
+if (args.Length > 1 && args[0] == "--sidebar")
+{
+    LauncherDoRafa.MainWindow.SidebarAnimSeconds = 3; // câmera lenta: a janela sem tela é lenta para desenhar
+    var w = new LauncherDoRafa.MainWindow(autoStart: false) { Width = 980, Height = 580 };
+    w.Show();
+    w.DemoState("library");
+    void Pump() { for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); } }
+    Pump();
+    var i = 0;
+    foreach (var _ in new[] { 1, 2 })
+    {
+        w.DemoToggleSidebar();
+        var start = DateTime.Now;
+        var widths = new List<string>();
+        var shot = false;
+        while ((DateTime.Now - start).TotalSeconds < 3.6)
+        {
+            Pump();
+            var sb = w.FindControl<Avalonia.Controls.Border>("Sidebar")!;
+            widths.Add(sb.Bounds.Width.ToString("0"));
+            // um quadro no meio da transição
+            if (!shot && sb.Bounds.Width is > 90 and < 170) { w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], $"meio{i++}.png")); shot = true; }
+            Thread.Sleep(15);
+        }
+        Console.WriteLine(string.Join(" ", widths));
+    }
+    Console.WriteLine($"{i} quadros");
+    return;
+}
+
 // --pad: a navegação pelo controle (sem controle de verdade: aperta os botões pelo DemoPad) e as imagens dela
 if (args.Length > 1 && args[0] == "--pad")
 {

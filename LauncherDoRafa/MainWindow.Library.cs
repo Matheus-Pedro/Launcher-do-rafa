@@ -26,7 +26,7 @@ public partial class MainWindow
             ShowPortView(); // o que acontecer (baixar, atualizar, abrir) aparece na tela do port
             if (_primaryAction is not null && PrimaryBtn.IsEnabled) await _primaryAction();
         };
-        SidebarToggleBtn.Click += (_, _) => { _settings.SidebarCollapsed = !_settings.SidebarCollapsed; _settings.Save(); ApplySidebar(); };
+        SidebarToggleBtn.Click += (_, _) => { _settings.SidebarCollapsed = !_settings.SidebarCollapsed; _settings.Save(); AnimateSidebar(); };
         LibraryGrid.SizeChanged += (_, _) => SizeLibraryCovers();
         LibraryScroll.SizeChanged += (_, _) => SizeLibraryCovers();
         BuildLibraryFilters();
@@ -63,12 +63,61 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ barra lateral recolhida
 
-    private void ApplySidebar()
+    private const double SidebarWide = 196, SidebarNarrow = 64;
+    /// <summary>A duração da transição da barra (a prévia deixa mais lenta para conferir os quadros do meio).</summary>
+    public static double SidebarAnimSeconds { get; set; } = 0.22;
+    private int _sidebarAnim;
+
+    /// <summary>
+    /// Recolhe ou abre a barra com uma transição suave (~0,22 s, desacelerando no fim). Recolhendo, os textos somem já
+    /// no começo (não ficam espremidos); abrindo, aparecem no fim, com um fade rápido. As páginas e a grade acompanham.
+    /// </summary>
+    private void AnimateSidebar()
+    {
+        var collapsing = _settings.SidebarCollapsed;
+        var from = ShellGrid.ColumnDefinitions[0].Width.Value;
+        var to = collapsing ? SidebarNarrow : SidebarWide;
+        var run = ++_sidebarAnim;
+        if (collapsing) ApplySidebar(width: from); // ícones já no modo recolhido, a largura anima abaixo
+        var start = DateTime.Now;
+        var Duration = SidebarAnimSeconds;
+        void Frame(TimeSpan _)
+        {
+            if (run != _sidebarAnim) return; // outro clique no meio: vale o último
+            var t = Math.Clamp((DateTime.Now - start).TotalSeconds / Duration, 0, 1);
+            var k = 1 - Math.Pow(1 - t, 3); // ease out cubic
+            SetSidebarWidth(from + (to - from) * k);
+            if (t < 1) { RequestAnimationFrame(Frame); return; }
+            if (!collapsing)
+            {
+                ApplySidebar(); // agora os textos voltam
+                LeftColumn.Opacity = 0;
+                var fadeStart = DateTime.Now;
+                void Fade(TimeSpan _)
+                {
+                    if (run != _sidebarAnim) { LeftColumn.Opacity = 1; return; }
+                    var f = Math.Clamp((DateTime.Now - fadeStart).TotalSeconds / 0.14, 0, 1);
+                    LeftColumn.Opacity = 0.35 + 0.65 * f;
+                    if (f < 1) RequestAnimationFrame(Fade);
+                }
+                RequestAnimationFrame(Fade);
+            }
+        }
+        RequestAnimationFrame(Frame);
+    }
+
+    private void SetSidebarWidth(double w)
+    {
+        ShellGrid.ColumnDefinitions[0].Width = new GridLength(w);
+        PlacePages(w);
+    }
+
+    private void ApplySidebar(double? width = null)
     {
         var collapsed = _settings.SidebarCollapsed;
         Sidebar.Classes.Set("collapsed", collapsed);
-        PlacePages();
-        ShellGrid.ColumnDefinitions[0].Width = new GridLength(collapsed ? 64 : 196);
+        LeftColumn.Opacity = 1;
+        SetSidebarWidth(width ?? (collapsed ? SidebarNarrow : SidebarWide));
         LeftColumn.Margin = collapsed ? new Thickness(10, 10, 10, 10) : new Thickness(12, 10, 12, 10);
         SidebarToggleIcon.Data = Geometry.Parse(collapsed ? "M0,0 L6,5 L0,10 M6,0 L12,5 L6,10" : "M6,0 L0,5 L6,10 M12,0 L6,5 L12,10");
         ToolTip.SetTip(SidebarToggleBtn, collapsed ? T("Abrir o menu") : T("Recolher o menu"));
@@ -251,6 +300,9 @@ public partial class MainWindow
         var height = Math.Clamp(Math.Min(col * 1.62, room), 110, 260);
         foreach (var c in _libCovers.Values) c.Height = height;
     }
+
+    /// <summary>Para as prévias: o clique na seta (a transição de verdade).</summary>
+    public void DemoToggleSidebar() { _settings.SidebarCollapsed = !_settings.SidebarCollapsed; AnimateSidebar(); }
 
     /// <summary>Para as prévias: a biblioteca (com a barra lateral recolhida ou não).</summary>
     internal void DemoLibrary(bool collapsed)

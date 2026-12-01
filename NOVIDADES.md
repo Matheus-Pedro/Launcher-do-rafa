@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ✨ O menu da esquerda agora recolhe e abre com uma transição suave.
 - 🎛️ Preset rápido (Qualidade, Equilíbrio, Desempenho) também no mandy, no VIctory AMD e no foxhound.
 - ⌨️ Botão TECLAS em todos os ports, na linha CONTROLE: no Victory troca as teclas; nos outros mostra as teclas de cada um (e no foxhound leva para a janela onde se trocam).
 - ⋯ Na Biblioteca, cada port tem um menu: parar ou voltar a atualizar sozinho, escolher a versão, abrir a pasta e desinstalar (os saves e as configurações ficam).
