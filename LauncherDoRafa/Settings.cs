@@ -79,7 +79,7 @@ public sealed class Settings
     public Dictionary<string, string> ScarlettOptions { get; set; } = new();
     /// <summary>Opções do mandy escolhidas na ⚙ (MANDY_*, viram parâmetros do script dele; vazio = o padrão).</summary>
     public Dictionary<string, string> MandyOptions { get; set; } = new();
-    /// <summary>Perfil do cool_fox: "auto" (pela placa), "default", "amd", "4gb" ou "rtx5070ti".</summary>
+    /// <summary>Perfil do cool_fox: "auto" (pela placa), "default", "amd", "4gb" ou "16gb" (o "rtx5070ti" antigo vale como "16gb").</summary>
     public string CoolFoxProfile { get; set; } = "auto";
     /// <summary>Opções do cool_fox escolhidas na ⚙ (VICTORY_*; vazio = a do perfil).</summary>
     public Dictionary<string, string> CoolFoxOptions { get; set; } = new();

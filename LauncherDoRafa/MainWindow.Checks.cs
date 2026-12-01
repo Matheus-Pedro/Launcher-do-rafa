@@ -381,7 +381,7 @@ public partial class MainWindow
                 return;
             case FixAction.ChangePort:
                 PcCheckOverlay.IsVisible = false;
-                await SwitchVendorAsync(PortVendor == "amd" ? "nvidia" : "amd");
+                await SwitchVendorAsync(IsCoolFox ? (SuggestedGpu() ?? "nvidia") : PortVendor == "amd" ? "nvidia" : "amd");
                 break;
         }
         StatusActionBtn.IsVisible = false;

@@ -31,7 +31,7 @@ public static class CoolFox
         ("default", "Play-VIctory.cmd"),
         ("amd", "Play-VIctory-AMD.cmd"),
         ("4gb", "Play-VIctory-4GB.cmd"),
-        ("rtx5070ti", "Play-VIctory-RTX5070Ti.cmd"),
+        ("16gb", "Play-VIctory-16GB.cmd"),        // era o Play-VIctory-RTX5070Ti.cmd até a v2026.11.29.02
     ];
 
     /// <summary>
@@ -40,16 +40,29 @@ public static class CoolFox
     /// </summary>
     public static string Resolve(string profile, string gpuName, ulong vram)
     {
+        if (profile == "rtx5070ti") return "16gb"; // o perfil virou "16 GB ou mais" (o script antigo não vem mais no zip)
         if (profile != "auto" && Profiles.Any(p => p.Value == profile)) return profile;
         const ulong GB = 1UL << 30;
         var amd = gpuName.Contains("Radeon", StringComparison.OrdinalIgnoreCase) || gpuName.Contains("AMD", StringComparison.OrdinalIgnoreCase);
         if (vram > 0 && vram <= 4 * GB + GB / 2) return "4gb";
         if (amd && vram >= 15 * GB) return "amd";
-        if (gpuName.Contains("5070 Ti", StringComparison.OrdinalIgnoreCase)) return "rtx5070ti";
+        if (gpuName.Contains("5070 Ti", StringComparison.OrdinalIgnoreCase)) return "16gb";
         return "default";
     }
 
     public static string ScriptFor(string resolved) => Profiles.FirstOrDefault(p => p.Value == resolved).Script ?? "Play-VIctory.cmd";
+
+    /// <summary>
+    /// O script do perfil que existe nesta instalação: o de 16 GB numa versão antiga (até a v2026.11.29.02) ainda se
+    /// chamava Play-VIctory-RTX5070Ti.cmd.
+    /// </summary>
+    public static string ScriptIn(string installDir, string resolved)
+    {
+        var script = ScriptFor(resolved);
+        if (resolved == "16gb" && !File.Exists(Path.Combine(installDir, script)) && File.Exists(Path.Combine(installDir, "Play-VIctory-RTX5070Ti.cmd")))
+            return "Play-VIctory-RTX5070Ti.cmd";
+        return script;
+    }
 
     /// <summary>
     /// As opções que o script do perfil liga (as linhas <c>if not defined VICTORY_X set "VICTORY_X=valor"</c>), sem as que
@@ -63,6 +76,10 @@ public static class CoolFox
         {
             foreach (var raw in File.ReadAllLines(Path.Combine(installDir, script)))
             {
+                // só as linhas do nível de cima: as indentadas estão dentro de um bloco (ex.: o modo "fast"), que a
+                // partida normal não roda. Pegá-las fazia a pré-compilação usar opções diferentes das do jogo
+                // (PORT_CBV etc. entram na chave do cache), e o que ela preparava não servia.
+                if (raw.Length > 0 && char.IsWhiteSpace(raw[0])) continue;
                 var line = raw.Trim();
                 if (!line.StartsWith("if not defined ", StringComparison.OrdinalIgnoreCase)) continue;
                 var m = System.Text.RegularExpressions.Regex.Match(line, @"set ""(VICTORY_[A-Z0-9_]+)=([^""%]*)""\s*$");
@@ -203,7 +220,7 @@ public static class CoolFoxSettings
     [
         new(ProfileVar, "Perfil", "Automático escolhe pela sua placa. Cada perfil liga as opções que o cool_fox recomenda para ela.",
             [("auto", "Automático (pela placa)"), ("default", "Padrão (NVIDIA e placas de 8 GB)"), ("amd", "AMD (RX 7000+, 16 GB ou mais)"),
-             ("4gb", "Placas de 4 GB"), ("rtx5070ti", "RTX 5070 Ti")], Section: "PERFIL"),
+             ("4gb", "Placas de 4 GB"), ("16gb", "Placas de 16 GB ou mais")], Section: "PERFIL"),
         new("VICTORY_FRAME_INTERVAL_MS", "Limite de FPS", "30 é o ritmo original do jogo. Acima disso, a simulação continua na velocidade certa.",
             [("", "30 (do jogo)"), ("16.667", "60"), ("8.333", "120")], Section: "IMAGEM"),
         new("VICTORY_OUTPUT", "Resolução de saída", "O tamanho da imagem final.",

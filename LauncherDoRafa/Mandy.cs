@@ -112,6 +112,10 @@ public static class Mandy
         var getD3d12 = Path.Combine(dir, "d3d12", "scripts", "get-d3d12.ps1");
         static string Q(string v) => "'" + v.Replace("'", "''") + "'";
         var play = $"& {Q(Path.Combine(dir, Script))} {string.Join(' ', args.Select(x => x.StartsWith('-') ? x : Q(x)))}"; // os nomes (-Game) sem aspas: com aspas viram texto
+        // O jogo encerra o próprio processo (escrita no endereço 0) quando a linha principal fica 30 s parada, o que uma
+        // carga longa ou o driver compilando alcança num PC. O mandy desliga isso por padrão só a partir do 43489ce3
+        // (01/12); antes, só pedindo. O script apaga as LEONIDA_* do ambiente: só entra pelo -More (aplicado depois do F1).
+        play += " -More @{LEONIDA_NO_WATCHDOG='1'}";
         // Windows 10: o Direct3D 12 dele não aceita os shaders do mandy (shader model 6.6). O get-d3d12.ps1 deles baixa o
         // novo da Microsoft (nuget.org, ~22 MB, conferido pela assinatura) uma vez, antes de abrir.
         var body = NeedsAgility(dir) && File.Exists(getD3d12) ? $"& {Q(getD3d12)}; {play}" : play;
