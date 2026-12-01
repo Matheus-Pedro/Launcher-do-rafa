@@ -32,6 +32,8 @@ public partial class MainWindow
             T("A continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."), "#E236AA"),
         "scarlett" => new("scarlett", "ScarlettPort", _cfg.ScarlettOwner, _cfg.ScarlettRepo, "GPL", ["NVIDIA", "AMD", "DLSS", "Frame Gen"],
             T("Runtime próprio com a engine baseada no Victory NVIDIA, para NVIDIA e AMD, com DLSS, geração de quadros e importação de save do PS5."), "#FF2D95"),
+        "revictory" => new("revictory", "ReVIctory", _cfg.ReVictoryOwner, _cfg.ReVictoryRepo, "GPL-3.0", ["AMD RX 9000", "FSR 4", "Frame Gen", T("EM TESTE")],
+            T("Fork do VIctory feito para placas AMD RX 9000 (RDNA 4), mirando 30 fps firmes, com FSR 4, geração de quadros e ray tracing. Pede 32 GB de RAM ou mais. Compilado pelo launcher a partir do código dele."), "#9B5CFF"),
         "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4"],
             T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro. Desde 01/12/2026 se chama jaxe."), "#D8434F"),
         _ => new("nvidia", "Victory NVIDIA", _cfg.Owner, _cfg.Repo, "GPL-3.0", ["NVIDIA RTX", "GTX 16", "DLSS", "Frame Gen"],
@@ -39,7 +41,7 @@ public partial class MainWindow
     };
 
     /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
-    internal static readonly string[] AllPorts = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett"];
+    internal static readonly string[] AllPorts = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory"];
 
     private static Bitmap? _mandyLogo;
     /// <summary>A logo do mandy (do README deles): no banner e na miniatura da barra lateral.</summary>
@@ -75,7 +77,7 @@ public partial class MainWindow
         var buttons = new (Button B, string Port)[]
         {
             (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorFoxhoundBtn, "foxhound"),
-            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorScarlettBtn, "scarlett"),
+            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"),
         };
         foreach (var (b, port) in buttons)
         {
@@ -183,7 +185,7 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett"];
+    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo

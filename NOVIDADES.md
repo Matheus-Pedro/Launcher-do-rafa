@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🆕 Port novo (em teste): **ReVIctory**, para placas AMD RX 9000, mirando 30 fps firmes, com FSR 4, geração de quadros e ray tracing. O ReVIctory não publica o programa pronto: o launcher compila a partir do código dele e instala com um clique. CONFIGURAR com preset rápido, PRÉ-COMPILAR com barra e as teclas do mouse e teclado. Pede 32 GB de RAM ou mais.
 
 ## v3.0.69 · 01/12/2026
 - 🛠️ VIctory AMD voltou a funcionar: o port mudou de nome para **jaxe** (jaxe.exe e jaxe.ps1) e o launcher dava "não tem o victory.exe" e não deixava jogar nem pré-compilar. Agora instala o jaxe na mesma pasta do VIctory AMD, leva junto as suas opções, e as versões antigas (em VERSÕES) continuam abrindo.

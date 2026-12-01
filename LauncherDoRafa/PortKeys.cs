@@ -65,6 +65,34 @@ public static class PortKeys
         ("Outros", "Opções / painel / trainer", "As teclas se trocam no F1, dentro do jogo", ["F1", "F3", "F4"]),
     ];
 
+    /// <summary>
+    /// ReVIctory com o "Mouse e teclado" ligado (VICTORY_KBM_GTA=1): o jeito do GTA V de PC no controle virtual dele
+    /// (crates\victory-hle\src\modules\gameinput.rs, GTA_BUTTONS). Sem ele, o teclado não mexe no jogo: só o controle.
+    /// </summary>
+    public static readonly (string Group, string Label, string Hint, string[] Keys)[] ReVictory =
+    [
+        ("A pé", "Andar", "", ["W", "A", "S", "D"]),
+        ("A pé", "Olhar em volta", "F2 ou ' liga e desliga a câmera no mouse; Esc solta o mouse", ["Mouse", "F2", "'"]),
+        ("A pé", "Atirar", "", ["Mouse1"]),
+        ("A pé", "Mirar", "", ["Mouse2"]),
+        ("A pé", "Pular / escalar", "", ["Espaço"]),
+        ("A pé", "Correr", "", ["Shift"]),
+        ("A pé", "Agachar", "", ["Ctrl"]),
+        ("A pé", "Entrar no veículo", "", ["F"]),
+        ("A pé", "Interagir", "", ["E"]),
+        ("A pé", "Cobertura", "", ["Q"]),
+        ("A pé", "Recarregar / corpo a corpo", "", ["R"]),
+        ("A pé", "Roda de armas (segure)", "", ["Tab"]),
+        ("A pé", "Olhar para trás", "", ["C"]),
+        ("A pé", "Pausa", "", ["Esc", "P"]),
+        ("A pé", "Celular e menus", "Para cima o celular; os outros lados o HUD, o rádio e o menu do parceiro", ["↑", "↓", "←", "→"]),
+        ("A pé", "Aceitar / voltar (celular e menus)", "", ["Enter", "Backspace"]),
+        ("A pé", "HUD e objetivo", "", ["Z"]),
+        ("No veículo", "Freio de mão", "", ["Q"]),
+        ("No veículo", "Sair", "", ["F"]),
+        ("Outros", "Opções / painel", "", ["F1", "F3"]),
+    ];
+
     private static readonly (string Name, string Label)[] FoxhoundFunctions =
     [
         ("menu", "Menu (Start)"), ("view", "View (Back)"), ("a", "A"), ("b", "B"), ("x", "X"), ("y", "Y"),

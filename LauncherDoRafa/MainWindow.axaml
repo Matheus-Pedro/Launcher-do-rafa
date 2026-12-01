@@ -722,6 +722,7 @@
                 <Button x:Name="VendorCoolFoxBtn" Classes="vendor portrow" Content="COOL FOX"/>
                 <Button x:Name="VendorMandyBtn" Classes="vendor portrow" Content="MANDY"/>
                 <Button x:Name="VendorScarlettBtn" Classes="vendor portrow" Content="SCARLETTPORT"/>
+                <Button x:Name="VendorReVictoryBtn" Classes="vendor portrow" Content="REVICTORY"/>
               </StackPanel>
             </ScrollViewer>
           </DockPanel>

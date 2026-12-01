@@ -1,0 +1,231 @@
+# Compila o ReVIctory (github.com/ReTerryDavis/ReVIctory) para o launcher.
+#
+# O ReVIctory não publica o programa pronto: cada pessoa compila no próprio PC (Rust + Visual Studio Build Tools). Aqui o
+# GitHub compila no lugar dela, do mesmo jeito que o README deles ensina ("cargo build --locked --release -p victory"), e
+# publica uma release "revictory-v<data do commit>-<commit>" (não vira a "latest" do launcher). Assim cada versão fica na
+# tela VERSÕES do launcher.
+#
+# - O pacote tem o victory.exe e, ao lado, a pasta fidelityfx (as DLLs do FSR da AMD, licença MIT, as mesmas do
+#   bin\fidelityfx-2.4.0 deles): o launcher abre o victory.exe direto ("run"), sem a janela dele, e aponta para elas.
+# - O ReVIctory é GPL-3.0: cada release leva o código-fonte daquele commit e o link da origem. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura (sem permissão de escrever neste repositório); a release
+# é publicada por outro job, a partir do pacote pronto. Assim um commit ruim lá não consegue mexer nas releases daqui.
+#
+# Roda a cada 3 horas e à mão. Automático: o commit mais novo do main que passou na CI deles, no máximo uma versão a cada
+# 6 horas, e só se ele ainda não virou release. À mão (com "ref"): compila o que foi pedido, sem essas regras.
+# Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
+name: Compilar o ReVIctory
+
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, tag ou branch do ReVIctory (vazio = o mais novo que passou na CI deles)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se esse commit já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: ReTerryDavis/ReVIctory
+  PREFIX: revictory-
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-}"
+          if [ -z "$ref" ]; then
+            # publishedAt (a data em que a release saiu), não createdAt (a data do commit daqui)
+            last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 300 --json tagName,publishedAt \
+                   -q "[.[] | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.publishedAt) | last | .publishedAt // \"\"")
+            if [ -n "$last" ] && [ $(( $(date +%s) - $(date -d "$last" +%s) )) -lt 21600 ]; then
+              echo "A última versão do ReVIctory saiu há menos de 6 horas ($last). Nada a compilar agora."
+              echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            # o commit mais novo do main com a CI deles (clippy e testes, no Windows) concluída e verde
+            for c in $(gh api "repos/$UPSTREAM/commits?sha=main&per_page=20" -q '.[].sha'); do
+              runs=$(gh api "repos/$UPSTREAM/commits/$c/check-runs?per_page=100" -q '.check_runs')
+              total=$(echo "$runs" | jq 'length')
+              bad=$(echo "$runs" | jq '[.[] | select(.status != "completed" or (.conclusion | IN("success","neutral","skipped") | not))] | length')
+              if [ "$total" -gt 0 ] && [ "$bad" -eq 0 ]; then ref=$c; break; fi
+              echo "Commit ${c:0:7}: CI do ReVIctory ainda rodando, com erro ou sem CI ($bad de $total). Olhando o anterior."
+            done
+            if [ -z "$ref" ]; then
+              # nada verde nos últimos 20 (ou sem CI nos commits): não fica parado mais de um dia sem versão nova
+              if [ -z "$last" ] || [ $(( $(date +%s) - $(date -d "$last" +%s) )) -ge 86400 ]; then
+                echo "Nenhum dos últimos 20 commits passou na CI deles, e não tem versão de menos de 1 dia: vai o main."
+                ref=main
+              else
+                echo "Nenhum dos últimos 20 commits passou na CI do ReVIctory. Nada a compilar agora."
+                echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
+              fi
+            fi
+          fi
+          json=$(gh api "repos/$UPSTREAM/commits/$ref")
+          sha=$(echo "$json" | jq -r .sha)
+          date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+          tag="${PREFIX}v$date-${sha:0:7}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o ReVIctory
+        uses: actions/checkout@v4
+        with:
+          repository: ReTerryDavis/ReVIctory
+          ref: ${{ needs.check.outputs.sha }}
+          path: revictory
+          persist-credentials: false
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            revictory/target
+          key: revictory-cargo-${{ hashFiles('revictory/Cargo.lock', 'revictory/rust-toolchain.toml') }}
+          restore-keys: revictory-cargo-
+
+      - name: Compilar (release, como o README deles)
+        shell: pwsh
+        working-directory: revictory
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo build --locked --release -p victory
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $src = "revictory"; $out = "pkg"
+          New-Item -ItemType Directory -Force "$out\fidelityfx" | Out-Null
+          Copy-Item "$src\target\release\victory.exe" "$out\victory.exe"
+          Copy-Item "$src\bin\fidelityfx-2.4.0\*" "$out\fidelityfx\"
+          Copy-Item "$src\LICENSE", "$src\README.md" $out
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
+          github.com/ReTerryDavis/ReVIctory, commit ${{ needs.check.outputs.sha }} (cargo build --locked --release -p victory).
+          O ReVIctory é GPL-3.0 (LICENSE). O código-fonte deste commit está na release.
+          A pasta fidelityfx tem as DLLs do FSR da AMD (FidelityFX SDK 2.4.0, licença MIT em fidelityfx\LICENSE.txt).
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "revictory-win64.zip" -CompressionLevel Optimal
+          Get-Item revictory-win64.zip | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: revictory-win64
+          path: revictory-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: revictory-win64
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "$TAG-source.zip"
+          sha256sum revictory-win64.zip "$TAG-source.zip" > SHA256SUMS.txt
+          # o que mudou desde a versão compilada antes (os commits deles, sem os de merge): vira o NOVIDADES do launcher
+          prev=$(gh release list -R "$GITHUB_REPOSITORY" --limit 300 --json tagName -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+                 grep -v "^$TAG\$" | sort -V -r | head -n 1 || true)
+          changes=""
+          if [ -n "$prev" ]; then
+            changes=$(gh api "repos/$UPSTREAM/compare/${prev##*-}...$SHA" \
+              -q '.commits | reverse | .[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' 2>/dev/null | head -n 15 || true)
+          fi
+          if [ -z "$changes" ]; then
+            changes=$(gh api "repos/$UPSTREAM/commits?sha=$SHA&per_page=20" \
+              -q '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' | head -n 8)
+          fi
+          {
+            echo "## O que mudou no ReVIctory"
+            echo "$changes" | sed 's/^/- /'
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
+            echo "> do [ReVIctory](https://github.com/$UPSTREAM). O ReVIctory não publica o programa pronto;"
+            echo "> esta é a compilação do código deles, sem mudanças (cargo build --locked --release -p victory)."
+            echo "> O ReVIctory é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
+            echo "> o código-fonte deste commit está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" revictory-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" revictory-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              --title "ReVIctory ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  cleanup:
+    needs: [check, publish]
+    if: always() && inputs.manter != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+          sort -V -r | tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done

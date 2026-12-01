@@ -436,6 +436,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource Vamd(Config c) =>
         new(c.VamdOwner, c.VamdRepo, c.VamdAssetName, LauncherDoRafa.VictoryAmd.ExeNames, c.VamdMirrorTagPrefix, LauncherDoRafa.VictoryAmd.Folder);
 
+    /// <summary>O ReVIctory fica em &lt;pasta do jogo&gt;\revictory (o victory.exe compilado pelo launcher e a pasta fidelityfx).</summary>
+    public static PortSource ReVictory(Config c) =>
+        new(c.ReVictoryOwner, c.ReVictoryRepo, c.ReVictoryAssetName, LauncherDoRafa.ReVictory.ExeName, c.ReVictoryMirrorTagPrefix, LauncherDoRafa.ReVictory.Folder) { MirrorOnly = true };
+
     /// <summary>O ScarlettPort fica em &lt;pasta do jogo&gt;\scarlettport (o ScarlettPort.exe e a pasta runtime com a engine).</summary>
     public static PortSource Scarlett(Config c) =>
         new(c.ScarlettOwner, c.ScarlettRepo, c.ScarlettAssetName, LauncherDoRafa.Scarlett.RuntimeExe, c.ScarlettMirrorTagPrefix, LauncherDoRafa.Scarlett.Folder);

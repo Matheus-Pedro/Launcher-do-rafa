@@ -344,6 +344,9 @@ public partial class MainWindow
                 files = [GameLogFile("vamd-preparo"), GameLogFile("vamd-preparo-erros"), GameLogFile("vamd"), GameLogFile("vamd-erros")];
                 if (PortLogDir("vamd") is { } vl) dirs.Add((vl, "run-*.log"));
                 break;
+            case "revictory": // a saída do victory.exe e o log da partida em %LOCALAPPDATA%\revictory\logs\play-<hora>.log
+                dirs.Add((ReVictory.LogDir, "play-*.log"));
+                break;
             case "mandy": // o que o script escreve (a preparação) e o log do jogo
                 files = [Mandy.StartOutput];
                 dirs.Add((Mandy.LogDir, "*.log"));
