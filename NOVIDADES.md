@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: depois de trocar o idioma, as bolinhas de saúde dos ports, o "% sem cair" e os números da sua placa sumiam.
+- ✅ O VIctory AMD saiu do teste: tem funcionado muito bem.
 - 📚 Biblioteca nova: a primeira tela mostra "Continuar jogando" (com o JOGAR do último port) e a grade com a capa de cada port, o estado na sua placa e a bolinha de saúde. Clique num port para abrir a tela dele (no controle, B volta para a biblioteca).
 - ↔️ O menu da esquerda agora recolhe: o botão « lá embaixo deixa só os ícones (o launcher lembra a escolha).
 - ⭐ Campanha das estrelas: depois da abertura, uma tela pedindo uma estrela no GitHub, com quantas pessoas estão online e quantas estrelas o projeto tem. "JÁ DEI ESTRELA" faz ela sumir de vez.

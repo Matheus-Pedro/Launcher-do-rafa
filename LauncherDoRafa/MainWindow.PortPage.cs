@@ -30,7 +30,7 @@ public partial class MainWindow
             T("Port novo para placas NVIDIA RTX, com DLSS e geração de quadros. As opções ficam na janela dele (CONFIGURAR)."), "#C05AD6"),
         "mandy" => new("mandy", "mandy", _cfg.MandyOwner, _cfg.MandyRepo, "GPL-3.0", ["NVIDIA", "AMD", "Frame Gen", T("EM TESTE")],
             T("A continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."), "#E236AA"),
-        "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4", T("EM TESTE")],
+        "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4"],
             T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro."), "#D8434F"),
         _ => new("nvidia", "Victory NVIDIA", _cfg.Owner, _cfg.Repo, "GPL-3.0", ["NVIDIA RTX", "GTX 16", "DLSS", "Frame Gen"],
             T("O port mais usado: feito para placas NVIDIA RTX e GTX 16, com DLSS, geração de quadros e o menu F1 completo."), "#338CED"),

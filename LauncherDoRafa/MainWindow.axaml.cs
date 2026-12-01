@@ -656,7 +656,7 @@ public partial class MainWindow : Window
         ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
         ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon: outro port para placas NVIDIA RTX, com menu F1 próprio"));
         ToolTip.SetTip(VendorCoolFoxBtn, T("cool_fox: outro port da família do Victory, para NVIDIA e AMD, com perfis para placas de 4 GB, 8 GB e AMD"));
-        ToolTip.SetTip(VendorVamdBtn, T("VIctory AMD (em teste): fork do RAZDA4A XEN para placas AMD RX 6000 ou mais novas, com FSR 4 também nas RX 6000/7000, ajuste automático e mouse e teclado no carro. As opções ficam na janela dele (CONFIGURAR)."));
+        ToolTip.SetTip(VendorVamdBtn, T("VIctory AMD: fork do RAZDA4A XEN para placas AMD RX 6000 ou mais novas, com FSR 4 também nas RX 6000/7000, ajuste automático e mouse e teclado no carro. As opções ficam na janela dele (CONFIGURAR)."));
         ToolTip.SetTip(VendorMandyBtn, T("mandy (em teste): a continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."));
         ToolTip.SetTip(VendorFoxhoundBtn, T("foxhound (em teste): port novo para placas NVIDIA RTX, com DLSS e Frame Generation. As opções ficam na janela dele (CONFIGURAR)."));
     }
@@ -4862,6 +4862,10 @@ public partial class MainWindow : Window
     {
         RefreshPath();
         RefreshModsButton(); // o presente lá em cima, como na abertura
+        // os dados do servidor, como na abertura: sem eles sumiam as bolinhas de saúde, o "% sem cair" e os números da placa
+        _ = LoadCompatAsync();
+        _ = LoadRecommendAsync();
+        _ = LoadPortHealthAsync();
         await CheckAndUpdateAsync();
         StartUpdateWatch();
     }
