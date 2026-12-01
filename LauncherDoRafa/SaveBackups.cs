@@ -156,6 +156,45 @@ public static class SaveBackups
         return to;
     }
 
+    /// <summary>
+    /// Confere o zip contra a pasta de onde ele saiu: cada arquivo do save tem que estar no zip, com o mesmo tamanho e o
+    /// mesmo conteúdo (SHA-256). É o que garante que o backup de antes de trocar a versão do port abre de verdade.
+    /// </summary>
+    public static bool Verify(string zipPath, string source)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(zipPath);
+            var entries = zip.Entries.Where(e => !e.FullName.EndsWith('/'))
+                .ToDictionary(e => e.FullName.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
+            var files = new List<(string File, string Entry)>();
+            if (IsVictoryLayout(source))
+            {
+                foreach (var p in Parts)
+                {
+                    var dir = Path.Combine(source, p);
+                    if (!Directory.Exists(dir)) continue;
+                    files.AddRange(Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+                        .Select(f => (f, p + "/" + Path.GetRelativePath(dir, f).Replace('\\', '/'))));
+                }
+            }
+            else
+                files.AddRange(Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
+                    .Select(f => (f, Path.GetRelativePath(source, f).Replace('\\', '/'))));
+            if (files.Count == 0 || files.Count != entries.Count) return false;
+            foreach (var (file, name) in files)
+            {
+                if (!entries.TryGetValue(name, out var entry) || entry.Length != new FileInfo(file).Length) return false;
+                using var a = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var b = entry.Open();
+                if (!System.Security.Cryptography.SHA256.HashData(a).AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(b)))
+                    return false;
+            }
+            return true;
+        }
+        catch { return false; }
+    }
+
     private static void AddFolder(ZipArchive zip, string dir, string prefix)
     {
         foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))

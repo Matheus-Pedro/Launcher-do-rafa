@@ -316,6 +316,16 @@ public partial class MainWindow
                     await PickFolderAsync();
                 else OpenFolders();
                 break;
+            case FixAction.Rollback:
+                await RollbackAsync(PortKey);
+                return;
+            case FixAction.PresetPerformance:
+                ApplyLightPreset();
+                return;
+            case FixAction.SkipSaveBackup:
+                _skipSaveGuard = true;
+                await InstallAsync();
+                return;
             case FixAction.ChangePort:
                 PcCheckOverlay.IsVisible = false;
                 await SwitchVendorAsync(PortVendor == "amd" ? "nvidia" : "amd");

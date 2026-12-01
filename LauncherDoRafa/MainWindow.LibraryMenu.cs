@@ -64,6 +64,8 @@ public partial class MainWindow
             box.Children.Add(pinned is null
                 ? MenuItem(F("Parar de atualizar sozinho (ficar na {0})", installed), () => { fly.Hide(); SetPortPin(port, installed); })
                 : MenuItem(T("Voltar a atualizar sozinho"), () => { fly.Hide(); SetPortPin(port, null); }));
+        if (PreviousOf(port) is { Length: > 0 } prev)
+            box.Children.Add(MenuItem(F("Voltar para a {0} (a de antes)", prev), async () => { fly.Hide(); await RollbackAsync(port); }));
         box.Children.Add(MenuItem(T("Escolher a versão…"), async () =>
         {
             fly.Hide(); ShowPortView(); await SwitchVendorAsync(port); await OpenVersionsAsync();
