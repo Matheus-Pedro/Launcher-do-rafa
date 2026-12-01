@@ -286,7 +286,11 @@ public partial class MainWindow
         card.Classes.Set("selected", port == PortKey);
         card.Content = new StackPanel { Children = { cover, meta } };
         ToolTip.SetTip(card, info.About);
-        card.Click += async (_, _) => { ShowPortView(); await SwitchVendorAsync(port); };
+        card.Click += async (_, e) =>
+        {
+            if (e.Source != card) return; // o clique veio do ⋯ (ou de algo dentro do card): continua na biblioteca
+            ShowPortView(); await SwitchVendorAsync(port);
+        };
         return card;
     }
 

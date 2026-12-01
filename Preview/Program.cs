@@ -79,6 +79,26 @@ if (args.Length > 1 && args[0] == "--film")
     return;
 }
 
+// --dots: clicar no ⋯ de um card não pode abrir o port (tem que continuar na biblioteca)
+if (args.Length > 0 && args[0] == "--dots")
+{
+    var w = new LauncherDoRafa.MainWindow(autoStart: false) { Width = 980, Height = 580 };
+    w.Show();
+    w.DemoState("library");
+    for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    var grid = w.FindControl<Avalonia.Controls.Primitives.UniformGrid>("LibraryGrid")!;
+    var lib = w.FindControl<Avalonia.Controls.Grid>("LibraryView")!;
+    var dots = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(grid).OfType<Avalonia.Controls.Button>().First(b => b.Classes.Contains("win"));
+    dots.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    Console.WriteLine("depois do ⋯, ainda na biblioteca: " + lib.IsVisible);
+    var card = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(grid).OfType<Avalonia.Controls.Button>().First(b => b.Classes.Contains("libcard"));
+    card.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    Console.WriteLine("depois do card, na biblioteca: " + lib.IsVisible + " (tem que ser False)");
+    return;
+}
+
 // --sidebar <pasta>: quadros da transição da barra lateral (recolher e abrir de novo)
 if (args.Length > 1 && args[0] == "--sidebar")
 {

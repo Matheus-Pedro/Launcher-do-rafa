@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ Corrigido: clicar no ⋯ de um port na Biblioteca abria o port; agora abre só o menu.
 - 🛠️ Corrigido: a caixinha de Natal mostrava "Não deu para gerar o Pix".
 - ✨ O menu da esquerda agora recolhe e abre com uma transição suave.
 - 🎛️ Preset rápido (Qualidade, Equilíbrio, Desempenho) também no mandy, no VIctory AMD e no foxhound.
