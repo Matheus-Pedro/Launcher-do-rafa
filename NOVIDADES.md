@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.68 · 01/12/2026
 - 🛠️ Corrigido: o VIctory AMD às vezes era instalado com o arquivo errado (o código-fonte, que vem junto na release), e o launcher dizia "precisa estar instalado na pasta do jogo". Agora ele sempre pega o pacote certo, e quem ficou assim é consertado sozinho ao abrir o launcher.
 
 ## v3.0.67 · 01/12/2026
