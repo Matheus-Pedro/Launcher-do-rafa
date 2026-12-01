@@ -23,6 +23,8 @@ public sealed record ReadySave(string Resource, string Title, string Detail)
     [
         new("SavesProntos/historia-70.zip", "70% da história",
             "Para testar sem jogar desde o começo: a história já bem adiantada."),
+        new("SavesProntos/historia-70-dinheiro.zip", "70% da história + dinheiro",
+            "O mesmo ponto da história (Carros da companhia), com 999.999.999 de dinheiro. Feito pela comunidade."),
     ];
 
     public bool Available => typeof(ReadySave).Assembly.GetManifestResourceNames().Contains(Resource);
@@ -222,7 +224,7 @@ public static class SaveBackups
             if (victory && !Parts.Any(p => n.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException(n);
         }
         Directory.CreateDirectory(source);
-        // guarda o perfil de configurações do jogo da pessoa antes de trocar os saves (volta depois, se o zip não trouxer um)
+        // guarda o perfil de configurações do jogo da pessoa antes de trocar os saves (volta depois, mesmo se o zip trouxer um)
         var kept = new List<(string Rel, string Temp)>();
         var savesDir = Path.Combine(source, "saves");
         if (victory && keepGameSettings && Directory.Exists(savesDir))
@@ -254,8 +256,10 @@ public static class SaveBackups
         }
         foreach (var (rel, temp) in kept)
         {
+            // sempre o da pessoa: um zip de outra pessoa que traga o perfil dela não passa por cima
             var back = Path.Combine(source, rel);
-            if (!Directory.Exists(back)) CopyDir(temp, back);
+            if (Directory.Exists(back)) Directory.Delete(back, recursive: true);
+            CopyDir(temp, back);
             try { Directory.Delete(temp, recursive: true); } catch { /* temporário */ }
         }
         return safety;
