@@ -173,6 +173,7 @@ public partial class MainWindow
     {
         LibraryFilters.Children.Clear();
         var filters = new List<(string, string)> { ("all", T("Todos")), ("nvidia", "NVIDIA"), ("amd", "AMD"), ("installed", T("Instalados")) };
+        LibraryFilters.IsVisible = AllPorts.Length > 1; // no Linux só tem o xmem: filtro não ajuda
         if (AllPorts.Any(OnlyBackup)) filters.Add(("backup", T("Só backup"))); // os que perderam o repositório oficial
         else if (_libFilter == "backup") _libFilter = "all";
         foreach (var (key, label) in filters)
@@ -185,7 +186,7 @@ public partial class MainWindow
     }
 
     /// <summary>De que placa é o port: "nvidia", "amd" ou "both".</summary>
-    private static string VendorOf(string port) => port switch { "amd" or "vamd" => "amd", "coolfox" or "mandy" or "scarlett" => "both", _ => "nvidia" };
+    private static string VendorOf(string port) => port switch { "amd" or "vamd" or "revictory" or "xmem" => "amd", "coolfox" or "mandy" or "scarlett" => "both", _ => "nvidia" };
 
     /// <summary>O port que a biblioteca destaca para a placa da pessoa: o da marca dela que menos cai (com dados suficientes).</summary>
     private string? RecommendedPort()

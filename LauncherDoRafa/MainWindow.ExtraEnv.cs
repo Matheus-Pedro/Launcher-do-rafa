@@ -24,6 +24,7 @@ public partial class MainWindow
         "mandy" => ["LEONIDA_", "MIMALLOC_"],
         "scarlett" => ["SCARLETT_", "MIMALLOC_"],
         "vamd" => null,
+        "xmem" => null, // o run.sh dele tira as VICTORY_* que herda: as opções vão pelo CONFIGURAR (VAR=valor)
         _ => ["VICTORY_", "MIMALLOC_"], // Victory NVIDIA, XEN, cool_fox, foxhound (no foxhound sem o prefixo também vale)
     };
 

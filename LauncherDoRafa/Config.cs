@@ -92,6 +92,13 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do ScarlettPort no repositório do launcher (ex.: scarlett-v0.6.0).</summary>
     public string ScarlettMirrorTagPrefix { get; set; } = "scarlett-";
 
+    // ---- ReVIctory: não publica o programa pronto; o build-revictory.yml compila e publica aqui
+    public string ReVictoryOwner { get; set; } = "ReTerryDavis";
+    public string ReVictoryRepo { get; set; } = "ReVIctory";
+    public string ReVictoryAssetName { get; set; } = "revictory-win64.zip";
+    /// <summary>Prefixo das releases do ReVIctory compiladas pelo launcher (ex.: revictory-v2026.12.01-925ac0a).</summary>
+    public string ReVictoryMirrorTagPrefix { get; set; } = "revictory-";
+
     // ---- mandy (Leonida Continued): não publica o programa pronto; o build-mandy.yml compila e publica aqui
     public string MandyOwner { get; set; } = "ProjectLeonida";
     public string MandyRepo { get; set; } = "mandy";

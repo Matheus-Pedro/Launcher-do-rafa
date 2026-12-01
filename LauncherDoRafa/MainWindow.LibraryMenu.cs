@@ -119,6 +119,7 @@ public partial class MainWindow
             "vamd" => System.IO.Path.Combine(game, VictoryAmd.Folder),
             "mandy" => System.IO.Path.Combine(game, Mandy.Folder),
             "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
+            "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
             _ => null,
         };
     }
