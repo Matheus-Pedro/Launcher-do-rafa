@@ -1526,9 +1526,18 @@
                 <TextBlock x:Name="SavesNote" FontSize="11" Foreground="#3DDC97" TextWrapping="Wrap"/>
                 <!-- save pronto: cada port tem os saves dele; um clique põe o mesmo nos outros ports instalados -->
                 <Button x:Name="SavesAllPortsBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" HorizontalAlignment="Left"/>
+                <!-- IMPORTAR SAVE: de onde vem (um .zip ou uma pasta) -->
+                <StackPanel x:Name="SavesImportChoice" IsVisible="False" Orientation="Horizontal" Spacing="6">
+                  <Button x:Name="SavesImportZipBtn" Classes="ghost" FontSize="10" Padding="10,4" Content="DE UM ARQUIVO .ZIP"/>
+                  <Button x:Name="SavesImportDirBtn" Classes="ghost" FontSize="10" Padding="10,4" Content="DE UMA PASTA"/>
+                </StackPanel>
               </StackPanel>
-              <Button Grid.Column="1" x:Name="SavesNowBtn" Classes="ghost" Content="FAZER BACKUP AGORA" Margin="0,0,8,0"
-                      Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="SavesImportBtn" Classes="ghost" Content="IMPORTAR SAVE" Margin="0,0,8,0"
+                        ToolTip.Tip="Trazer um save de fora: de outro PC, de outro launcher ou de um .zip que mandaram"/>
+                <Button x:Name="SavesNowBtn" Classes="ghost" Content="FAZER BACKUP AGORA" Margin="0,0,8,0"
+                        Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+              </StackPanel>
               <Button Grid.Column="2" x:Name="SavesDoneBtn" Classes="ghost" Content="PRONTO"/>
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto">

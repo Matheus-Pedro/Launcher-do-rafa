@@ -227,6 +227,14 @@ public partial class MainWindow : Window
         SavesCloseBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
         SavesDoneBtn.Click += (_, _) => SavesOverlay.IsVisible = false;
         SavesNowBtn.Click += async (_, _) => await BackupNowAsync();
+        SavesImportBtn.Click += (_, _) =>
+        {
+            SavesImportChoice.IsVisible = !SavesImportChoice.IsVisible;
+            SavesNote.Foreground = new SolidColorBrush(Color.Parse("#B3FFFFFF"));
+            SavesNote.Text = SavesImportChoice.IsVisible ? T("De onde vem o save? Um .zip que mandaram, ou a pasta do save de outro PC ou launcher (pode ser a pasta \"data\" inteira: o launcher acha o save dentro).") : "";
+        };
+        SavesImportZipBtn.Click += async (_, _) => await ImportSaveAsync(fromZip: true);
+        SavesImportDirBtn.Click += async (_, _) => await ImportSaveAsync(fromZip: false);
         SavesSourceBtn.Click += async (_, _) => await PickSaveFolderAsync(source: true);
         SavesDestBtn.Click += async (_, _) => await PickSaveFolderAsync(source: false);
         SavesAutoBtn.Click += (_, _) => { _settings.SetCustomSaveDir(_settings.Gpu, ""); _settings.Save(); RefreshSaves(); };
@@ -4983,6 +4991,58 @@ public partial class MainWindow : Window
             _readyForOthers = null;
             RefreshSaves();
         }
+    }
+
+    /// <summary>
+    /// IMPORTAR SAVE: um .zip ou uma pasta de fora (outro PC, outro launcher, um save que mandaram). O launcher acha o
+    /// save lá dentro e põe na pasta que o port escolhido lê, guardando antes o save atual (como o restaurar). Escolher o
+    /// arquivo já é a confirmação.
+    /// </summary>
+    private async Task ImportSaveAsync(bool fromZip)
+    {
+        if (_savesBusy) return;
+        string? path;
+        if (fromZip)
+        {
+            IReadOnlyList<IStorageFile> files;
+            try
+            {
+                files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = T("Escolha o save (.zip)"), AllowMultiple = false,
+                    FileTypeFilter = [new FilePickerFileType(T("Arquivo .zip")) { Patterns = ["*.zip"] }],
+                });
+            }
+            catch { files = []; }
+            path = files.FirstOrDefault()?.TryGetLocalPath();
+        }
+        else
+        {
+            var dirs = await PickFoldersAsync(new FolderPickerOpenOptions { Title = T("Escolha a pasta do save"), AllowMultiple = false });
+            path = dirs.FirstOrDefault()?.TryGetLocalPath();
+        }
+        if (string.IsNullOrWhiteSpace(path)) return;
+        SavesImportChoice.IsVisible = false;
+        string tmp;
+        try { tmp = await Task.Run(() => SaveBackups.PrepareImport(path)); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            SavesNote.Foreground = Red;
+            SavesNote.Text = ex.Message;
+            return;
+        }
+        catch
+        {
+            SavesNote.Foreground = Red;
+            SavesNote.Text = T("Não deu para ler esse save (o .zip está quebrado ou a pasta sem permissão).");
+            return;
+        }
+        try
+        {
+            _restoreArmed = "import"; // escolher o arquivo já confirmou
+            await RestoreZipAsync(tmp, "import", null, F("✓ Save importado no {0}. No jogo, carregue o último save (Carregar jogo). O que estava antes ficou guardado nos backups.", PortName(PortKey)));
+        }
+        finally { try { File.Delete(tmp); } catch { /* temporário */ } }
     }
 
     private async Task PickSaveFolderAsync(bool source)
