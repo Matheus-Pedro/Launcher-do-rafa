@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🩺 SEU PC ESTÁ PRONTO? agora confere os arquivos do jogo: aponta os arquivos .rpf cortados, zerados ou duplicados ("appdata0 (1).rpf"), que fazem o jogo fechar logo ao abrir com "code -2147483645". E esse erro, quando acontece, vem explicado no aviso de queda.
 - 🛠️ Mod menu: as opções que davam erro no jogo saíram do menu (encher o pente da melhor arma, matar ou apagar as pessoas por perto) ou foram para "Opções em teste" (parar o relógio, pular). Para munição, use "Arma atual sempre cheia".
 - 🛠️ Mod menu: liga também quando o port carrega o jogo antes do carregador do menu, e o relatório do painel passou a mostrar certo se o menu ligou (antes, um processo auxiliar do port, como a pré-compilação, fazia parecer que não).
 

@@ -246,6 +246,11 @@ public static class ErrorReports
             || t.Contains("0x887a0006") || t.Contains("device_hung") || t.Contains("0x887a0007"))
             return new KnownProblem("driver_caiu", Tr.T("A placa de vídeo parou de responder ao jogo (device removed). Pode ser esta versão do port: tente uma anterior em VERSÕES. Se continuar, atualize o driver de vídeo e tire overclock ou undervolt."),
                 FixAction.Versions, Tr.T("TENTAR OUTRA VERSÃO"));
+        // 0x80000003 nesses pontos: a conferência dos dados do jogo na abertura (arquivos .rpf cortados, de outra cópia ou
+        // com blocos zerados): docs/crash-addresses.md do Victory. Visto no foxhound, no cool_fox e no Victory.
+        if (t.Contains("+0x1ce6e13") || t.Contains("+0x29defb1"))
+            return new KnownProblem("arquivos_jogo", Tr.T("O jogo parou ao conferir os próprios arquivos: algum arquivo .rpf da pasta do jogo está incompleto, zerado ou é de outra cópia. Baixe a pasta do jogo de novo (de uma cópia só, completa) ou troque os arquivos com defeito. Em SEU PC ESTÁ PRONTO? o launcher aponta quais."),
+                FixAction.None, "");
         if (t.Contains("0xc0000135") || t.Contains("dll was not found") || t.Contains("não foi encontrad") || t.Contains("missing dll"))
             return new KnownProblem("arquivo_faltando", Tr.T("Falta um arquivo do port ou do jogo. Confira se a pasta do jogo está completa e clique em TENTAR NOVAMENTE para o launcher baixar o port de novo."));
         return null;

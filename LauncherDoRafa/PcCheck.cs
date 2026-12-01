@@ -85,6 +85,9 @@ public static class PcCheck
                 Tr.F("Tem um arquivo .victory-root em {0} (vem do código-fonte de um port extraído ali). Os ports se recusam a gravar shaders e saves nessa pasta. Apagar esse arquivo é seguro: ele é vazio.", Path.GetDirectoryName(markers[0])!),
                 FixAction.RemoveSourceMarker, Tr.T("APAGAR O ARQUIVO")));
 
+        // arquivos do jogo (.rpf) cortados, zerados ou duplicados: o jogo para ao conferir os dados na abertura
+        if (gameDir is not null && GameFiles(gameDir) is { } files) items.Add(files);
+
         // onde está a pasta do jogo
         if (gameDir is not null)
         {
@@ -110,6 +113,49 @@ public static class PcCheck
         {
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers");
             return key?.GetValue("HwSchMode") is int v ? v == 2 : null;
+        }
+        catch { return null; }
+    }
+
+    // ------------------------------------------------------------------ arquivos do jogo
+
+    /// <summary>
+    /// Os arquivos de dados do jogo (.rpf, ao lado do .exe e em pack\): todo .rpf começa com os bytes "9FPR". Um que
+    /// não começa (download cortado ou pausado e retomado, que deixa blocos zerados), vazio, ou uma segunda cópia que o
+    /// navegador salvou como "appdata0 (1).rpf" faz o jogo parar na abertura com 0x80000003 (+0x1ce6e13, a conferência
+    /// dos dados; +0x29defb1, blocos zerados): docs/crash-addresses.md do Victory. Só o começo de cada arquivo é lido.
+    /// null = nada de errado (ou não deu para conferir).
+    /// </summary>
+    public static PcItem? GameFiles(string gameDir)
+    {
+        try
+        {
+            var rpfs = Directory.EnumerateFiles(gameDir, "*.rpf", SearchOption.TopDirectoryOnly).ToList();
+            var pack = Path.Combine(gameDir, "pack");
+            if (Directory.Exists(pack)) rpfs.AddRange(Directory.EnumerateFiles(pack, "*.rpf", SearchOption.AllDirectories).Take(2000));
+            if (rpfs.Count == 0) return null;
+            var bad = new List<string>();
+            var good = 0;
+            var head = new byte[4];
+            foreach (var f in rpfs)
+            {
+                try
+                {
+                    using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 16);
+                    if (fs.Read(head, 0, 4) == 4 && head[0] == (byte)'9' && head[1] == (byte)'F' && head[2] == (byte)'P' && head[3] == (byte)'R') good++;
+                    else bad.Add(f);
+                }
+                catch { /* aberto por outro programa: não conta */ }
+            }
+            var copies = rpfs.Where(f => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"\(\d+\)\.rpf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+            // nenhum com o começo certo: outro formato de cópia, não dá para julgar por aqui
+            if (good == 0) bad.Clear();
+            if (bad.Count == 0 && copies.Count == 0) return null;
+            string Rel(string f) => Path.GetRelativePath(gameDir, f);
+            var list = string.Join(", ", bad.Concat(copies).Distinct().Take(4).Select(Rel)) + (bad.Count + copies.Count > 4 ? "…" : "");
+            return new PcItem("gamefiles", PcItem.Bad, Tr.T("Arquivos do jogo com defeito"),
+                Tr.F("{0} arquivo(s) de dados do jogo estão cortados, zerados ou duplicados ({1}). O jogo para logo ao abrir (\"code -2147483645\"). Baixe esses arquivos de novo, todos da mesma cópia do jogo, e apague as cópias com \"(1)\" no nome.", bad.Count + copies.Count, list),
+                FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA"));
         }
         catch { return null; }
     }
