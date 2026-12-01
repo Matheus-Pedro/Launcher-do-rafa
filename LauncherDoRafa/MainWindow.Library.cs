@@ -38,6 +38,7 @@ public partial class MainWindow
     private void ShowLibrary()
     {
         if (SettingsOverlay.IsVisible) CloseSettings();
+        ClosePages();
         BuildLibrary();
         RefreshContinue();
         LibraryView.IsVisible = true;
@@ -58,6 +59,7 @@ public partial class MainWindow
     {
         var collapsed = _settings.SidebarCollapsed;
         Sidebar.Classes.Set("collapsed", collapsed);
+        PlacePages();
         ShellGrid.ColumnDefinitions[0].Width = new GridLength(collapsed ? 64 : 196);
         LeftColumn.Margin = collapsed ? new Thickness(10, 10, 10, 10) : new Thickness(12, 10, 12, 10);
         SidebarToggleIcon.Data = Geometry.Parse(collapsed ? "M0,0 L6,5 L0,10 M6,0 L12,5 L6,10" : "M6,0 L0,5 L6,10 M12,0 L6,5 L12,10");
@@ -65,6 +67,10 @@ public partial class MainWindow
         foreach (var b in new[] { NavHomeBtn, NavSavesBtn, NavFoldersBtn, NavSettingsBtn, NavReportsBtn })
             b.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         ModsBtn.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+        // a seta: recolhida, no meio da coluna (alinhada com os ícones); aberta, no canto direito ao lado da versão
+        Grid.SetColumn(SidebarToggleBtn, collapsed ? 0 : 1);
+        Grid.SetColumnSpan(SidebarToggleBtn, collapsed ? 2 : 1);
+        SidebarToggleBtn.HorizontalAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Right;
     }
 
     // ------------------------------------------------------------------ continuar jogando

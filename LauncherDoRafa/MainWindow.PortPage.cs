@@ -27,7 +27,7 @@ public partial class MainWindow
         "coolfox" => new("coolfox", "cool_fox", _cfg.CoolFoxOwner, _cfg.CoolFoxRepo, "GPL-3.0-or-later", ["NVIDIA", "AMD", T("Perfis")],
             T("Da família do Victory, para NVIDIA e AMD, com perfis prontos para placas de 4 GB, 8 GB e AMD."), "#D28E05"),
         "foxhound" => new("foxhound", "foxhound", _cfg.FoxhoundOwner, _cfg.FoxhoundRepo, null, ["NVIDIA RTX", "DLSS", "Frame Gen", T("EM TESTE")],
-            T("Port novo para placas NVIDIA RTX, com DLSS e geração de quadros. As opções ficam na janela dele (CONFIGURAR)."), "#C05AD6"),
+            T("Port novo para placas NVIDIA RTX, com DLSS e geração de quadros."), "#C05AD6"),
         "mandy" => new("mandy", "mandy", _cfg.MandyOwner, _cfg.MandyRepo, "GPL-3.0", ["NVIDIA", "AMD", "Frame Gen", T("EM TESTE")],
             T("A continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."), "#E236AA"),
         "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4"],

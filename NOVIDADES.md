@@ -8,6 +8,10 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⚙️ VIctory AMD e foxhound: o CONFIGURAR agora mostra as opções aqui no launcher (antes abria a janela de cada um, a do VIctory AMD com um terminal). O botão JANELA DO PORT continua lá para as opções avançadas.
+- 🗂️ Saves, Pastas, Presente de Natal e Relatórios agora abrem como páginas, no lugar da Biblioteca, em vez de janelas por cima.
+- 🧹 Menos botões repetidos: as configurações ficam só dentro do port (CONFIGURAR), e os atalhos de saves e pastas lá em cima saíram (estão no menu da esquerda).
+- 🛠️ Corrigido: o coraçãozinho da caixinha de Natal não aparecia. E a seta do menu recolhido ficou alinhada com os ícones.
 
 ## v3.0.51 · 30/11/2026
 - 💬 Mural de quem ajudou: quem faz um Pix pela caixinha pode deixar um apelido e um recado curto, que todo mundo vê na caixinha (o valor não aparece).

@@ -90,6 +90,15 @@ public static class Foxhound
         File.WriteAllLines(IniPath, ini.Select(p => $"{p.Key}={Escape(p.Value)}"), new UTF8Encoding(false));
     }
 
+    /// <summary>Grava opções no launcher.ini dele (o mesmo formato do Store do Launcher.cs), sem mexer nas outras.</summary>
+    public static void SetValues(IReadOnlyDictionary<string, string> values)
+    {
+        Directory.CreateDirectory(Home);
+        var ini = ReadIni();
+        foreach (var (k, v) in values) ini[k] = v;
+        File.WriteAllLines(IniPath, ini.Select(p => $"{p.Key}={Escape(p.Value)}"), new UTF8Encoding(false));
+    }
+
     /// <summary>O Foxhound.exe com a pasta do jogo e o modo ("--play", "--prepare" ou vazio = a janela de opções).</summary>
     public static ProcessStartInfo StartInfo(string game, string mode)
     {

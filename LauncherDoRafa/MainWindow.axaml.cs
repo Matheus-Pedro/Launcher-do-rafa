@@ -137,7 +137,7 @@ public partial class MainWindow : Window
         ShortcutsBtn.Click += (_, _) => OpenShortcuts(firstTime: false);
         ShortcutsCancelBtn.Click += (_, _) => CloseShortcuts();
         ShortcutsSaveBtn.Click += (_, _) => SaveShortcuts();
-        ModsBtn.Click += (_, _) => OpenMods();
+        ModsBtn.Click += (_, _) => OpenPage(ModsOverlay, OpenMods);
         ModsCloseBtn.Click += (_, _) => ModsOverlay.IsVisible = false;
         ModsDlCloseBtn.Click += (_, _) => ModsOverlay.IsVisible = false;
         ModsHideBtn.Click += (_, _) => ModsOverlay.IsVisible = false;
@@ -152,11 +152,12 @@ public partial class MainWindow : Window
         StartControllerWatch();
         BuildStars();
         BuildPortCards(); // a lista dos ports na barra lateral e o banner do port (MainWindow.PortPage)
-        NavSavesBtn.Click += (_, _) => OpenSaves();
-        NavFoldersBtn.Click += (_, _) => OpenFolders();
-        NavReportsBtn.Click += (_, _) => OpenReports();
+        NavSavesBtn.Click += (_, _) => OpenPage(SavesOverlay, OpenSaves);
+        NavFoldersBtn.Click += (_, _) => OpenPage(FoldersOverlay, OpenFolders);
+        NavReportsBtn.Click += (_, _) => OpenPage(ReportsOverlay, OpenReports);
         InitStarsNag();
         InitLibrary();
+        InitPages();
         InitDonate();
         ShowLibrary(); // a primeira tela é a biblioteca
         ReportsCloseBtn.Click += (_, _) => ReportsOverlay.IsVisible = false;
@@ -176,8 +177,8 @@ public partial class MainWindow : Window
             Avalonia.Interactivity.RoutingStrategies.Tunnel);
         NoticeOkBtn.Click += (_, _) => AcceptNotice();
         NoticeVersion.Text = $"Launcher do Rafa v{AppInfo.Version.ToString(3)}";
-        SavesBtn.Click += (_, _) => OpenSaves();
-        FoldersBtn.Click += (_, _) => OpenFolders();
+        SavesBtn.Click += (_, _) => OpenPage(SavesOverlay, OpenSaves);
+        FoldersBtn.Click += (_, _) => OpenPage(FoldersOverlay, OpenFolders);
         SetupEasterEgg();
         WhatsNewOkBtn.Click += (_, _) => WhatsNewOverlay.IsVisible = false;
         VersionsBtn.Click += async (_, _) => await OpenVersionsAsync();
@@ -571,6 +572,7 @@ public partial class MainWindow : Window
     private async Task SwitchVendorAsync(string gpu)
     {
         ShowPortView(); // escolher um port abre a tela dele
+        ClosePages();
         if (_settings.Gpu == gpu) return;
         if (Progress.IsVisible || _preloadRunning)
         {
@@ -624,14 +626,20 @@ public partial class MainWindow : Window
         SettingsHintText.Text = amd || vamd ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
         ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : mandy ? T("Configurações do mandy") : T("Configurações do Victory (as mesmas do F1)"));
-        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : fox ? T("CONFIGURAÇÕES DO COOL FOX") : mandy ? T("CONFIGURAÇÕES DO MANDY") : T("CONFIGURAÇÕES DO VICTORY");
-        SettingsSub.Text = mandy
+        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : fox ? T("CONFIGURAÇÕES DO COOL FOX") : mandy ? T("CONFIGURAÇÕES DO MANDY")
+            : hound ? T("CONFIGURAÇÕES DO FOXHOUND") : vamd ? T("CONFIGURAÇÕES DO VICTORY AMD") : T("CONFIGURAÇÕES DO VICTORY");
+        SettingsSub.Text = hound || vamd
+            ? T("As mesmas opções da janela do port, aqui no launcher. Cada mudança já fica salva e vale quando você clicar em JOGAR. As opções avançadas continuam na janela dele (botão JANELA DO PORT).")
+            : mandy
             ? T("As opções de abertura do mandy (as mesmas do launcher dele). Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 o painel e F4 o trainer dele.")
             : amd
             ? T("As mesmas opções do launcher do XEN. Cada mudança já fica salva e vale quando você clicar em JOGAR. \"Padrão do perfil\" deixa valer o que o perfil escolhido define. No jogo: F2 ou ~ liga o mouse na câmera, F3 mostra o painel.")
             : fox ? T("O cool_fox não tem menu F1: cada perfil liga as opções que ele recomenda para um tipo de placa. Vale quando você clicar em JOGAR.")
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
-        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : fox ? T("PADRÃO DO COOL FOX") : mandy ? T("PADRÃO DO MANDY") : T("PADRÃO DO VICTORY");
+        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : fox ? T("PADRÃO DO COOL FOX") : mandy ? T("PADRÃO DO MANDY")
+            : hound || vamd ? T("PADRÃO") : T("PADRÃO DO VICTORY");
+        BindingsOpenBtn.Content = hound || vamd ? T("JANELA DO PORT") : T("TECLAS E MOUSE");
+        ToolTip.SetTip(BindingsOpenBtn, hound || vamd ? T("Abre a janela do próprio port: opções avançadas, teclas, consertar shaders, logs") : T("Escolher as teclas do mouse e teclado do Victory"));
         ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Principal)")
             : fox ? T("Volta para o perfil automático (pela placa) e tira as opções escolhidas aqui")
             : mandy ? T("Volta todas as opções do mandy ao padrão dele")
@@ -658,9 +666,9 @@ public partial class MainWindow : Window
         ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
         ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon: outro port para placas NVIDIA RTX, com menu F1 próprio"));
         ToolTip.SetTip(VendorCoolFoxBtn, T("cool_fox: outro port da família do Victory, para NVIDIA e AMD, com perfis para placas de 4 GB, 8 GB e AMD"));
-        ToolTip.SetTip(VendorVamdBtn, T("VIctory AMD: fork do RAZDA4A XEN para placas AMD RX 6000 ou mais novas, com FSR 4 também nas RX 6000/7000, ajuste automático e mouse e teclado no carro. As opções ficam na janela dele (CONFIGURAR)."));
+        ToolTip.SetTip(VendorVamdBtn, T("VIctory AMD: fork do RAZDA4A XEN para placas AMD RX 6000 ou mais novas, com FSR 4 também nas RX 6000/7000, ajuste automático e mouse e teclado no carro."));
         ToolTip.SetTip(VendorMandyBtn, T("mandy (em teste): a continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."));
-        ToolTip.SetTip(VendorFoxhoundBtn, T("foxhound (em teste): port novo para placas NVIDIA RTX, com DLSS e Frame Generation. As opções ficam na janela dele (CONFIGURAR)."));
+        ToolTip.SetTip(VendorFoxhoundBtn, T("foxhound (em teste): port novo para placas NVIDIA RTX, com DLSS e Frame Generation."));
     }
 
     /// <summary>
@@ -2046,7 +2054,7 @@ public partial class MainWindow : Window
         {
             StartVamd(mode);
             SetStatus(mode == "-Warm" ? T("O VIctory AMD está preparando os shaders numa janela própria. Quando acabar, é só jogar.")
-                : T("As opções do VIctory AMD (qualidade, FSR, Frame Generation, mouse e teclado) ficam na janela dele, que acabou de abrir."), Green);
+                : T("A janela do VIctory AMD acabou de abrir: lá ficam as opções avançadas, consertar shaders e os logs."), Green);
         }
         catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
@@ -2060,7 +2068,7 @@ public partial class MainWindow : Window
         {
             StartFoxhound(mode);
             SetStatus(mode == "--prepare" ? T("O foxhound está preparando os shaders na janela dele. Quando acabar, é só jogar.")
-                : T("As opções do foxhound (resolução, DLSS, Frame Generation, teclas) ficam na janela dele, que acabou de abrir."), Green);
+                : T("A janela do foxhound acabou de abrir: lá ficam as opções avançadas, as teclas e os logs."), Green);
         }
         catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
@@ -2894,7 +2902,7 @@ public partial class MainWindow : Window
 
     /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
     private VictoryOption[] CurrentOptions =>
-        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsFoxhound || IsVamd ? [] : VictorySettings.Options;
+        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsFoxhound ? FoxhoundSettings.Options : IsVamd ? VamdSettings.Options : VictorySettings.Options;
 
     private void BuildSettingsPanel()
     {
@@ -2945,9 +2953,9 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        if (IsFoxhound) { OpenFoxhoundWindow(""); return; } // as opções ficam na janela do launcher dele
-        if (IsVamd) { OpenVamdWindow(""); return; }
-        var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
+        if (IsVamd && !PreviewMode && (!HasGame || Installed is null)) { SetStatus(T("Instale o VIctory AMD primeiro (o botão principal)."), Yellow); return; }
+        var current = IsFoxhound ? FoxhoundSettings.Current() : IsVamd ? VamdSettings.Current(VamdDir)
+            : IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
             : IsCoolFox ? CoolFoxSettings.Current(_settings)
             : IsMandy ? Mandy.Current(_settings)
             : VictorySettings.Current();
@@ -3192,6 +3200,15 @@ public partial class MainWindow : Window
                 SettingsNote.Text = F("✓ Salvo. Vai usar o perfil: {0}", CoolFox.ScriptFor(CoolFoxProfileNow));
                 return;
             }
+            if (IsFoxhound || IsVamd)
+            {
+                // nos arquivos dos launchers deles (as janelas deles leem o mesmo)
+                if (IsFoxhound) FoxhoundSettings.Save(changed); else VamdSettings.Save(VamdDir, changed);
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
+                return;
+            }
             if (IsMandy)
             {
                 foreach (var (k, v) in selected)
@@ -3238,10 +3255,12 @@ public partial class MainWindow : Window
             else if (IsSixmoon) SixmoonSettings.Reset();
             else if (IsCoolFox) { _settings.CoolFoxProfile = "auto"; _settings.CoolFoxOptions.Clear(); _settings.Save(); }
             else if (IsMandy) { _settings.MandyOptions.Clear(); _settings.Save(); }
+            else if (IsFoxhound) FoxhoundSettings.Reset();
+            else if (IsVamd) VamdSettings.Reset(VamdDir);
             else VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = IsMandy ? T("Tudo de volta ao padrão do mandy.") : IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : IsCoolFox ? T("De volta ao perfil automático e às opções do perfil.") : T("Tudo de volta ao padrão do Victory.");
+            SettingsNote.Text = IsMandy ? T("Tudo de volta ao padrão do mandy.") : IsFoxhound || IsVamd ? F("Tudo de volta ao padrão do {0}.", EngineName) : IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : IsCoolFox ? T("De volta ao perfil automático e às opções do perfil.") : T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
@@ -5322,8 +5341,9 @@ public partial class MainWindow : Window
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
         var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon escolhido
         var fox = state.StartsWith("coolfox", StringComparison.Ordinal); // "coolfox": a tela com o cool_fox escolhido
-        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : fox ? "coolfox" : state is "foxhound" or "streamline" ? "foxhound" : state == "vamd" ? "vamd" : state.StartsWith("mandy", StringComparison.Ordinal) ? "mandy" : "nvidia";
+        _settings.Gpu = amd ? "amd" : six ? "sixmoon" : fox ? "coolfox" : state.StartsWith("foxhound", StringComparison.Ordinal) || state == "streamline" ? "foxhound" : state.StartsWith("vamd", StringComparison.Ordinal) ? "vamd" : state.StartsWith("mandy", StringComparison.Ordinal) ? "mandy" : "nvidia";
         if (state.StartsWith("mandy", StringComparison.Ordinal)) state = state.Length > 5 ? state[5..] : "mandy";
+        if (state is "foxhoundsettings" or "vamdsettings") state = "settings"; // o CONFIGURAR com o foxhound / VIctory AMD
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";

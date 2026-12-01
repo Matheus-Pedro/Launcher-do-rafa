@@ -72,6 +72,21 @@ public static class VictoryAmd
         File.WriteAllLines(path, lines, new UTF8Encoding(true)); // o Set-Content -Encoding UTF8 dele grava com BOM
     }
 
+    /// <summary>Grava opções no victory.ini dele (chave=valor), sem mexer nas outras linhas.</summary>
+    public static void SetValues(string dir, IReadOnlyDictionary<string, string> values)
+    {
+        var path = IniPath(dir);
+        Directory.CreateDirectory(dir);
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+        foreach (var (key, value) in values)
+        {
+            var entry = key + "=" + value;
+            var at = lines.FindIndex(l => l.TrimStart('\uFEFF').StartsWith(key + "=", StringComparison.OrdinalIgnoreCase));
+            if (at >= 0) lines[at] = entry; else lines.Add(entry);
+        }
+        File.WriteAllLines(path, lines, new UTF8Encoding(true)); // o Set-Content -Encoding UTF8 dele grava com BOM
+    }
+
     /// <summary>O script dele ("-NoGui" joga, "-Warm" pré-compila, "" abre a janela de opções).</summary>
     public static ProcessStartInfo StartInfo(string dir, string mode)
     {

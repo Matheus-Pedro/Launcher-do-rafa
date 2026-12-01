@@ -42,13 +42,16 @@ public partial class MainWindow
             }
             catch { /* servidor fora: fica a chave fixa, se tiver */ }
         }
-        DonateBtn.IsVisible = DonateOn;
+        // a resposta pode chegar fora da linha da tela (é chamada na abertura, antes de a janela aparecer): mexer no
+        // botão de lá dava erro e o coração nunca aparecia
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => DonateBtn.IsVisible = DonateOn);
     }
 
     private void InitDonate()
     {
         DonateBtn.IsVisible = DonateOn;
-        _ = CheckDonateAsync();
+        // pergunta ao servidor depois que a janela abriu (com a tela pronta), não no meio da montagem dela
+        Opened += (_, _) => _ = CheckDonateAsync();
         DonateBtn.Click += (_, _) => OpenDonate();
         DonateCloseBtn.Click += (_, _) => { DonateOverlay.IsVisible = false; _donateReq++; };
         DonateSendBtn.Click += async (_, _) => await SendMuralAsync();
