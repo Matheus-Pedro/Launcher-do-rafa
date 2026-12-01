@@ -246,7 +246,9 @@ public partial class MainWindow
             Effect = new DropShadowEffect { BlurRadius = 6, OffsetX = 0, OffsetY = 2, Color = Colors.Black, Opacity = 0.9 },
         });
         layers.Children.Add(bottom);
-        var badge = recommended ? (T("PARA SUA PLACA"), "#7EF0BD") : testing ? (T("EM TESTE"), "#FFD166") : ((string, string)?)null;
+        // placa sem mesh shaders (GTX 10, RX 5000, RX 580...): nenhum port roda nela; avisa no cartão, antes de tentar
+        var noMesh = _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var mesh) && !mesh;
+        var badge = noMesh ? (T("SUA PLACA NÃO RODA"), "#FF8A8A") : recommended ? (T("PARA SUA PLACA"), "#7EF0BD") : testing ? (T("EM TESTE"), "#FFD166") : ((string, string)?)null;
         if (badge is { } bd)
             layers.Children.Add(new Border
             {

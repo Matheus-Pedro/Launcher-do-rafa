@@ -187,8 +187,53 @@ def _extra_json(d):
     return json.dumps({k: v for k, v in clean.items() if v not in (None, "", {})}, ensure_ascii=False, separators=(",", ":"))
 
 
+def _first_chance(message):
+    """
+    "first-chance exception" não é queda: é o aviso de uma exceção que o próprio programa trata e segue (o foxhound
+    escreve no log; o ScriptHook VI do mod menu lê memória protegida e gera várias de propósito). Launchers até a
+    v3.0.58 contavam como "caiu" e o foxhound aparecia com 15% de quedas sem cair.
+    """
+    m = str(message or "").lower()
+    return "first-chance" in m or "first chance" in m
+
+
+def _undo_false_crash(c, pc, port, ts):
+    """A partida desse PC e port perto dessa hora que foi contada como queda por um first-chance: volta a ser "ok"."""
+    c.execute("""UPDATE sessions SET result='ok', known=NULL WHERE pc=? AND port=? AND result='caiu' AND ts BETWEEN ? AND ?""",
+              (pc, port, ts - 900, ts + 900))
+
+
+def fix_first_chance():
+    """
+    Uma vez ao subir: as quedas que já estão no banco por causa de um first-chance voltam a ser partidas que deram
+    certo (pelo relatório de erro do mesmo PC e port, na mesma hora), e esses "erros" saem da lista.
+    """
+    with _db_lock:
+        c = db()
+        sigs = [r["sig"] for r in c.execute("SELECT sig, message FROM errors") if _first_chance(r["message"])]
+        fixed = 0
+        for sig in sigs:
+            for h in c.execute("SELECT pc, port, ts FROM error_hits WHERE sig=?", (sig,)).fetchall():
+                before = c.total_changes
+                _undo_false_crash(c, h["pc"], h["port"], h["ts"])
+                fixed += c.total_changes - before
+            c.execute("DELETE FROM error_hits WHERE sig=?", (sig,))
+            c.execute("DELETE FROM error_logs WHERE sig=?", (sig,))
+            c.execute("DELETE FROM errors WHERE sig=?", (sig,))
+        c.commit()
+    if sigs:
+        print(f"first-chance: {len(sigs)} tipos de erro tirados, {fixed} partidas voltaram a 'ok'", flush=True)
+
+
 def add_error(d):
     """Um erro: soma no tipo (sig) e guarda o detalhe. Devolve True se o tipo é novo (para avisar no Discord)."""
+    if "caiu" in str(d.get("kind") or "") and _first_chance(d.get("message")):
+        # launcher antigo achou que caiu por um first-chance: a partida (que ele já mandou) volta a ser "ok"
+        with _db_lock:
+            c = db()
+            _undo_false_crash(c, pc_hash(_s(d.get("pc"), 64)), port_of(d.get("port")), time.time())
+            c.commit()
+        return False
     if _closed_early(d.get("kind")):
         d = {**d, "known": CLOSED_EARLY}
     now = time.time()
@@ -634,6 +679,7 @@ def summary(days=30, limit=60):
         configs.sort(key=lambda x: (x["gpu_key"], x["port"], -(x["fps"] or 0)))
         errs = []
         closed_early = 0
+        closed_reasons = {}  # o que a pessoa respondeu ao fechar cedo ("tela preta", "travou", "só testando")
         for r in c.execute("""
             SELECT e.sig, e.kind, e.known, e.message, e.first, e.last, e.count, COUNT(h.sig) AS recent, COUNT(DISTINCT h.pc) AS pcs
             FROM errors e LEFT JOIN error_hits h ON h.sig=e.sig AND h.ts>=?
@@ -648,6 +694,9 @@ def summary(days=30, limit=60):
             e["logs"] = c.execute("SELECT COUNT(*) FROM error_logs WHERE sig=?", (r["sig"],)).fetchone()[0]
             if _closed_early(e["kind"]):
                 closed_early += e["recent"]  # não é erro: só a conta, para o painel dizer quantos foram
+                reason = e["kind"].split(":", 1)[1].strip() if ":" in e["kind"] else ""
+                if reason:
+                    closed_reasons[reason] = closed_reasons.get(reason, 0) + e["recent"]
                 continue
             errs.append(e)
         # saúde de cada versão de cada port: funcionou (3 min ou mais), fechou logo (menos de 3 min), caiu, não abriu
@@ -691,7 +740,8 @@ def summary(days=30, limit=60):
         modmenu = mod_menu_summary(c, since)
     return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs, "modmenu": modmenu,
             "versions": versions, "daily": daily, "hourly": hourly,
-            "now_hour": datetime.now(timezone(timedelta(hours=-3))).hour, "errors": errs, "closed_early_reports": closed_early, "port_names": PORT_NAMES}
+            "now_hour": datetime.now(timezone(timedelta(hours=-3))).hour, "errors": errs, "closed_early_reports": closed_early,
+            "closed_early_reasons": closed_reasons, "port_names": PORT_NAMES}
 
 
 def error_logs(sig):

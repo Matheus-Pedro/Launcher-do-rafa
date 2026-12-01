@@ -1426,5 +1426,15 @@ public static class Tr
         ["⤡ RECOLHER"] = ("⤡ COLLAPSE", "⤡ CONTRAER", "⤡ СВЕРНУТЬ"),
         ["Mais espaço para ler: os cartões de baixo saem e o terminal desce até o fim da tela"] = ("More room to read: the cards below go away and the terminal reaches the bottom of the screen", "Más espacio para leer: las tarjetas de abajo se van y la terminal baja hasta el final de la pantalla", "Больше места: нижние карточки скрываются, и терминал опускается до низа экрана"),
         ["Essa versão do port não aceitou o comando de pré-compilar do launcher. Atualize o port (VERSÕES) ou mande o COPIAR DIAGNÓSTICO para a equipe."] = ("This version of the port didn't accept the launcher's precompile command. Update the port (VERSIONS) or send COPY DIAGNOSTICS to the team.", "Esta versión del port no aceptó el comando de precompilar del launcher. Actualiza el port (VERSIONES) o envía COPIAR DIAGNÓSTICO al equipo.", "Эта версия порта не приняла команду компиляции лаунчера. Обновите порт (ВЕРСИИ) или отправьте диагностику команде."),
+        ["SUA PLACA NÃO RODA"] = ("YOUR CARD CAN'T RUN IT", "TU TARJETA NO LO CORRE", "ВАША КАРТА НЕ ПОТЯНЕТ"),
+        ["TELA PRETA"] = ("BLACK SCREEN", "PANTALLA NEGRA", "ЧЁРНЫЙ ЭКРАН"),
+        ["TRAVOU / LENTO"] = ("FROZE / SLOW", "SE TRABÓ / LENTO", "ЗАВИСЛО / МЕДЛЕННО"),
+        ["SÓ TESTANDO"] = ("JUST TESTING", "SOLO PROBANDO", "ПРОСТО ТЕСТ"),
+        ["Fechou rapidinho. O que aconteceu? (ajuda a melhorar o launcher)"] = ("That was quick. What happened? (helps improve the launcher)", "Se cerró rápido. ¿Qué pasó? (ayuda a mejorar el launcher)", "Быстро закрылось. Что случилось? (поможет улучшить лаунчер)"),
+        ["Valeu! Tela preta no começo costuma ser o jogo montando os shaders: o PRÉ-COMPILAR faz isso antes, com a barra."] = ("Thanks! A black screen at the start is usually the game building shaders: PRECOMPILE does that beforehand, with a progress bar.", "¡Gracias! La pantalla negra al inicio suele ser el juego montando shaders: PRECOMPILAR lo hace antes, con la barra.", "Спасибо! Чёрный экран в начале — обычно сборка шейдеров: компиляция заранее сделает это с полосой прогресса."),
+        ["Valeu! Anotado: {0}."] = ("Thanks! Noted: {0}.", "¡Gracias! Anotado: {0}.", "Спасибо! Записали: {0}."),
+        ["tela preta"] = ("black screen", "pantalla negra", "чёрный экран"),
+        ["travou ou lento"] = ("froze or slow", "se trabó o lento", "зависло или медленно"),
+        ["só testando"] = ("just testing", "solo probando", "просто тест"),
     };
 }

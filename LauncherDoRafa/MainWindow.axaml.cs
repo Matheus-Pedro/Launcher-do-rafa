@@ -238,7 +238,7 @@ public partial class MainWindow : Window
         PreloadOpenBtn.Click += async (_, _) => await PreloadButtonAsync();
         PreloadCloseBtn.Click += (_, _) => PreloadOverlay.IsVisible = false;
         PreloadStartBtn.Click += async (_, _) => await StartOrStopPreloadAsync();
-        PreloadBeforePlayCheck.IsCheckedChanged += (_, _) => { _settings.PreloadBeforePlay = PreloadBeforePlayCheck.IsChecked == true; _settings.Save(); };
+        PreloadBeforePlayCheck.IsCheckedChanged += (_, _) => { _settings.PreloadBeforePlayOn = PreloadBeforePlayCheck.IsChecked == true; _settings.Save(); };
         BindingsOpenBtn.Click += (_, _) => { if (IsFoxhound || IsVamd) OpenPortWindow(); else OpenBindings(); };
         ControlsKeysBtn.Click += (_, _) => OpenBindings();
         BindingsPortBtn.Click += (_, _) => OpenFoxhoundWindow("");
@@ -791,7 +791,7 @@ public partial class MainWindow : Window
     private bool NeedsPreloadBeforePlay()
     {
         if (_preloadDoneForPlay) { _preloadDoneForPlay = false; return false; }
-        if (!_settings.PreloadBeforePlay || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
+        if (!_settings.PreloadBeforePlayOn || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
         return PreloadRec is null || PreloadStaleReason() is not null;
     }
 
@@ -1993,6 +1993,18 @@ public partial class MainWindow : Window
         catch { /* sem servidor: não mostra */ }
     }
 
+    /// <summary>A última linha com texto de um log escrito desde "since" (o arquivo do TERMINAL). null = nada.</summary>
+    private static string? LastMeaningfulLine(string file, DateTime since)
+    {
+        try
+        {
+            if (!File.Exists(file) || File.GetLastWriteTime(file) < since.AddSeconds(-5)) return null;
+            var last = Tail(file).Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0);
+            return last is null ? null : last.Length > 300 ? last[..300] : last;
+        }
+        catch { return null; }
+    }
+
     /// <summary>"1 queda a cada 3 h" / "2 quedas por hora": o que se entende na hora.</summary>
     private static string CrashesPerHour(double perHour) =>
         perHour >= 1 ? F("{0} quedas por hora", Math.Round(perHour, perHour < 10 ? 1 : 0).ToString(Tr.Culture))
@@ -2030,6 +2042,13 @@ public partial class MainWindow : Window
                 crash = "mandy: " + why;
                 fresh = Mandy.StartOutput;
             }
+            // os outros que não abriram: o que o port escreveu no TERMINAL (o arquivo do JOGAR) diz o porquê. Antes, o
+            // relatório dizia só "não apareceu em 60 segundos" (150 relatórios assim em 3 dias, sem pista nenhuma).
+            if (!seen && crash is null && LastMeaningfulLine(GameLogFile(port), started) is { } said)
+            {
+                crash = said;
+                fresh = GameLogFile(port);
+            }
             var known = ErrorReports.Classify(crash);
             _settings.LogCheckedUntil[port] = DateTime.Now;
             _settings.Save();
@@ -2054,6 +2073,9 @@ public partial class MainWindow : Window
                 if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code,
                                                    GameSettings = settingsNow, ModMenuOn = withMods, Minutes = played.TotalMinutes });
                 if (known is not null) ShowKnownProblem(known);
+                // fechou em menos de 3 minutos, sem erro: pergunta por quê (metade das partidas é assim; ninguém sabia a razão)
+                if (r is null && seen && played < TimeSpan.FromMinutes(3) && port == PortKey && IsVisible && !_inBackground)
+                    AskShortReason(port, version, played);
                 // caiu ou não abriu: o que pode resolver (preset mais leve, ou voltar para a versão de antes)
                 if (r is not null && port == PortKey && IsVisible && !_inBackground)
                     OfferAfterCrash(known, version, seen, BuildDiagnostic(port, version, result, played.TotalMinutes, avg, low, crash, known, settingsNow, fresh));
@@ -2972,6 +2994,7 @@ public partial class MainWindow : Window
         StatusActionBtn.IsVisible = false; // o botão de ação é do aviso anterior: quem mostra um novo põe o dele depois
         StatusAction2Btn.IsVisible = false;
         CopyDiagBtn.IsVisible = false;
+        ShortReasonBox.IsVisible = false;
     }
 
     private void SetBusy(string text, bool indeterminate)
@@ -3926,7 +3949,7 @@ public partial class MainWindow : Window
 
     private void OpenPreload()
     {
-        PreloadBeforePlayCheck.IsChecked = _settings.PreloadBeforePlay;
+        PreloadBeforePlayCheck.IsChecked = _settings.PreloadBeforePlayOn;
         PreloadBeforePlayCheck.IsVisible = !PortPreparesOnPlay;
         if (ExternalPrepRunning(PortKey)) { SetStatus(F("A janela do {0} ainda está aberta preparando os shaders · {1}. Espere ela terminar.", _prepName, PrepElapsed), Yellow); return; }
         if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na janela dele (o launcher lê o progresso)

@@ -237,7 +237,9 @@ public static class ErrorReports
         if (t.Contains("no d3d12 mesh shaders") || t.Contains("shader model 6.6") || t.Contains("mesh shader"))
             return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): o jogo não desenha o mundo nela. Precisa de uma placa mais nova."));
         if (t.Contains("contém um vírus") || t.Contains("contains a virus") || t.Contains("software possivelmente indesejado")
-            || t.Contains("potentially unwanted software") || t.Contains("0x800700e1"))
+            || t.Contains("potentially unwanted software") || t.Contains("0x800700e1")
+            // Win32 225 (ERROR_VIRUS_INFECTED) ao abrir o programa do port: "An error occurred trying to start process ... (225)"
+            || t.Contains("win32exception (225)") || t.Contains("(225):"))
             return new KnownProblem("antivirus", Tr.T("O antivírus (Windows Defender) bloqueou um arquivo do port: é um falso positivo comum em programas novos. Adicione a pasta do jogo e a pasta Temp\\LauncherDoRafa nas exclusões do antivírus e clique em TENTAR NOVAMENTE."),
                 FixAction.Antivirus, Tr.T("ABRIR O ANTIVÍRUS"));
         if (t.Contains("dxgi_error_device_removed") || t.Contains("device removed") || t.Contains("0x887a0004") || t.Contains("0x887a0005")
@@ -307,6 +309,9 @@ public static class ErrorReports
         for (var i = lines.Length - 1; i >= 0 && i >= lines.Length - 400; i--)
         {
             var low = lines[i].ToLowerInvariant();
+            // "first-chance exception": o programa trata e segue (o foxhound escreve; o ScriptHook VI do mod menu gera
+            // de propósito ao ler memória protegida). Não é queda: contado assim, o foxhound aparecia com 15% de quedas.
+            if (low.Contains("first-chance") || low.Contains("first chance")) continue;
             if (marks.Any(low.Contains)) return lines[i].Trim();
         }
         return null;
