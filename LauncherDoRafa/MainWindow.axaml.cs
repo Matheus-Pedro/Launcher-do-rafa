@@ -6514,11 +6514,11 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoMuralBadge(state == "muralmenumin");
                 break;
-            case "videos" or "videosenviar":
+            case "videos" or "videosenviar" or "videosvazio":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
-                DemoVideos(state == "videosenviar");
+                DemoVideos(state == "videosenviar", state == "videosvazio");
                 break;
             case "mural":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎬 Port ainda sem vídeo da comunidade: no lugar da galeria vazia, um convite para ser o primeiro a mostrar o port rodando, com o botão ENVIAR O PRIMEIRO VÍDEO.
 - ✨ Na tela do port, uma sombra suave embaixo dos cartões mostra que dá para rolar até os vídeos da comunidade (e o atalho ⌄ VÍDEOS DA COMUNIDADE leva direto). Some quando você rola.
 
 ## v3.0.70 · 01/12/2026

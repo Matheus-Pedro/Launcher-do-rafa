@@ -125,6 +125,7 @@ public partial class MainWindow
     private void ShowVideos()
     {
         VideosList.Children.Clear();
+        VideosList.Columns = 3;
         VideosTitle.Text = T("VÍDEOS DA COMUNIDADE");
         if (_videosInfo is not { } info)
         {
@@ -138,6 +139,17 @@ public partial class MainWindow
         var code = info.TryGetProperty("codigo", out var c) ? c.GetString() ?? "" : "";
         var mine = info.TryGetProperty("meu", out var m) && m.ValueKind == JsonValueKind.Object ? m : (JsonElement?)null;
         var max = info.TryGetProperty("max", out var mx) ? mx.GetInt32() : 3;
+        if (items.Count == 0 && open)
+        {
+            // nenhum vídeo ainda: no lugar da grade vazia, um convite largo para ser o primeiro
+            VideosList.Columns = 1;
+            VideosList.Children.Add(VideoFirstBanner());
+            VideosBtnText.Text = T("VÍDEOS");
+            VideosSendBtn.IsVisible = false; // o botão do banner faz isso
+            VideosDiscordBtn.IsVisible = false;
+            VideosNote.Text = F("Ainda não tem vídeo do {0}. O seu pode ser o primeiro.", InfoOf(PortKey).Name);
+            return;
+        }
         foreach (var it in items) VideosList.Children.Add(VideoTile(it));
         // vaga livre: um cartão para mandar o seu (no lugar do vídeo que falta)
         if (items.Count < max && (open || code is "pendente" or "espera"))
@@ -261,6 +273,71 @@ public partial class MainWindow
         box.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Height - e.NewSize.Width * 9 / 16) > 1) box.Height = Math.Round(e.NewSize.Width * 9 / 16); };
         if (open) box.PointerReleased += (_, _) => { VideosSendPanel.IsVisible = true; ResetVideoSend(); };
         return new StackPanel { Children = { box } };
+    }
+
+    /// <summary>
+    /// O port ainda não tem vídeo: um banner largo chamando para ser o primeiro, com a arte do jogo por trás, o título na
+    /// paleta do jogo (o rosa, o laranja e o amarelo dos títulos), por que ajuda e o botão para mandar.
+    /// </summary>
+    private Control VideoFirstBanner()
+    {
+        var name = InfoOf(PortKey).Name;
+        // a arte como fundo (um pincel não manda na altura: quem manda é o texto)
+        var art = new Border
+        {
+            Background = SceneArt.Source is Bitmap bmp ? new ImageBrush(bmp) { Stretch = Stretch.UniformToFill, Opacity = 0.35, AlignmentY = AlignmentY.Center } : null,
+        };
+        var shade = new Border
+        {
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#F20B0912"), 0), new GradientStop(Color.Parse("#CC0B0912"), 0.55), new GradientStop(Color.Parse("#400B0912"), 1) },
+            },
+        };
+        var title = new TextBlock
+        {
+            Text = F("SEJA O PRIMEIRO A MOSTRAR O {0} RODANDO", name.ToUpperInvariant()), FontSize = 22, FontWeight = FontWeight.Black,
+            FontStyle = FontStyle.Italic, TextWrapping = TextWrapping.Wrap, LineHeight = 25,
+            Foreground = new LinearGradientBrush // a paleta do jogo, como o título do banner
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#FF6FA6"), 0), new GradientStop(Color.Parse("#FFA45C"), 0.55), new GradientStop(Color.Parse("#FFD45C"), 1) },
+            },
+            Effect = new DropShadowEffect { BlurRadius = 8, OffsetX = 0, OffsetY = 2, Color = Colors.Black, Opacity = 0.8 },
+        };
+        var body = new TextBlock
+        {
+            Text = F("Ninguém mandou vídeo do {0} ainda. Um vídeo seu jogando, com o seu PC junto, mostra para quem tem uma máquina parecida o que esperar antes de baixar. É assim que a comunidade escolhe o port certo, e quem faz o port vê o que precisa melhorar.", name),
+            FontSize = 12.5, LineHeight = 18, Foreground = new SolidColorBrush(Color.Parse("#D9FFFFFF")), TextWrapping = TextWrapping.Wrap, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var send = new Button
+        {
+            Content = new TextBlock { Text = T("ENVIAR O PRIMEIRO VÍDEO"), FontSize = 12, FontWeight = FontWeight.Black, LetterSpacing = 1.2, Foreground = Brushes.White },
+            Padding = new Thickness(18, 9), CornerRadius = new CornerRadius(10), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#FF2A6D"), 0), new GradientStop(Color.Parse("#FF8A3D"), 1) },
+            },
+            BorderThickness = new Thickness(0),
+        };
+        send.Click += (_, _) => { VideosSendPanel.IsVisible = true; ResetVideoSend(); };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(0, 6, 0, 0) };
+        actions.Children.Add(send);
+        actions.Children.Add(new TextBlock
+        {
+            Text = T("MP4 até 300 MB · o seu PC vai junto · conferido antes de aparecer"), FontSize = 10.5,
+            Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap,
+        });
+        var text = new StackPanel { Spacing = 8, Margin = new Thickness(24, 20, 24, 20), VerticalAlignment = VerticalAlignment.Center, Children = { title, body, actions } };
+        return new Border
+        {
+            CornerRadius = new CornerRadius(14), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 4), MinHeight = 190,
+            BorderBrush = new SolidColorBrush(Color.Parse("#55FF7AA2")), BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(Color.Parse("#120E1A")),
+            Child = new Panel { Children = { art, shade, text } },
+        };
     }
 
     /// <summary>Enquanto carrega: um cartão vazio no formato do vídeo.</summary>
@@ -485,9 +562,18 @@ public partial class MainWindow
     }
 
     /// <summary>Para as prévias: a página com dois vídeos de exemplo e o envio aberto.</summary>
-    internal void DemoVideos(bool sendOpen = false)
+    internal void DemoVideos(bool sendOpen = false, bool empty = false)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (empty)
+        {
+            _videosInfo = JsonDocument.Parse("""{"videos":[],"aberto":true,"motivo":"","codigo":"","meu":null,"pix":true,"preco":1.0,"max_mb":300,"max":3,"troca_dias":2.0}""").RootElement.Clone();
+            _videosPort = PortKey;
+            ShowVideos();
+            VideosSendPanel.IsVisible = false;
+            Avalonia.Threading.Dispatcher.UIThread.Post(ScrollToVideos, Avalonia.Threading.DispatcherPriority.Background);
+            return;
+        }
         var json = """
         {"videos":[{"id":1,"nick":"Juvitando","ts":T1,"mb":212.4,"specs":{"Placa":"NVIDIA GeForce RTX 4070","Processador":"AMD Ryzen 7 5700X3D","RAM":"32 GB","Windows":"11","Port":"Victory NVIDIA v2026.11.30.02","FPS médio":31.4}},
                      {"id":2,"nick":"Kaique","ts":T2,"mb":148.0,"specs":{"Placa":"NVIDIA GeForce RTX 3060","Processador":"Intel Core i5-12400F","RAM":"16 GB","Windows":"10","Port":"Victory NVIDIA v2026.11.29.05","FPS médio":24.8}}],
