@@ -163,6 +163,47 @@ def stars_loop():
         time.sleep(STARS_EVERY)
 
 
+MANDY_UPSTREAM = os.environ.get("MANDY_UPSTREAM", "ProjectLeonida/mandy")
+MANDY_EVERY = 20 * 60           # de quanto em quanto tempo confere se o mandy tem commit novo
+MANDY_WORKFLOW = "build-mandy.yml"
+
+
+def _gh(url, method="GET", body=None):
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "LauncherDoRafaOnline",
+                                          "Authorization": f"Bearer {GITHUB_TOKEN}"})
+    if body is not None:
+        req.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = r.read()
+        return json.loads(data) if data else None
+
+
+def mandy_loop():
+    """
+    O mandy sempre atualizado: o agendamento do GitHub (cron) atrasa e pula horários (o de 3 em 3 horas passou mais de
+    um dia sem rodar). Com GITHUB_TOKEN (fine-grained, só este repositório, permissão Actions: leitura e escrita), o
+    servidor confere a cada 20 minutos o último commit do mandy e, se ainda não tem release "mandy-...-<commit>" nem
+    compilação rodando, dispara o workflow de compilar. Sem token: não faz nada (fica só o cron do GitHub).
+    """
+    if not GITHUB_TOKEN:
+        return
+    time.sleep(60)
+    while True:
+        try:
+            sha = _gh(f"https://api.github.com/repos/{MANDY_UPSTREAM}/commits/main")["sha"][:7]
+            tags = [r["tag_name"] for r in _gh(f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=100")]
+            if not any(t.startswith("mandy-") and t.endswith("-" + sha) for t in tags):
+                runs = _gh(f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows/{MANDY_WORKFLOW}/runs?per_page=5")
+                busy = any(r["status"] in ("queued", "in_progress", "waiting", "pending") for r in runs.get("workflow_runs", []))
+                if not busy:
+                    _gh(f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows/{MANDY_WORKFLOW}/dispatches", "POST", {"ref": "main"})
+                    print(f"mandy: commit novo {sha}, compilação disparada", flush=True)
+        except Exception as e:
+            print(f"mandy: não deu para conferir ({e})", flush=True)
+        time.sleep(MANDY_EVERY)
+
+
 def allow_report(ip):
     """No máximo REPORTS_PER_HOUR relatórios por IP por hora. Chamar com o lock na mão."""
     hour = int(time.time() // 3600)
@@ -282,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/doar/status":
             code, obj = doacao.status(parse_qs(url.query).get("id", [""])[0])
             self.reply(code, obj)
+        elif url.path == "/requisitos":
+            self.reply(200, relatorios.requirements(parse_qs(url.query).get("port", ["nvidia"])[0][:20]))
         elif url.path == "/recomenda":
             q = parse_qs(url.query)
             self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))
@@ -537,6 +580,7 @@ def main():
     threading.Thread(target=stars_loop, daemon=True, name="stars").start()
     threading.Thread(target=cleaner, daemon=True, name="cleaner").start()
     threading.Thread(target=boletim.loop, daemon=True, name="boletim").start()
+    threading.Thread(target=mandy_loop, daemon=True, name="mandy").start()
     print(f"Relatórios em {relatorios.DB_PATH}" + ("" if relatorios.ADMIN_KEY else " (painel desligado: falta ADMIN_KEY)"), flush=True)
     httpd = ThreadingHTTPServer((a.host, a.port), Handler)
     httpd.daemon_threads = True

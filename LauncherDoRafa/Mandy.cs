@@ -89,13 +89,13 @@ public static class Mandy
     }
 
     /// <summary>
-    /// O script deles: abre o jogo (antes prepara os shaders que faltam, numa janela com o progresso). Com -Log, o log
+    /// O script deles, sem janela: abre o jogo (antes prepara os shaders que faltam; o launcher mostra o progresso). Com -Log, o log
     /// do jogo vai para %LOCALAPPDATA%\Leonida\logs (para o relatório de erro e para pedir ajuda).
     /// </summary>
     /// <param name="prepareOnly">
     /// PRÉ-COMPILAR: o script deles faz tudo o que faz antes de jogar (traduz os shaders e monta os pipelines das
-    /// partidas anteriores, com as opções do CONFIGURAR) e, no lugar de abrir o jogo, avisa que está pronto. O script não
-    /// tem um modo só de preparar: o Start-Process que abriria o leonida.exe é trocado, só nesta janela, por um aviso.
+    /// partidas anteriores, com as opções do CONFIGURAR) e não abre o jogo, com a saída redirecionada para a tela do
+    /// launcher. O script não tem um modo só de preparar: o Start-Process que abriria o leonida.exe é trocado por nada.
     /// </param>
     public static ProcessStartInfo StartInfo(string dir, string game, IReadOnlyDictionary<string, string> options, bool prepareOnly = false)
     {
@@ -103,7 +103,9 @@ public static class Mandy
         {
             WorkingDirectory = dir,
             UseShellExecute = false,
-            CreateNoWindow = false, // a janela mostra a preparação dos shaders (pode levar minutos na primeira vez)
+            // sem janela de PowerShell: a preparação dos shaders aparece no launcher (o que o script escreve vai para o
+            // arquivo StartOutput na hora, e o launcher mostra a etapa e a barra). O PRÉ-COMPILAR antigo, com janela, não existe mais.
+            CreateNoWindow = true,
         };
         var args = new List<string> { "-Game", game.TrimEnd('\\', '/'), "-Log" };
         args.AddRange(ArgsFor(options).Where(a => !(prepareOnly && a == "-NoPrecompile")));
@@ -123,13 +125,14 @@ public static class Mandy
                 "function Start-Process { $i = [array]::IndexOf($args, '-FilePath'); " +
                 "if ($i -ge 0 -and [IO.Path]::GetFileName([string]$args[$i + 1]) -like 'leonida*.exe') { return } " +
                 "Microsoft.PowerShell.Management\\Start-Process @args }; ";
-            psi.ArgumentList.Add(skipGame + $"& {{ {body} }}; Write-Host ''; Write-Host 'Shaders prontos! Pode fechar esta janela e jogar pelo launcher.' -ForegroundColor Green; " +
-                                 "Read-Host 'Aperte Enter para fechar' | Out-Null");
+            // dentro do launcher (PRÉ-COMPILAR): sem janela; o que o script escreve vem para o launcher (etapa e %)
+            ShaderPreload.Embedded(psi);
+            psi.ArgumentList.Add("[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + skipGame + $"& {{ {body} }} *>&1 | ForEach-Object {{ \"$_\" }}");
             PortEnv.Clean(psi, "mandy");
             return psi;
         }
-        psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -Variable mandyOut; " +
-                             $"$mandyOut | Out-File -LiteralPath {output} -Encoding utf8");
+        // Tee-Object -FilePath grava linha a linha: o launcher lê a preparação dos shaders enquanto ela acontece
+        psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -FilePath {output}");
         PortEnv.Clean(psi, "mandy"); // nada dos outros ports
         return psi;
     }

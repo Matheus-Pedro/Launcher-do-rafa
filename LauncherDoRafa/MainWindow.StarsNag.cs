@@ -7,13 +7,18 @@ namespace LauncherDoRafa;
 /// <summary>
 /// O "alerta de procurado": depois da abertura, de vez em quando, uma tela pedindo uma estrela no GitHub, com os números
 /// de agora (quantos estão com o launcher aberto e quantas estrelas tem) e a barra até a meta. Só aparece enquanto tem
-/// mais gente online do que estrelas, no máximo a cada 2 dias; o "Agora não" libera em poucos segundos, e some de vez
-/// com "JÁ DEI ESTRELA" ou quando bate a meta (Config.StarsGoal). Só o GitHub dá a estrela: o botão abre o repositório.
+/// mais gente online do que estrelas, no máximo a cada 2 dias; o "Agora não" libera em poucos segundos. Quem diz "JÁ DEI
+/// ESTRELA" ainda vê mais algumas vezes (StarsNagAfterDone, uma por semana), com um texto de agradecimento que pede para
+/// conferir a estrela e chamar mais gente; some de vez depois disso ou quando bate a meta (Config.StarsGoal). Só o
+/// GitHub dá a estrela: o botão abre o repositório.
 /// </summary>
 public partial class MainWindow
 {
     private const int StarsNagWait = 4;              // segundos até liberar o "Agora não" e o ✕
     private static readonly TimeSpan StarsNagEvery = TimeSpan.FromDays(2);
+    /// <summary>Depois do "JÁ DEI ESTRELA": mais quantas vezes e de quanto em quanto tempo (para reforçar).</summary>
+    private const int StarsNagAfterDoneTimes = 3;
+    private static readonly TimeSpan StarsNagAfterDoneEvery = TimeSpan.FromDays(7);
     private int? _nagOnline;
     private int? _nagStars;
     private Avalonia.Threading.DispatcherTimer? _nagTimer;
@@ -23,7 +28,7 @@ public partial class MainWindow
 
     /// <summary>Vale pedir: a pessoa não disse que já deu, não bateu a meta, e tem mais gente online agora do que estrelas.</summary>
     private bool StarsCampaignOn =>
-        !_settings.StarsNagDone && _nagOnline is { } on && _nagStars is { } st && on > st && st < _cfg.StarsGoal;
+        _nagOnline is { } on && _nagStars is { } st && on > st && st < _cfg.StarsGoal;
 
     private void InitStarsNag()
     {
@@ -36,7 +41,15 @@ public partial class MainWindow
             _settings.StarsNagLast = DateTime.Now;
             _settings.Save();
         };
-        StarsNagDoneBtn.Click += (_, _) => { _settings.StarsNagDone = true; _settings.Save(); CloseStarsNag(); SetStatus(T("Valeu demais! Cada estrela ajuda o projeto a crescer."), Green); };
+        StarsNagDoneBtn.Click += (_, _) =>
+        {
+            // a partir daqui só os lembretes de agradecimento (poucos, uma vez por semana)
+            if (!_settings.StarsNagDone) { _settings.StarsNagDone = true; _settings.StarsNagAfterDone = 0; }
+            _settings.Save();
+            StarsNagLaterBtn.IsEnabled = true;
+            CloseStarsNag();
+            SetStatus(T("Valeu demais! Cada estrela ajuda o projeto a crescer."), Green);
+        };
         StarsNagLaterBtn.Click += (_, _) => CloseStarsNag();
         StarsNagCloseBtn.Click += (_, _) => CloseStarsNag();
         for (var i = 0; i < 6; i++)
@@ -55,8 +68,10 @@ public partial class MainWindow
     /// <summary>Depois da abertura: mostra a tela se a campanha está valendo e não apareceu nas últimas horas.</summary>
     private async Task MaybeShowStarsNagAsync()
     {
-        if (PreviewMode || _settings.StarsNagDone) return;
-        if (_settings.StarsNagLast is { } last && DateTime.Now - last < StarsNagEvery) return;
+        if (PreviewMode) return;
+        if (_settings.StarsNagDone && _settings.StarsNagAfterDone >= StarsNagAfterDoneTimes) return;
+        var every = _settings.StarsNagDone ? StarsNagAfterDoneEvery : StarsNagEvery;
+        if (_settings.StarsNagLast is { } last && DateTime.Now - last < every) return;
         // os números (online e estrelas) chegam do servidor logo depois da abertura: espera até 30 s por eles
         for (var i = 0; i < 30 && (_nagOnline is null || _nagStars is null); i++) await Task.Delay(1000);
         await Task.Delay(900); // deixa a tela assentar
@@ -67,7 +82,9 @@ public partial class MainWindow
     private void ShowStarsNag()
     {
         _nagClicked = false;
-        StarsNagGoText.Text = T("DAR MINHA ESTRELA");
+        StarsNagGoText.Text = _settings.StarsNagDone ? T("CONFERIR MINHA ESTRELA") : T("DAR MINHA ESTRELA");
+        StarsNagDoneBtn.IsVisible = !_settings.StarsNagDone;
+        if (_settings.StarsNagDone && !PreviewMode) _settings.StarsNagAfterDone++;
         StarsNagLaterBtn.IsEnabled = StarsNagCloseBtn.IsEnabled = false;
         UpdateStarsNag();
         StarsNagOverlay.IsVisible = true;
@@ -91,7 +108,14 @@ public partial class MainWindow
     {
         var goal = _cfg.StarsGoal;
         var stars = _nagStars;
-        StarsNagFact.Text = (_nagOnline, stars) switch
+        StarsNagFact.Text = _settings.StarsNagDone
+            ? (_nagOnline, stars) switch
+            {
+                ({ } on, { } st) => F("Valeu pela estrela! Agora são {0} pessoas com o launcher aberto e só {1} estrelas: confere se a sua ficou marcada e manda o link pra quem joga com você.",
+                    on.ToString("N0", Tr.Culture), st.ToString("N0", Tr.Culture)),
+                _ => T("Valeu pela estrela! Confere se ela ficou marcada e manda o link pra quem joga com você: cada estrela ajuda o projeto a crescer."),
+            }
+            : (_nagOnline, stars) switch
         {
             ({ } on, { } st) when on > st => F("Agora tem {0} pessoas com o launcher aberto... e o projeto só tem {1} estrelas no GitHub. Bora virar esse jogo?",
                 on.ToString("N0", Tr.Culture), st.ToString("N0", Tr.Culture)),

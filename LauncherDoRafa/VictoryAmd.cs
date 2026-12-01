@@ -87,6 +87,18 @@ public static class VictoryAmd
         File.WriteAllLines(path, lines, new UTF8Encoding(true)); // o Set-Content -Encoding UTF8 dele grava com BOM
     }
 
+    /// <summary>
+    /// PRÉ-COMPILAR dentro do launcher: o VIctory.ps1 -Warm sem janela. Ele roda o "shaders" e o "warm" do victory.exe
+    /// no mesmo console (-NoNewWindow), então o progresso vem para o launcher, no formato do Victory.
+    /// </summary>
+    public static ProcessStartInfo WarmEmbedded(string dir)
+    {
+        var psi = ShaderPreload.Embedded(new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir });
+        foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(dir, Script), "-Warm" }) psi.ArgumentList.Add(a);
+        PortEnv.Clean(psi, "vamd");
+        return psi;
+    }
+
     /// <summary>O script dele ("-NoGui" joga, "-Warm" pré-compila, "" abre a janela de opções).</summary>
     public static ProcessStartInfo StartInfo(string dir, string mode)
     {

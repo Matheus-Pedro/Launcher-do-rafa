@@ -116,6 +116,24 @@ public static class Scarlett
         return psi;
     }
 
+    /// <summary>
+    /// PRÉ-COMPILAR dentro do launcher: o "shaders" e o "warm" da engine, um depois do outro, sem janela. Escrevem o
+    /// progresso no formato do Victory (o launcher mostra etapa e porcentagem, e guarda o log).
+    /// </summary>
+    public static ProcessStartInfo[] PreloadSteps(string exe, string game)
+    {
+        var jobs = Math.Max(1, Environment.ProcessorCount / 2).ToString();
+        var g = game.TrimEnd('\\', '/');
+        ProcessStartInfo Step(params string[] args)
+        {
+            var psi = ShaderPreload.Embedded(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)! });
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            PortEnv.Clean(psi, "scarlett");
+            return psi;
+        }
+        return [Step("shaders", g, "--jobs", jobs), Step("warm", g, "--jobs", jobs)];
+    }
+
     /// <summary>As opções principais (para o painel ligar FPS e configuração).</summary>
     public static Dictionary<string, string> MainSettings(Settings s) =>
         Current(s).ToDictionary(p => p.Key, p => p.Value.Length > 0 ? p.Value : "padrão");

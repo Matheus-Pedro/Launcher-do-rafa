@@ -113,6 +113,16 @@ public static class Foxhound
         return psi;
     }
 
+    // ---- o progresso da preparação (a janela "Getting ready" dele): o Foxhound.exe grava tudo o que o victory.exe
+    // escreve no logs\prepare.log (zerado no começo de cada preparação, gravado linha a linha). O launcher lê o fim dele.
+
+    public static string PrepareLog => Path.Combine(LogDir, "prepare.log");
+
+    /// <summary>Onde a preparação está agora, pelo prepare.log escrito desde "since". null = nada desta preparação ainda.</summary>
+    public static PrepLog.Progress? ReadProgress(DateTime since) =>
+        // o total: o que a última tradução contou (o Foxhound.exe guarda no launcher.ini) ou o do jogo de hoje
+        PrepLog.Read(PrepareLog, since, long.TryParse(ReadIni().GetValueOrDefault("shader_total"), out var t) && t > 0 ? t : 25758);
+
     /// <summary>As opções principais salvas no launcher.ini (para o painel ligar FPS e configuração).</summary>
     public static Dictionary<string, string> MainSettings()
     {

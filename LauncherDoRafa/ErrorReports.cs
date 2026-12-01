@@ -191,7 +191,7 @@ public static class ErrorReports
     }
 
     /// <summary>A placa principal, sem a versão do driver (a de mais memória de vídeo, que é a que roda o jogo).</summary>
-    private static string MainGpu()
+    public static string MainGpu()
     {
         var cards = GpuInfo.Current.Split(" | ", StringSplitOptions.RemoveEmptyEntries)
                                    .Select(c => Regex.Replace(c, @"\s+[\d.]+$", "").Trim()).ToList();

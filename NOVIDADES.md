@@ -8,6 +8,17 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ✨ Menu da esquerda: o topo (Biblioteca, Saves, Pastas, Relatórios) fica fixo e só a lista de ports rola, com uma barra de rolagem fina na cor do launcher.
+- 🛠️ Corrigido: o download do mandy às vezes falhava com "618 (jwt:expired)"; agora o launcher tenta de novo sozinho.
+- 💾 Save pronto: a mensagem agora diz em qual port ele entrou (cada port tem os saves dele) e o launcher confere se os arquivos ficaram no lugar. Com outros ports instalados, aparece COLOCAR TAMBÉM NO (outros ports).
+- 🖥️ "Seu PC está pronto?" compara o seu PC com o de quem joga bem o port (RAM e memória da placa, pelos dados do launcher) e, se estiver abaixo, oferece o preset mais leve.
+- 📋 Depois de uma queda, o botão COPIAR DIAGNÓSTICO copia a placa, a versão, as configurações e o erro, para colar no Discord ou numa issue do autor do port.
+- 🎛️ Preset para todos os ports: marque "Usar este preset em todos os ports" no CONFIGURAR e cada port recebe esse preset quando você abrir ele.
+- ⏳ Opção "Preparar sozinho antes de jogar" (no PRÉ-COMPILAR): quando o port ou o driver de vídeo mudar, o JOGAR pré-compila antes, com a barra, e abre o jogo quando terminar.
+- 🪟 JOGAR do mandy sem a janela de PowerShell.
+- 🧪 CONFIGURAR → AVANÇADO: variáveis extras de cada port (para quem sabe o que está fazendo).
+- ⏳ PRÉ-COMPILAR do foxhound: o launcher agora mostra a etapa, a barra e quanto falta (lidos da janela dele), e avisa quando terminou. Antes ficava "preparando os shaders" para sempre, mesmo depois de pronto. No JOGAR do foxhound, a preparação antes de abrir o jogo também aparece com a barra.
+- ⏳ PRÉ-COMPILAR do VIctory AMD, do mandy e do ScarlettPort agora roda dentro do launcher, sem abrir janela de terminal: a tela mostra as etapas, a barra e a porcentagem, dá para esconder e parar, e o log fica salvo (Pastas → logs do launcher). No JOGAR do mandy, a preparação antes de abrir o jogo também aparece com a barra.
 
 ## v3.0.55 · 01/12/2026
 - 💾 Antes de trocar a versão de um port, o launcher faz um backup do seu save e confere se ele ficou certo, arquivo por arquivo. Se não der (disco cheio, por exemplo), não troca nada e mostra o botão ATUALIZAR SEM BACKUP.

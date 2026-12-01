@@ -19,6 +19,8 @@ public sealed class PreloadState
     public string? Error;
     public double? Minutes;
     public long ShadersTotal;
+    /// <summary>Etapa 1 com porcentagem de verdade (ScarlettPort: "file F of N (P %, B % of bytes)"). null = só a contagem.</summary>
+    public int? ShaderPct;
     /// <summary>O port ainda não anotou nenhum pipeline (o jogo não rodou por ele): não tem o que montar.</summary>
     public bool NothingYet;
     public readonly List<string> LastLines = new();
@@ -122,6 +124,82 @@ public sealed class ShaderPreload
         return st;
     }
 
+    /// <summary>
+    /// A preparação de um port que roda como programas em sequência (o "shaders" e o "warm" da engine dele, ou o script
+    /// dele sem janela): as linhas vão para a mesma conta e para o log; vale o código de saída (0 = feito). Sem janela
+    /// de terminal: o progresso aparece no launcher.
+    /// </summary>
+    public async Task<PreloadState> RunStepsAsync(IReadOnlyList<ProcessStartInfo> steps, Action<PreloadState> onChange, string? logPath)
+    {
+        var st = new PreloadState();
+        _stopping = false;
+        StreamWriter? log = null;
+        try
+        {
+            if (logPath is not null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+                log = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+            }
+        }
+        catch { log = null; }
+        var gate = new object();
+        try
+        {
+            foreach (var psi in steps)
+            {
+                log?.WriteLine("> " + Path.GetFileName(psi.FileName) + " " + string.Join(' ', psi.ArgumentList.Count > 0 ? psi.ArgumentList : [psi.Arguments]));
+                _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
+                try { _proc.StandardInput.Close(); } catch { /* sem entrada */ }
+                void OnLine(string? line)
+                {
+                    if (line is null) return;
+                    bool end;
+                    lock (gate) { log?.WriteLine(line); end = Parse(st, line); }
+                    onChange(st);
+                    if (end && st.Error is not null) Kill(); // erro conhecido: não adianta esperar
+                }
+                _proc.OutputDataReceived += (_, e) => OnLine(e.Data);
+                _proc.ErrorDataReceived += (_, e) => OnLine(e.Data);
+                _proc.BeginOutputReadLine();
+                _proc.BeginErrorReadLine();
+                await _proc.WaitForExitAsync();
+                await Task.Delay(200);
+                var code = _proc.ExitCode;
+                log?.WriteLine($"(saiu com o código {code})");
+                if (_stopping) { st.Stopped = true; break; }
+                if (st.Error is not null) break;
+                if (code != 0)
+                {
+                    lock (gate)
+                        st.Error = st.LastLines.LastOrDefault(l => l.Length > 0) is { } last ? $"{last} (código {code})" : $"{Path.GetFileName(psi.FileName)} saiu (código {code})";
+                    break;
+                }
+            }
+            if (!st.Stopped && st.Error is null)
+            {
+                st.Finished = true;
+                foreach (var s in Enum.GetValues<PreloadStage>()) st.Done.TryAdd(s, "");
+            }
+        }
+        finally { log?.Dispose(); }
+        onChange(st);
+        return st;
+    }
+
+    /// <summary>Saída redirecionada para o launcher ler, sem janela de terminal.</summary>
+    public static ProcessStartInfo Embedded(ProcessStartInfo psi)
+    {
+        psi.UseShellExecute = false;
+        psi.CreateNoWindow = true;
+        psi.RedirectStandardInput = true;
+        psi.RedirectStandardOutput = true;
+        psi.RedirectStandardError = true;
+        psi.StandardOutputEncoding = System.Text.Encoding.UTF8;
+        psi.StandardErrorEncoding = System.Text.Encoding.UTF8;
+        return psi;
+    }
+
     public void Stop()
     {
         _stopping = true;
@@ -135,6 +213,7 @@ public sealed class ShaderPreload
 
     // ---- o que o Victory escreve (apps/victory/src/translate.rs, warm.rs, play.rs)
     private static readonly Regex ShadersAt = new(@"^(\d+) shaders in the cache, (\d+) s$");
+    private static readonly Regex ShadersFile = new(@"^(\d+) shaders in the cache, file \d+ of \d+ \(\d+ %, (\d+) % of bytes\)");
     private static readonly Regex ShadersEnd = new(@"^(\d+) shaders in the cache, (\d+) do not translate, (\d+) s$");
     private static readonly Regex PipesStart = new(@"^(\d+) pipelines known, (\d+) made before .*; (\d+) to make, (\d+) processes$");
     private static readonly Regex PipesAt = new(@"^(\d+) of (\d+), (\d+) s$");
@@ -158,6 +237,12 @@ public sealed class ShaderPreload
             st.ShadersTotal = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             st.Done[PreloadStage.Shaders] = m.Groups[1].Value;
             Next(st, PreloadStage.Pipelines, 0);
+        }
+        else if ((m = ShadersFile.Match(line)).Success)
+        {
+            st.Stage = PreloadStage.Shaders;
+            st.Count = long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            st.ShaderPct = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
         }
         else if ((m = ShadersAt.Match(line)).Success)
         {

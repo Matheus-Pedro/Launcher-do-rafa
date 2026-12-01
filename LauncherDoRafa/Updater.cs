@@ -235,6 +235,33 @@ public static class GitHub
         // Baixa para "<dest>.part" e só no fim vira "<dest>". Se já tem um pedaço, pede o resto (Range);
         // se o servidor não aceitar (ex.: zip gerado na hora), começa de novo.
         var part = dest + ".part";
+        // O GitHub manda o arquivo por um endereço assinado que vence em minutos ("618 jwt:expired"): aconteceu com o
+        // mandy em 5 PCs. Um pedido novo pega um endereço novo, então tenta de novo (o que já baixou fica no .part).
+        for (var attempt = 1; ; attempt++)
+        {
+            try { await DownloadPartAsync(asset, part, progress, ct); break; }
+            catch (HttpRequestException ex) when (attempt < 3 && ex.StatusCode is { } code && ((int)code == 618 || code is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden))
+            {
+                await Task.Delay(1500 * attempt, ct);
+            }
+        }
+        if (File.Exists(dest)) File.Delete(dest);
+        File.Move(part, dest);
+
+        if (asset.Size > 0 && new FileInfo(dest).Length != asset.Size)
+            throw new IOException("Download incompleto (tamanho não confere). Tente novamente.");
+
+        if (asset.Sha256 is { Length: 64 })
+        {
+            await using var f = File.OpenRead(dest);
+            var hash = Convert.ToHexString(await SHA256.HashDataAsync(f, ct)).ToLowerInvariant();
+            if (hash != asset.Sha256)
+                throw new IOException("O arquivo baixado não confere com o publicado no GitHub (SHA-256). Tente novamente.");
+        }
+    }
+
+    private static async Task DownloadPartAsync(ReleaseAsset asset, string part, IProgress<(long done, long total)>? progress, CancellationToken ct)
+    {
         long have = File.Exists(part) ? new FileInfo(part).Length : 0;
         if (asset.Size > 0 && have > asset.Size) { File.Delete(part); have = 0; }
         using (var req = new HttpRequestMessage(HttpMethod.Get, asset.Url))
@@ -266,19 +293,6 @@ public static class GitHub
                 }
                 progress?.Report((done, total));
             }
-        }
-        if (File.Exists(dest)) File.Delete(dest);
-        File.Move(part, dest);
-
-        if (asset.Size > 0 && new FileInfo(dest).Length != asset.Size)
-            throw new IOException("Download incompleto (tamanho não confere). Tente novamente.");
-
-        if (asset.Sha256 is { Length: 64 })
-        {
-            await using var f = File.OpenRead(dest);
-            var hash = Convert.ToHexString(await SHA256.HashDataAsync(f, ct)).ToLowerInvariant();
-            if (hash != asset.Sha256)
-                throw new IOException("O arquivo baixado não confere com o publicado no GitHub (SHA-256). Tente novamente.");
         }
     }
 }

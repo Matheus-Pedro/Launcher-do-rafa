@@ -43,6 +43,51 @@ public partial class MainWindow
     /// <summary>A pasta onde o port escolhido grava (shaders, saves): é o disco que precisa de espaço.</summary>
     private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamd ? VamdDir : IsMandy ? Mandy.Home : IsScarlett ? Scarlett.Home : IsSixmoon ? Sixmoon.Home : VictorySettings.Home;
 
+    /// <summary>RAM e memória da placa de quem joga bem cada port (do servidor; uma vez por port nesta abertura).</summary>
+    private readonly Dictionary<string, (double? RamLow, double? RamMid, double? VramLow, double? VramMid, int Pcs)?> _requirements = new();
+
+    /// <summary>
+    /// Compara o PC com o de quem joga bem o port (pelo launcher, nos últimos 30 dias): abaixo de 3 de cada 4 deles na
+    /// RAM ou na placa, amarelo com o preset mais leve; parecido, verde. Sem servidor ou com poucos PCs: nada.
+    /// </summary>
+    private async Task<PcItem?> RequirementItemAsync(string port)
+    {
+        if (!Online.Enabled(_cfg)) return null;
+        if (!_requirements.TryGetValue(port, out var req))
+        {
+            try
+            {
+                using var doc = await GitHub.Http.GetFromJsonAsync<System.Text.Json.JsonDocument>(
+                    $"{_cfg.OnlineUrl.TrimEnd('/')}/requisitos?port={Uri.EscapeDataString(port)}", _cts.Token);
+                static double? Stat(System.Text.Json.JsonElement e, string key, string which) =>
+                    e.TryGetProperty(key, out var o) && o.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && o.TryGetProperty(which, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDouble() : null;
+                var root = doc!.RootElement;
+                req = (Stat(root, "ram", "p25"), Stat(root, "ram", "median"), Stat(root, "vram", "p25"), Stat(root, "vram", "median"),
+                       root.TryGetProperty("pcs", out var n) ? n.GetInt32() : 0);
+            }
+            catch { req = null; } // servidor antigo ou fora do ar: tenta na próxima abertura
+            _requirements[port] = req;
+        }
+        if (req is not { Pcs: >= 5 } r || r.RamLow is null && r.VramLow is null) return null;
+        var ramBytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        double? ram = ramBytes > 0 ? Math.Round(ramBytes / (double)(1L << 30)) : null;
+        double? vram = GpuInfo.VideoMemory > 0 ? Math.Round(GpuInfo.VideoMemory / (double)(1UL << 30)) : null;
+        var lowRam = ram is { } a && r.RamLow is { } la && a < la;
+        var lowVram = vram is { } b && r.VramLow is { } lb && b < lb;
+        string Gb(double? v) => v is { } x ? x.ToString("0", Tr.Culture) : "?";
+        var name = PortName(port);
+        if (lowRam || lowVram)
+            return new PcItem("req", PcItem.Warn, Tr.T("Abaixo de quem joga bem este port"),
+                Tr.F("3 de cada 4 PCs que jogam bem o {0} têm {1} GB de RAM ou mais e {2} GB na placa ou mais. O seu: {3} GB de RAM e {4} GB na placa. Pode rodar, mas com mais quedas: o preset mais leve ajuda.",
+                     name, Gb(r.RamLow), Gb(r.VramLow), Gb(ram), Gb(vram)),
+                LightPreset is not null ? FixAction.PresetPerformance : FixAction.None,
+                LightPreset is { } lp ? Tr.F("USAR O PRESET {0}", Tr.T(lp.Name).ToUpper(Tr.Culture)) : "");
+        return new PcItem("req", PcItem.Ok, Tr.T("Parecido com quem joga bem este port"),
+            Tr.F("Quem joga bem o {0} costuma ter {1} GB de RAM e {2} GB na placa ({3} PCs pelo launcher). O seu: {4} GB e {5} GB.",
+                 name, Gb(r.RamMid), Gb(r.VramMid), r.Pcs, Gb(ram), Gb(vram)));
+    }
+
     private async Task RunPcCheckAsync()
     {
         if (PreviewMode) return; // a prévia mostra os itens de exemplo (DemoPcItems)
@@ -62,6 +107,7 @@ public partial class MainWindow
         var frameGen = FrameGenOn();
         try { items = await Task.Run(() => PcCheck.Run(port, game, data, gpu, mesh, frameGen)); }
         catch { return; }
+        if (await RequirementItemAsync(port) is { } req) items.Add(req); // o seu PC x quem joga bem este port
         if (run != _pcCheckRun) return; // trocou de port ou de pasta enquanto isso
         _pcItems = items;
         ShowPcCheckButton();
@@ -251,6 +297,9 @@ public partial class MainWindow
             F("Tem um arquivo .victory-root em {0} (vem do código-fonte de um port extraído ali). Os ports se recusam a gravar shaders e saves nessa pasta. Apagar esse arquivo é seguro: ele é vazio.", @"D:\Jogos\MeuBuild"),
             FixAction.RemoveSourceMarker, T("APAGAR O ARQUIVO")),
         new("disk", PcItem.Warn, T("Espaço em disco apertado"), F("{0} GB livres em {1}. O cache de shaders cresce com o tempo: o ideal é ter 25 GB ou mais.", 18, @"D:\"), FixAction.ChangeFolder, T("ABRIR PASTAS")),
+        new("req", PcItem.Warn, T("Abaixo de quem joga bem este port"),
+            F("3 de cada 4 PCs que jogam bem o {0} têm {1} GB de RAM ou mais e {2} GB na placa ou mais. O seu: {3} GB de RAM e {4} GB na placa. Pode rodar, mas com mais quedas: o preset mais leve ajuda.", "Victory NVIDIA", 32, 8, 16, 12),
+            FixAction.PresetPerformance, F("USAR O PRESET {0}", T("Desempenho").ToUpper(Tr.Culture))),
     ];
 
     // ------------------------------------------------------------------ os botões que resolvem
@@ -320,6 +369,7 @@ public partial class MainWindow
                 await RollbackAsync(PortKey);
                 return;
             case FixAction.PresetPerformance:
+                PcCheckOverlay.IsVisible = false;
                 ApplyLightPreset();
                 return;
             case FixAction.SkipSaveBackup:
