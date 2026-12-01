@@ -21,7 +21,6 @@ public partial class MainWindow : Window
     private static readonly IBrush Yellow = new SolidColorBrush(Color.Parse("#FFD166"));
     private static readonly IBrush Red = new SolidColorBrush(Color.Parse("#FF5C5C"));
     private const string PlayIcon = "M0,0 L14,8 L0,16 Z";
-    private const string DownloadIcon = "M6,0 L10,0 L10,7 L13,7 L8,12 L3,7 L6,7 Z M0,14 L16,14 L16,16 L0,16 Z";
     private const string FolderIcon = "M0,2 C0,0.9 0.9,0 2,0 L6,0 L8,2 L14,2 C15.1,2 16,2.9 16,4 L16,11 C16,12.1 15.1,13 14,13 L2,13 C0.9,13 0,12.1 0,11 Z";
     private const string RetryIcon = "M8,0 A8,8 0 1 0 16,8 L14,8 A6,6 0 1 1 8,2 L8,5 L12,1 L8,-3 Z";
 
@@ -250,8 +249,7 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnCapturePointer, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && TrustOverlay.IsVisible) AnswerTrust(false);
-            else if (e.Key == Key.Escape && WhatsNewOverlay.IsVisible) WhatsNewOverlay.IsVisible = false;
+            if (e.Key == Key.Escape && WhatsNewOverlay.IsVisible) WhatsNewOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && VersionsOverlay.IsVisible) VersionsOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && PcCheckOverlay.IsVisible) PcCheckOverlay.IsVisible = false;
             else if (e.Key == Key.Escape && InstallOverlay.IsVisible) CloseInstall();
@@ -485,14 +483,6 @@ public partial class MainWindow : Window
         if (_latest is null) { await CheckAndUpdateAsync(); return; }
         var rel = _latest;
         var before = Installed;
-        if (before is null && !await ConfirmTrustAsync(PortKey))
-        {
-            // não quis instalar o port em teste: nada foi baixado; o INSTALAR pergunta de novo
-            Progress.IsVisible = false;
-            SetStatus(F("O {0} não foi instalado. Se mudar de ideia, clique em INSTALAR.", EngineName), Yellow);
-            SetPrimary(T("INSTALAR"), DownloadIcon, InstallAsync);
-            return;
-        }
         if (!await GuardSaveBeforeInstallAsync(before, rel)) return;
         SetBusy(F("Preparando {0}...", rel.Tag), indeterminate: true);
 
@@ -4891,8 +4881,7 @@ public partial class MainWindow : Window
     private TrayIcon? _tray;
 
     /// <summary>Tarefas que vale a pena terminar com a janela fechada: instalar/baixar o port, pré-compilar e o torrent do presente.</summary>
-    // (com a pergunta do port em teste aberta, nada está baixando: fechar a janela fecha o launcher)
-    private bool LongTaskRunning => _installs > 0 && !TrustOverlay.IsVisible || _preloadRunning || ModsRunning || GameOpenWaiting;
+    private bool LongTaskRunning => _installs > 0 || _preloadRunning || ModsRunning || GameOpenWaiting;
 
     /// <summary>O jogo está aberto e o launcher espera ele fechar para voltar (ReturnAfterGame).</summary>
     private bool GameOpenWaiting => _gameWatch is not null && _settings.ReturnAfterGame;

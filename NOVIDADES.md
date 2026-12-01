@@ -13,7 +13,6 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 - 📊 SUA ÚLTIMA PARTIDA, no card NA SUA PLACA: quanto tempo jogou, o FPS médio e o mínimo, como terminou e se a versão nova está melhor ou pior que a de antes no seu PC. Fica só no seu PC.
 - 📈 NA SUA PLACA agora mostra também o FPS mínimo típico de quem tem a sua placa e de quanto em quanto tempo o jogo cai (por hora jogada).
 - 🧯 O jogo caiu por falta de memória ou com a placa parando de responder? O aviso oferece o preset Desempenho (ou o Modo seguro do XEN) com um clique.
-- 🧪 Antes de instalar pela primeira vez um port em teste (ScarlettPort e foxhound), o launcher mostra de quem é o código e pede para confirmar.
 
 ## v3.0.54 · 30/11/2026
 - 💾 Save pronto novo em SAVES PRONTOS: "70% da história + dinheiro" (999.999.999), feito pela comunidade. Usar um save pronto agora sempre mantém as configurações do seu jogo.

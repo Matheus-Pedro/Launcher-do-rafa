@@ -175,8 +175,6 @@ public sealed class Settings
     public HashSet<string> AdviceDismissed { get; set; } = new();
     /// <summary>As últimas partidas (de todos os ports), só neste PC.</summary>
     public List<SessionLog> Sessions { get; set; } = new();
-    /// <summary>Ports EM TESTE que a pessoa já confirmou que confia (o aviso antes da primeira instalação).</summary>
-    public HashSet<string> TrustedPorts { get; set; } = new();
     /// <summary>Campanha das estrelas: a pessoa disse que já deu estrela (não mostra mais) e quando a tela apareceu por último.</summary>
     public bool StarsNagDone { get; set; }
     /// <summary>A barra lateral recolhida (só os ícones).</summary>

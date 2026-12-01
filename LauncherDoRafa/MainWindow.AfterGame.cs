@@ -9,7 +9,6 @@ namespace LauncherDoRafa;
 ///   comparação com a versão de antes. Fica só no PC (settings), as últimas partidas de cada port.
 /// - VOLTAR PARA A ANTERIOR: no ⋯ da biblioteca e, se o jogo caiu ou não abriu logo depois de trocar de versão, no aviso.
 /// - Caiu por falta de memória ou com a placa parando de responder: oferece o preset Desempenho (um clique).
-/// - Port EM TESTE na primeira instalação: diz de onde vem o código e pede para confirmar.
 /// </summary>
 public partial class MainWindow
 {
@@ -178,42 +177,6 @@ public partial class MainWindow
         : minutes < 60 ? F("{0} min", Math.Round(minutes))
         : F("{0} h {1} min", (int)(minutes / 60), Math.Round(minutes % 60));
 
-    // ------------------------------------------------------------------ port em teste: de onde vem o código
-
-    private TaskCompletionSource<bool>? _trustAnswer;
-
-    /// <summary>
-    /// Antes da primeira instalação de um port EM TESTE: de quem é o código, que ninguém revisa, e pede para confirmar.
-    /// Confirmou uma vez: não pergunta de novo para esse port. false = a pessoa não quis.
-    /// </summary>
-    private async Task<bool> ConfirmTrustAsync(string port)
-    {
-        var info = InfoOf(port);
-        // o mandy não pergunta: o launcher compila o código deles aqui, a pedido do Rafa
-        if (port == "mandy" || !info.Tags.Contains(T("EM TESTE")) || _settings.TrustedPorts.Contains(port) || PreviewMode) return true;
-        FillTrust(port);
-        _trustAnswer = new TaskCompletionSource<bool>();
-        TrustOverlay.IsVisible = true;
-        var yes = await _trustAnswer.Task;
-        TrustOverlay.IsVisible = false;
-        _trustAnswer = null;
-        if (yes)
-        {
-            _settings.TrustedPorts.Add(port);
-            _settings.Save();
-        }
-        return yes;
-    }
-
-    private void FillTrust(string port)
-    {
-        var info = InfoOf(port);
-        TrustTitle.Text = F("{0} ESTÁ EM TESTE", info.Name.ToUpper(Tr.Culture));
-        TrustText.Text = F("O {0} é feito por {1} (github.com/{1}/{2}). O launcher baixa o programa direto de lá (ou do backup da mesma versão), sem mudar nada, e instala.", info.Name, info.Owner, info.Repo);
-        TrustDetail.Text = T("Ninguém revisa esse código antes: é um port novo, ainda em teste. Ele roda no seu PC como qualquer programa. Instale se confia no autor. Os seus saves ficam separados dos outros ports.");
-        TrustRepoBtn.Tag = $"https://github.com/{info.Owner}/{info.Repo}";
-    }
-
     /// <summary>A prévia: as telas desta parte com dados de exemplo.</summary>
     private void DemoAfterGame(string state)
     {
@@ -243,11 +206,6 @@ public partial class MainWindow
                 StatusText.Text += "\n" + F("Você está na {0} desde {1}. Se piorou, dá para voltar para a {2} (o save fica).", v2, now.AddHours(-20).ToString("g", Tr.Culture), v1);
                 ShowStatusAction2(FixAction.Rollback, F("VOLTAR PARA A {0}", v1));
                 break;
-            case "trust":
-                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
-                FillTrust(PortKey);
-                TrustOverlay.IsVisible = true;
-                break;
             case "saveguard":
                 SetError(F("Não deu para fazer o backup do seu save antes de trocar para {0} (disco cheio ou pasta sem permissão?). Nada foi trocado: a sua versão continua a mesma.", v2), () => Task.CompletedTask);
                 ShowStatusAction(FixAction.SkipSaveBackup, T("ATUALIZAR SEM BACKUP"));
@@ -265,8 +223,6 @@ public partial class MainWindow
         ShowStatusAction2(FixAction.PresetPerformance, F("USAR O PRESET {0}", T(light.Name).ToUpper(Tr.Culture)));
     }
 
-    private void AnswerTrust(bool yes) => _trustAnswer?.TrySetResult(yes);
-
     private void InitAfterGame()
     {
         StatusAction2Btn.Click += async (_, _) =>
@@ -276,9 +232,5 @@ public partial class MainWindow
             if (fix == FixAction.PresetPerformance) ApplyLightPreset();
             else if (fix == FixAction.Rollback) await RollbackAsync(PortKey);
         };
-        TrustYesBtn.Click += (_, _) => AnswerTrust(true);
-        TrustNoBtn.Click += (_, _) => AnswerTrust(false);
-        TrustCloseBtn.Click += (_, _) => AnswerTrust(false);
-        TrustRepoBtn.Click += (_, _) => { if (TrustRepoBtn.Tag is string url) OpenUrl(url); };
     }
 }
