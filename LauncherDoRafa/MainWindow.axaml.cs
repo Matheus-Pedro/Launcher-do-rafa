@@ -831,6 +831,7 @@ public partial class MainWindow : Window
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
         if (IsVictory) ApplyControllerMnk();
+        if (IsSixmoon) ApplySixmoonControllerMnk(Controllers.Scan(), restore: true);
         await AutoBackupSavesAsync();
         try
         {
@@ -3139,6 +3140,7 @@ public partial class MainWindow : Window
             : IsScarlett ? Scarlett.Current(_settings)
             : VictorySettings.Current();
         if (IsVictory && _settings.MnkSuspended) current["VICTORY_MNK"] = "1";
+        if (IsSixmoon && _settings.SixmoonMnkSuspended) current["SIXMOON_MNK"] = "1";
         _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
         {
@@ -3512,6 +3514,11 @@ public partial class MainWindow : Window
             }
             if (IsSixmoon)
             {
+                if (changed.ContainsKey("SIXMOON_MNK") && _settings.SixmoonMnkSuspended)
+                {
+                    _settings.SixmoonMnkSuspended = false; // a pessoa escolheu de novo: vale a escolha dela
+                    _settings.Save();
+                }
                 SixmoonSettings.Save(changed);
                 _settingsShown = selected;
                 SettingsNote.Foreground = Green;
@@ -3719,6 +3726,11 @@ public partial class MainWindow : Window
         try { _pads = await Task.Run(Controllers.Scan); }
         catch { /* sem detecção: a linha fica como estava */ }
         finally { _padScanning = false; }
+        // controle de Xbox conectado: o sixmoon 1.x com o mouse e teclado ligado não deixaria ele jogar, nem aberto pelo
+        // sixmoon.exe (o arquivo vale para os dois). Confere ao abrir o launcher e quando um controle é conectado.
+        var xbox = _pads?.Xbox ?? 0;
+        if (xbox > 0 && _lastXboxPads == 0 && !PreviewMode) ApplySixmoonControllerMnk(_pads!, restore: false);
+        _lastXboxPads = xbox;
         ShowControllers();
     }
 
@@ -3829,6 +3841,35 @@ public partial class MainWindow : Window
             {
                 VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "1" });
                 _settings.MnkSuspended = false;
+                _settings.Save();
+            }
+        }
+        catch { /* não impede de jogar */ }
+    }
+
+    private int _lastXboxPads;
+
+    /// <summary>
+    /// sixmoon 1.x: com o mouse e teclado ligado (SIXMOON_MNK=1, que a configuração recomendada dele liga), o controle de
+    /// Xbox vai só para o F1 e o jogo não recebe nada dele (gameinput.rs: "Mouse and keyboard owns the gameplay slot: no
+    /// XInput pad there"). Na tela de início o PLAYER (A) fica sem responder. Com um controle conectado, desliga no
+    /// arquivo e lembra; sem controle, no JOGAR, liga de volta (<paramref name="restore"/>).
+    /// </summary>
+    private void ApplySixmoonControllerMnk(ControllerScan pads, bool restore)
+    {
+        try
+        {
+            if (!File.Exists(SixmoonSettings.FilePath)) return; // sixmoon nunca aberto: nada gravado
+            if (SixmoonSettings.Mnk() == "1" && pads.Xbox > 0)
+            {
+                SixmoonSettings.Save(new Dictionary<string, string> { ["SIXMOON_MNK"] = "" });
+                _settings.SixmoonMnkSuspended = true;
+                _settings.Save();
+            }
+            else if (restore && _settings.SixmoonMnkSuspended && pads.Xbox == 0)
+            {
+                SixmoonSettings.Save(new Dictionary<string, string> { ["SIXMOON_MNK"] = "1" });
+                _settings.SixmoonMnkSuspended = false;
                 _settings.Save();
             }
         }

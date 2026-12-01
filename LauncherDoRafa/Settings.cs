@@ -136,6 +136,11 @@ public sealed class Settings
     public string Language { get; set; } = "";
     /// <summary>O launcher desligou o mouse e teclado (VICTORY_MNK) porque tinha controle de Xbox: liga de volta sem controle.</summary>
     public bool MnkSuspended { get; set; }
+    /// <summary>
+    /// O mesmo para o sixmoon (SIXMOON_MNK no sixmoon-settings.txt): no 1.x, com o mouse e teclado ligado, o controle de
+    /// Xbox só mexe no F1 e o jogo não recebe nada dele. Liga de volta quando não tiver controle.
+    /// </summary>
+    public bool SixmoonMnkSuspended { get; set; }
     /// <summary>Pré-compilação de shaders: pasta do jogo -> com qual versão do Victory foi feita.</summary>
     public Dictionary<string, PreloadRecord> Preloads { get; set; } = new();
     /// <summary>Torrents da pasta Extras: infohash -> onde salvou e o que baixou.</summary>
