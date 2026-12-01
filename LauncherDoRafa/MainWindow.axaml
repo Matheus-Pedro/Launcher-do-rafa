@@ -273,6 +273,9 @@
     <Style Selector="Border.collapsed TextBlock.navlabel"><Setter Property="IsVisible" Value="False"/></Style>
     <Style Selector="Border.collapsed StackPanel.navlabel"><Setter Property="IsVisible" Value="False"/></Style>
     <Style Selector="Border.collapsed Ellipse.navlabel"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="Border.collapsed Border.navlabel"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="Ellipse.onlycollapsed"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="Border.collapsed Ellipse.onlycollapsed"><Setter Property="IsVisible" Value="True"/></Style>
     <Style Selector="Border.collapsed Image.wideonly"><Setter Property="IsVisible" Value="False"/></Style>
     <Style Selector="Border.collapsed Image.narrowonly"><Setter Property="IsVisible" Value="True"/></Style>
     <!-- os cards da biblioteca -->
@@ -673,8 +676,21 @@
               </Button>
               <Button x:Name="NavMuralBtn" Classes="nav" IsVisible="False" ToolTip.Tip="Recados de quem ajudou o projeto: reaja com um clique">
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M2,0 L14,0 C15.1,0 16,0.9 16,2 L16,10 C16,11.1 15.1,12 14,12 L6,12 L2,15.5 L2,12 C0.9,12 0,11.1 0,10 L0,2 C0,0.9 0.9,0 2,0 Z"/>
+                  <Panel>
+                    <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M2,0 L14,0 C15.1,0 16,0.9 16,2 L16,10 C16,11.1 15.1,12 14,12 L6,12 L2,15.5 L2,12 C0.9,12 0,11.1 0,10 L0,2 C0,0.9 0.9,0 2,0 Z"/>
+                    <!-- menu recolhido: só a bolinha no ícone -->
+                    <Panel x:Name="MuralDotHost" IsVisible="False">
+                      <Ellipse Classes="onlycollapsed" Width="8" Height="8" Fill="#FF2A6D" Stroke="#0C0915" StrokeThickness="1.5"
+                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-4,0"/>
+                    </Panel>
+                  </Panel>
                   <TextBlock Text="Mural" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Classes="navlabel"/>
+                  <!-- menu aberto: quantos recados novos -->
+                  <Panel x:Name="MuralBadge" IsVisible="False" VerticalAlignment="Center">
+                    <Border Classes="navlabel" Background="#FF2A6D" CornerRadius="8" MinWidth="18" Height="16" Padding="5,0">
+                      <TextBlock x:Name="MuralBadgeText" FontSize="10" FontWeight="Black" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </Panel>
                 </StackPanel>
               </Button>
               <Button x:Name="ModsBtn" Classes="gift" IsVisible="False" HorizontalAlignment="Stretch" Margin="0,8,0,4"

@@ -16,7 +16,12 @@ namespace LauncherDoRafa;
 public partial class MainWindow
 {
     /// <summary>Até quantos caracteres o terminal guarda (o começo sai quando passa).</summary>
-    private const int ConsoleMax = 160_000;
+    /// <summary>Quanto texto o terminal guarda (o arquivo inteiro fica no disco: ABRIR mostra tudo).</summary>
+    private const int ConsoleMax = 64_000;
+    /// <summary>Quanto aparece na tela: o fim. Um texto enorme na tela custava medir e desenhar tudo a cada leitura.</summary>
+    private const int ConsoleShow = 24_000;
+    /// <summary>Uma leitura nunca pega mais que isso de uma vez (o resto do meio fica só no arquivo).</summary>
+    private const int ConsoleReadMax = 65_536;
 
     /// <summary>Uma atividade de um port: os arquivos que ela escreve e o que já foi lido de cada um.</summary>
     private sealed class ConsoleFeed
@@ -186,6 +191,9 @@ public partial class MainWindow
 
     private void TickConsole()
     {
+        // janela escondida (o jogo aberto, o launcher perto do relógio) ou minimizada: ninguém vê o terminal, então não
+        // lê nem desenha nada. Quando a janela volta, a próxima leitura pega o fim do que o port escreveu nesse tempo.
+        if (!IsVisible || WindowState == Avalonia.Controls.WindowState.Minimized || QuietMode.Active) return;
         foreach (var feed in _feeds.Values.Where(f => f.Live)) ReadFeed(feed);
         ShowConsole();
     }
@@ -220,8 +228,9 @@ public partial class MainWindow
                 }
                 var unicode = feed.Unicode[file];
                 if (from == 0 && unicode) from = 2;
-                // na primeira leitura de um arquivo grande, só o fim
-                if (!feed.Read.ContainsKey(file) && info.Length - from > 65536) from = info.Length - 65536;
+                // muito texto novo de uma vez (primeira leitura de um arquivo grande, ou a volta depois de a janela ficar
+                // escondida durante o jogo): só o fim
+                if (info.Length - from > ConsoleReadMax) from = info.Length - ConsoleReadMax;
                 if (unicode && (from & 1) == 1) from++;
                 f.Seek(from, SeekOrigin.Begin);
                 var bytes = new byte[info.Length - from];
@@ -267,7 +276,8 @@ public partial class MainWindow
         _consoleShownVersion = feed.Version;
         ConsoleDot.Fill = feed.Live ? Green : new SolidColorBrush(Color.Parse("#66FFFFFF"));
         ConsoleTitle.Text = $"· {feed.Title} · {feed.Since.ToString("t", Tr.Culture)}" + (feed.Live ? "" : " · " + T("terminou"));
-        ConsoleText.Text = feed.Text.Length > 0 ? feed.Text.ToString() : T("Esperando o port escrever...");
+        ConsoleText.Text = feed.Text.Length == 0 ? T("Esperando o port escrever...")
+            : feed.Text.Length > ConsoleShow ? feed.Text.ToString(feed.Text.Length - ConsoleShow, ConsoleShow) : feed.Text.ToString();
         if (atEnd) Dispatcher.UIThread.Post(() => ConsoleScroll.Offset = new Vector(0, Math.Max(0, ConsoleScroll.Extent.Height - ConsoleScroll.Viewport.Height)),
             DispatcherPriority.Background);
     }

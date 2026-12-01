@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     {
         Tr.Init(_settings.Language);
         PortData.Apply(_settings); // pasta de dados do Victory/sixmoon escolhida em PASTAS (VICTORY_HOME / SIXMOON_HOME)
+        if (!PreviewMode) _ = FixBadSaveDirsAsync(); // pasta do jogo escolhida como a dos saves: volta à automática
         _settings.MigrateSaveSourceDir(Sixmoon.Home); // pasta dos saves escolhida à mão: agora uma por port
         InitializeComponent();
         Tr.Apply(this);
@@ -598,6 +599,7 @@ public partial class MainWindow : Window
                 return (z, SaveBackups.Verify(z, src));
             });
         }
+        catch (SaveBackups.TooBigException) { return true; } // a pasta não é de save (gigas): não segura a atualização
         catch { ok = false; }
         if (ok) return true;
         try { if (zip is not null && File.Exists(zip)) File.Delete(zip); } catch { /* fica, e a limpeza dos automáticos apaga um dia */ }
@@ -4566,6 +4568,22 @@ public partial class MainWindow : Window
     private string? GameSaveFolder =>
         PortDataRoot is { } root && HasFolder ? System.IO.Path.Combine(root, SaveBackups.TitleFolderFor(_settings.GamePath)) : null;
 
+    /// <summary>
+    /// Ao abrir: uma pasta de saves escolhida que é a do jogo (ou de um port, ou com gigas) volta para a automática. O
+    /// backup antes de atualizar tentava zipar a pasta do jogo inteira (relato: 209 GB, .part de 13 GB no disco).
+    /// </summary>
+    private async Task FixBadSaveDirsAsync()
+    {
+        var dirs = new Dictionary<string, string>(_settings.SaveSourceDirs);
+        if (dirs.Count == 0) return;
+        List<string> bad;
+        try { bad = await Task.Run(() => SaveBackups.BadCustomDirs(dirs)); } catch { return; }
+        if (bad.Count == 0) return;
+        foreach (var port in bad) _settings.SetCustomSaveDir(port, "");
+        _settings.Save();
+        if (SavesOverlay.IsVisible) RefreshSaves();
+    }
+
     private string SaveDest => _settings.SaveBackupDir is { Length: > 0 } d ? d : SaveBackups.DefaultBackupDir;
 
     private void OpenSaves()
@@ -4982,7 +5000,14 @@ public partial class MainWindow : Window
         if (source)
         {
             // escolheu a pasta "data" (ou a do Victory)? Usa a subpasta do jogo que tem "saves", se houver.
-            _settings.SetCustomSaveDir(_settings.Gpu, SaveBackups.FindIn(path) ?? SaveBackups.FindIn(System.IO.Path.Combine(path, "data")) ?? path);
+            var chosen = SaveBackups.FindIn(path) ?? SaveBackups.FindIn(System.IO.Path.Combine(path, "data")) ?? path;
+            if (await Task.Run(() => SaveBackups.NotASaveFolder(chosen)))
+            {
+                SavesNote.Foreground = Red;
+                SavesNote.Text = T("Essa pasta não é a dos saves (é a pasta do jogo ou de um port, ou tem gigas de outras coisas). O save fica numa pasta \"saves\", dentro da pasta de dados do port: deixe em AUTOMÁTICA se não souber.");
+                return;
+            }
+            _settings.SetCustomSaveDir(_settings.Gpu, chosen);
         }
         else _settings.SaveBackupDir = path;
         _settings.Save();
@@ -6282,6 +6307,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 _settings.StarsNagDone = true;
                 DemoStarsNag();
+                break;
+            case "muralmenu" or "muralmenumin":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoMuralBadge(state == "muralmenumin");
                 break;
             case "mural":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
