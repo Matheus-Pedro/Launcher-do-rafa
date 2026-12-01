@@ -194,6 +194,8 @@ public partial class MainWindow : Window
         StartOnline();
         Closed += (_, _) => { if (Online.Enabled(_cfg) && _settings.InstallId.Length > 0) Online.Bye(_cfg, _settings.InstallId); };
         ErrorReportsCheck.IsChecked = _settings.SendErrorReports;
+        HideConsolesCheck.IsChecked = _settings.HideConsoleWindows;
+        HideConsolesCheck.IsCheckedChanged += (_, _) => { _settings.HideConsoleWindows = HideConsolesCheck.IsChecked == true; _settings.Save(); };
         ErrorReportsCheck.IsCheckedChanged += (_, _) =>
         {
             _settings.SendErrorReports = ErrorReportsCheck.IsChecked == true;
@@ -835,6 +837,8 @@ public partial class MainWindow : Window
             // o port herda a variável do launcher na hora em que abre: "1" só durante esse Start
             ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey));
             _gameWithMods = withMods && ModMenu.Supported(PortKey);
+            GameSplash.AllowGameToTakeFocus(); // o jogo (aberto sem janela preta) pode ficar na frente, com o controle respondendo
+            _ = GameSplash.FocusGameWindowAsync(TimeSpan.FromMinutes(10), _cts.Token);
             var (consoleFiles, consoleDirs) = GameConsoleSources(PortKey);
             StartConsole(PortKey, T("JOGAR"), consoleFiles, consoleDirs); // o TERMINAL da página mostra o que o port escreve
             if (IsAmd) StartXen();
@@ -850,7 +854,7 @@ public partial class MainWindow : Window
                 var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! };
                 PortEnv.Clean(psi, "nvidia");
                 ApplyExtraEnv(psi, "nvidia");
-                TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("nvidia"))));
+                TrackStarter(StartPort(psi, "nvidia"));
             }
             ModMenu.SetForNextLaunch(false);
             WatchGame();
@@ -908,7 +912,7 @@ public partial class MainWindow : Window
         var psi = Xen.BatStartInfo(dir, bat, "--no-gui");
         PortEnv.Clean(psi, "amd"); // nada do Victory NVIDIA nem do sixmoon (ele usa a pasta e as opções dele)
         ApplyExtraEnv(psi, "amd");
-        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("amd")))); // sem a janela do console: vai para o TERMINAL
+        TrackStarter(StartPort(psi, "amd")); // sem a janela do console: vai para o TERMINAL
     }
 
     // ------------------------------------------------------------------ pastas (tudo do port num lugar só)
@@ -2174,7 +2178,7 @@ public partial class MainWindow : Window
             throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", VictoryAmd.Script));
         VictoryAmd.SetGameDir(dir, _settings.GamePath);
         // JOGAR: o script dele sem janela, e o jogo e a preparação dele no console escondido (saída para o TERMINAL)
-        var p = Process.Start(mode == "-NoGui"
+        var p = Process.Start(mode == "-NoGui" && _settings.HideConsoleWindows
             ? VictoryAmd.PlayHidden(dir, GameLogFile("vamd"), GameLogFile("vamd-erros"), GameLogFile("vamd-preparo"), GameLogFile("vamd-preparo-erros"))
             : VictoryAmd.StartInfo(dir, mode));
         if (mode != "-Warm") TrackStarter(p); // a preparação tem o acompanhamento dela
@@ -2202,7 +2206,7 @@ public partial class MainWindow : Window
         var scan = Controllers.Scan();
         var psi = Scarlett.PlayInfo(exe, _settings.GamePath, Scarlett.Current(_settings), scan.Xbox + scan.PlayStation.Count);
         ApplyExtraEnv(psi, "scarlett");
-        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("scarlett"))));
+        TrackStarter(StartPort(psi, "scarlett"));
     }
 
     /// <summary>JANELA DO PORT (do CONFIGURAR): a janela do próprio foxhound ou VIctory AMD, para o avançado.</summary>
@@ -2247,7 +2251,7 @@ public partial class MainWindow : Window
         if (!File.Exists(System.IO.Path.Combine(dir, script))) throw new InvalidOperationException(F("Não achei o {0} do cool_fox. Clique em tentar de novo para baixar outra vez.", script));
         var psi = CoolFox.StartInfo(dir, _settings.GamePath, script, CoolFoxSettings.Current(_settings));
         ApplyExtraEnv(psi, "coolfox");
-        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("coolfox"))));
+        TrackStarter(StartPort(psi, "coolfox"));
     }
 
     /// <summary>Abre o jogo pelo sixmoon: "sixmoon.exe play &lt;game_scarlett_master.exe&gt;" (sem perguntar onde está o jogo).</summary>
@@ -2260,7 +2264,7 @@ public partial class MainWindow : Window
         psi.ArgumentList.Add(game);
         PortEnv.Clean(psi, "sixmoon"); // nada das VICTORY_* dos outros ports
         ApplyExtraEnv(psi, "sixmoon");
-        TrackStarter(Process.Start(HiddenRun.ToFile(psi, GameLogFile("sixmoon"))));
+        TrackStarter(StartPort(psi, "sixmoon"));
     }
 
     /// <summary>

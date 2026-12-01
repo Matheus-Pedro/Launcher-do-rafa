@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -297,6 +298,13 @@ public partial class MainWindow
         }
         catch { return ""; }
     }
+
+    /// <summary>
+    /// Abre o programa do port: sem janela preta, com a saída no arquivo do TERMINAL (o padrão), ou do jeito antigo, com
+    /// a janela de console dele (PASTAS → "Abrir os ports sem janela preta" desligado), se algum port não se der bem.
+    /// </summary>
+    private Process? StartPort(ProcessStartInfo psi, string port) =>
+        Process.Start(_settings.HideConsoleWindows ? HiddenRun.ToFile(psi, GameLogFile(port)) : psi);
 
     /// <summary>Os arquivos que o JOGAR de cada port escreve (o terminal mostra estes).</summary>
     private (List<string> Files, List<(string, string)> Dirs) GameConsoleSources(string port)

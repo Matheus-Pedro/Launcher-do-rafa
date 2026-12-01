@@ -229,6 +229,82 @@ public static class GameSplash
     // ------------------------------------------------------------------ Windows
 
     /// <summary>A maior janela visível (fora console) dos programas do jogo, se for do tamanho de um jogo.</summary>
+    /// <summary>
+    /// Deixa qualquer programa pegar a frente da tela (AllowSetForegroundWindow ASFW_ANY). O launcher chama logo antes
+    /// de abrir o port: aberto por um cmd escondido (sem janela preta), o jogo é "neto" do launcher, e o Windows não
+    /// deixava a janela dele ficar na frente: ela aparecia sem o foco e o controle e o teclado não respondiam ("não
+    /// dá para apertar A para começar").
+    /// </summary>
+    public static void AllowGameToTakeFocus()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try { AllowSetForegroundWindow(unchecked((int)0xFFFFFFFF)); } catch { /* Windows antigo */ }
+    }
+
+    /// <summary>
+    /// Quando a janela do jogo aparece, põe ela na frente (com o foco), uma vez. Só nos primeiros segundos depois de ela
+    /// aparecer, e só se a pessoa não estiver em outro programa: Alt+Tab depois disso é escolha dela.
+    /// </summary>
+    public static async Task FocusGameWindowAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var clock = Stopwatch.StartNew();
+        var self = (uint)Environment.ProcessId;
+        TimeSpan? seenAt = null;
+        while (clock.Elapsed < timeout)
+        {
+            await Task.Delay(700, ct);
+            var pids = GameProcesses.SelectMany(SafeProcesses).Select(p => (uint)p.Id).ToHashSet();
+            if (pids.Count == 0) { if (clock.Elapsed > TimeSpan.FromSeconds(30)) return; continue; }
+            var hwnd = FindWindowHandle(pids);
+            if (hwnd == IntPtr.Zero) continue;
+            seenAt ??= clock.Elapsed;
+            var fg = GetForegroundWindow();
+            uint fgPid = 0;
+            if (fg != IntPtr.Zero) GetWindowThreadProcessId(fg, out fgPid);
+            if (pids.Contains(fgPid)) return;                       // já está na frente
+            if (clock.Elapsed - seenAt > TimeSpan.FromSeconds(15)) return; // a pessoa foi para outro lugar: não insiste
+            // só tira da frente o launcher, a área de trabalho ou a barra de tarefas (o launcher às vezes vai para perto
+            // do relógio), uma janela escondida, ou nada: um programa que a pessoa abriu continua na frente
+            var fgClass = new StringBuilder(64);
+            if (fg != IntPtr.Zero) GetClassName(fg, fgClass, fgClass.Capacity);
+            var shell = fgClass.ToString() is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW";
+            if (fg != IntPtr.Zero && fgPid != self && !shell && IsWindowVisible(fg)) continue;
+            try
+            {
+                ShowWindow(hwnd, 9 /* SW_RESTORE */);
+                SetForegroundWindow(hwnd);
+            }
+            catch { /* tenta de novo na próxima olhada */ }
+        }
+    }
+
+    /// <summary>A janela principal do jogo (a maior visível dos processos), para pôr na frente. Zero = ainda não tem.</summary>
+    private static IntPtr FindWindowHandle(HashSet<uint> pids)
+    {
+        var best = IntPtr.Zero;
+        long bestArea = 0;
+        var cls = new StringBuilder(256);
+        EnumWindows((hwnd, _) =>
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (!pids.Contains(pid) || !IsWindowVisible(hwnd)) return true;
+            cls.Clear();
+            GetClassName(hwnd, cls, cls.Capacity);
+            if (cls.ToString() is "ConsoleWindowClass" or "PseudoConsoleWindow") return true;
+            if (!GetWindowRect(hwnd, out var r)) return true;
+            long w = r.Right - r.Left, h = r.Bottom - r.Top;
+            if (w < MinWidth || h < MinHeight) return true;
+            if (w * h > bestArea) { bestArea = w * h; best = hwnd; }
+            return true;
+        }, IntPtr.Zero);
+        return best;
+    }
+
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
+
     private static PixelRect? FindWindow(HashSet<uint> pids)
     {
         PixelRect? best = null;
