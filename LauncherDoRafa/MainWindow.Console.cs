@@ -249,7 +249,7 @@ public partial class MainWindow
                     feed.Text.Append("── ").Append(System.IO.Path.GetFileName(file)).Append(" ──\n");
                     feed.LastFile = file;
                 }
-                feed.Text.Append(text.Replace("\r", ""));
+                feed.Text.Append(ShaderPreload.StripAnsi(text.Replace("\r", ""))); // sem os códigos de cor da janela preta
                 if (feed.Text.Length > ConsoleMax) feed.Text.Remove(0, feed.Text.Length - ConsoleMax);
                 feed.Version++;
             }

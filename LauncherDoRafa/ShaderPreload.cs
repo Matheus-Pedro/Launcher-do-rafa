@@ -106,6 +106,7 @@ public sealed class ShaderPreload
         void OnLine(string? line)
         {
             if (line is null) return;
+            line = StripAnsi(line);
             bool end;
             lock (gate) { try { log?.WriteLine(line); } catch { /* disco cheio: só o log */ } end = Parse(st, line); }
             onChange(st);
@@ -170,6 +171,7 @@ public sealed class ShaderPreload
                 void OnLine(string? line)
                 {
                     if (line is null) return;
+                    line = StripAnsi(line);
                     bool end;
                     lock (gate) { log?.WriteLine(line); end = Parse(st, line); }
                     onChange(st);
@@ -236,6 +238,13 @@ public sealed class ShaderPreload
         _stopping = true;
         Kill();
     }
+
+    /// <summary>
+    /// Tira os códigos de cor do terminal (ESC[32m, ESC[0m...): os ports escrevem colorido para a janela preta, e no
+    /// terminal do launcher (e no log) eles apareciam crus no meio do texto.
+    /// </summary>
+    public static string StripAnsi(string s) => s.IndexOf('\u001b') < 0 ? s : AnsiCodes.Replace(s, "");
+    private static readonly Regex AnsiCodes = new(@"\u001b(\[[0-9;?]*[ -/]*[@-~]|\][^\u0007]*(\u0007|\u001b\\)|[@-Z\\-_])", RegexOptions.Compiled);
 
     private void Kill()
     {

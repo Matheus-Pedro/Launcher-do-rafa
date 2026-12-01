@@ -4247,6 +4247,14 @@ public partial class MainWindow : Window
                 ? T("✓ Nada novo para montar. Jogue um pouco (o jogo aprende quais são), feche e pré-compile de novo.")
                 : F("✓ Pronto em {0} min. Agora é só jogar.", (st.Minutes ?? (DateTime.Now - _preloadStarted).TotalMinutes).ToString("0.0", Tr.Culture));
         }
+        else if (st.NothingYet && st.ShadersTotal > 0)
+        {
+            // a 1ª etapa (traduzir os shaders do jogo) foi feita; a 2ª (montar os pipelines) só tem o que montar depois
+            // de uma partida, que anota quais o jogo usa. Não é erro: é o caminho normal numa versão nova.
+            PreloadNote.Foreground = Green;
+            PreloadNote.Text = F("✓ {0} shaders prontos. Os pipelines vêm depois da primeira partida: o {1} anota o que o jogo usa, e o próximo PRÉ-COMPILAR monta. Pode jogar.",
+                st.ShadersTotal.ToString("N0", Tr.Culture), EngineName);
+        }
         else if (st.NothingYet)
         {
             PreloadNote.Foreground = Yellow;
@@ -4274,7 +4282,7 @@ public partial class MainWindow : Window
     {
         if (_preloadBarShown) { Progress.IsVisible = false; _preloadBarShown = false; }
         if (_launching || _gameWatch is not null || Progress.IsVisible) return; // o JOGAR que esperava já seguiu: ele manda no status
-        if (st.Finished && !st.NothingYet) SetStatus(PreloadNote.Text ?? "", Green);
+        if (st.Finished && !st.NothingYet || st.NothingYet && st.ShadersTotal > 0) SetStatus(PreloadNote.Text ?? "", Green);
         else if (st.NothingYet || st.Stopped) SetStatus(PreloadNote.Text ?? "", Yellow);
         else
         {
@@ -4336,12 +4344,13 @@ public partial class MainWindow : Window
             {
                 bar.IsIndeterminate = false; bar.Value = 0; info.Text = "";
             }
-            else if (st.NothingYet && !st.Finished && !_preloadRunning)
+            else if (st.NothingYet && !st.Finished && !_preloadRunning && !st.Done.ContainsKey(stage))
             {
-                // o port não tinha nada anotado: nenhuma etapa foi feita de verdade
+                // o port não tinha nada anotado: esta etapa fica para depois da primeira partida (a dos shaders, se
+                // feita, aparece como feita abaixo)
                 bar.IsIndeterminate = false; bar.Value = 0;
-                info.Text = T("nada anotado ainda");
-                info.Foreground = Yellow;
+                info.Text = st.ShadersTotal > 0 ? T("depois da 1ª partida") : T("nada anotado ainda");
+                info.Foreground = st.ShadersTotal > 0 ? new SolidColorBrush(Color.Parse("#99FFFFFF")) : Yellow;
             }
             else if (st.Done.TryGetValue(stage, out var summary))
             {
@@ -6360,6 +6369,7 @@ public partial class MainWindow : Window
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
+                _settings.StarsNagDone = false;
                 DemoStarsNag();
                 break;
             case "starsamigo": // quem já deu estrela: o pedido para indicar um amigo
