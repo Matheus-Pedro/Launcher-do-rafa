@@ -270,12 +270,8 @@ public static class GameSplash
             if (fg != IntPtr.Zero) GetClassName(fg, fgClass, fgClass.Capacity);
             var shell = fgClass.ToString() is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW";
             if (fg != IntPtr.Zero && fgPid != self && !shell && IsWindowVisible(fg)) continue;
-            try
-            {
-                ShowWindow(hwnd, 9 /* SW_RESTORE */);
-                SetForegroundWindow(hwnd);
-            }
-            catch { /* tenta de novo na próxima olhada */ }
+            try { ForceForeground(hwnd, fg); }
+            catch { /* tenta de novo na próxima olhada (o laço confere se ficou na frente) */ }
         }
     }
 
@@ -301,6 +297,35 @@ public static class GameSplash
         return best;
     }
 
+    /// <summary>
+    /// Põe a janela na frente com o foco, do jeito que o Windows aceita: liga a fila de entrada do launcher à da janela
+    /// da frente (AttachThreadInput), traz a janela e pede o foco; se ainda assim o Windows segurar, um toque de Alt
+    /// solta a trava de primeiro plano (o mesmo que o Alt+Tab faz) e pede de novo. Quem chama confere e repete.
+    /// </summary>
+    private static void ForceForeground(IntPtr hwnd, IntPtr currentFg)
+    {
+        if (IsIconic(hwnd)) ShowWindow(hwnd, 9 /* SW_RESTORE */);
+        var me = GetCurrentThreadId();
+        var fgThread = currentFg != IntPtr.Zero ? GetWindowThreadProcessId(currentFg, out _) : 0;
+        var attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+        try
+        {
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+        }
+        finally { if (attached) AttachThreadInput(me, fgThread, false); }
+        if (GetForegroundWindow() == hwnd) return;
+        const byte VK_MENU = 0x12; const uint KEYUP = 0x2;
+        keybd_event(VK_MENU, 0, 0, UIntPtr.Zero);
+        SetForegroundWindow(hwnd);
+        keybd_event(VK_MENU, 0, KEYUP, UIntPtr.Zero);
+    }
+
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint attachTo, bool on);
+    [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);

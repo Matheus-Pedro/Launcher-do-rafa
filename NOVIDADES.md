@@ -8,7 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
-- 🛠️ Corrigido: aberto sem janela preta, o jogo às vezes ficava sem o foco do Windows e o controle e o teclado não respondiam ("não dá para apertar A para começar"). Agora o launcher passa a frente para o jogo quando ele aparece. E, se algum port não se der bem sem a janela preta, dá para voltar ao jeito antigo em PASTAS.
+- 🛠️ Corrigido: aberto sem janela preta, o jogo às vezes ficava sem o foco do Windows e o controle e o teclado não respondiam ("não dá para apertar A para começar"). Agora o launcher abre o jogo direto (o Windows deixa ele na frente) e, nos ports que abrem por script, confere que o jogo ficou com o foco quando a janela aparece.
 
 ## v3.0.59 · 01/12/2026
 - 📊 Corrigido: o launcher contava como queda um aviso que não é queda ("first-chance exception", que o foxhound e o mod menu escrevem no log). Por isso o foxhound aparecia "com problemas" sem cair. As contas do servidor também foram corrigidas.
