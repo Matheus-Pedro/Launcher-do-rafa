@@ -127,8 +127,7 @@ public partial class MainWindow
         _libCovers.Clear();
         var mine = SuggestedGpu();
         var recommended = RecommendedPort();
-        var order = new[] { "nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy" };
-        foreach (var port in order.Where(AllPorts.Contains))
+        foreach (var port in RankedPorts()) // do mais estável para o menos
         {
             var installed = HasFolder && _settings.InstalledFor(_settings.GamePath, port) is not null;
             var vendor = VendorOf(port);

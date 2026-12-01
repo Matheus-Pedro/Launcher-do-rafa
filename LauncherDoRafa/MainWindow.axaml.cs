@@ -5330,6 +5330,7 @@ public partial class MainWindow : Window
         _portHealth["sixmoon"] = (0.04, 1456, "v1.0.0"); _portHealth["coolfox"] = (0.51, 1350, null);
         _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null); _portHealth["mandy"] = (0.09, 61, null);
         _myCompat = (_settings.Gpu, 41, 48);
+        SortSidebarPorts();
         BuildSettingsPanel();
         _preloadRows.Clear();
         ApplyVendorUi();

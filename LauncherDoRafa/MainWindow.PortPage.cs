@@ -158,7 +158,31 @@ public partial class MainWindow
         else PortPageHealthBox.IsVisible = false;
         PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
         PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
-        if (LibraryShown) { BuildLibrary(); RefreshContinue(); } // a saúde chegou com a biblioteca aberta
+        if (LibraryShown) RefreshContinue(); // a saúde chegou com a biblioteca aberta (a grade se refaz quando chegar tudo)
+    }
+
+    /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
+    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy"];
+
+    /// <summary>
+    /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo
+    /// launcher). Os com poucos dados (menos de 20 partidas) vão para o fim, na ordem de sempre.
+    /// </summary>
+    private string[] RankedPorts() =>
+        DefaultPortOrder.Where(AllPorts.Contains)
+            .Select((p, i) => (p, i, h: _portHealth.TryGetValue(p, out var h) && h.Sessions >= 20 ? h.Rate : double.MaxValue))
+            .OrderBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
+
+    /// <summary>A barra lateral na ordem do mais estável (os mesmos botões, só mudam de lugar).</summary>
+    private void SortSidebarPorts()
+    {
+        if (_cards.Count == 0 || _cards.Values.First().Button.Parent is not StackPanel list) return;
+        var ranked = RankedPorts();
+        var now = list.Children.OfType<Button>().ToList();
+        var wanted = ranked.Where(_cards.ContainsKey).Select(p => (Control)_cards[p].Button).ToList();
+        if (now.SequenceEqual(wanted)) return;
+        foreach (var b in wanted) list.Children.Remove(b);
+        list.Children.AddRange(wanted);
     }
 
     /// <summary>A saúde dos 6 ports (o /recomenda de cada um: todas as placas, 14 dias). Sem servidor: os cartões ficam sem bolinha.</summary>
@@ -186,5 +210,8 @@ public partial class MainWindow
             catch (OperationCanceledException) { return; }
             catch { /* sem dados desse port: segue */ }
         }
+        // com todos os dados: a lista do mais estável (uma vez só, para não pular enquanto chegam)
+        SortSidebarPorts();
+        if (LibraryShown) BuildLibrary();
     }
 }
