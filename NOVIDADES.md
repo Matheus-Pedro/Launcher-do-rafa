@@ -8,7 +8,6 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
-- ❓ Na pergunta de quando o jogo fecha rápido, entrou a opção NÃO DEU PARA COMEÇAR (a tela de início não aceitava o botão), com a dica do que fazer.
 
 ## v3.0.61 · 01/12/2026
 - 🛠️ Corrigido: aberto sem janela preta, o jogo às vezes ficava sem o foco do Windows e o controle e o teclado não respondiam ("não dá para apertar A para começar"). Agora o launcher abre o jogo direto (o Windows deixa ele na frente) e, nos ports que abrem por script, confere que o jogo ficou com o foco quando a janela aparece.
