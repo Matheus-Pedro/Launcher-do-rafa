@@ -365,6 +365,9 @@ public partial class MainWindow
                     await PickFolderAsync();
                 else OpenFolders();
                 break;
+            case FixAction.ShowPreload:
+                OpenPreload();
+                return;
             case FixAction.Rollback:
                 await RollbackAsync(PortKey);
                 return;

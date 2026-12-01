@@ -901,6 +901,8 @@
                     </Grid>
                   </Viewbox>
                 </Border>
+                <!-- modo terminal (JOGAR, PRÉ-COMPILAR): o banner escurece e o terminal aparece no lugar dos botões -->
+                <Border x:Name="HeroDim" IsVisible="False" IsHitTestVisible="False" Background="#D905010C"/>
                 <StackPanel x:Name="HeroContent" VerticalAlignment="Bottom" Margin="24,0,22,18" Spacing="6">
                   <WrapPanel x:Name="PortPageTags"/>
                   <StackPanel Orientation="Horizontal" Spacing="10">
@@ -928,7 +930,31 @@
                                Foreground="White" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
                   </StackPanel>
                   <TextBlock x:Name="PortPageBy" FontSize="11.5" Foreground="#D9FFFFFF" TextTrimming="CharacterEllipsis"/>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="0,6,0,0">
+                  <!-- TERMINAL: o que o port escreve, sem janela preta (MainWindow.Console) -->
+                  <Border x:Name="ConsoleBox" IsVisible="False" Background="#F2050308" BorderBrush="#33FF7AA2" BorderThickness="1" CornerRadius="10" Margin="0,4,0,2">
+                    <DockPanel>
+                      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="12,8,8,6">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Ellipse x:Name="ConsoleDot" Width="7" Height="7" Fill="#66FFFFFF" VerticalAlignment="Center"/>
+                          <TextBlock Text="TERMINAL" FontSize="10" FontWeight="Bold" LetterSpacing="2" Foreground="#FF7AA2" VerticalAlignment="Center"/>
+                          <TextBlock x:Name="ConsoleTitle" FontSize="10.5" Foreground="#99FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                          <Button x:Name="ConsoleExpandBtn" Classes="ghost" FontSize="9.5" Padding="9,3" Content="⤢ EXPANDIR"
+                                  ToolTip.Tip="Mais espaço para ler: os cartões de baixo saem e o terminal desce até o fim da tela"/>
+                          <Button x:Name="ConsoleCopyBtn" Classes="ghost" FontSize="9.5" Padding="9,3" Content="COPIAR"/>
+                          <Button x:Name="ConsoleOpenBtn" Classes="ghost" FontSize="9.5" Padding="9,3" Content="ABRIR O LOG"/>
+                          <Button x:Name="ConsoleHideBtn" Classes="ghost" FontSize="9.5" Padding="9,3" Content="✕ ESCONDER"
+                                  ToolTip.Tip="Volta o banner; o port continua. VER O TERMINAL mostra de novo."/>
+                        </StackPanel>
+                      </Grid>
+                      <ScrollViewer x:Name="ConsoleScroll" Classes="slim" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <SelectableTextBlock x:Name="ConsoleText" FontFamily="Cascadia Mono, Consolas, monospace" FontSize="10.5" Foreground="#D9E6E6E6"
+                                             Margin="12,0,12,8" TextWrapping="NoWrap"/>
+                      </ScrollViewer>
+                    </DockPanel>
+                  </Border>
+                  <Grid x:Name="HeroButtons" ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="0,6,0,0">
                     <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D">
                       <Button x:Name="PrimaryBtn" Classes="primary" Height="50" MinWidth="200">
                         <StackPanel Orientation="Horizontal" Spacing="12">
@@ -977,6 +1003,8 @@
                       <!-- o segundo: o preset mais leve depois de uma queda por memória, ou voltar para a versão anterior -->
                       <Button x:Name="StatusAction2Btn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4"/>
                       <!-- depois de uma queda: o resumo para colar no Discord ou numa issue do autor do port -->
+                      <Button x:Name="ConsoleJumpBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" Content="VER O TERMINAL"
+                              ToolTip.Tip="O que o port escreveu (ao jogar ou pré-compilar), aqui no banner"/>
                       <Button x:Name="CopyDiagBtn" IsVisible="False" Classes="ghost" FontSize="10" Padding="10,4" Content="COPIAR DIAGNÓSTICO"
                               ToolTip.Tip="Copia a placa, a versão, as configurações e o erro, para colar no Discord ou numa issue do autor do port"/>
                     </StackPanel>

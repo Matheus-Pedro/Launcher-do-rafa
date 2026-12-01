@@ -1,0 +1,287 @@
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+namespace LauncherDoRafa;
+
+/// <summary>
+/// O TERMINAL no banner do port: ao clicar JOGAR ou PRÉ-COMPILAR, o banner escurece, os botões saem (fica o nome do
+/// port e o status) e o terminal mostra, ao vivo, o que o port escreve, no lugar das janelas pretas. O launcher abre os ports sem janela e manda a saída para um
+/// arquivo (logs do launcher: jogo-&lt;port&gt;.log, precompilar-&lt;port&gt;.log); este painel lê esses arquivos (e o log
+/// do próprio port, nos que gravam um) e mostra o fim deles. Os arquivos ficam: ABRIR O LOG mostra o arquivo.
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>Até quantos caracteres o terminal guarda (o começo sai quando passa).</summary>
+    private const int ConsoleMax = 160_000;
+
+    /// <summary>Uma atividade de um port: os arquivos que ela escreve e o que já foi lido de cada um.</summary>
+    private sealed class ConsoleFeed
+    {
+        public required string Port;
+        public required string Title;
+        public DateTime Since;
+        /// <summary>Arquivos fixos desta atividade e, por pasta, o padrão dos arquivos que o port cria (o log da partida).</summary>
+        public List<string> Files = [];
+        public List<(string Dir, string Pattern)> Dirs = [];
+        public readonly Dictionary<string, long> Read = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, bool> Unicode = new(StringComparer.OrdinalIgnoreCase);
+        public readonly StringBuilder Text = new();
+        public string? LastFile;
+        public bool Live = true;
+        public int Version;
+    }
+
+    private readonly Dictionary<string, ConsoleFeed> _feeds = new();
+    private DispatcherTimer? _consoleTimer;
+    private int _consoleShownVersion = -1;
+    private string _consoleShownPort = "";
+
+    /// <summary>A pasta dos logs do launcher (os arquivos do terminal).</summary>
+    public static string LauncherLogDir => System.IO.Path.Combine(Settings.Dir, "logs");
+    private static string GameLogFile(string port) => System.IO.Path.Combine(LauncherLogDir, $"jogo-{port}.log");
+    private static string PreloadLogFile(string port) => System.IO.Path.Combine(LauncherLogDir, $"precompilar-{port}.log");
+
+    private void InitConsole()
+    {
+        // o terminal ocupa o espaço do banner que sobra acima do nome do port e do status
+        HeroCard.SizeChanged += (_, _) => { if (_terminalMode) FitConsoleHeight(); };
+        ConsoleCopyBtn.Click += async (_, _) =>
+        {
+            try { if (Clipboard is { } cb) await cb.SetTextAsync(ConsoleText.Text ?? ""); ConsoleCopyBtn.Content = T("✓ COPIADO"); }
+            catch { ConsoleCopyBtn.Content = T("NÃO DEU PARA COPIAR"); }
+            await Task.Delay(2000);
+            ConsoleCopyBtn.Content = T("COPIAR");
+        };
+        ConsoleOpenBtn.Click += (_, _) =>
+        {
+            var file = _feeds.GetValueOrDefault(PortKey)?.LastFile ?? NewestConsoleFile(PortKey);
+            if (file is not null && File.Exists(file)) RevealPath(file, isFile: true);
+            else { Directory.CreateDirectory(LauncherLogDir); OpenFolder(LauncherLogDir); }
+        };
+        ConsoleExpandBtn.Click += (_, _) => SetTerminalExpanded(!_terminalExpanded);
+        ConsoleHideBtn.Click += (_, _) => { _terminalHidden.Add(PortKey); SetTerminalMode(false); };
+        ConsoleJumpBtn.Click += (_, _) => { _terminalHidden.Remove(PortKey); _consoleShownVersion = -1; SetTerminalMode(true); ShowConsole(); };
+        _consoleTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => TickConsole());
+        _consoleTimer.Start();
+    }
+
+    // ------------------------------------------------------------------ modo terminal do banner
+
+    private bool _terminalMode;
+    /// <summary>EXPANDIR: os cartões de baixo saem e o banner (com o terminal) vai até o fim da tela. Fica lembrado.</summary>
+    private bool _terminalExpanded;
+
+    private void SetTerminalExpanded(bool on)
+    {
+        _terminalExpanded = on;
+        _settings.TerminalExpanded = on;
+        _settings.Save();
+        InfoCards.IsVisible = !(on && _terminalMode);
+        ConsoleExpandBtn.Content = on ? T("⤡ RECOLHER") : T("⤢ EXPANDIR");
+        Dispatcher.UIThread.Post(FitConsoleHeight, DispatcherPriority.Loaded);
+    }
+    /// <summary>Ports em que a pessoa escondeu o terminal da atividade de agora (volta na próxima atividade).</summary>
+    private readonly HashSet<string> _terminalHidden = new();
+
+    /// <summary>O banner com o terminal (escuro, sem os botões; o nome do port e o status ficam) ou o normal.</summary>
+    private void SetTerminalMode(bool on)
+    {
+        _terminalMode = on;
+        HeroDim.IsVisible = on;
+        ConsoleBox.IsVisible = on;
+        HeroButtons.IsVisible = !on;
+        PortPageTags.IsVisible = !on;
+        JuvitandoBanner.Opacity = on ? 0.25 : 1;
+        _terminalExpanded = _settings.TerminalExpanded;
+        InfoCards.IsVisible = !(on && _terminalExpanded); // fora do modo terminal, os cartões sempre voltam
+        ConsoleExpandBtn.Content = _terminalExpanded ? T("⤡ RECOLHER") : T("⤢ EXPANDIR");
+        ConsoleJumpBtn.IsVisible = !on && _feeds.ContainsKey(PortKey);
+        if (on) Dispatcher.UIThread.Post(FitConsoleHeight, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>O terminal do port escolhido: aparece se ele tem uma atividade rodando e a pessoa não escondeu.</summary>
+    private void RefreshTerminalMode() =>
+        SetTerminalMode(_feeds.GetValueOrDefault(PortKey) is { Live: true } && !_terminalHidden.Contains(PortKey));
+
+    /// <summary>A altura do terminal: o banner menos o nome do port, o "por quem" e o status (o resto é dele).</summary>
+    private void FitConsoleHeight()
+    {
+        var used = 0.0;
+        var visible = 0;
+        foreach (var c in HeroContent.Children)
+        {
+            if (!c.IsVisible) continue;
+            visible++;
+            if (c != ConsoleBox) used += c.Bounds.Height + c.Margin.Top + c.Margin.Bottom;
+        }
+        var free = HeroCard.Bounds.Height - HeroContent.Margin.Bottom - 20 - used - HeroContent.Spacing * Math.Max(0, visible - 1)
+                   - ConsoleBox.Margin.Top - ConsoleBox.Margin.Bottom;
+        ConsoleBox.Height = Math.Max(110, free);
+    }
+
+    /// <summary>Começa uma atividade nova do port (a anterior dele sai da tela; os arquivos ficam).</summary>
+    private void StartConsole(string port, string title, IEnumerable<string> files, IEnumerable<(string Dir, string Pattern)>? dirs = null)
+    {
+        var feed = new ConsoleFeed { Port = port, Title = title, Since = DateTime.Now, Files = files.ToList(), Dirs = dirs?.ToList() ?? [] };
+        // os arquivos fixos são recriados por esta atividade: lê do começo (os antigos que ainda não mudaram ficam de fora pela data)
+        _feeds[port] = feed;
+        _terminalHidden.Remove(port);
+        if (port == PortKey) { _consoleShownVersion = -1; SetTerminalMode(true); }
+        TickConsole();
+    }
+
+    /// <summary>A atividade acabou: o terminal para de procurar arquivo novo daqui a pouco (o fim ainda é lido).</summary>
+    private void StopConsoleSoon(string port)
+    {
+        if (_feeds.GetValueOrDefault(port) is not { } feed) return;
+        _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.UIThread.Post(() =>
+        {
+            TickConsole();
+            feed.Live = false;
+            feed.Version++;
+            // acabou: o banner volta (com o resultado no status); VER O TERMINAL mostra de novo o que ele escreveu
+            if (port == PortKey) SetTerminalMode(false);
+        }));
+    }
+
+    private void TickConsole()
+    {
+        foreach (var feed in _feeds.Values.Where(f => f.Live)) ReadFeed(feed);
+        ShowConsole();
+    }
+
+    private static void ReadFeed(ConsoleFeed feed)
+    {
+        var candidates = new List<string>(feed.Files);
+        foreach (var (dir, pattern) in feed.Dirs)
+        {
+            try
+            {
+                if (Directory.Exists(dir))
+                    candidates.AddRange(new DirectoryInfo(dir).GetFiles(pattern).Where(f => f.LastWriteTime >= feed.Since.AddSeconds(-5))
+                        .OrderByDescending(f => f.LastWriteTime).Take(1).Select(f => f.FullName));
+            }
+            catch { /* pasta sem acesso */ }
+        }
+        foreach (var file in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var info = new FileInfo(file);
+                if (!info.Exists || info.LastWriteTime < feed.Since.AddSeconds(-5)) continue;
+                var from = feed.Read.GetValueOrDefault(file, 0);
+                if (info.Length < from) from = 0; // recriado
+                if (info.Length == from) continue;
+                using var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (!feed.Unicode.ContainsKey(file))
+                {
+                    var head = new byte[2];
+                    feed.Unicode[file] = f.Read(head, 0, 2) == 2 && head[0] == 0xFF && head[1] == 0xFE; // Tee-Object do PowerShell 5
+                }
+                var unicode = feed.Unicode[file];
+                if (from == 0 && unicode) from = 2;
+                // na primeira leitura de um arquivo grande, só o fim
+                if (!feed.Read.ContainsKey(file) && info.Length - from > 65536) from = info.Length - 65536;
+                if (unicode && (from & 1) == 1) from++;
+                f.Seek(from, SeekOrigin.Begin);
+                var bytes = new byte[info.Length - from];
+                var n = f.Read(bytes, 0, bytes.Length);
+                // só até a última linha completa (o resto vem na próxima)
+                var text = (unicode ? Encoding.Unicode : Encoding.UTF8).GetString(bytes, 0, n);
+                var cut = text.LastIndexOf('\n');
+                if (cut < 0 && n < 4096) continue;
+                if (cut >= 0) { text = text[..(cut + 1)]; n = (unicode ? Encoding.Unicode : Encoding.UTF8).GetByteCount(text); }
+                feed.Read[file] = from + n;
+                if (feed.LastFile != file)
+                {
+                    if (feed.Text.Length > 0) feed.Text.Append('\n');
+                    feed.Text.Append("── ").Append(System.IO.Path.GetFileName(file)).Append(" ──\n");
+                    feed.LastFile = file;
+                }
+                feed.Text.Append(text.Replace("\r", ""));
+                if (feed.Text.Length > ConsoleMax) feed.Text.Remove(0, feed.Text.Length - ConsoleMax);
+                feed.Version++;
+            }
+            catch { /* arquivo preso: na próxima */ }
+        }
+    }
+
+    /// <summary>O terminal do port escolhido: a atividade de agora, ou o fim do último log dele.</summary>
+    private void ShowConsole()
+    {
+        var port = PortKey;
+        if (_feeds.GetValueOrDefault(port) is not { } feed)
+        {
+            if (_consoleShownPort == port && _consoleShownVersion == -2) return;
+            _consoleShownPort = port;
+            _consoleShownVersion = -2;
+            var last = NewestConsoleFile(port);
+            ConsoleDot.Fill = new SolidColorBrush(Color.Parse("#66FFFFFF"));
+            ConsoleTitle.Text = last is not null ? F("· da última vez ({0})", File.GetLastWriteTime(last).ToString("g", Tr.Culture)) : "";
+            ConsoleText.Text = last is not null ? Tail(last) : T("Nada ainda. Quando você jogar ou pré-compilar, o que o port escrever aparece aqui (sem abrir janela preta).");
+            return;
+        }
+        if (_consoleShownPort == port && _consoleShownVersion == feed.Version) return;
+        var atEnd = ConsoleScroll.Offset.Y >= ConsoleScroll.Extent.Height - ConsoleScroll.Viewport.Height - 24;
+        _consoleShownPort = port;
+        _consoleShownVersion = feed.Version;
+        ConsoleDot.Fill = feed.Live ? Green : new SolidColorBrush(Color.Parse("#66FFFFFF"));
+        ConsoleTitle.Text = $"· {feed.Title} · {feed.Since.ToString("t", Tr.Culture)}" + (feed.Live ? "" : " · " + T("terminou"));
+        ConsoleText.Text = feed.Text.Length > 0 ? feed.Text.ToString() : T("Esperando o port escrever...");
+        if (atEnd) Dispatcher.UIThread.Post(() => ConsoleScroll.Offset = new Vector(0, Math.Max(0, ConsoleScroll.Extent.Height - ConsoleScroll.Viewport.Height)),
+            DispatcherPriority.Background);
+    }
+
+    /// <summary>O arquivo mais novo do terminal de um port (para mostrar a última vez ao abrir a página).</summary>
+    private string? NewestConsoleFile(string port)
+    {
+        try
+        {
+            return new[] { GameLogFile(port), PreloadLogFile(port) }.Where(File.Exists)
+                .OrderByDescending(File.GetLastWriteTime).FirstOrDefault();
+        }
+        catch { return null; }
+    }
+
+    private static string Tail(string file)
+    {
+        try
+        {
+            using var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var head = new byte[2];
+            var unicode = f.Read(head, 0, 2) == 2 && head[0] == 0xFF && head[1] == 0xFE;
+            var start = Math.Max(unicode ? 2 : 0, f.Length - 32768);
+            if (unicode && (start & 1) == 1) start++;
+            f.Seek(start, SeekOrigin.Begin);
+            using var r = new StreamReader(f, unicode ? Encoding.Unicode : Encoding.UTF8, detectEncodingFromByteOrderMarks: !unicode);
+            return r.ReadToEnd().Replace("\r", "");
+        }
+        catch { return ""; }
+    }
+
+    /// <summary>Os arquivos que o JOGAR de cada port escreve (o terminal mostra estes).</summary>
+    private (List<string> Files, List<(string, string)> Dirs) GameConsoleSources(string port)
+    {
+        var files = new List<string> { GameLogFile(port) };
+        var dirs = new List<(string, string)>();
+        switch (port)
+        {
+            case "foxhound": // a janela dele grava o log da partida e o da preparação
+                files = [Foxhound.PrepareLog];
+                dirs.Add((Foxhound.LogDir, "foxhound-*.log"));
+                break;
+            case "vamd": // a preparação e o jogo (saída e erros) e o log do jogo em logs\run-<hora>.log
+                files = [GameLogFile("vamd-preparo"), GameLogFile("vamd-preparo-erros"), GameLogFile("vamd"), GameLogFile("vamd-erros")];
+                if (PortLogDir("vamd") is { } vl) dirs.Add((vl, "run-*.log"));
+                break;
+            case "mandy": // o que o script escreve (a preparação) e o log do jogo
+                files = [Mandy.StartOutput];
+                dirs.Add((Mandy.LogDir, "*.log"));
+                break;
+        }
+        return (files, dirs);
+    }
+}

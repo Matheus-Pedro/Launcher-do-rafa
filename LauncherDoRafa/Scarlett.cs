@@ -120,7 +120,12 @@ public static class Scarlett
     /// PRÉ-COMPILAR dentro do launcher: o "shaders" e o "warm" da engine, um depois do outro, sem janela. Escrevem o
     /// progresso no formato do Victory (o launcher mostra etapa e porcentagem, e guarda o log).
     /// </summary>
-    public static ProcessStartInfo[] PreloadSteps(string exe, string game)
+    /// <remarks>
+    /// Da v0.6.0 em diante: o "preload" da engine, que faz as três etapas (traduzir, montar os pipelines e guardar na
+    /// biblioteca), como o PRELOAD SHADERS do F1 dele. Antes: "shaders &lt;pasta&gt;" e "warm" (o warm não aceita a pasta:
+    /// com ela, saía com "For more information, try '--help'", código 2).
+    /// </remarks>
+    public static ProcessStartInfo[] PreloadSteps(string exe, string game, string? tag)
     {
         var jobs = Math.Max(1, Environment.ProcessorCount / 2).ToString();
         var g = game.TrimEnd('\\', '/');
@@ -131,7 +136,16 @@ public static class Scarlett
             PortEnv.Clean(psi, "scarlett");
             return psi;
         }
-        return [Step("shaders", g, "--jobs", jobs), Step("warm", g, "--jobs", jobs)];
+        return HasPreload(tag) ? [Step("preload", g, "--jobs", jobs)] : [Step("shaders", g, "--jobs", jobs), Step("warm", "--jobs", jobs)];
+    }
+
+    /// <summary>A versão tem o comando "preload" (v0.6.0 ou mais nova; sem saber a versão, supõe que sim).</summary>
+    public static bool HasPreload(string? tag)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(tag ?? "", @"(\d+)\.(\d+)(?:\.(\d+))?");
+        if (!m.Success) return true;
+        var v = new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0);
+        return v >= new Version(0, 6, 0);
     }
 
     /// <summary>As opções principais (para o painel ligar FPS e configuração).</summary>

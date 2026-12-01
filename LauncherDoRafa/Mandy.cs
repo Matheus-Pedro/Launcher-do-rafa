@@ -131,7 +131,8 @@ public static class Mandy
             PortEnv.Clean(psi, "mandy");
             return psi;
         }
-        // Tee-Object -FilePath grava linha a linha: o launcher lê a preparação dos shaders enquanto ela acontece
+        // Tee-Object -FilePath grava linha a linha: o launcher lê a preparação dos shaders enquanto ela acontece. O
+        // script já abre o leonida.exe no mesmo console (-NoNewWindow), que aqui fica escondido: sem janela preta.
         psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -FilePath {output}");
         PortEnv.Clean(psi, "mandy"); // nada dos outros ports
         return psi;

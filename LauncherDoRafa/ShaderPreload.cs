@@ -80,10 +80,21 @@ public sealed class ShaderPreload
 
     /// <summary>Roda até terminar, dar erro ou Stop(); cada linha nova atualiza o estado e chama onChange.</summary>
     /// <param name="psi">VictoryStartInfo (NVIDIA) ou Xen.WarmStartInfo (AMD): os dois escrevem o progresso igual (warm.rs).</param>
-    public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange)
+    public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange, string? logPath = null)
     {
         var st = new PreloadState();
         _stopping = false;
+        StreamWriter? log = null;
+        try
+        {
+            if (logPath is not null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+                log = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }; // o TERMINAL lê
+            }
+        }
+        catch { log = null; }
+        using var _log = log;
         _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
         _proc.StandardInput.Close();
 
@@ -92,7 +103,7 @@ public sealed class ShaderPreload
         {
             if (line is null) return;
             bool end;
-            lock (gate) end = Parse(st, line);
+            lock (gate) { try { log?.WriteLine(line); } catch { /* disco cheio: só o log */ } end = Parse(st, line); }
             onChange(st);
             if (end) Kill(); // terminou: o Victory abriria o jogo agora
         }
@@ -171,8 +182,7 @@ public sealed class ShaderPreload
                 if (st.Error is not null) break;
                 if (code != 0)
                 {
-                    lock (gate)
-                        st.Error = st.LastLines.LastOrDefault(l => l.Length > 0) is { } last ? $"{last} (código {code})" : $"{Path.GetFileName(psi.FileName)} saiu (código {code})";
+                    lock (gate) st.Error = ExitMessage(st.LastLines, Path.GetFileName(psi.FileName), code);
                     break;
                 }
             }
@@ -185,6 +195,22 @@ public sealed class ShaderPreload
         finally { log?.Dispose(); }
         onChange(st);
         return st;
+    }
+
+    /// <summary>
+    /// O motivo de um programa ter saído com erro, em palavras: a linha "error: ..." que ele escreveu (o "For more
+    /// information, try '--help'" que vem depois não diz nada), e a explicação do código 2 (argumento que a versão
+    /// instalada não conhece).
+    /// </summary>
+    public static string ExitMessage(IReadOnlyList<string> lines, string program, int code)
+    {
+        var said = lines.LastOrDefault(l => l.StartsWith("error", StringComparison.OrdinalIgnoreCase) || l.StartsWith("Error:", StringComparison.Ordinal))
+                   ?? lines.LastOrDefault(l => l.Length > 0 && !l.Contains("--help", StringComparison.OrdinalIgnoreCase))
+                   ?? lines.LastOrDefault(l => l.Length > 0);
+        var text = said is not null ? $"{said} (código {code})" : $"{program} saiu (código {code})";
+        if (code == 2 && lines.Any(l => l.Contains("--help", StringComparison.OrdinalIgnoreCase)))
+            text += "\n" + Tr.T("Essa versão do port não aceitou o comando de pré-compilar do launcher. Atualize o port (VERSÕES) ou mande o COPIAR DIAGNÓSTICO para a equipe.");
+        return text;
     }
 
     /// <summary>Saída redirecionada para o launcher ler, sem janela de terminal.</summary>
