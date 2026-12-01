@@ -90,13 +90,14 @@ public partial class MainWindow
                 PadActivate(LibraryShown ? ContinuePlayBtn : PrimaryBtn);
                 break;
             case PadButton.Y when main:
-                PadActivate(SettingsBtn);
+                if (LibraryShown) ShowPortView(); // o CONFIGURAR é do port (a engrenagem lá em cima saiu: repetia)
+                OpenSettings();
                 break;
             case PadButton.X when main && VersionsBtn.IsEffectivelyVisible:
                 PadActivate(VersionsBtn);
                 break;
             case PadButton.View when main:
-                PadActivate(FoldersBtn);
+                PadActivate(NavFoldersBtn);
                 break;
             case PadButton.LB or PadButton.RB when main:
                 PadSwitchPort(b == PadButton.RB ? 1 : -1);
