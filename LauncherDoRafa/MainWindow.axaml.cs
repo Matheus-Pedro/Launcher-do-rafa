@@ -637,7 +637,7 @@ public partial class MainWindow : Window
         if (_settings.Gpu == gpu) return;
         if (Progress.IsVisible || _preloadRunning)
         {
-            SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow);
+            WarnWhileBusy(T("Espere terminar o que está rodando para trocar."));
             return;
         }
         _settings.Gpu = gpu;
@@ -2846,7 +2846,7 @@ public partial class MainWindow : Window
     /// <summary>Fixa a versão (null = volta para a mais recente) e já instala.</summary>
     private async Task ChooseVersionAsync(string? tag)
     {
-        if (UpdateBusy) { SetStatus(T("Espere terminar o que está rodando para trocar."), Yellow); return; }
+        if (UpdateBusy) { WarnWhileBusy(T("Espere terminar o que está rodando para trocar.")); return; }
         if (SaveBackups.GameRunning()) { SetStatus(T("Feche o jogo antes de trocar de versão."), Yellow); return; }
         if (tag is null) _settings.PinnedVersion.Remove(_settings.Gpu);
         else _settings.PinnedVersion[_settings.Gpu] = tag;
@@ -3002,6 +3002,28 @@ public partial class MainWindow : Window
         CopyDiagBtn.IsVisible = false;
         ShortReasonBox.IsVisible = false;
     }
+
+    private int _warnSeq;
+
+    /// <summary>
+    /// Aviso rápido enquanto algo está rodando (trocar de port no meio de uma atualização): aparece por 3 s e o texto do
+    /// andamento volta. Antes o aviso ficava no lugar do andamento para sempre, e ao voltar para o port que estava
+    /// atualizando não dava mais para ver o que ele estava fazendo.
+    /// </summary>
+    private async void WarnWhileBusy(string text)
+    {
+        var seq = ++_warnSeq;
+        var (before, dot) = StatusText.Text == text ? (_warnBefore, _warnDot) : (StatusText.Text, StatusDot.Fill);
+        _warnBefore = before; _warnDot = dot;
+        StatusText.Text = text;
+        StatusDot.Fill = Yellow;
+        await Task.Delay(3000);
+        if (seq != _warnSeq || StatusText.Text != text) return; // outro texto já entrou (o andamento seguiu): fica ele
+        StatusText.Text = before;
+        StatusDot.Fill = dot;
+    }
+    private string? _warnBefore;
+    private IBrush? _warnDot;
 
     private void SetBusy(string text, bool indeterminate)
     {

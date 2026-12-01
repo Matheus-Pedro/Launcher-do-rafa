@@ -131,7 +131,7 @@ public partial class MainWindow
     {
         if (!HasFolder) return;
         if (SaveBackups.GameRunning()) { SetStatus(T("Feche o jogo antes."), Yellow); return; }
-        if (UpdateBusy) { SetStatus(T("Espere terminar o que está rodando."), Yellow); return; }
+        if (UpdateBusy) { WarnWhileBusy(T("Espere terminar o que está rodando.")); return; }
         var game = System.IO.Path.GetFullPath(_settings.GamePath).TrimEnd('\\', '/');
         var rec = _settings.InstalledFor(game, port);
         try

@@ -113,10 +113,20 @@ public static class SaveBackups
         catch { return null; }
     }
 
+    /// <summary>
+    /// Tem save de verdade? No formato do Victory, só conta arquivo dentro de saves\ (a pasta storage\ sozinha não é save:
+    /// pode ter gigas que o jogo guarda, e o backup antes de atualizar ficava zipando aquilo sem fim para quem nem tinha
+    /// save). Em outra pasta, qualquer arquivo.
+    /// </summary>
     public static bool HasSomething(string? dir)
     {
         if (dir is null || !Directory.Exists(dir)) return false;
-        try { return Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Any(); } catch { return false; }
+        try
+        {
+            var where = IsVictoryLayout(dir) ? Path.Combine(dir, "saves") : dir;
+            return Directory.EnumerateFiles(where, "*", SearchOption.AllDirectories).Any();
+        }
+        catch { return false; }
     }
 
     /// <summary>O jogo está aberto? Com ele aberto não se restaura (ele grava o save de novo por cima).</summary>
@@ -144,8 +154,7 @@ public static class SaveBackups
             {
                 if (IsVictoryLayout(source))
                 {
-                    foreach (var p in Parts)
-                        if (Directory.Exists(Path.Combine(source, p))) AddFolder(zip, Path.Combine(source, p), p);
+                    foreach (var p in PartsToBackup(source)) AddFolder(zip, Path.Combine(source, p), p);
                 }
                 else AddFolder(zip, source, "");
             }
@@ -170,10 +179,9 @@ public static class SaveBackups
             var files = new List<(string File, string Entry)>();
             if (IsVictoryLayout(source))
             {
-                foreach (var p in Parts)
+                foreach (var p in PartsToBackup(source))
                 {
                     var dir = Path.Combine(source, p);
-                    if (!Directory.Exists(dir)) continue;
                     files.AddRange(Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
                         .Select(f => (f, p + "/" + Path.GetRelativePath(dir, f).Replace('\\', '/'))));
                 }
@@ -193,6 +201,33 @@ public static class SaveBackups
             return true;
         }
         catch { return false; }
+    }
+
+    /// <summary>Até quanto a pasta storage\ entra no backup. Acima disso é o que o jogo guarda (não o save) e só deixaria o backup lento.</summary>
+    private const long MaxStorageBytes = 256L * 1024 * 1024;
+
+    /// <summary>As partes do formato do Victory que vão no zip: saves\ sempre; storage\ só se for pequena.</summary>
+    private static List<string> PartsToBackup(string source)
+    {
+        var parts = new List<string>();
+        foreach (var p in Parts)
+        {
+            var dir = Path.Combine(source, p);
+            if (!Directory.Exists(dir)) continue;
+            if (p == "storage")
+            {
+                long total = 0;
+                try
+                {
+                    foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                        if ((total += new FileInfo(f).Length) > MaxStorageBytes) break;
+                }
+                catch { continue; }
+                if (total > MaxStorageBytes) continue;
+            }
+            parts.Add(p);
+        }
+        return parts;
     }
 
     private static void AddFolder(ZipArchive zip, string dir, string prefix)
