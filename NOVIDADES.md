@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.70 · 01/12/2026
 - 🐧 Launcher no **Linux** (em teste), para placa AMD: o port de lá é o **VIctory xmem**. O launcher baixa e prepara tudo pelo setup.sh dele (na primeira vez demora; se faltar alguma ferramenta, ele diz quais instalar), com JOGAR, PRÉ-COMPILAR e CONFIGURAR. Baixe o LauncherDoRafa-linux-x64 na página de releases.
 - 🆕 Port novo (em teste): **ReVIctory**, para placas AMD RX 9000, mirando 30 fps firmes, com FSR 4, geração de quadros e ray tracing. O ReVIctory não publica o programa pronto: o launcher compila a partir do código dele e instala com um clique. CONFIGURAR com preset rápido, PRÉ-COMPILAR com barra e as teclas do mouse e teclado. Pede 32 GB de RAM ou mais.
 
