@@ -140,8 +140,54 @@ public static class SaveBackups
         GameNames.SelectMany(n => { try { return Process.GetProcessesByName(n); } catch { return []; } }).ToArray();
 
     /// <summary>Faz o zip. Escreve com outro nome primeiro: nunca fica um zip pela metade.</summary>
+    /// <summary>
+    /// Teto de um backup. Um save do jogo tem poucos MB (o maior visto: ~3 MB). Passou disso, a pasta não é (só) de save
+    /// (a pasta do port inteira, com os gigas do cache de shaders, escolhida como pasta dos saves): zipar isso levava
+    /// horas e deixava um .part de 13 GB no disco.
+    /// </summary>
+    public const long MaxBackupBytes = 1L << 30;
+
+    /// <summary>A pasta escolhida tem muito mais que um save: o backup não é feito.</summary>
+    public sealed class TooBigException(long bytes) : IOException(Tr.F("A pasta escolhida para os saves tem mais de {0} MB: não parece ser só o save (talvez a pasta inteira do port, com o cache). Escolha a pasta do save em SAVES.", bytes / 1048576))
+    {
+        public long Bytes { get; } = bytes;
+    }
+
+    /// <summary>Quanto o zip levaria (o mesmo que o Create põe dentro), parando de contar ao passar do teto.</summary>
+    public static long BackupSize(string source)
+    {
+        long total = 0;
+        try
+        {
+            IEnumerable<string> dirs = IsVictoryLayout(source) ? PartsToBackup(source).Select(p => Path.Combine(source, p)) : [source];
+            foreach (var dir in dirs)
+                foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                    if ((total += new FileInfo(f).Length) > MaxBackupBytes) return total;
+        }
+        catch { /* sem acesso: o Create diz */ }
+        return total;
+    }
+
+    /// <summary>
+    /// Os .zip.part que ficaram de um backup interrompido (o launcher fechado no meio): ocupam espaço à toa e nunca
+    /// viram backup. Apaga os que não estão sendo escritos agora (mais de 10 minutos sem mexer).
+    /// </summary>
+    public static void CleanLeftovers(string? backupDir)
+    {
+        if (string.IsNullOrWhiteSpace(backupDir) || !Directory.Exists(backupDir)) return;
+        try
+        {
+            foreach (var part in Directory.GetFiles(backupDir, "*.zip.part"))
+                if (DateTime.Now - File.GetLastWriteTime(part) > TimeSpan.FromMinutes(10))
+                    try { File.Delete(part); } catch { /* preso: na próxima */ }
+        }
+        catch { /* sem acesso */ }
+    }
+
     public static string Create(string source, string backupDir, bool auto, string? label = null)
     {
+        if (BackupSize(source) is var size && size > MaxBackupBytes) throw new TooBigException(size);
+        CleanLeftovers(backupDir); // .part de um backup que foi interrompido antes
         Directory.CreateDirectory(backupDir);
         var stamp = DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
         var name = (label ?? (auto ? AutoPrefix + "save " : "save ")) + stamp;

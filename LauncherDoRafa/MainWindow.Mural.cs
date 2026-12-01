@@ -36,6 +36,43 @@ public partial class MainWindow
         MuralCloseBtn.Click += (_, _) => MuralOverlay.IsVisible = false;
         MuralLeaveBtn.Click += (_, _) => OpenDonate();
         Opened += (_, _) => _ = RefreshMuralNavAsync();
+        // recado novo chega com o launcher aberto: confere de 10 em 10 minutos (nada com a janela escondida ou no jogo)
+        _muralTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMinutes(10), Avalonia.Threading.DispatcherPriority.Background, async (_, _) =>
+        {
+            if (!IsVisible || QuietMode.Active || _muralDemo) return;
+            await LoadMuralItemsAsync();
+            if (MuralOverlay.IsVisible) { MarkMuralSeen(); ShowMural(); }
+            if (_mural.Count > 0) NavMuralBtn.IsVisible = true;
+            UpdateMuralBadge();
+        });
+        _muralTimer.Start();
+    }
+
+    private Avalonia.Threading.DispatcherTimer? _muralTimer;
+    private HashSet<long> _muralNew = new();
+
+    /// <summary>Recados que a pessoa ainda não viu (mais novos que o último que apareceu para ela no MURAL).</summary>
+    private int MuralUnseen => _mural.Count(m => m.Ts > _settings.MuralSeenTs + 0.001);
+
+    /// <summary>A bolinha do MURAL no menu: o número de recados novos (menu aberto) ou só o ponto (menu recolhido).</summary>
+    private void UpdateMuralBadge()
+    {
+        var n = MuralOverlay.IsVisible ? 0 : MuralUnseen;
+        MuralBadge.IsVisible = MuralDotHost.IsVisible = n > 0;
+        MuralBadgeText.Text = n > 99 ? "99+" : n.ToString(Tr.Culture);
+        ToolTip.SetTip(NavMuralBtn, n > 0
+            ? (n == 1 ? T("1 recado novo no mural") : F("{0} recados novos no mural", n))
+            : T("Recados de quem ajudou o projeto: reaja com um clique"));
+    }
+
+    /// <summary>Abriu o MURAL: tudo o que está lá agora conta como visto.</summary>
+    private void MarkMuralSeen()
+    {
+        if (_mural.Count == 0 || _muralDemo) return;
+        var newest = _mural.Max(m => m.Ts);
+        if (newest <= _settings.MuralSeenTs) return;
+        _settings.MuralSeenTs = newest;
+        _settings.Save();
     }
 
     /// <summary>Na abertura: o item MURAL aparece se tem recado (ou a caixinha está ligada para deixar o primeiro).</summary>
@@ -46,6 +83,7 @@ public partial class MainWindow
         // a caixinha responde depois: dá um tempo para o DonateOn valer
         for (var i = 0; i < 10 && _mural.Count == 0 && !DonateOn; i++) await Task.Delay(1000);
         NavMuralBtn.IsVisible = _mural.Count > 0 || DonateOn;
+        UpdateMuralBadge();
     }
 
     private async Task LoadMuralItemsAsync()
@@ -87,8 +125,16 @@ public partial class MainWindow
     {
         MuralOverlay.IsVisible = true;
         MuralLeaveBtn.IsVisible = DonateOn;
+        // os que eram novos ganham o NOVO nesta abertura (depois contam como vistos)
+        _muralNew = _mural.Where(m => m.Ts > _settings.MuralSeenTs + 0.001).Select(m => m.Id).ToHashSet();
+        MarkMuralSeen();
+        UpdateMuralBadge();
         ShowMural();
-        if (!_muralDemo) _ = LoadMuralItemsAsync().ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(ShowMural));
+        if (!_muralDemo) _ = LoadMuralItemsAsync().ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _muralNew.UnionWith(_mural.Where(m => m.Ts > _settings.MuralSeenTs + 0.001).Select(m => m.Id));
+            MarkMuralSeen(); UpdateMuralBadge(); ShowMural();
+        }));
     }
 
     private void ShowMural()
@@ -112,6 +158,13 @@ public partial class MainWindow
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         head.Children.Add(new TextBlock { Text = it.Nick, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#FFD166")) });
         head.Children.Add(new TextBlock { Text = Ago(it.Ts), FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#66FFFFFF")), VerticalAlignment = VerticalAlignment.Center });
+        if (_muralNew.Contains(it.Id))
+            head.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#FF2A6D")), CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = T("NOVO"), FontSize = 9, FontWeight = FontWeight.Black, Foreground = Brushes.White, LetterSpacing = 1 },
+            });
         var reactions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         foreach (var emoji in _muralReactions) reactions.Children.Add(ReactionChip(it, emoji));
         var box = new StackPanel { Spacing = 3 };
@@ -184,6 +237,18 @@ public partial class MainWindow
         MuralNote.Text = T("Não deu para reagir agora. Tente de novo daqui a pouco.");
     }
 
+    /// <summary>Para as prévias: a bolinha de recados novos no menu (aberto ou recolhido), sem abrir o mural.</summary>
+    internal void DemoMuralBadge(bool collapsed)
+    {
+        _muralDemo = true;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        _mural = Enumerable.Range(0, 5).Select(i => new MuralItem { Id = i + 1, Nick = "A", Msg = "oi", Ts = now - i * 600 }).ToList();
+        _settings.MuralSeenTs = now - 2500; // 4 novos
+        NavMuralBtn.IsVisible = true;
+        DemoLibrary(collapsed);
+        UpdateMuralBadge();
+    }
+
     /// <summary>Para as prévias: o mural com recados e reações de exemplo.</summary>
     internal void DemoMural()
     {
@@ -196,6 +261,7 @@ public partial class MainWindow
             new() { Id = 3, Nick = "Kaique", Msg = "Rodando liso no sixmoon com o controle, top demais", Ts = now - 90000, Counts = new() { ["🔥"] = 8, ["😂"] = 1 } },
         ];
         NavMuralBtn.IsVisible = true;
+        _settings.MuralSeenTs = now - 3600; // o primeiro é novo
         OpenPage(MuralOverlay, OpenMural);
         MuralLeaveBtn.IsVisible = true;
     }

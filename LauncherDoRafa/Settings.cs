@@ -205,6 +205,8 @@ public sealed class Settings
     public int StarsNagAfterDone { get; set; }
     /// <summary>Depois do "JÁ DEI ESTRELA": quantas vezes o launcher abriu desde o último alerta (volta a cada 5).</summary>
     public int StarsNagStarts { get; set; }
+    /// <summary>MURAL: o horário (unix) do recado mais novo que a pessoa já viu; os mais novos que ele contam como novos.</summary>
+    public double MuralSeenTs { get; set; }
     /// <summary>Como a janela estava ao fechar: "normal", "maximized" ou "fullscreen" (abre do mesmo jeito).</summary>
     public string WindowMode { get; set; } = "normal";
     /// <summary>Tamanho da janela normal (0 = o padrão, 980x580).</summary>

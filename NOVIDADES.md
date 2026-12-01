@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 💬 MURAL com aviso de recado novo: o item do menu mostra quantos recados você ainda não viu (com o menu recolhido, uma bolinha no ícone), e os novos chegam marcados com NOVO.
+- 🛠️ Backup do save não cria mais arquivo gigante: se a pasta dos saves tiver mais de 1 GB (não é só save, é a pasta do port com o cache), o backup não é feito e a atualização segue. E o .part de um backup interrompido é apagado sozinho.
 - ⚡ Terminal mais leve: com o jogo aberto (o launcher escondido perto do relógio), ele não lê nem desenha mais nada, e na tela mostra só o fim do que o port escreveu (o log inteiro continua no ABRIR O LOG).
 
 ## v3.0.63 · 01/12/2026

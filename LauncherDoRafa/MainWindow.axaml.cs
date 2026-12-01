@@ -598,6 +598,7 @@ public partial class MainWindow : Window
                 return (z, SaveBackups.Verify(z, src));
             });
         }
+        catch (SaveBackups.TooBigException) { return true; } // a pasta não é de save (gigas): não segura a atualização
         catch { ok = false; }
         if (ok) return true;
         try { if (zip is not null && File.Exists(zip)) File.Delete(zip); } catch { /* fica, e a limpeza dos automáticos apaga um dia */ }
@@ -6282,6 +6283,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 _settings.StarsNagDone = true;
                 DemoStarsNag();
+                break;
+            case "muralmenu" or "muralmenumin":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoMuralBadge(state == "muralmenumin");
                 break;
             case "mural":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
