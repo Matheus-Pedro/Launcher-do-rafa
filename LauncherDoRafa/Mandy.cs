@@ -97,7 +97,7 @@ public static class Mandy
     /// partidas anteriores, com as opções do CONFIGURAR) e, no lugar de abrir o jogo, avisa que está pronto. O script não
     /// tem um modo só de preparar: o Start-Process que abriria o leonida.exe é trocado, só nesta janela, por um aviso.
     /// </param>
-    public static ProcessStartInfo StartInfo(string dir, string game, IReadOnlyDictionary<string, string> options, bool prepareOnly = false)
+    public static ProcessStartInfo StartInfo(string dir, string game, IReadOnlyDictionary<string, string> options, bool prepareOnly = false, bool embedded = false)
     {
         var psi = new ProcessStartInfo("powershell.exe")
         {
@@ -123,13 +123,20 @@ public static class Mandy
                 "function Start-Process { $i = [array]::IndexOf($args, '-FilePath'); " +
                 "if ($i -ge 0 -and [IO.Path]::GetFileName([string]$args[$i + 1]) -like 'leonida*.exe') { return } " +
                 "Microsoft.PowerShell.Management\\Start-Process @args }; ";
-            psi.ArgumentList.Add(skipGame + $"& {{ {body} }}; Write-Host ''; Write-Host 'Shaders prontos! Pode fechar esta janela e jogar pelo launcher.' -ForegroundColor Green; " +
-                                 "Read-Host 'Aperte Enter para fechar' | Out-Null");
+            if (embedded)
+            {
+                // dentro do launcher (PRÉ-COMPILAR): sem janela; o que o script escreve vem para o launcher (etapa e %)
+                ShaderPreload.Embedded(psi);
+                psi.ArgumentList.Add("[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + skipGame + $"& {{ {body} }} *>&1 | ForEach-Object {{ \"$_\" }}");
+            }
+            else
+                psi.ArgumentList.Add(skipGame + $"& {{ {body} }}; Write-Host ''; Write-Host 'Shaders prontos! Pode fechar esta janela e jogar pelo launcher.' -ForegroundColor Green; " +
+                                     "Read-Host 'Aperte Enter para fechar' | Out-Null");
             PortEnv.Clean(psi, "mandy");
             return psi;
         }
-        psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -Variable mandyOut; " +
-                             $"$mandyOut | Out-File -LiteralPath {output} -Encoding utf8");
+        // Tee-Object -FilePath grava linha a linha: o launcher lê a preparação dos shaders enquanto ela acontece
+        psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -FilePath {output}");
         PortEnv.Clean(psi, "mandy"); // nada dos outros ports
         return psi;
     }

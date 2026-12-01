@@ -9,7 +9,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 - ⏳ PRÉ-COMPILAR do foxhound: o launcher agora mostra a etapa, a barra e quanto falta (lidos da janela dele), e avisa quando terminou. Antes ficava "preparando os shaders" para sempre, mesmo depois de pronto. No JOGAR do foxhound, a preparação antes de abrir o jogo também aparece com a barra.
-- ⏳ PRÉ-COMPILAR do VIctory AMD, do mandy e do ScarlettPort: o launcher mostra há quanto tempo a janela está preparando e avisa quando ela fecha.
+- ⏳ PRÉ-COMPILAR do VIctory AMD, do mandy e do ScarlettPort agora roda dentro do launcher, sem abrir janela de terminal: a tela mostra as etapas, a barra e a porcentagem, dá para esconder e parar, e o log fica salvo (Pastas → logs do launcher). No JOGAR do mandy, a preparação antes de abrir o jogo também aparece com a barra.
 
 ## v3.0.55 · 01/12/2026
 - 💾 Antes de trocar a versão de um port, o launcher faz um backup do seu save e confere se ele ficou certo, arquivo por arquivo. Se não der (disco cheio, por exemplo), não troca nada e mostra o botão ATUALIZAR SEM BACKUP.

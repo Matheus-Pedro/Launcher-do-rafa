@@ -118,46 +118,10 @@ public static class Foxhound
 
     public static string PrepareLog => Path.Combine(LogDir, "prepare.log");
 
-    /// <summary>Etapa 1 = traduzir os shaders, 2 = montar os pipelines. Total 0 = ainda não se sabe.</summary>
-    public sealed record PrepProgress(int Step, long Done, long Total);
-
-    private static readonly System.Text.RegularExpressions.Regex ShadersAt = new(@"^(\d+) shaders in the cache");
-    private static readonly System.Text.RegularExpressions.Regex PipesAt = new(@"^(\d+) of (\d+), ");
-    private static readonly System.Text.RegularExpressions.Regex PipesStart = new(@"^(\d+) pipelines known.*?; (\d+) to make");
-
     /// <summary>Onde a preparação está agora, pelo prepare.log escrito desde "since". null = nada desta preparação ainda.</summary>
-    public static PrepProgress? ReadProgress(DateTime since)
-    {
-        try
-        {
-            var path = PrepareLog;
-            if (!File.Exists(path) || File.GetLastWriteTime(path) < since.AddSeconds(-5)) return null;
-            string text;
-            using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            {
-                f.Seek(Math.Max(0, f.Length - 65536), SeekOrigin.Begin); // só o fim: o log da tradução tem milhares de linhas
-                text = new StreamReader(f, Encoding.UTF8).ReadToEnd();
-            }
-            foreach (var raw in text.Split('\n').Reverse())
-            {
-                var line = raw.Trim();
-                System.Text.RegularExpressions.Match m;
-                if ((m = PipesAt.Match(line)).Success) return new(2, long.Parse(m.Groups[1].Value), long.Parse(m.Groups[2].Value));
-                if ((m = PipesStart.Match(line)).Success) return new(2, 0, long.Parse(m.Groups[2].Value));
-                if (line.StartsWith("> victory.exe warm", StringComparison.Ordinal)) return new(2, 0, 0);
-                if ((m = ShadersAt.Match(line)).Success)
-                {
-                    var done = long.Parse(m.Groups[1].Value);
-                    // o total: o que a última tradução contou (o Foxhound.exe guarda no launcher.ini) ou o do jogo de hoje
-                    var total = long.TryParse(ReadIni().GetValueOrDefault("shader_total"), out var t) && t > 0 ? t : 25758;
-                    return new(1, done, Math.Max(total, done));
-                }
-                if (line.StartsWith("> victory.exe shaders", StringComparison.Ordinal)) return new(1, 0, 0);
-            }
-            return null;
-        }
-        catch { return null; }
-    }
+    public static PrepLog.Progress? ReadProgress(DateTime since) =>
+        // o total: o que a última tradução contou (o Foxhound.exe guarda no launcher.ini) ou o do jogo de hoje
+        PrepLog.Read(PrepareLog, since, long.TryParse(ReadIni().GetValueOrDefault("shader_total"), out var t) && t > 0 ? t : 25758);
 
     /// <summary>As opções principais salvas no launcher.ini (para o painel ligar FPS e configuração).</summary>
     public static Dictionary<string, string> MainSettings()

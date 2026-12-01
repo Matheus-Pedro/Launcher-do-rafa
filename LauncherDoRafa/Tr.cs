@@ -1382,5 +1382,6 @@ public static class Tr
         ["etapa 2 de 2 · montando os pipelines"] = ("step 2 of 2 · building the pipelines", "etapa 2 de 2 · montando los pipelines", "этап 2 из 2 · сборка конвейеров"),
         ["Preparando antes de abrir o jogo · {0}"] = ("Preparing before opening the game · {0}", "Preparando antes de abrir el juego · {0}", "Подготовка перед запуском игры · {0}"),
         ["Preparando · etapa {0} de 2 · {1}%"] = ("Preparing · step {0} of 2 · {1}%", "Preparando · etapa {0} de 2 · {1}%", "Подготовка · этап {0} из 2 · {1}%"),
+        ["{0} shaders · {1}%"] = ("{0} shaders · {1}%", "{0} shaders · {1}%", "{0} шейдеров · {1}%"),
     };
 }

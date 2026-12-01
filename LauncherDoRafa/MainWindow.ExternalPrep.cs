@@ -58,13 +58,16 @@ public partial class MainWindow
     }
 
     /// <summary>A barra da tela principal: com o número de verdade quando o port diz quanto falta, animada quando não.</summary>
-    private void ShowPrepBar(Foxhound.PrepProgress? p)
+    private void ShowPrepBar(PrepLog.Progress? p)
     {
         _prepBar = true;
         Progress.IsVisible = true;
         Progress.IsIndeterminate = p is not { Total: > 0 };
         if (p is { Total: > 0 }) Progress.Value = p.Done * 100.0 / p.Total;
     }
+
+    /// <summary>A preparação antes do JOGAR está na tela (para voltar ao "jogo aberto" quando ela acaba).</summary>
+    private bool _portLoadingShown;
 
     /// <summary>A barra é da preparação (para sumir com ela, e para não contar como "outra coisa rodando").</summary>
     private bool _prepBar;
@@ -73,7 +76,7 @@ public partial class MainWindow
     private long _progStepDone;
 
     /// <summary>"Etapa 2 de 2 · montando os pipelines · 1.200 de 3.400 · faltam uns 4 min".</summary>
-    private string ProgressText(Foxhound.PrepProgress p)
+    private string ProgressText(PrepLog.Progress p)
     {
         if (p.Step != _progStep) { _progStep = p.Step; _progStepAt = DateTime.Now; _progStepDone = p.Done; }
         var left = "";
@@ -97,7 +100,17 @@ public partial class MainWindow
     /// </summary>
     private void UpdatePortLoading()
     {
-        if (!IsFoxhound || Foxhound.ReadProgress(_gameStarted) is not { } p) return;
+        // mandy: o script dele prepara antes do jogo (o leonida.exe do "warm" já aparece como jogo aberto); o que
+        // ele escreve vai para o arquivo na hora (Tee-Object). foxhound: o prepare.log dele.
+        var p = IsFoxhound ? Foxhound.ReadProgress(_gameStarted) : IsMandy ? PrepLog.Read(Mandy.StartOutput, _gameStarted, 25758) : null;
+        var active = p is { Ended: false } && (IsFoxhound ? !_gameSeen
+            : StarterAlive() && DateTime.Now - File.GetLastWriteTime(Mandy.StartOutput) < TimeSpan.FromSeconds(90));
+        if (!active || p is null)
+        {
+            if (_portLoadingShown) { _portLoadingShown = false; if (_gameSeen) SetGameRunning(); }
+            return;
+        }
+        _portLoadingShown = true;
         StatusText.Text = F("Preparando antes de abrir o jogo · {0}", ProgressText(p));
         Progress.IsVisible = true;
         Progress.IsIndeterminate = p.Total <= 0;

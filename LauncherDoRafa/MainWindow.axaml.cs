@@ -1580,6 +1580,7 @@ public partial class MainWindow : Window
                         && GameSplash.ReadCaption(pids) is { } cap)
                         _fpsSamples.Add(cap);
                 }
+                if (IsMandy) UpdatePortLoading(); // o "warm" do mandy aparece como jogo: mostra a preparação dele
                 if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
                 if (!wasSeen) OnlineStateChanged(); // abriu: conta como "jogando" na hora
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
@@ -1594,7 +1595,7 @@ public partial class MainWindow : Window
             // mandy: o script dele abre o leonida.exe duas vezes (primeiro só prepara os shaders, depois o jogo) e
             // espera o jogo fechar. Entre os dois, o jogo ainda não fechou: antes a partida virava "curta" e a queda
             // do jogo de verdade só aparecia na próxima abertura do launcher.
-            if (_gameSeen && IsMandy && StarterAlive()) { _gameGap = true; return; }
+            if (_gameSeen && IsMandy && StarterAlive()) { _gameGap = true; UpdatePortLoading(); return; }
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
@@ -2131,35 +2132,6 @@ public partial class MainWindow : Window
         var exe = ScarlettExe ?? throw new InvalidOperationException(T("Não achei a engine do ScarlettPort. Clique em tentar de novo para baixar outra vez."));
         var scan = Controllers.Scan();
         TrackStarter(Process.Start(Scarlett.PlayInfo(exe, _settings.GamePath, Scarlett.Current(_settings), scan.Xbox + scan.PlayStation.Count)));
-    }
-
-    /// <summary>PRÉ-COMPILAR do ScarlettPort: o "shaders" e o "warm" da engine dele, numa janela com o progresso.</summary>
-    private void PrepareScarlett()
-    {
-        if (!HasGame) { SetNeedGame(); return; }
-        if (SaveBackups.GameRunning()) { SetStatus(T("O jogo já está aberto. Feche ele antes."), Yellow); return; }
-        if (ScarlettExe is not { } exe) { SetStatus(T("Instale o ScarlettPort primeiro (o botão principal)."), Yellow); return; }
-        try
-        {
-            WatchExternalPrep(Process.Start(Scarlett.PrepareInfo(exe, _settings.GamePath)));
-        }
-        catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
-    }
-
-    /// <summary>PRÉ-COMPILAR do mandy: o script dele prepara os shaders numa janela e para antes de abrir o jogo.</summary>
-    private void PrepareMandy()
-    {
-        if (!HasGame) { SetNeedGame(); return; }
-        if (Installed is null) { SetStatus(T("Instale o mandy primeiro (o botão principal)."), Yellow); return; }
-        if (SaveBackups.GameRunning()) { SetStatus(T("O jogo já está aberto. Feche ele antes."), Yellow); return; }
-        try
-        {
-            var dir = MandyDir;
-            if (!File.Exists(System.IO.Path.Combine(dir, Mandy.Script)))
-                throw new InvalidOperationException(T("Não achei o script do mandy. Clique em tentar de novo para baixar outra vez."));
-            WatchExternalPrep(Process.Start(Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings), prepareOnly: true)));
-        }
-        catch (Exception ex) { SetError(F("Não foi possível abrir: {0}", ex.Message), InstallAsync); }
     }
 
     /// <summary>JANELA DO PORT (do CONFIGURAR): a janela do próprio foxhound ou VIctory AMD, para o avançado.</summary>
@@ -3757,16 +3729,7 @@ public partial class MainWindow : Window
     private void RefreshPreloadStatus()
     {
         if (ShowExternalPrepRow()) return; // a janela do port está preparando agora
-        if (IsScarlett)
-        {
-            // o PRÉ-COMPILAR roda o "shaders" e o "warm" da engine dele, numa janela
-            PreloadStatus.Text = T("Pela engine do ScarlettPort");
-            PreloadStatus.Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
-            PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
-            ToolTip.SetTip(PreloadOpenBtn, T("Traduz os shaders do jogo e monta os pipelines das partidas anteriores, numa janela, para o jogo não travar montando eles."));
-            return;
-        }
-        if (IsMandy)
+        if (IsMandy && !_preloadRunning)
         {
             // o script do mandy prepara os shaders sozinho antes de cada partida
             PreloadStatus.Text = T("Também no JOGAR ✓");
@@ -3783,7 +3746,9 @@ public partial class MainWindow : Window
             var step = st is null ? 1 : Math.Max(1, Array.FindIndex(steps, x => x.Stage == st.Stage) + 1);
             PreloadStatus.Text = st is { Total: > 0 }
                 ? F("Pré-compilando · etapa {0} de {1} · {2}%", step, steps.Length, (int)(st.Count * 100 / st.Total))
-                : F("Pré-compilando · etapa {0} de {1}", step, steps.Length);
+                : st is { Stage: PreloadStage.Shaders, ShaderPct: { } pct }
+                    ? F("Pré-compilando · etapa {0} de {1} · {2}%", step, steps.Length, pct)
+                    : F("Pré-compilando · etapa {0} de {1}", step, steps.Length);
             PreloadStatus.Foreground = Pink;
             PreloadOpenBtn.Content = T("VER");
         }
@@ -3845,10 +3810,8 @@ public partial class MainWindow : Window
     private void OpenPreload()
     {
         if (ExternalPrepRunning(PortKey)) { SetStatus(F("A janela do {0} ainda está aberta preparando os shaders · {1}. Espere ela terminar.", _prepName, PrepElapsed), Yellow); return; }
-        if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na tela de espera dele
-        if (IsVamd) { OpenVamdWindow("-Warm"); return; }
-        if (IsMandy) { PrepareMandy(); return; }
-        if (IsScarlett) { PrepareScarlett(); return; }
+        if (IsFoxhound) { OpenFoxhoundWindow("--prepare"); return; } // ele mesmo prepara, na janela dele (o launcher lê o progresso)
+        // VIctory AMD, mandy e ScarlettPort: a preparação deles roda aqui dentro, sem janela de terminal
         if (_preloadRows.Count == 0) BuildPreloadSteps();
         if (!_preloadRunning)
         {
@@ -3886,9 +3849,35 @@ public partial class MainWindow : Window
         var exe = ResolveLaunchExe();
         if (exe is null || !HasGame) return;
         System.Diagnostics.ProcessStartInfo psi;
+        System.Diagnostics.ProcessStartInfo[]? steps = null; // ports que preparam em programas (vale o código de saída)
         try
         {
-            if (IsAmd)
+            if (IsVamd || IsMandy || IsScarlett)
+            {
+                if (SaveBackups.GameRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
+                if (IsVamd)
+                {
+                    var dir = VamdDir;
+                    if (!File.Exists(System.IO.Path.Combine(dir, VictoryAmd.Script)))
+                        throw new InvalidOperationException(F("Não achei o {0} do VIctory AMD. Clique em tentar de novo para baixar outra vez.", VictoryAmd.Script));
+                    VictoryAmd.SetGameDir(dir, _settings.GamePath);
+                    steps = [VictoryAmd.WarmEmbedded(dir)];
+                }
+                else if (IsMandy)
+                {
+                    var dir = MandyDir;
+                    if (!File.Exists(System.IO.Path.Combine(dir, Mandy.Script)))
+                        throw new InvalidOperationException(T("Não achei o script do mandy. Clique em tentar de novo para baixar outra vez."));
+                    steps = [Mandy.StartInfo(dir, _settings.GamePath, Mandy.Current(_settings), prepareOnly: true, embedded: true)];
+                }
+                else
+                {
+                    var sexe = ScarlettExe ?? throw new InvalidOperationException(T("Instale o ScarlettPort primeiro (o botão principal)."));
+                    steps = Scarlett.PreloadSteps(sexe, _settings.GamePath);
+                }
+                psi = steps[0];
+            }
+            else if (IsAmd)
             {
                 // o warm_shaders.bat do XEN lê a pasta do jogo do config.bat; e não roda junto com o jogo
                 if (Xen.RuntimeRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
@@ -3937,7 +3926,10 @@ public partial class MainWindow : Window
         PreloadState st;
         try
         {
-            st = await _preload.RunAsync(psi, s => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPreloadState(s)));
+            void OnState(PreloadState s) => Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPreloadState(s));
+            st = steps is not null
+                ? await _preload.RunStepsAsync(steps, OnState, System.IO.Path.Combine(Settings.Dir, "logs", $"precompilar-{PortKey}.log"))
+                : await _preload.RunAsync(psi, OnState);
         }
         catch (Exception ex)
         {
@@ -4021,7 +4013,13 @@ public partial class MainWindow : Window
             else if (st.Stage == stage && _preloadRunning)
             {
                 info.Foreground = Brushes.White;
-                if (st.Total > 0)
+                if (stage == PreloadStage.Shaders && st.ShaderPct is { } pct)
+                {
+                    // ScarlettPort: a porcentagem de verdade (pelos bytes dos arquivos de shaders já lidos)
+                    bar.IsIndeterminate = false; bar.Value = pct;
+                    info.Text = F("{0} shaders · {1}%", st.Count.ToString("N0", Tr.Culture), pct);
+                }
+                else if (st.Total > 0)
                 {
                     bar.IsIndeterminate = false; bar.Value = st.Count * 100.0 / st.Total;
                     info.Text = F("{0} de {1}", st.Count.ToString("N0", Tr.Culture), st.Total.ToString("N0", Tr.Culture));
@@ -5543,6 +5541,7 @@ public partial class MainWindow : Window
         if (state.StartsWith("scarlett", StringComparison.Ordinal)) state = state.Length > 8 ? state[8..] : "scarlett";
         if (state.StartsWith("mandy", StringComparison.Ordinal)) state = state.Length > 5 ? state[5..] : "mandy";
         if (state is "foxhoundsettings" or "vamdsettings") state = "settings"; // o CONFIGURAR com o foxhound / VIctory AMD
+        if (state == "vamdpreload") state = "preload";
         if (state is "foxhoundkeys" or "vamdkeys") state = "keys";
         if (state == "foxhoundprep") state = "prep"; // a tela TECLAS desses ports
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
@@ -5645,8 +5644,10 @@ public partial class MainWindow : Window
                 _preloadRunning = true;
                 _preloadStarted = DateTime.Now.AddMinutes(-4).AddSeconds(-12);
                 OpenPreload();
-                var demo = new PreloadState { Stage = PreloadStage.Pipelines, Count = 1000, Total = 2500 };
-                demo.Done[PreloadStage.Shaders] = "5321";
+                var demo = IsScarlett // "scarlettpreload": a etapa 1 com a porcentagem de verdade da engine dele
+                    ? new PreloadState { Stage = PreloadStage.Shaders, Count = 18000, ShaderPct = 41 }
+                    : new PreloadState { Stage = PreloadStage.Pipelines, Count = 1000, Total = 2500 };
+                if (!IsScarlett) demo.Done[PreloadStage.Shaders] = "5321";
                 ShowPreloadState(demo);
                 UpdatePreloadButtons();
                 TickPreload();
