@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 💾 Save pronto novo em SAVES PRONTOS: "70% da história + dinheiro" (999.999.999), feito pela comunidade. Usar um save pronto agora sempre mantém as configurações do seu jogo.
 - 🆕 Port novo (em teste): **ScarlettPort**, com a engine baseada no Victory NVIDIA, para NVIDIA e AMD, com DLSS, geração de quadros e importação de save do PS5. Opções no CONFIGURAR (com preset rápido), teclas editáveis em TECLAS e PRÉ-COMPILAR.
 - 🛠️ Corrigido: clicar no ⋯ de um port na Biblioteca abria o port; agora abre só o menu.
 - 🛠️ Corrigido: a caixinha de Natal mostrava "Não deu para gerar o Pix".
