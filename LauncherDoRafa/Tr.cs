@@ -1436,5 +1436,7 @@ public static class Tr
         ["tela preta"] = ("black screen", "pantalla negra", "чёрный экран"),
         ["travou ou lento"] = ("froze or slow", "se trabó o lento", "зависло или медленно"),
         ["só testando"] = ("just testing", "solo probando", "просто тест"),
+        ["Abrir os ports sem janela preta (o que eles escrevem aparece no terminal do launcher)"] = ("Open the ports without a black window (what they write shows in the launcher's terminal)", "Abrir los ports sin ventana negra (lo que escriben aparece en la terminal del launcher)", "Запускать порты без чёрного окна (их вывод — в терминале лаунчера)"),
+        ["Desligue se algum port não abrir direito assim: ele volta a abrir com a janela de console dele, como antes."] = ("Turn it off if a port doesn't open properly this way: it goes back to opening with its own console window, as before.", "Desactívalo si algún port no abre bien así: vuelve a abrir con su ventana de consola, como antes.", "Выключите, если какой-то порт так не запускается: он снова будет открываться со своим окном консоли, как раньше."),
     };
 }
