@@ -183,8 +183,31 @@ function render() {
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
-                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra) };
+                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
+}
+
+/** O mural da caixinha de Natal: as mensagens de quem fez o Pix, com o botão de esconder (moderação). */
+function viewMural() {
+  const card = el("section", { class: "card" }, el("h2", { text: "MURAL DA CAIXINHA" }),
+    el("p", { class: "small muted", text: "Mensagens de quem fez um Pix pela caixinha (só Pix pago, uma por Pix; links e palavrões já saem). Escondida = some do launcher." }));
+  const list = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
+  card.append(list);
+  fetch("/api/mural", { credentials: "same-origin" }).then(r => r.json()).then(d => {
+    const msgs = d.mensagens || [];
+    list.replaceChildren(...(msgs.length ? msgs.map(m => {
+      const btn = el("button", { type: "button", class: "copybtn", style: m.hidden ? "background:#3a3550" : "",
+        text: m.hidden ? "MOSTRAR" : "ESCONDER" });
+      btn.addEventListener("click", async () => {
+        await fetch(`/api/mural/ocultar?pid=${encodeURIComponent(m.pid)}&oculto=${m.hidden ? 0 : 1}`, { credentials: "same-origin" });
+        render();
+      });
+      return el("div", { class: "err-item", style: `display:flex;gap:12px;align-items:center;padding:8px 0;${m.hidden ? "opacity:.45" : ""}` },
+        el("div", { style: "flex:1" }, el("b", { text: m.nick }), " ", el("span", { class: "small muted", text: ago(m.ts) }),
+          el("div", { text: m.msg })), btn);
+    }) : [el("p", { class: "small muted", text: "Nenhuma mensagem ainda." })]));
+  }).catch(() => list.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar o mural." })));
+  return card;
 }
 
 function totalsOf(versions) {

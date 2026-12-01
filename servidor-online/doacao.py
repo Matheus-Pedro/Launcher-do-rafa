@@ -13,11 +13,14 @@ Nada da pessoa vai para o Mercado Pago: o e-mail do pagador é um genérico (MP_
 
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
 import urllib.request
 import uuid
+
+import relatorios
 
 TOKEN = os.environ.get("MP_ACCESS_TOKEN", "").strip()
 PAYER_EMAIL = os.environ.get("MP_PAYER_EMAIL", "caixinha@launcherdorafa.app").strip()
@@ -102,3 +105,73 @@ def status(pid):
         return 200, {"status": r.get("status", "")}
     except Exception:
         return 502, {"erro": "sem resposta do Mercado Pago"}
+
+
+# ------------------------------------------------------------------ o mural de quem ajudou
+#
+# Quem fez um Pix pela caixinha pode deixar um apelido e uma mensagem curta, que todos veem na caixinha. Só com um Pix
+# pago de verdade (o servidor confere no Mercado Pago, e que é da caixinha), uma mensagem por Pix. Sem links, sem
+# palavrão, sem o valor (ninguém se sente diminuído). No painel dá para esconder qualquer uma.
+
+
+NICK_MAX, MSG_MAX = 20, 120
+_URL = re.compile(r"(https?://|www\.|\b[\w-]+\.(com|net|org|br|gg|io|xyz|me|tv|app|link|ly)\b)", re.I)
+_BAD = re.compile(r"\b(" + "|".join([
+    "porra", "caralho", "puta", "puto", "merda", "buceta", "cu", "fdp", "vsf", "vtnc", "arrombad\\w*", "viad\\w*",
+    "bicha", "macac\\w*", "cuzao", "corno", "otario", "fuck\\w*", "shit", "bitch", "nigg\\w*",
+]) + r")\b", re.I)
+
+
+def _mural_db():
+    c = relatorios.db()
+    c.execute("""CREATE TABLE IF NOT EXISTS mural (
+        pid TEXT PRIMARY KEY, ts REAL, nick TEXT, msg TEXT, hidden INTEGER DEFAULT 0)""")
+    return c
+
+
+def _clean(s, n):
+    s = re.sub(r"[\x00-\x1f\x7f]", " ", str(s or ""))
+    s = _URL.sub("", s)
+    s = _BAD.sub(lambda m: "*" * len(m.group(0)), s)
+    return re.sub(r"\s+", " ", s).strip()[:n]
+
+
+def post_message(pid, nick, msg):
+    """Uma mensagem no mural, para um Pix pago da caixinha. Devolve (código HTTP, resposta)."""
+    if not TOKEN:
+        return 503, {"erro": "caixinha desligada"}
+    pid = str(pid or "")[:30]
+    msg = _clean(msg, MSG_MAX)
+    nick = _clean(nick, NICK_MAX) or "Anônimo"
+    if not pid.isdigit() or len(msg) < 2:
+        return 400, {"erro": "escreva uma mensagem"}
+    with relatorios._db_lock:
+        if _mural_db().execute("SELECT 1 FROM mural WHERE pid=?", (pid,)).fetchone():
+            return 409, {"erro": "esse Pix já deixou a mensagem dele"}
+    try:
+        r = _call("GET", f"{API}/{pid}")
+    except Exception:
+        return 502, {"erro": "sem resposta do Mercado Pago"}
+    if r.get("status") != "approved" or not str(r.get("description", "")).startswith("Caixinha de Natal"):
+        return 403, {"erro": "só quem fez o Pix pela caixinha"}
+    with relatorios._db_lock:
+        c = _mural_db()
+        c.execute("INSERT OR IGNORE INTO mural (pid, ts, nick, msg) VALUES (?,?,?,?)", (pid, time.time(), nick, msg))
+        c.commit()
+    return 200, {"ok": True}
+
+
+def mural(limit=30, admin=False):
+    with relatorios._db_lock:
+        c = _mural_db()
+        rows = c.execute(("SELECT pid, ts, nick, msg, hidden FROM mural" if admin else
+                          "SELECT ts, nick, msg FROM mural WHERE hidden=0") + " ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def hide(pid, hidden):
+    with relatorios._db_lock:
+        c = _mural_db()
+        c.execute("UPDATE mural SET hidden=? WHERE pid=?", (1 if hidden else 0, str(pid)[:30]))
+        c.commit()
+    return {"ok": True}

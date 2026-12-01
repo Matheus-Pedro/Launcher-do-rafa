@@ -1230,8 +1230,8 @@
       <!-- ===================== BACKUP DOS SAVES ===================== -->
       <!-- ===================== CAIXINHA DE NATAL (Pix com o valor escolhido; ninguém é obrigado) ===================== -->
       <Border x:Name="DonateOverlay" IsVisible="False" Background="#CC05010C">
-        <Border Width="380" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FA0E0620" BorderBrush="#55FF6B9D"
-                BorderThickness="1" CornerRadius="16" Padding="24,18,24,18">
+        <Border Width="640" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FA0E0620" BorderBrush="#55FF6B9D"
+                BorderThickness="1" CornerRadius="16" Padding="22,16,22,18">
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="CAIXINHA DE NATAL" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2" VerticalAlignment="Center"/>
@@ -1239,14 +1239,43 @@
                 <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
               </Button>
             </Grid>
-            <TextBlock Text="Ninguém é obrigado. As doações ajudam a montar um PC para testar os ports de perto. Escolha o valor:" FontSize="11.5" Foreground="#B3FFFFFF" TextWrapping="Wrap"/>
-            <WrapPanel x:Name="DonateAmounts" HorizontalAlignment="Center"/>
-            <Border Background="White" CornerRadius="12" Padding="10" HorizontalAlignment="Center" Margin="0,2,0,0">
-              <Image x:Name="DonateQr" Width="190" Height="190" RenderOptions.BitmapInterpolationMode="None"/>
-            </Border>
-            <TextBlock x:Name="DonateValue" FontSize="22" FontWeight="Black" FontStyle="Italic" HorizontalAlignment="Center" Foreground="#FFD166"/>
-            <TextBlock Text="No app do banco: Pix → Ler QR code" FontSize="10.5" Foreground="#80FFFFFF" HorizontalAlignment="Center"/>
-            <Button x:Name="DonateCopyBtn" Classes="ghost" Content="COPIAR PIX" HorizontalAlignment="Center" Padding="16,7"/>
+            <Grid ColumnDefinitions="300,18,*">
+              <!-- o Pix -->
+              <StackPanel Spacing="9">
+                <TextBlock Text="Ninguém é obrigado. As doações ajudam a montar um PC para testar os ports de perto. Escolha o valor:" FontSize="11.5" Foreground="#B3FFFFFF" TextWrapping="Wrap"/>
+                <WrapPanel x:Name="DonateAmounts" HorizontalAlignment="Center"/>
+                <Panel>
+                  <StackPanel x:Name="DonatePixPanel" Spacing="8">
+                    <Border Background="White" CornerRadius="12" Padding="9" HorizontalAlignment="Center">
+                      <Image x:Name="DonateQr" Width="176" Height="176" RenderOptions.BitmapInterpolationMode="None"/>
+                    </Border>
+                    <TextBlock x:Name="DonateValue" FontSize="21" FontWeight="Black" FontStyle="Italic" HorizontalAlignment="Center" Foreground="#FFD166" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBlock Text="No app do banco: Pix → Ler QR code" FontSize="10.5" Foreground="#80FFFFFF" HorizontalAlignment="Center"/>
+                    <Button x:Name="DonateCopyBtn" Classes="ghost" Content="COPIAR PIX" HorizontalAlignment="Center" Padding="16,7"/>
+                  </StackPanel>
+                  <!-- depois que o Pix cai: o recado no mural -->
+                  <StackPanel x:Name="DonateThanksPanel" Spacing="8" IsVisible="False" VerticalAlignment="Center">
+                    <TextBlock Text="Recebido! Valeu demais!" FontSize="22" FontWeight="Black" FontStyle="Italic" Foreground="#3DDC97" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Quer deixar um recado no mural? Todo mundo vê na caixinha." FontSize="11.5" Foreground="#B3FFFFFF" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBox x:Name="DonateNick" Watermark="Seu apelido (opcional)" MaxLength="20" FontSize="12"/>
+                    <TextBox x:Name="DonateMsg" Watermark="Sua mensagem (até 120 letras)" MaxLength="120" FontSize="12" Height="64" TextWrapping="Wrap" AcceptsReturn="False"/>
+                    <Button x:Name="DonateSendBtn" Classes="ghost" Content="DEIXAR NO MURAL" HorizontalAlignment="Center" Padding="16,7"
+                            Background="#55FF2A6D" BorderBrush="#FF2A6D"/>
+                    <TextBlock x:Name="DonateSendNote" FontSize="10.5" Foreground="#99FFFFFF" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Links e palavrões saem sozinhos. O valor não aparece."/>
+                  </StackPanel>
+                </Panel>
+              </StackPanel>
+              <!-- o mural de quem ajudou -->
+              <Border Grid.Column="2" Background="#D90D0619" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,10">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Text="MURAL DE QUEM AJUDOU" FontSize="10" FontWeight="Black" LetterSpacing="2" Foreground="#FF7AA2" Margin="0,0,0,8"/>
+                  <ScrollViewer Height="300" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="DonateMural" Spacing="8"/>
+                  </ScrollViewer>
+                </DockPanel>
+              </Border>
+            </Grid>
           </StackPanel>
         </Border>
       </Border>

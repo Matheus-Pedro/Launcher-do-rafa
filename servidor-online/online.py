@@ -31,6 +31,8 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /painel?key=<ADMIN_KEY>[&dias=30]      o painel (compatibilidade por placa e os erros mais comuns)
     GET  /api/resumo?key=<ADMIN_KEY>[&dias=30]  o mesmo, em JSON
     GET  /doar/ativo · POST /doar {"valor": 10} · GET /doar/status?id=   caixinha de Natal (doacao.py, MP_ACCESS_TOKEN)
+    GET  /doar/mural · POST /doar/mensagem {"id", "apelido", "mensagem"}   o mural de quem ajudou (só com Pix pago)
+    GET  /api/mural · /api/mural/ocultar?pid=&oculto=1|0 (senha)          moderar o mural
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
     GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
@@ -252,13 +254,15 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, relatorios.public_issues(q.get("port", ["nvidia"])[0][:20], days))
         elif url.path == "/doar/ativo":
             self.reply(200, {"ativo": doacao.active()})
+        elif url.path == "/doar/mural":
+            self.reply(200, {"mensagens": doacao.mural()})
         elif url.path == "/doar/status":
             code, obj = doacao.status(parse_qs(url.query).get("id", [""])[0])
             self.reply(code, obj)
         elif url.path == "/recomenda":
             q = parse_qs(url.query)
             self.reply(200, relatorios.recommend(q.get("gpu", [""])[0][:200], q.get("port", ["nvidia"])[0][:20]))
-        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim"):
+        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
@@ -332,6 +336,10 @@ class Handler(BaseHTTPRequestHandler):
             days = 30
         if path == "/api/resumo":
             self.reply(200, relatorios.summary(days))
+        elif path == "/api/mural":
+            self.reply(200, {"mensagens": doacao.mural(200, admin=True)})
+        elif path == "/api/mural/ocultar":
+            self.reply(200, doacao.hide(q.get("pid", [""])[0], q.get("oculto", ["1"])[0] == "1"))
         elif path == "/api/logs":
             self.reply(200, relatorios.error_logs(q.get("sig", [""])[0][:64]))
         elif path == "/api/boletim":
@@ -430,6 +438,14 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/painel/entrar":
             self.login()
+            return
+        if path == "/doar/mensagem":
+            data = self.read_json(2048)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            code, obj = doacao.post_message(data.get("id"), data.get("apelido"), data.get("mensagem"))
+            self.reply(code, obj)
             return
         if path == "/doar":
             data = self.read_json(1024)

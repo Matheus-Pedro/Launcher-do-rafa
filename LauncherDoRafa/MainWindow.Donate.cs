@@ -21,6 +21,7 @@ public partial class MainWindow
     private bool _donateServer; // o servidor tem a caixinha ligada (o token do Mercado Pago lá)
     private int _donateReq;
     private string? _donateId;
+    private string? _donatePaidId; // o Pix pago: dá direito a uma mensagem no mural
 
     private bool DonateSeason =>
         DateTime.TryParse(_cfg.DonationUntil, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var until)
@@ -50,6 +51,7 @@ public partial class MainWindow
         _ = CheckDonateAsync();
         DonateBtn.Click += (_, _) => OpenDonate();
         DonateCloseBtn.Click += (_, _) => { DonateOverlay.IsVisible = false; _donateReq++; };
+        DonateSendBtn.Click += async (_, _) => await SendMuralAsync();
         DonateCopyBtn.Click += async (_, _) =>
         {
             if (Clipboard is { } cb && _donatePayload.Length > 0) await cb.SetTextAsync(_donatePayload);
@@ -61,9 +63,77 @@ public partial class MainWindow
 
     private void OpenDonate()
     {
+        DonatePixPanel.IsVisible = true;
+        DonateThanksPanel.IsVisible = false;
         BuildDonateAmounts();
         ShowDonateQr();
         DonateOverlay.IsVisible = true;
+        _ = LoadMuralAsync();
+    }
+
+    /// <summary>O mural: as últimas mensagens de quem fez um Pix pela caixinha (do servidor; o valor não aparece).</summary>
+    private async Task LoadMuralAsync(IEnumerable<(string Nick, string Msg, double Ts)>? demo = null)
+    {
+        var items = demo?.ToList() ?? [];
+        if (demo is null && _donateServer && Online.Enabled(_cfg))
+        {
+            try
+            {
+                using var doc = await GitHub.Http.GetFromJsonAsync<JsonDocument>($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/mural", _cts.Token);
+                if (doc is not null)
+                    foreach (var m in doc.RootElement.GetProperty("mensagens").EnumerateArray())
+                        items.Add((m.GetProperty("nick").GetString() ?? "", m.GetProperty("msg").GetString() ?? "", m.GetProperty("ts").GetDouble()));
+            }
+            catch { /* sem mural agora */ }
+        }
+        DonateMural.Children.Clear();
+        if (items.Count == 0)
+        {
+            DonateMural.Children.Add(new TextBlock { Text = T("Ainda vazio. Que tal ser o primeiro?"), FontSize = 11.5, Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#80FFFFFF")), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            return;
+        }
+        foreach (var (nick, msg, ts) in items)
+        {
+            var head = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+            head.Children.Add(new TextBlock { Text = nick, FontSize = 11.5, FontWeight = Avalonia.Media.FontWeight.Bold, Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFD166")) });
+            head.Children.Add(new TextBlock { Text = Ago(ts), FontSize = 10, Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#66FFFFFF")), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            var box = new StackPanel { Spacing = 1 };
+            box.Children.Add(head);
+            box.Children.Add(new TextBlock { Text = msg, FontSize = 11.5, Foreground = Avalonia.Media.Brushes.White, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            DonateMural.Children.Add(box);
+        }
+    }
+
+    private static string Ago(double ts)
+    {
+        var d = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds((long)(ts * 1000));
+        return d.TotalMinutes < 60 ? F("há {0} min", Math.Max(1, (int)d.TotalMinutes))
+            : d.TotalHours < 24 ? F("há {0} h", (int)d.TotalHours) : d.TotalDays < 2 ? T("ontem") : F("há {0} dias", (int)d.TotalDays);
+    }
+
+    /// <summary>DEIXAR NO MURAL: o servidor confere no Mercado Pago que este Pix foi pago antes de aceitar.</summary>
+    private async Task SendMuralAsync()
+    {
+        if (_donatePaidId is null) return;
+        var msg = (DonateMsg.Text ?? "").Trim();
+        if (msg.Length < 2) { DonateSendNote.Text = T("Escreva uma mensagem."); return; }
+        DonateSendBtn.IsEnabled = false;
+        try
+        {
+            using var resp = await GitHub.Http.PostAsJsonAsync($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/mensagem",
+                new { id = _donatePaidId, apelido = (DonateNick.Text ?? "").Trim(), mensagem = msg }, _cts.Token);
+            if (resp.IsSuccessStatusCode)
+            {
+                DonateSendNote.Text = T("✓ No mural! Valeu demais.");
+                DonateMsg.IsEnabled = DonateNick.IsEnabled = false;
+                await LoadMuralAsync();
+                return;
+            }
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(_cts.Token));
+            DonateSendNote.Text = doc.RootElement.TryGetProperty("erro", out var e) ? T(e.GetString() ?? "") : T("Não deu para mandar agora.");
+        }
+        catch { DonateSendNote.Text = T("Não deu para mandar agora."); }
+        DonateSendBtn.IsEnabled = true;
     }
 
     private void BuildDonateAmounts()
@@ -160,15 +230,24 @@ public partial class MainWindow
                     $"{_cfg.OnlineUrl.TrimEnd('/')}/doar/status?id={Uri.EscapeDataString(id)}", _cts.Token);
                 if (doc?.RootElement.TryGetProperty("status", out var st) == true && st.GetString() == "approved" && req == _donateReq)
                 {
-                    DonateQr.Opacity = 0.15;
-                    DonateValue.Text = T("Recebido! Valeu demais!");
-                    DonateCopyBtn.IsEnabled = false;
+                    ShowDonateThanks(id);
                     return;
                 }
             }
             catch (OperationCanceledException) { return; }
             catch { /* tenta de novo */ }
         }
+    }
+
+    /// <summary>O Pix caiu: agradece e oferece o recado no mural.</summary>
+    private void ShowDonateThanks(string id)
+    {
+        _donatePaidId = id;
+        DonatePixPanel.IsVisible = false;
+        DonateThanksPanel.IsVisible = true;
+        DonateMsg.Text = DonateNick.Text = "";
+        DonateMsg.IsEnabled = DonateNick.IsEnabled = DonateSendBtn.IsEnabled = true;
+        DonateSendNote.Text = T("Links e palavrões saem sozinhos. O valor não aparece.");
     }
 
     /// <summary>Para as prévias: a caixinha com uma chave de exemplo.</summary>
@@ -179,5 +258,8 @@ public partial class MainWindow
         _cfg.DonationCity = "Sao Paulo";
         DonateBtn.IsVisible = true;
         OpenDonate();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        _ = LoadMuralAsync([("Juvitando", "Bora tropa! Launcher brabo demais, valeu Rafa!", now - 600), ("Anônimo", "Feliz Natal pra galera dos ports", now - 7200),
+                            ("Marquinhos", "Rodando liso na minha 4060, tamo junto", now - 90000)]);
     }
 }
