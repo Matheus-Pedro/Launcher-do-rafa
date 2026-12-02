@@ -325,7 +325,30 @@ pub fn read_game_keyboard() -> KeyTable {
             }
             current = after;
         }
-        KeyTable::from_double_buffer(&buffers, current)
+        let mut table = KeyTable::from_double_buffer(&buffers, current);
+        merge_windows_keyboard(&mut table);
+        table
+    }
+}
+
+/// Adds the keys Windows says are down, while the game's window has the focus, to the game's own
+/// table. A port can keep keys from the game (the Donnie in its controller-only mode hands the
+/// title no key message, so the game's table never saw F4 and the menu could not be opened);
+/// Windows still knows. Out of focus nothing is added, as the game's table would not have them.
+fn merge_windows_keyboard(table: &mut KeyTable) {
+    if crate::win32::focused_window().is_none() {
+        return;
+    }
+    for key in Key::ALL {
+        let vk = key.vk();
+        if table.0[vk as usize] & zrox_layout::game::KEY_DOWN == 0 && crate::win32::async_key_down(i32::from(vk)) {
+            table.0[vk as usize] |= zrox_layout::game::KEY_DOWN;
+        }
+    }
+    for &vk in &[0xA0u8, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5] {
+        if crate::win32::async_key_down(i32::from(vk)) {
+            table.0[vk as usize] |= zrox_layout::game::KEY_DOWN;
+        }
     }
 }
 
