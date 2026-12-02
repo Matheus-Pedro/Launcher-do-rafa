@@ -741,7 +741,10 @@ impl Runtime {
         }
         match mr.handler.open(&game) {
             Ok(page) => {
+                // Launcher do Rafa: every open is in the log, so a report can tell "never tried" from "tried, not shown"
+                crate::log!("menu: opening");
                 mr.menu.open(page);
+                mr.opened_at = Some(now);
                 mr.presses.sync(&keys::read_game_keyboard());
                 mr.queued.clear();
             }
@@ -810,6 +813,7 @@ impl Runtime {
                 p.finish(&game, answer.flatten());
             }
         }
+        mr.watch_shown(now);
         mr.render();
     }
 
@@ -910,6 +914,8 @@ struct MenuRuntime {
     shown: Option<View>,
     /// The controller's menu buttons.
     pad: PadMenu,
+    /// Launcher do Rafa: when the menu was opened and not on screen yet (see `watch_shown`).
+    opened_at: Option<u64>,
 }
 
 const PAD_UP: u8 = 1;
@@ -1106,6 +1112,24 @@ impl MenuRuntime {
             failed: false,
             shown: None,
             pad: PadMenu::default(),
+            opened_at: None,
+        }
+    }
+
+    /// Launcher do Rafa: a menu opened that the game never draws (its movie never gets ready) stayed open and invisible,
+    /// holding the keyboard, with nothing in the log: the player only saw "F4 does nothing". After 5 s it is closed and
+    /// logged as `menu: can't be shown`; the next press tries again.
+    fn watch_shown(&mut self, now: u64) {
+        if !self.menu.is_open() || self.shown.is_some() {
+            self.opened_at = None;
+            return;
+        }
+        let Some(at) = self.opened_at else { return };
+        if now.saturating_sub(at) >= 5000 {
+            let ready = self.movie.as_ref().map_or("no movie", |m| if m.ready() { "ready, not shown" } else { "never ready" });
+            crate::log!("menu: can't be shown: the game didn't draw it in 5 s ({ready}); closed, the next press tries again");
+            self.opened_at = None;
+            self.menu.close();
         }
     }
 

@@ -340,15 +340,27 @@ public static class ModMenu
             var dir = PortDir(port, game);
             var zlog = new[] { dir, game }.Where(d => d is not null).Select(d => Path.Combine(d!, "zrox.log"))
                                          .Select(p => ReadFresh(p, gameStarted)).FirstOrDefault(t => t is not null);
+            if (zlog is null && report["shvi"] is "ligado")
+            {
+                // a DLL ligou o mod, mas o zrox.log desta partida não está ao lado do .exe do port: o mod nem começou a rodar
+                // (o jogo não chegou a chamar o ponto onde ele entra) ou escreveu em outra pasta. Vai como nota no painel.
+                report["note"] = Note($"{name} ligado, mas sem zrox.log desta partida em {Path.GetFileName(dir ?? game)}");
+            }
             if (zlog is not null)
             {
                 var faults = new List<string>();
                 var used = 0;
+                var tries = 0;
+                var padTries = 0;
                 foreach (var raw in zlog.Split('\n'))
                 {
                     var line = raw.TrimEnd('\r');
                     if (line.Contains("Z-ROX ") && line.Contains(" running ")) report["started"] = true;
                     if (line.Contains("menu: on screen")) report["opened"] = true;
+                    // as vezes que a pessoa abriu o menu (F4 ou RB + seta esquerda): com "opened" diz se ele aparece
+                    // (o runtime novo escreve "menu: opening" em toda abertura; o antigo, só a do controle)
+                    if (line.Contains("menu: opening")) tries++;
+                    else if (line.Contains("RB + left: opening")) padTries++;
                     if ((line.Contains("menu: can't") || line.Contains("menu: not opened")) && faults.Count < 12)
                     {
                         var f = "menu|" + Note(line[(line.IndexOf("menu:", StringComparison.Ordinal) + 5)..].Trim());
@@ -379,6 +391,7 @@ public static class ModMenu
                     }
                 }
                 report["used"] = used;
+                report["tries"] = Math.Max(tries, padTries);
                 report["faults"] = faults;
             }
         }

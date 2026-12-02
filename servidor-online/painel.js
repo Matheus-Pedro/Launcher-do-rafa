@@ -784,6 +784,7 @@ function viewModMenu(groups, faults, extra) {
     { key: "sessions", title: "PARTIDAS", num: true },
     { key: "started", title: "LIGOU", num: true, value: r => r.started / r.sessions, cell: r => el("span", { class: rateClass(pct(r.started, r.sessions)), text: `${pct(r.started, r.sessions)}%` }) },
     { key: "opened", title: "ABRIU O MENU", num: true, value: r => r.opened / r.sessions, cell: r => `${pct(r.opened, r.sessions)}%` },
+    { key: "tried", title: "TENTOU ABRIR", num: true, cell: r => el("span", { class: "muted", text: fmt(r.tried || 0) }) },
     { key: "invisible", title: "MENU INVISÍVEL", num: true, cell: r => el("span", { class: r.invisible ? "rate-bad" : "muted", text: fmt(r.invisible || 0) }) },
     { key: "used", title: "OPÇÕES USADAS", num: true },
     { key: "with_faults", title: "COM ERRO", num: true, cell: r => el("span", { class: r.with_faults ? "rate-warn" : "muted", text: fmt(r.with_faults) }) },
