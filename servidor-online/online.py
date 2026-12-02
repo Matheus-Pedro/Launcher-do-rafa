@@ -36,6 +36,10 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /videos?port=&uid= · POST /videos/pix · POST /videos/enviar · GET /videos/arquivo/<id>   vídeos dos ports (videos.py)
     GET  /api/videos · /api/videos/arquivo?id= · /api/videos/decidir?id=&ok=1|0 · /api/videos/remover?id= (senha)
     GET  /api/mural · /api/mural/ocultar?pid=&oculto=1|0 (senha)          moderar o mural
+    POST /reportes/enviar · POST /reportes/print?id=&token=&n= · GET /reportes/meus?uid=   reports com prints (reportes.py)
+    GET  /api/reportes · /api/reportes/print?id=&n= · /api/reportes/log?id= · /api/reportes/status?id=&status=
+         /api/reportes/lido?id= · /api/reportes/apagar?id= · /api/reportes/bloquear?id=&on=1|0 · /api/reportes/liberar?pc=
+         POST /api/reportes/responder (senha)
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
     GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
@@ -61,6 +65,7 @@ from urllib.parse import parse_qs, urlparse
 import boletim
 import doacao
 import extras
+import reportes
 import videos
 import relatorios
 
@@ -248,6 +253,7 @@ def cleaner():
     while True:
         try:
             relatorios.cleanup()
+            reportes.cleanup()
         except Exception:
             pass
         time.sleep(86400)
@@ -380,11 +386,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_page(404, "<!doctype html><meta charset=utf-8><title>Vídeo não encontrado</title><p>Esse vídeo não existe ou saiu do ar.")
         elif url.path == "/extras":
             self.reply(200, extras.public_list())
+        elif url.path == "/reportes/meus":
+            self.reply(200, reportes.mine(parse_qs(url.query).get("uid", [""])[0]))
         elif url.path.startswith("/extras/arquivo/"):
             self.send_video(extras.file_of(url.path.rsplit("/", 1)[-1]), "application/octet-stream")
         elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar",
                           "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover",
-                          "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar"):
+                          "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar",
+                          "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/reportes/status", "/api/reportes/lido",
+                          "/api/reportes/apagar", "/api/reportes/bloquear", "/api/reportes/liberar"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
@@ -526,6 +536,33 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(code, obj)
         elif path == "/api/extras":
             self.reply(200, extras.admin_state())
+        elif path == "/api/reportes":
+            self.reply(200, reportes.admin_list())
+        elif path == "/api/reportes/print":
+            f = reportes.print_file(q.get("id", [""])[0], q.get("n", [""])[0])
+            self.send_video(f[0] if f else None, f[1] if f else "image/png")
+        elif path == "/api/reportes/log":
+            body = reportes.log_text(q.get("id", [""])[0]).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/api/reportes/liberar":
+            code, obj = reportes.unblock_uid(q.get("pc", [""])[0])
+            self.reply(code, obj)
+        elif path in ("/api/reportes/status", "/api/reportes/lido", "/api/reportes/apagar", "/api/reportes/bloquear"):
+            try:
+                rid = int(q.get("id", [""])[0])
+            except ValueError:
+                self.reply(400, {"erro": "id inválido"})
+                return
+            code, obj = (reportes.set_status(rid, q.get("status", [""])[0]) if path.endswith("status")
+                         else reportes.mark_read(rid) if path.endswith("lido")
+                         else reportes.block(rid, q.get("on", ["1"])[0] == "1", q.get("motivo", [""])[0]) if path.endswith("bloquear")
+                         else reportes.delete(rid))
+            self.reply(code, obj)
         elif path == "/api/extras/remover":
             code, obj = extras.remove(q.get("caminho", [""])[0])
             self.reply(code, obj)
@@ -677,6 +714,41 @@ class Handler(BaseHTTPRequestHandler):
                                       self.client_ip())
             if code != 200:
                 self.close_connection = True  # o corpo não foi lido: a conexão não serve para o próximo pedido
+            self.reply(code, obj)
+            return
+        if path == "/reportes/enviar":
+            data = self.read_json(1_200_000)  # o fim do log vai junto (até uns 600 KB)
+            if data is None:
+                self.close_connection = True
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            code, obj = reportes.create(data, self.client_ip())
+            self.reply(code, obj)
+            return
+        if path == "/reportes/print":
+            q = parse_qs(urlparse(self.path).query)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            code, obj = reportes.add_print(q.get("id", [""])[0], q.get("token", [""])[0], q.get("n", [""])[0], length, self.rfile)
+            if code != 200:
+                self.close_connection = True
+            self.reply(code, obj)
+            return
+        if path == "/api/reportes/responder":
+            if not self.authed(parse_qs(urlparse(self.path).query)):
+                self.close_connection = True
+                self.reply(403, {"erro": "senha errada"})
+                return
+            data = self.read_json(16_384)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            try:
+                code, obj = reportes.answer(int(data.get("id")), data.get("texto"), bool(data.get("resolver")))
+            except (TypeError, ValueError):
+                code, obj = 400, {"erro": "id inválido"}
             self.reply(code, obj)
             return
         if path == "/doar/reagir":

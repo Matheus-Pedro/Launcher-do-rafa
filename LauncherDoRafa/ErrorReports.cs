@@ -169,6 +169,23 @@ public static class ErrorReports
         catch { return null; }
     }
 
+    /// <summary>O PC para o REPORTAR UM PROBLEMA: placa (com o driver), memória, processador, Windows, sem nada da pessoa.</summary>
+    public static Dictionary<string, object?> PcSummary()
+    {
+        var ram = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        return new Dictionary<string, object?>
+        {
+            ["gpu"] = MainGpu(),
+            ["gpu_full"] = Clip(GpuInfo.Current, 300),
+            ["vram"] = GpuInfo.VideoMemory > 0 ? Math.Round(GpuInfo.VideoMemory / (double)(1UL << 30)) : null,
+            ["ram"] = ram > 0 ? Math.Round(ram / (double)(1L << 30)) : null,
+            ["commit_gb"] = CommitLimitGb(),
+            ["cpu"] = CpuName(),
+            ["os"] = Environment.OSVersion.VersionString,
+            ["hags"] = PcCheck.HardwareScheduling(),
+        };
+    }
+
     /// <summary>O que vai em todo relatório: o código do PC (sorteado) e o PC sem nada da pessoa.</summary>
     private static Dictionary<string, object?> Pc(Settings settings, Dictionary<string, object?> d)
     {
@@ -276,7 +293,7 @@ public static class ErrorReports
     }
 
     /// <summary>O fim do log (o erro fica no fim), começando numa linha inteira. O jogo pode estar escrevendo nele.</summary>
-    private static string Tail(string path)
+    internal static string Tail(string path)
     {
         try
         {

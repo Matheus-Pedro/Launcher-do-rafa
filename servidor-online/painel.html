@@ -112,6 +112,18 @@ tbody tr:hover { background: rgba(255,255,255,.035); }
 .gpu { font-weight: 600; }
 .portdot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; vertical-align: 0; }
 .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 6px; background: rgba(255,255,255,.08); color: var(--text-2); white-space: nowrap; }
+.rep { border-top: 1px solid var(--line); padding: 14px 0; }
+.rep.novo { border-left: 3px solid var(--pink); padding-left: 12px; }
+.rep .tag { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
+.rep .tag.aberto { background: #ff2a6d33; color: #ff7aa2; }
+.rep .tag.resolvido { background: #3ddc9733; color: #7ef0bd; }
+.rep .texto { white-space: pre-wrap; margin: 8px 0; font-size: 14px; line-height: 1.45; }
+.rep .prints { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.rep .prints img { height: 120px; max-width: 220px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; background: #000; }
+.rep textarea { width: 100%; min-height: 64px; box-sizing: border-box; background: #0f0b18; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; font-size: 13px; resize: vertical; }
+.rep .resp { background: #3ddc9714; border-left: 3px solid #3ddc97; padding: 8px 10px; border-radius: 6px; margin: 8px 0; white-space: pre-wrap; font-size: 13px; }
+.rep details { margin: 6px 0; font-size: 12px; }
+.rep details pre { white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; background: #0f0b18; padding: 8px; border-radius: 6px; }
 .copybtn { margin: 6px 0 4px; padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 800; letter-spacing: .5px; font-size: 12px; color: #fff; background: linear-gradient(90deg,#ff2a6d,#ff8a3d); }
 .tag.known { background: rgba(10,172,35,.14); color: #7be08b; }
 .tag.new { background: rgba(255,122,162,.16); color: var(--pink); }
@@ -200,6 +212,7 @@ pre {
     <button type="button" role="tab" data-tab="configs">CONFIGURAÇÕES<span class="count" id="c-configs"></span></button>
     <button type="button" role="tab" data-tab="versoes">VERSÕES<span class="count" id="c-versoes"></span></button>
     <button type="button" role="tab" data-tab="modmenu">MOD MENU<span class="count" id="c-modmenu"></span></button>
+    <button type="button" role="tab" data-tab="reports">REPORTS<span class="count" id="c-reports"></span></button>
     <button type="button" role="tab" data-tab="erros">ERROS<span class="count" id="c-erros"></span></button>
     <button type="button" role="tab" data-tab="mural">MURAL</button>
     <button type="button" role="tab" data-tab="videos">VÍDEOS<span class="count" id="c-videos"></span></button>

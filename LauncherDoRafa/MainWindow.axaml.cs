@@ -168,6 +168,7 @@ public partial class MainWindow : Window
         NavReportsBtn.Click += (_, _) => OpenPage(ReportsOverlay, OpenReports);
         InitStarsNag();
         InitLibrary();
+        InitReportProblem();
         InitPages();
         InitAfterGame();
         InitConsole();
@@ -6527,6 +6528,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoReports(Environment.GetEnvironmentVariable("LAUNCHERDORAFA_REPORTS") is { } f && File.Exists(f) ? File.ReadAllText(f)
                     : """{"totals":{"sessions":0,"failed":0,"pcs":0},"issues":[]}""");
+                break;
+            case "reportar" or "meusreports":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoReportProblem(state == "meusreports");
                 break;
             case "saves":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

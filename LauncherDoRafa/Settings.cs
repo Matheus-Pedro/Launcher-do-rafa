@@ -226,6 +226,8 @@ public sealed class Settings
     public Dictionary<string, DateTime> LogCheckedUntil { get; set; } = new();
     /// <summary>Quando cada port foi usado por último (escolhido ou jogado): a biblioteca põe o mais recente primeiro.</summary>
     public Dictionary<string, DateTime> PortUsedAt { get; set; } = new();
+    /// <summary>A resposta mais nova dos MEUS REPORTS que a pessoa já viu (unix): as mais novas que isso acendem o aviso.</summary>
+    public double ReportsSeenAt { get; set; }
     /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
     public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
