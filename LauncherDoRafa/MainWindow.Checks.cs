@@ -383,11 +383,24 @@ public partial class MainWindow
                 PcCheckOverlay.IsVisible = false;
                 // o port da marca da placa que menos cai: VIctory AMD nas AMD, Victory NVIDIA nas NVIDIA (painel de 02/12:
                 // 98% e 92% sem cair; o XEN tinha muitos "não abriu" e o cool_fox cai em quase metade das partidas)
-                await SwitchVendorAsync(IsCoolFox ? (SuggestedGpu() == "amd" ? "vamd" : "nvidia") : PortVendor == "amd" ? "nvidia" : "vamd");
+                // pela placa do PC, não pela marca do port: no Whiplash AMD numa placa AMD (sem RAM, Windows 10) o botão
+                // "TROCAR PARA AMD" ia para o Victory NVIDIA, porque o port já era "de AMD"
+                await SwitchVendorAsync(ChangePortTarget());
                 break;
         }
         StatusActionBtn.IsVisible = false;
     }
+
+    /// <summary>
+    /// Para onde o "TROCAR" de um aviso leva: o port que menos cai na marca da placa do PC (VIctory AMD nas AMD, Victory
+    /// NVIDIA nas NVIDIA). Sem saber a placa, o da outra marca do port escolhido.
+    /// </summary>
+    private string ChangePortTarget() => SuggestedGpu() switch
+    {
+        "amd" => PortKey == "vamd" ? "amd" : "vamd",
+        "nvidia" => PortKey == "nvidia" ? Donnie.Key : "nvidia",
+        _ => PortVendor == "amd" ? "nvidia" : "vamd",
+    };
 
     private static void StartTool(string target)
     {
