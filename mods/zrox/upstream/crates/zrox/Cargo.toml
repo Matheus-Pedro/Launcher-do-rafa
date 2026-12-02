@@ -8,3 +8,7 @@ repository.workspace = true
 
 [dependencies]
 zrox-rt = { path = "../zrox-rt" }
+
+[features]
+# The LRafa Menu look (mods/zrox/lrafa-menu/menu/menu.gfx) instead of the Z-ROX menu (Launcher do Rafa).
+lrafa-menu = []

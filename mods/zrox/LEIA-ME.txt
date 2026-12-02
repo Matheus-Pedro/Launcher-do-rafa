@@ -1,5 +1,19 @@
-Z-ROX NO LAUNCHER DO RAFA (em teste) - só modo história
-======================================================
+LRAFA MENU E Z-ROX NO LAUNCHER DO RAFA - só modo história
+=========================================================
+
+LRAFA MENU (lrafa_menu.dll)
+  O mod menu do Launcher do Rafa, feito no SDK do Z-ROX (GPL-3.0) a partir do trainer dele, com tudo o que ele tem e
+  mais: Modo Deus num clique, teleporte (waypoint, voltar para onde estava, lugares salvos com nome), os últimos
+  veículos criados no topo, todas as armas / munição cheia / tirar armas, nível de procurado de 0 a 6 estrelas, e um
+  erro numa opção aparece na tela. Fala português, inglês, espanhol e russo: segue o idioma escolhido no launcher (o
+  launcher grava `idioma` no zrox.toml ao lado do .exe do port a cada jogo), e dá para trocar no próprio menu
+  (Configurações > Idioma; "Automático" volta a seguir o launcher).
+  No launcher: botão MOD MENU > clique no nome embaixo > LRAFA MENU. No jogo: F4 (ou RB + seta para a esquerda).
+  Os lugares salvos e o idioma escolhido no jogo ficam no store.txt do mod (pasta mods\lrafa-menu ao lado do port).
+  Logs: zrox\lrafa_menu.log (se ligou, ou por que não), zrox\rafa_loader.log e zrox.log (linhas "lrafa: ...").
+  Código-fonte: mods/zrox/lrafa-menu (o mod e o visual do menu) e mods/zrox/rafa (a ligação de dentro do port).
+
+Z-ROX (zrox_rafa.dll, em teste)
 
 O que é
   O Z-ROX é um mod menu para os ports do VIctory (GPL-3.0-or-later). O launcher usa o código dele, compilado no

@@ -40,6 +40,22 @@ use zrox_patch::pe::Pe;
 
 const SECTION: &str = ".zrox";
 
+/// O nome no log e o arquivo do log: com a feature `lrafa` esta DLL leva o LRafa Menu (lrafa_menu.dll) em vez do
+/// trainer do Z-ROX (zrox_rafa.dll); o resto é igual.
+#[cfg(not(feature = "lrafa"))]
+const NAME: &str = "Z-ROX";
+#[cfg(not(feature = "lrafa"))]
+const LOG_FILE: &str = "zrox_rafa.log";
+#[cfg(feature = "lrafa")]
+const NAME: &str = "LRafa Menu";
+#[cfg(feature = "lrafa")]
+const LOG_FILE: &str = "lrafa_menu.log";
+/// O nome do mod para o Z-ROX (a pasta mods\<nome>\ do store.txt dele, com os lugares salvos e o idioma).
+#[cfg(not(feature = "lrafa"))]
+const MOD_NAME: &str = "zrox-trainer";
+#[cfg(feature = "lrafa")]
+const MOD_NAME: &str = "lrafa-menu";
+
 /// O que o Carregador do Rafa passa (o mesmo do ScriptHook VI).
 #[repr(C)]
 pub struct TitleInfo {
@@ -90,11 +106,11 @@ pub unsafe extern "C" fn victory_on_title_mapped(info: *const TitleInfo) -> i32 
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(e)) => {
-            log(&format!("Z-ROX NÃO ligou: {e}"));
+            log(&format!("{NAME} NÃO ligou: {e}"));
             1
         }
         Err(_) => {
-            log("Z-ROX NÃO ligou: erro inesperado (o jogo segue sem o menu)");
+            log(&format!("{NAME} NÃO ligou: erro inesperado (o jogo segue sem o menu)"));
             2
         }
     }
@@ -109,9 +125,9 @@ unsafe fn start(info: *const TitleInfo) -> Result<(), String> {
     let dir = game.parent().map(Path::to_path_buf).unwrap_or_default().join("zrox");
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(mut g) = LOG.lock() {
-        *g = Some(dir.join("zrox_rafa.log"));
+        *g = Some(dir.join(LOG_FILE));
     }
-    log(&format!("---- Z-ROX (Launcher do Rafa) {}: jogo em {:p}", env!("CARGO_PKG_VERSION"), info.image_base));
+    log(&format!("---- {NAME} (Launcher do Rafa) {}: jogo em {:p}", env!("CARGO_PKG_VERSION"), info.image_base));
 
     let base = info.image_base as usize;
     let (stamp, size) = image_header(base).ok_or("a imagem do jogo não tem um cabeçalho PE")?;
@@ -127,7 +143,7 @@ unsafe fn start(info: *const TitleInfo) -> Result<(), String> {
     let rva = (at - base) as u32;
     let link = if rva == first.section_rva { first } else { link(&game, Some(rva))? };
     inject(base, &link)?;
-    log(&format!("Z-ROX ligado em {:.1} s: F4 (ou RB + seta para a esquerda) abre o menu", t.elapsed().as_secs_f32()));
+    log(&format!("{NAME} ligado em {:.1} s: F4 (ou RB + seta para a esquerda) abre o menu", t.elapsed().as_secs_f32()));
     Ok(())
 }
 
@@ -158,9 +174,9 @@ struct Link {
 
 /// Liga o trainer embutido (com as configurações dele) como o zrox-patch faria, e tira o que vai para a memória.
 fn link(game: &Path, section_rva: Option<u32>) -> Result<Link, String> {
-    let dll = zrox_patch::easy::default_mod().ok_or("esta zrox_rafa.dll foi compilada sem o trainer")?;
+    let dll = zrox_patch::easy::default_mod().ok_or(format!("esta DLL do {NAME} foi compilada sem o mod"))?;
     let config = zrox_patch::config_text(&zrox_patch::easy::default_config()?).map_err(|e| e.0)?;
-    let inputs = [zrox_patch::ModInput { name: "zrox-trainer".into(), dll, config }];
+    let inputs = [zrox_patch::ModInput { name: MOD_NAME.into(), dll, config }];
     let exe = std::fs::read(game).map_err(|e| format!("não deu para ler {}: {e}", game.display()))?;
     let (out, report) = zrox_patch::patch_mods_at(&exe, &inputs, &SUPPORTED, section_rva).map_err(|e| e.0)?;
     let pe = Pe::parse(&exe).map_err(|e| e.0)?;

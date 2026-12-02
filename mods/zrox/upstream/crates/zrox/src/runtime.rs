@@ -28,7 +28,11 @@ use crate::menu::{Event, Input, Menu, MenuHandler, Row, RowKind, View};
 use crate::{Error, Game, Mod};
 
 /// The menu movie (see `menu/Menu.hx`).
+#[cfg(not(feature = "lrafa-menu"))]
 static MENU_MOVIE: &[u8] = include_bytes!("../menu/menu.gfx");
+/// Launcher do Rafa: the LRafa Menu look (mods/zrox/lrafa-menu/menu/Menu.hx).
+#[cfg(feature = "lrafa-menu")]
+static MENU_MOVIE: &[u8] = include_bytes!("../../../../lrafa-menu/menu/menu.gfx");
 
 const CONFIG_FILE: &str = "zrox.toml";
 const LOG_FILE: &str = "zrox.log";

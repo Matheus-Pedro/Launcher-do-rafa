@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🆕 NOVO: **LRafa Menu**, o nosso mod menu completo (modo história). No botão MOD MENU, clique no nome embaixo e escolha LRAFA MENU. Ele fala a língua que você escolheu no launcher (português, inglês, espanhol ou russo) e tem: Modo Deus num clique, teleporte para o waypoint, "voltar para onde estava" e lugares salvos com nome, os últimos veículos criados no topo, todas as armas e munição cheia, nível de procurado de 0 a 6 estrelas, personagens, roupas, clima, câmera lenta, noclip, pular missão e cena. Se uma opção não der certo, ele avisa na tela o porquê. Feito no SDK do Z-ROX e ligado pelo Carregador do Rafa, sem programa externo.
 
 ## v3.0.75 · 02/12/2026
 - 🎮 MOD MENU no Whiplash AMD e no Whiplash NVIDIA (o Menu do Rafa e o Z-ROX): os dois carregam o mod menu como os outros ports da família.
