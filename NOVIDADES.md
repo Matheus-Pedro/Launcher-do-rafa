@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.74 · 02/12/2026
 - 🆕 Ports novos (em teste): **Whiplash AMD** e **Whiplash NVIDIA**, do time Whiplash. Eles só publicam o código-fonte, num torrent: o launcher baixa esse código pelo GitHub, confere peça por peça, compila e instala como os outros. O AMD tem o ray tracing do Series X e o FSR 4K; o NVIDIA, DLSS, geração de quadros até 6x (RTX 50) e o menu F1 (o CONFIGURAR mexe no mesmo arquivo dele). Saves e cache ficam numa pasta só de cada um, sem misturar com os do Victory.
 - 🛡️ Do launcher do Whiplash: o SEU PC ESTÁ PRONTO? agora confere os arquivos do jogo pelo SHA-256 (avisa se o jogo não é a versão 1.0.2.1, se está corrompido ou se falta DLL), e nos ports do Whiplash o launcher fecha o jogo antes de o Windows travar quando a memória do PC acaba.
 - 🔒 Os logs que vão nos relatórios escondem o nome do usuário também nos caminhos escritos com / e em JSON.
