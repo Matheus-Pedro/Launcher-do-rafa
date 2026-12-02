@@ -2452,6 +2452,7 @@ public partial class MainWindow : Window
         var exe = System.IO.Path.Combine(Foxhound.InstallDir(_settings.GamePath), Foxhound.LauncherExe);
         if (!File.Exists(exe)) throw new InvalidOperationException(F("Não achei o {0} do foxhound. Clique em tentar de novo para baixar outra vez.", Foxhound.LauncherExe));
         Foxhound.EnsureSeparateFolders();
+        Foxhound.EnsureStreamlineDir(_settings.GamePath); // o Streamline baixado pelo launcher marcado para o foxhound (DLSS e FG)
         var p = Process.Start(Foxhound.StartInfo(_settings.GamePath, mode));
         if (mode != "--prepare") TrackStarter(p); // a preparação tem o acompanhamento dela (o JOGAR não pode descartar esse processo)
         return p;
@@ -4986,6 +4987,7 @@ public partial class MainWindow : Window
             else
             {
                 await Streamline.InstallAsync(_settings.GamePath, progress, _cts.Token);
+                Foxhound.EnsureStreamlineDir(_settings.GamePath); // a pasta marcada no launcher.ini dele: sem isso o foxhound não usa
                 SetReady(T("✓ Streamline instalado: o DLSS e o Frame Generation (RTX 40 ou mais nova) ficam liberados no CONFIGURAR do foxhound."));
             }
         }
