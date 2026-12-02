@@ -181,8 +181,12 @@ public sealed class Settings
     public string ModMenuTag { get; set; } = "";
     /// <summary>A chavinha do MOD MENU (visual novo): ligada, o JOGAR abre com o mod menu.</summary>
     public bool ModMenuOn { get; set; }
-    /// <summary>Qual mod menu o JOGAR COM MOD MENU liga: "shvi" (o Menu do Rafa, pelo ScriptHook VI) ou "zrox" (o Z-ROX).</summary>
-    public string ModMenuEngine { get; set; } = ModMenu.EngineShvi;
+    /// <summary>Qual mod menu o JOGAR COM MOD MENU liga: "lrafa" (o LRafa Menu), "shvi" (o Menu do Rafa, pelo ScriptHook VI)
+    /// ou "zrox" (o Z-ROX). Só vale com ModMenuEngineChosen: sem a pessoa ter escolhido, é o LRafa Menu.</summary>
+    public string ModMenuEngine { get; set; } = ModMenu.EngineLrafa;
+    /// <summary>A pessoa escolheu o mod menu no seletor. Antes do LRafa Menu o padrão gravado era o Menu do Rafa: quem nunca
+    /// escolheu passa para o LRafa Menu, quem escolheu fica com o que escolheu.</summary>
+    public bool ModMenuEngineChosen { get; set; }
     /// <summary>O botão que acompanha o PendingTip (FixAction) e o texto dele.</summary>
     public FixAction PendingTipFix { get; set; }
     public string PendingTipFixLabel { get; set; } = "";

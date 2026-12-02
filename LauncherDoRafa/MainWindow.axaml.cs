@@ -3176,7 +3176,7 @@ public partial class MainWindow : Window
     private bool _gameWithMods;
     /// <summary>O mod menu da partida em andamento (o que foi escolhido no JOGAR).</summary>
     private string _gameModEngine = ModMenu.EngineShvi;
-    private string ModMenuEngine => ModMenu.NormalizeEngine(_settings.ModMenuEngine);
+    private string ModMenuEngine => _settings.ModMenuEngineChosen ? ModMenu.NormalizeEngine(_settings.ModMenuEngine) : ModMenu.EngineLrafa;
     /// <summary>Já existe uma release do mod menu para baixar (ou ele já está instalado): só então o botão aparece.</summary>
     private bool _modMenuAvailable;
 
