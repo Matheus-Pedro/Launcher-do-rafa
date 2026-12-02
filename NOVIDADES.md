@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.72 · 02/12/2026
 - 📚 Biblioteca nova: os ports numa fileira que rola para o lado (com a roda do mouse, deslizando), com cartões maiores e a capa inteira, sem cortar. O último port que você usou vem primeiro.
 - ✅ ReVIctory saiu do EM TESTE.
 - 🎬 Vídeos da comunidade: agora dá para assistir no próprio launcher. Clicou no vídeo, ele cresce da miniatura até ocupar a tela do port e já começa a tocar (com pular, volume e tela cheia). Esc ou o X fecha. Num PC sem o WebView2 do Windows, abre no navegador como antes.
