@@ -132,6 +132,30 @@ fn register(m: &mut Mod) {
             let _ = learn_outfits(g);
             Ok(Flow::Continue)
         });
+        // Aviso de como abrir: 5 s depois do personagem aparecer e, se ninguém abriu, de novo aos 4 minutos.
+        // O painel mostrava o LDR Menu ligado e quase ninguém abrindo (o Menu do Rafa, que avisa, tem ~55%).
+        let mut in_game_ms: u64 = 0;
+        let mut shown = 0u8;
+        g.every(1000, move |g| {
+            if EVER_OPENED.load(core::sync::atomic::Ordering::Relaxed) {
+                return Ok(Flow::Stop);
+            }
+            if g.player().is_err() {
+                return Ok(Flow::Continue);
+            }
+            in_game_ms += 1000;
+            if shown == 0 && in_game_ms >= 5000 {
+                if g.notify(t("LDR Menu ready: press F4 to open it")).is_ok() {
+                    shown = 1;
+                    zrox::log!("lrafa: dica mostrada");
+                }
+            } else if shown == 1 && in_game_ms >= 240_000 {
+                let _ = g.notify(t("Tip: F4 opens the LDR Menu"));
+                zrox::log!("lrafa: dica repetida");
+                return Ok(Flow::Stop);
+            }
+            Ok(Flow::Continue)
+        });
         Ok(())
     });
 
@@ -291,6 +315,8 @@ const MAIN_UNLOAD: usize = 8;
 static NOCLIP_ON: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 /// Se o Modo Deus está ligado (o mesmo motivo).
 static GOD_ON: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// O menu já foi aberto nesta partida (para o aviso do F4 não aparecer à toa).
+static EVER_OPENED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
 const WORLD_TELEPORT: usize = 0;
 /// World rows 1..=4: these times of day.
@@ -823,6 +849,7 @@ fn with_vehicle<T>(g: &Game<'_>, f: impl FnOnce(&zrox::Vehicle<'_>) -> Result<T>
 
 impl MenuHandler for LRafaMenu {
     fn open(&mut self, g: &Game<'_>) -> Result<Page> {
+        EVER_OPENED.store(true, core::sync::atomic::Ordering::Relaxed);
         // o Modo Deus pode ter sido desfeito pelo jogo (morte, troca de personagem): o menu mostra como está
         if self.god {
             if let Ok(me) = g.player() {

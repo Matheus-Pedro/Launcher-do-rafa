@@ -18,6 +18,8 @@ T = {
 "The game has no such weapon": ("O jogo não tem essa arma", "El juego no tiene esa arma", "В игре нет такого оружия"),
 "Not ready yet: try again in a moment": ("Ainda não está pronto: tente daqui a pouco", "Aún no está listo: inténtalo en un momento", "Ещё не готово: попробуйте чуть позже"),
 "LDR Menu": ("LDR Menu", "LDR Menu", "LDR Menu"),
+"LDR Menu ready: press F4 to open it": ("LDR Menu pronto: aperte F4 para abrir", "LDR Menu listo: pulsa F4 para abrirlo", "LDR Menu готов: нажмите F4, чтобы открыть"),
+"Tip: F4 opens the LDR Menu": ("Dica: o F4 abre o LDR Menu", "Consejo: F4 abre el LDR Menu", "Подсказка: F4 открывает LDR Menu"),
 "God mode": ("Modo Deus", "Modo Dios", "Режим бога"),
 "Invincible, infinite ammo and stamina, never wanted, no ragdoll and every proof, in one click.": ("Invencível, munição e fôlego infinitos, nunca procurado, sem ragdoll e todas as proteções, num clique.", "Invencible, munición y aguante infinitos, nunca buscado, sin ragdoll y todas las protecciones, en un clic.", "Бессмертие, бесконечные патроны и выносливость, без розыска, без падений и вся защита — одним нажатием."),
 "Player": ("Jogador", "Jugador", "Игрок"),

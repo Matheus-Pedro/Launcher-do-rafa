@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 LDR Menu: quando o personagem aparece, o jogo mostra "LDR Menu pronto: aperte F4 para abrir" e, se ninguém abriu em 4 minutos, lembra uma vez.
 - 🦊 foxhound: o Streamline baixado pelo launcher agora fica marcado no foxhound. Antes os arquivos eram baixados, mas o foxhound não sabia onde estavam ("not set: no DLSS"), e o DLSS e a geração de quadros não faziam efeito. Lembrete: a geração de quadros só funciona com o DLSS ligado.
 
 ## v3.0.79 · 02/12/2026
