@@ -19,6 +19,16 @@ sai sozinho quando o jogo fecha.
 O servidor é um arquivo só (`online.py`), só com o Python 3, sem banco de dados: tudo fica na memória. Reiniciou,
 em segundos a conta volta sozinha (os launchers reconectam).
 
+## Whiplash (aba WHIPLASH do painel)
+
+O time do Whiplash publica cada build só como código-fonte, num torrent. Na aba **WHIPLASH**: cole o magnet da build
+nova (a versão é sugerida pelo nome do torrent, ex.: `2026.12.05-b1`) e clique em **COMPILAR E PUBLICAR**. O servidor
+dispara o workflow **Compilar o Whiplash**, que baixa pelo torrent conferindo peça por peça, compila o AMD e o NVIDIA e
+publica `whiplash-amd-v<versão>` e `whiplash-nvidia-v<versão>` com o código-fonte e o `.torrent` (o backup: o
+`backup-versoes.ps1` guarda essas releases no seu PC, e o `restaurar-versoes.ps1` publica de novo num repositório
+novo). A aba mostra as compilações e as versões publicadas. Não dispara se já tem uma rodando, nem uma versão já
+publicada (a não ser marcando "compilar de novo"). Precisa do `GITHUB_TOKEN` (o mesmo do mandy, Actions: leitura e escrita).
+
 ## Reports (REPORTAR UM PROBLEMA, com prints)
 
 No launcher (menu **Reports**), a pessoa conta o que aconteceu e anexa até 4 prints (arrastando, colando com Ctrl+V ou

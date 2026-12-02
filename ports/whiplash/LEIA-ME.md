@@ -11,6 +11,10 @@ Cada release leva o código-fonte usado (GPL-3.0) e o SHA256SUMS.txt. O launcher
 outros ports.
 
 ## Versão nova do Whiplash
+**Pelo painel (o jeito fácil):** aba WHIPLASH, cole o magnet e clique em COMPILAR E PUBLICAR. A versão é sugerida pelo
+nome do torrent. Cada release leva o código-fonte e o .torrent (o backup).
+
+**Pelo GitHub:**
 1. Pegue o magnet da build nova (ex.: no Discord deles).
 2. Em Actions > **Compilar o Whiplash** > Run workflow: cole o magnet em "fonte" e a versão em "versao"
    (ex.: `2026.12.05-b1`).

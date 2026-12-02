@@ -40,6 +40,7 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /api/reportes · /api/reportes/print?id=&n= · /api/reportes/log?id= · /api/reportes/status?id=&status=
          /api/reportes/lido?id= · /api/reportes/apagar?id= · /api/reportes/bloquear?id=&on=1|0 · /api/reportes/liberar?pc=
          POST /api/reportes/responder (senha)
+    GET  /api/whiplash · POST /api/whiplash/compilar {"fonte", "versao", "sha256", "forcar"} (senha)   compilar o Whiplash
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
     GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
@@ -67,6 +68,7 @@ import doacao
 import extras
 import reportes
 import videos
+import whiplash
 import relatorios
 
 WINDOW = 75             # segundos sem "estou aqui" até sair da conta (o launcher novo manda a cada 25, o antigo a cada 60)
@@ -187,6 +189,9 @@ def _gh(url, method="GET", body=None):
     with urllib.request.urlopen(req, timeout=20) as r:
         data = r.read()
         return json.loads(data) if data else None
+
+
+whiplash.configure(_gh, GITHUB_TOKEN, GITHUB_REPO)  # a aba WHIPLASH do painel dispara a compilação pelo mesmo token
 
 
 def mandy_loop():
@@ -394,7 +399,7 @@ class Handler(BaseHTTPRequestHandler):
                           "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover",
                           "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar",
                           "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/reportes/status", "/api/reportes/lido",
-                          "/api/reportes/apagar", "/api/reportes/bloquear", "/api/reportes/liberar"):
+                          "/api/reportes/apagar", "/api/reportes/bloquear", "/api/reportes/liberar", "/api/whiplash"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
@@ -549,6 +554,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+        elif path == "/api/whiplash":
+            self.reply(200, whiplash.state())
         elif path == "/api/reportes/liberar":
             code, obj = reportes.unblock_uid(q.get("pc", [""])[0])
             self.reply(code, obj)
@@ -734,6 +741,18 @@ class Handler(BaseHTTPRequestHandler):
             code, obj = reportes.add_print(q.get("id", [""])[0], q.get("token", [""])[0], q.get("n", [""])[0], length, self.rfile)
             if code != 200:
                 self.close_connection = True
+            self.reply(code, obj)
+            return
+        if path == "/api/whiplash/compilar":
+            if not self.authed(parse_qs(urlparse(self.path).query)):
+                self.close_connection = True
+                self.reply(403, {"erro": "senha errada"})
+                return
+            data = self.read_json(8192)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            code, obj = whiplash.build(data)
             self.reply(code, obj)
             return
         if path == "/api/reportes/responder":
