@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.86 · 02/12/2026
 - ⌨️ LDR Menu e Z-ROX no Donnie: o F4 (e as outras teclas do menu) agora funcionam. No modo de controle, que é o padrão, o Donnie não passa as teclas para o jogo, e o menu só lia as teclas pelo jogo; agora ele também lê direto do Windows quando a janela do jogo está em foco. Vale a partir da próxima versão do mod menu.
 
 ## v3.0.85 · 02/12/2026
