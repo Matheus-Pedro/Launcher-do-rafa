@@ -581,7 +581,7 @@ def _fail_upper(failed, sessions, z=1.96):
     return (c + m) / d
 
 
-MOD_PORTS = PORTS - {"revictory", "whipamd", "whipnv", "xmem"}  # os ports com mod menu: menos o ReVIctory e o Whiplash (não conferidos)
+MOD_PORTS = PORTS - {"revictory", "xmem"}  # os ports com mod menu: todos menos o ReVIctory (não conferido nele) e o xmem
 
 
 def recommend(gpu, port, days=14):

@@ -281,9 +281,11 @@ function viewReports() {
   };
   const kv = o => Object.entries(o || {}).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join("\n");
   const draw = d => {
-    const reps = d.reportes || [];
+    // o port escolhido no alto do painel (Todos = todos): os reports de outros ports saem da lista
+    const reps = (d.reportes || []).filter(r => state.port === "all" || r.port === state.port);
+    const open = reps.filter(r => r.status === "aberto").length;
     document.getElementById("c-reports").textContent = d.abertos || "";
-    filt.replaceChildren(...[["aberto", `ABERTOS (${d.abertos})`], ["resolvido", "RESOLVIDOS"], ["todos", "TODOS"]].map(([k, label]) => {
+    filt.replaceChildren(...[["aberto", `ABERTOS (${open})`], ["resolvido", `RESOLVIDOS (${reps.length - open})`], ["todos", `TODOS (${reps.length})`]].map(([k, label]) => {
       const b = el("button", { type: "button", class: "copybtn", style: state.repFilter === k ? "" : "background:#3a3550", text: label });
       b.addEventListener("click", () => { state.repFilter = k; draw(d); });
       return b;
@@ -326,7 +328,8 @@ function viewReports() {
         mk("APAGAR", async () => { if (confirm(`Apagar o report #${r.id} (com os prints e o log)?`) && await call(`/api/reportes/apagar?id=${r.id}`)) refresh(); }, true));
       box.append(ta, btns);
       return box;
-    }) : [el("p", { class: "small muted", text: state.repFilter === "aberto" ? "Nenhum report aberto. 🎉" : "Nada aqui." })]));
+    }) : [el("p", { class: "small muted", text: (state.repFilter === "aberto" ? "Nenhum report aberto" : "Nada aqui") +
+      (state.port === "all" ? "" : ` no ${PORTS.find(p => p.key === state.port)?.name || state.port}`) + (state.repFilter === "aberto" ? ". 🎉" : ".") })]));
     if ((d.bloqueados || []).length) list.append(el("details", { style: "margin-top:14px" },
       el("summary", { class: "small", text: `PCs bloqueados (${d.bloqueados.length})` }),
       ...d.bloqueados.map(b => {
