@@ -142,14 +142,22 @@ public partial class MainWindow
 
     // ------------------------------------------------------------------ continuar jogando
 
+    /// <summary>A arte padrão do "continuar jogando" (Assets/banner.jpg), para voltar a ela depois do Donnie.</summary>
+    private Avalonia.Media.IImage? _continueDefault;
+
     /// <summary>O port escolhido por último, com o botão principal dele (o mesmo texto e o mesmo estado).</summary>
     private void RefreshContinue()
     {
         var info = InfoOf(PortKey);
         var mandy = PortKey == "mandy";
         ContinueTitle.Text = HeroTitle.Text + (HeroSub.IsVisible ? " " + HeroSub.Text : "");
-        ContinueLogo.Source = mandy ? MandyLogo() : PortKey == Donnie.Key ? DonnieLogo() : null;
+        // o Donnie com o banner dele de fundo (o nome já está na arte: sem o título e a logo por cima)
+        var donnieArt = PortKey == Donnie.Key ? DonnieBanner() : null;
+        _continueDefault ??= ContinueArt.Source;
+        ContinueArt.Source = donnieArt ?? _continueDefault;
+        ContinueLogo.Source = mandy ? MandyLogo() : null;
         ContinueLogo.IsVisible = ContinueLogo.Source is not null;
+        ContinueTitle.IsVisible = donnieArt is null;
         ContinueMeta.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "  ·  " + T("ainda não instalado"));
         ContinueText.Text = PrimaryText.Text;
         ContinueIcon.Data = PrimaryIcon.Data;

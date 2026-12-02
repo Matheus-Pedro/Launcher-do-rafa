@@ -3365,9 +3365,11 @@ public partial class MainWindow : Window
                 FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF")), TextWrapping = TextWrapping.Wrap,
             });
             row.Children.Add(text);
+            // instalada mas não fixada (o launcher quer trocar por outra, ex.: a mais nova que não baixa): dá para ficar nela
+            var keep = mine && PinnedTag != v.Tag && v.Tag != latest;
             var btn = new Button
             {
-                Content = mine ? T("INSTALADA") : T("USAR ESTA"), IsEnabled = !mine, Classes = { "ghost" },
+                Content = keep ? T("FICAR NESTA") : mine ? T("INSTALADA") : T("USAR ESTA"), IsEnabled = !mine || keep, Classes = { "ghost" },
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
             };
             var tag = v.Tag;
@@ -7172,6 +7174,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 IntroOverlay.IsVisible = true;
                 SetIntroAt(Environment.GetEnvironmentVariable("LAUNCHERDORAFA_INTRO_T") is { } it && double.TryParse(it, System.Globalization.CultureInfo.InvariantCulture, out var itv) ? itv : 1.55); // um instante do meio (com o vermelho do giroflex aceso): logo assentada, nome entrando, barra crescendo
+                break;
+            case "donnielibrary": // a biblioteca com o Donnie no "continuar jogando" (o banner dele de fundo)
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoLibrary(false);
                 break;
             case "library" or "librarymin":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

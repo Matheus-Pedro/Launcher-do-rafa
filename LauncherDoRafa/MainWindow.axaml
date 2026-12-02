@@ -814,7 +814,7 @@
           <Grid x:Name="LibraryView" Grid.Row="1" Margin="16,4,16,14" RowDefinitions="Auto,Auto,*" IsVisible="False">
             <Border x:Name="ContinueCard" Height="222" CornerRadius="16" ClipToBounds="True" BorderBrush="#26FFFFFF" BorderThickness="1" Background="#120E1A">
               <Grid>
-                <Image Source="/Assets/banner.jpg" Stretch="UniformToFill" VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                <Image x:Name="ContinueArt" Source="/Assets/banner.jpg" Stretch="UniformToFill" VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                 <Border>
                   <Border.Background>
                     <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">

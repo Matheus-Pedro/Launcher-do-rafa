@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🖼️ Biblioteca: com o Donnie, o "Continuar jogando" mostra o banner dele.
+- 📌 VERSÕES: dá para voltar e ficar na versão instalada (FICAR NESTA), e no Darner as versões sem arquivo para baixar não aparecem mais.
+- 🔧 Darner: quando o autor publica uma versão sem o darner.exe, o launcher usa a anterior que tem o arquivo (antes dava "404 (Not Found)" ao baixar) e pega a nova assim que o arquivo aparecer.
 
 ## v3.0.82 · 02/12/2026
 - 🔧 Darner: a versão é encontrada mesmo com o GitHub no limite de consultas, e o launcher guarda um backup de cada versão (vindo da origem oficial). Antes aparecia "Não foi possível conectar ao GitHub".

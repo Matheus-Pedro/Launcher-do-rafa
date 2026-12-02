@@ -564,6 +564,7 @@ public static class Tr
         ["CARREGANDO..."] = ("LOADING...", "CARGANDO...", "ЗАГРУЗКА..."),
         ["JOGO ABERTO"] = ("GAME RUNNING", "JUEGO ABIERTO", "ИГРА ЗАПУЩЕНА"),
         ["FECHAR O JOGO"] = ("CLOSE THE GAME", "CERRAR EL JUEGO", "ЗАКРЫТЬ ИГРУ"),
+        ["FICAR NESTA"] = ("KEEP THIS ONE", "QUEDARME CON ESTA", "ОСТАВИТЬ ЭТУ"),
         ["CONFIRMAR: FECHAR"] = ("CONFIRM: CLOSE", "CONFIRMAR: CERRAR", "ПОДТВЕРДИТЬ"),
         ["Clique de novo em FECHAR O JOGO para confirmar. O que não foi salvo no jogo se perde."] = ("Click CLOSE THE GAME again to confirm. Anything not saved in the game is lost.", "Haz clic de nuevo en CERRAR EL JUEGO para confirmar. Lo que no se guardó en el juego se pierde.", "Нажмите ЗАКРЫТЬ ИГРУ ещё раз для подтверждения. Несохранённый прогресс будет потерян."),
         ["Fechando o jogo..."] = ("Closing the game...", "Cerrando el juego...", "Закрываем игру..."),
