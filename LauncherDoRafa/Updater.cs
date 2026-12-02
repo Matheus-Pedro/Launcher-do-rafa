@@ -662,7 +662,10 @@ public sealed class Updater(Config cfg, PortSource src)
         try
         {
             using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(src.Owner, src.Repo), ct, maxAge: TimeSpan.FromMinutes(10));
-            foreach (var (tag, date) in Releases(doc.RootElement.EnumerateArray()))
+            // só as estáveis (o Darner): de fora as de teste e as publicadas sem arquivo (o clique dava 404 ao baixar)
+            var usable = doc.RootElement.EnumerateArray().Where(r => !src.StableOnly
+                || (!GitHub.IsPreview(r) && r.TryGetProperty("assets", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() > 0));
+            foreach (var (tag, date) in Releases(usable))
                 if (src.FromUpstreamTag(tag) is { } version) Add(version, date, true, false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -670,7 +673,8 @@ public sealed class Updater(Config cfg, PortSource src)
         {
             // API no limite e nada guardado: as tags da página (sem data)
             foreach (var tag in await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct))
-                if (src.FromUpstreamTag(tag) is { } version) Add(version, null, true, false);
+                if (!(src.StableOnly && System.Text.RegularExpressions.Regex.IsMatch(tag, @"[-_.](test|pre|rc|beta|alpha)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    && src.FromUpstreamTag(tag) is { } version) Add(version, null, true, false);
         }
         try
         {
