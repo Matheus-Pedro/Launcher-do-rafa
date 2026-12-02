@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.81 · 02/12/2026
 - ⏹️ Com o jogo aberto, o botão vira FECHAR O JOGO (clique duas vezes para confirmar): para quando o Alt+F4 não fecha o jogo.
 - 📌 VERSÕES: escolher a versão mais nova de um port agora instala ela mesma (no foxhound, a v0.8.3 voltava para a v0.8.2).
 - 🏍️ LDR Menu: criar uma moto ou bicicleta não deixa mais o personagem travado ao lado dela; ele monta pela animação do jogo.
