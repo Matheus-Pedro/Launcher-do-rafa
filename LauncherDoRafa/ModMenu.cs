@@ -58,9 +58,11 @@ public static class ModMenu
     /// LoadLibraryExW, que o carregador troca. O cool_fox, o foxhound, o VIctory AMD e o mandy abrem pelo launcher ou
     /// script deles, que passa a variável LAUNCHERDORAFA_MODS para o jogo.
     /// </summary>
+    /// Leila (02/12/2026): o mesmo VIctory NVIDIA por baixo (carrega o jogo como "victory-image-..." pelo LoadLibraryExW e
+    /// importa o d3dcompiler_47.dll). Com o MOD MENU do launcher, o mod menu F4 do próprio Leila fica de fora.
     /// Whiplash AMD e NVIDIA (02/12/2026): os dois .exe compilados pelo launcher importam o d3dcompiler_47.dll e carregam
     /// o jogo como "victory-image-..." pelo LoadLibraryExW (conferido nos pacotes publicados).
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey];
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -78,6 +80,7 @@ public static class ModMenu
         "mandy" => ExeDir(Path.Combine(Mandy.Dir(game), "d3d12", "target", "diag"), Mandy.ExeName), // o leonida.exe compilado
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         Whiplash.AmdKey or Whiplash.NvidiaKey => ExeDir(Path.Combine(game, Whiplash.Folder(port)), Whiplash.ExeName(port)), // o .exe do Whiplash
+        Leila.Key => ExeDir(Path.Combine(game, Leila.Folder), Leila.ExeName),                            // o victory.exe do Leila
         _ => null,
     };
 

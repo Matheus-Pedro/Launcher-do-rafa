@@ -440,6 +440,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource ReVictory(Config c) =>
         new(c.ReVictoryOwner, c.ReVictoryRepo, c.ReVictoryAssetName, LauncherDoRafa.ReVictory.ExeName, c.ReVictoryMirrorTagPrefix, LauncherDoRafa.ReVictory.Folder) { MirrorOnly = true };
 
+    /// <summary>O Leila fica em &lt;pasta do jogo&gt;\leila (o motor dele compilado pelo launcher: victory.exe, amd, leila.ico).</summary>
+    public static PortSource Leila(Config c) =>
+        new(c.LeilaOwner, c.LeilaRepo, c.LeilaAssetName, LauncherDoRafa.Leila.ExeName, c.LeilaMirrorTagPrefix, LauncherDoRafa.Leila.Folder) { MirrorOnly = true };
+
     /// <summary>
     /// O Whiplash fica em &lt;pasta do jogo&gt;\whiplash-amd ou \whiplash-nvidia. Não tem repositório de origem: as versões
     /// são só as que o build-whiplash.yml compila aqui (o "dono" é o próprio repositório do launcher).

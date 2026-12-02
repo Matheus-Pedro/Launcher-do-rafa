@@ -99,6 +99,13 @@ public sealed class Config
     /// <summary>Prefixo das releases do ReVIctory compiladas pelo launcher (ex.: revictory-v2026.12.01-925ac0a).</summary>
     public string ReVictoryMirrorTagPrefix { get; set; } = "revictory-";
 
+    // ---- Leila: sai como um launcher próprio (leila.exe); o build-leila.yml compila o motor dele e publica aqui
+    public string LeilaOwner { get; set; } = "tshadofr";
+    public string LeilaRepo { get; set; } = "Leila";
+    public string LeilaAssetName { get; set; } = "leila-win64.zip";
+    /// <summary>Prefixo das releases do Leila compiladas pelo launcher (ex.: leila-v1.0.0).</summary>
+    public string LeilaMirrorTagPrefix { get; set; } = "leila-";
+
     // ---- Whiplash: sai só como código-fonte (num torrent); o build-whiplash.yml compila e publica aqui
     public string WhipAmdAssetName { get; set; } = "whiplash-amd-win64.zip";
     public string WhipAmdMirrorTagPrefix { get; set; } = "whiplash-amd-";
