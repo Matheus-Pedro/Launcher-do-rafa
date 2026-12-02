@@ -298,7 +298,9 @@ def _mod_menu_json(v):
              "used": int(_f(v.get("used"), 0, 100000) or 0), "faults": faults,
              "diag_ran": int(_f(diag.get("ran"), 0, 1000) or 0), "diag_refused": int(_f(diag.get("refused"), 0, 1000) or 0),
              "loader": _s(v.get("loader"), 24), "shvi": _s(v.get("shvi"), 24), "note": _s(v.get("note"), 100),
-             "hint": bool(v.get("hint"))}
+             "hint": bool(v.get("hint")),
+             # o desenho do menu na tela: desenhando / falhou / outra_tela / nao_ligou (F4 "não abre" com os atalhos funcionando)
+             "overlay": _s(v.get("overlay"), 24), "overlay_note": _s(v.get("overlay_note"), 100)}
     return json.dumps(clean, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -314,7 +316,7 @@ def mod_menu_summary(c, since):
             continue
         g = groups.setdefault((r["port"], m.get("tag") or "?"), {"port": r["port"], "tag": m.get("tag") or "?", "pcs": set(),
                               "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
-                              "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0})
+                              "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0})
         g["pcs"].add(r["pc"])
         pcs_all.add(r["pc"])
         pcs_port.setdefault(r["port"], set()).add(r["pc"])
@@ -333,6 +335,16 @@ def mod_menu_summary(c, since):
             x["short"] += 1 if short else 0
             if m.get("note"):
                 n = notes.setdefault((r["port"], m["note"]), {"port": r["port"], "note": m["note"], "count": 0})
+                n["count"] += 1
+        if m.get("started") and m.get("overlay") and m["overlay"] != "desenhando":
+            # ligou, mas o menu não apareceu na tela: conta no grupo e entra em "por que não ligou" com o motivo
+            g["invisible"] += 1
+            stage = "overlay:" + m["overlay"]
+            x = stages.setdefault((r["port"], stage), {"port": r["port"], "stage": stage, "count": 0, "short": 0})
+            x["count"] += 1
+            x["short"] += 1 if (r["minutes"] or 0) < 3 else 0
+            if m.get("overlay_note"):
+                n = notes.setdefault((r["port"], m["overlay_note"]), {"port": r["port"], "note": m["overlay_note"], "count": 0})
                 n["count"] += 1
         g["started"] += 1 if m.get("started") else 0
         g["opened"] += 1 if m.get("opened") else 0

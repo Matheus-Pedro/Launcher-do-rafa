@@ -2217,9 +2217,10 @@ public partial class MainWindow : Window
             // a partida, para a conta de compatibilidade (funcionou ou não, e o FPS)
             var (avg, low, fg, used) = FpsStats(samples);
             var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
+            var modReport = withMods ? ModMenu.Report(gameDir, modTag, started) : null;
             _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
-                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg,
-                  ModMenu = withMods ? ModMenu.Report(gameDir, modTag, started) : null });
+                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg, ModMenu = modReport });
+            var menuInvisible = ModMenu.MenuInvisible(modReport);
 
             ErrorReport? r =
                 !seen ? new ErrorReport("O jogo não abriu", crash ?? "O programa do jogo não apareceu em 60 segundos.", portName, fresh,
@@ -2234,6 +2235,9 @@ public partial class MainWindow : Window
                 if (r is not null) Report(r with { PortKey = port, Version = version, Known = known?.Code,
                                                    GameSettings = settingsNow, ModMenuOn = withMods, Minutes = played.TotalMinutes });
                 if (known is not null) ShowKnownProblem(known);
+                // o mod menu ligou (os atalhos F5 a F9 funcionam), mas o menu não apareceu na tela: diz o porquê e o que fazer
+                else if (menuInvisible && r is null)
+                    SetStatus(T("Mod menu: ele ligou (F5 a F9 funcionam), mas o menu do F4 não conseguiu aparecer na tela. Desligue a geração de quadros e os overlays (MSI Afterburner / RivaTuner, Discord, Steam, GeForce) e jogue de novo."), Yellow);
                 // fechou em menos de 3 minutos, sem erro: pergunta por quê (metade das partidas é assim; ninguém sabia a razão)
                 if (r is null && seen && played < TimeSpan.FromMinutes(3) && port == PortKey && IsVisible && !_inBackground)
                     AskShortReason(port, version, played);

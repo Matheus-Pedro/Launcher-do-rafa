@@ -582,6 +582,9 @@ const MM_STAGES = {
   "shvi:pronto": ["Não chegou ao modo história", "O ScriptHook VI ficou pronto, mas o jogo não chegou ao modo história (fechou no menu, ou online)."],
   "shvi:comecou": ["ScriptHook VI começou e parou", "Começou e não terminou de ligar."],
   "shvi:nao_rodou": ["Sem log do ScriptHook VI", "O carregador ligou, mas não há shvi.log desta partida."],
+  "overlay:falhou": ["Menu invisível: desenho falhou", "Ligou (F5 a F9 funcionam), mas o desenho do menu na tela (overlay D3D12) desligou. O motivo está embaixo."],
+  "overlay:outra_tela": ["Menu invisível: outra tela", "Ligou, mas o jogo mostra a imagem por outra tela (geração de quadros ou um overlay por cima) e o menu ficou na que não aparece."],
+  "overlay:nao_ligou": ["Menu invisível: desenho não começou", "Ligou, mas o desenho do menu na tela nunca se prendeu à imagem do jogo."],
 };
 const mmStage = k => MM_STAGES[k] || (k.startsWith("recusou_") ? [`ScriptHook VI recusou (${k.slice(8)})`, "O ScriptHook VI recusou o jogo com esse código."] : [k, ""]);
 
@@ -608,6 +611,7 @@ function viewModMenu(groups, faults, extra) {
     { key: "sessions", title: "PARTIDAS", num: true },
     { key: "started", title: "LIGOU", num: true, value: r => r.started / r.sessions, cell: r => el("span", { class: rateClass(pct(r.started, r.sessions)), text: `${pct(r.started, r.sessions)}%` }) },
     { key: "opened", title: "ABRIU O MENU", num: true, value: r => r.opened / r.sessions, cell: r => `${pct(r.opened, r.sessions)}%` },
+    { key: "invisible", title: "MENU INVISÍVEL", num: true, cell: r => el("span", { class: r.invisible ? "rate-bad" : "muted", text: fmt(r.invisible || 0) }) },
     { key: "used", title: "OPÇÕES USADAS", num: true },
     { key: "with_faults", title: "COM ERRO", num: true, cell: r => el("span", { class: r.with_faults ? "rate-warn" : "muted", text: fmt(r.with_faults) }) },
     { key: "crashed", title: "CAIU", num: true, cell: r => el("span", { class: r.crashed ? "rate-bad" : "muted", text: fmt(r.crashed) }) },
