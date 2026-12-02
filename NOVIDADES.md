@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🩺 "Imagem Incorreta ... 0xc0e90002" ao abrir o jogo: é o Controle Inteligente de Aplicativos do Windows bloqueando os arquivos que o port prepara. Agora o SEU PC ESTÁ PRONTO? avisa antes de jogar quando ele está ligado, e o aviso de queda explica o erro, com o botão que abre a Segurança do Windows no lugar certo.
 - 🛠️ foxhound: o mod menu não ligava quando o jogo era aberto pela janela do foxhound que fica aberta depois de uma partida. Agora o JOGAR do launcher fecha essa janela antes e abre tudo de novo, já com o mod menu. E quando o jogo fecha, o launcher volta na hora, em vez de ficar em "JOGO ABERTO".
 - 🎬 Port ainda sem vídeo da comunidade: no lugar da galeria vazia, um convite para ser o primeiro a mostrar o port rodando, com o botão ENVIAR O PRIMEIRO VÍDEO.
 - ✨ Na tela do port, uma sombra suave embaixo dos cartões mostra que dá para rolar até os vídeos da comunidade (e o atalho ⌄ VÍDEOS DA COMUNIDADE leva direto). Some quando você rola.
