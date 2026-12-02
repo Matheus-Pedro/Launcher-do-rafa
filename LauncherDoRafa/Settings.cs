@@ -56,6 +56,11 @@ public sealed class PreloadRecord
     public long Shaders { get; set; }
     /// <summary>Placa e driver de vídeo da pré-compilação (GpuInfo.Current). Vazio nas feitas antes deste campo.</summary>
     public string Gpu { get; set; } = "";
+    /// <summary>
+    /// Os shaders foram feitos, mas ainda não tinha pipelines anotados para montar (nunca jogou por este port, ou por esta
+    /// versão): os pipelines vêm depois de jogar. Não força o preparar antes de cada JOGAR por isso.
+    /// </summary>
+    public bool PipelinesPending { get; set; }
 }
 
 /// <summary>Preferências de cada usuário, salvas em %APPDATA%\LauncherDoRafa\settings.json (migra do VictoryLauncher antigo).</summary>
