@@ -913,6 +913,8 @@ public partial class MainWindow : Window
     {
         if (_preloadDoneForPlay) { _preloadDoneForPlay = false; return false; }
         if (!_settings.PreloadBeforePlayOn || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
+        // feito sem pipelines para montar ainda (nunca jogou por ele): não força de novo; o jogo anota, e o próximo
+        // PRÉ-COMPILAR (ou a próxima versão) monta. Antes, sem registro, o preparar rodava a cada JOGAR (report #3, 02/12).
         return PreloadRec is null || PreloadStaleReason() is not null;
     }
 
@@ -4399,6 +4401,12 @@ public partial class MainWindow : Window
             PreloadStatus.Foreground = Pink;
             PreloadOpenBtn.Content = T("VER");
         }
+        else if (rec is { PipelinesPending: true } && PreloadStaleReason() is null)
+        {
+            PreloadStatus.Text = T("Shaders prontos · pipelines depois de jogar");
+            PreloadStatus.Foreground = Green;
+            PreloadOpenBtn.Content = T("PRÉ-COMPILAR");
+        }
         else if (rec is not null && PreloadStaleReason() is null)
         {
             PreloadStatus.Text = T("Pré-compilados ✓");
@@ -4647,6 +4655,17 @@ public partial class MainWindow : Window
             }
         }
 
+        if (st.NothingYet && st.Error is null && !st.Stopped)
+        {
+            // os shaders ficaram prontos, só não tinha pipelines para montar ainda: guarda (pendente), para o "preparar
+            // antes de jogar" não pedir de novo a cada JOGAR até a pessoa conseguir jogar
+            _settings.Preloads[PreloadRecKey] = new PreloadRecord
+            {
+                Tag = Installed?.Tag ?? "", When = DateTimeOffset.Now, Shaders = st.ShadersTotal > 0 ? st.ShadersTotal : PreloadRec?.Shaders ?? 0,
+                Gpu = GpuInfo.Current, PipelinesPending = true,
+            };
+            _settings.Save();
+        }
         if (st.Finished && !st.NothingYet) // sem nada montado não conta como feito
         {
             _settings.Preloads[PreloadRecKey] = new PreloadRecord
