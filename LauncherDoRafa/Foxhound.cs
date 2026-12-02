@@ -31,6 +31,37 @@ public static class Foxhound
 
     public static string InstallDir(string game) => Path.Combine(game, Folder);
 
+    // ---- o Foxhound.exe que fica aberto: quando o jogo fecha (X, Alt+F4 ou queda), ele não sai, volta a mostrar a
+    // janela dele (só sai pelo "Quit" do F1). Esse Foxhound.exe foi aberto com as variáveis daquele JOGAR: um Play nele
+    // depois abre o jogo sem o mod menu (LAUNCHERDORAFA_MODS) e com as opções de antes, e o launcher, que conta ele como
+    // jogo aberto, ficava em "JOGO ABERTO" e não deixava jogar de novo.
+
+    /// <summary>Algum victory.exe rodando (o jogo do foxhound ou uma etapa da preparação dele).</summary>
+    public static bool GameProcessRunning()
+    {
+        var ps = Process.GetProcessesByName("victory");
+        foreach (var p in ps) p.Dispose();
+        return ps.Length > 0;
+    }
+
+    /// <summary>Fecha o Foxhound.exe que ficou aberto sem jogo (com jogo rodando, não mexe). true = fechou algum.</summary>
+    public static bool CloseIdleLauncher()
+    {
+        if (GameProcessRunning()) return false;
+        var closed = false;
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(LauncherExe)))
+            using (p)
+                try
+                {
+                    if (p.HasExited) continue;
+                    p.CloseMainWindow(); // fechar normal: ele grava as opções dele
+                    if (!p.WaitForExit(3000)) { p.Kill(); p.WaitForExit(3000); }
+                    closed = true;
+                }
+                catch { /* já saiu, ou sem permissão */ }
+        return closed;
+    }
+
     /// <summary>launcher.ini: linhas chave=valor; no valor, quebra de linha é \n e barra invertida é \\ (Store do Launcher.cs).</summary>
     private static string Escape(string v) => v.Replace("\\", "\\\\").Replace("\n", "\\n");
 

@@ -251,6 +251,12 @@ public static class ErrorReports
         if (t.Contains("+0x1ce6e13") || t.Contains("+0x29defb1"))
             return new KnownProblem("arquivos_jogo", Tr.T("O jogo parou ao conferir os próprios arquivos: algum arquivo .rpf da pasta do jogo está incompleto, zerado ou é de outra cópia. Baixe a pasta do jogo de novo (de uma cópia só, completa) ou troque os arquivos com defeito. Em SEU PC ESTÁ PRONTO? o launcher aponta quais."),
                 FixAction.None, "");
+        // 0xc0e90002 (STATUS_SYSTEM_INTEGRITY_POLICY_VIOLATION) ou o Win32 4551: o Controle Inteligente de Aplicativos (ou
+        // uma política de controle de aplicativos) barrou a cópia do jogo que o port prepara (victory-image-....dll, sem
+        // assinatura). Aparece como "Imagem Incorreta ... não foi projetado para ser executado no Windows".
+        if (t.Contains("0xc0e90002") || t.Contains("c0e90002") || t.Contains("(4551)") || t.Contains("integrity policy"))
+            return new KnownProblem("smart_app_control", Tr.T("O Windows bloqueou os arquivos que o port prepara para abrir o jogo (Controle Inteligente de Aplicativos): ele não deixa rodar arquivos novos sem assinatura digital, e os ports não têm. Para jogar, desligue em Segurança do Windows → Controle de aplicativos e do navegador → Controle Inteligente de Aplicativos. Atenção: desligado, ele só volta reinstalando o Windows."),
+                FixAction.SmartAppControl, Tr.T("ABRIR A SEGURANÇA DO WINDOWS"));
         if (t.Contains("0xc0000135") || t.Contains("dll was not found") || t.Contains("não foi encontrad") || t.Contains("missing dll"))
             return new KnownProblem("arquivo_faltando", Tr.T("Falta um arquivo do port ou do jogo. Confira se a pasta do jogo está completa e clique em TENTAR NOVAMENTE para o launcher baixar o port de novo."));
         return null;

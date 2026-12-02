@@ -55,8 +55,25 @@ public static class PcCheck
         else if (port is "nvidia" or "sixmoon" or "foxhound" && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA. Com AMD, o recomendado é o AMD (RAZDA4A XEN) ou o COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
+        // o Controle Inteligente de Aplicativos barra a cópia do jogo que todo port prepara (sem assinatura digital)
+        if (SmartAppControl() is { } sac) items.Add(sac);
+
         // memória: RAM + memória virtual
         items.Add(Memory());
+
+        // foxhound: a geração de quadros do DLSS só roda em RTX 40 ou mais nova (3x e 4x, RTX 50); fora disso ela fica
+        // marcada e não roda, sem aviso no jogo ("liguei e não mudou nada")
+        if (port == "foxhound" && FoxhoundSettings.DlssFrameGen(FoxhoundSettings.Current()["framegen"]) is var dlssFg && dlssFg)
+        {
+            var fg = FoxhoundSettings.Current()["framegen"];
+            var rtx = System.Text.RegularExpressions.Regex.Match(gpuName, @"RTX\s*(\d{2})\d{2}", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var series = rtx.Success ? int.Parse(rtx.Groups[1].Value) : 0;
+            if (gpuName.Length > 0 && (series < 40 || fg is "3" or "4" && series < 50))
+                items.Add(new PcItem("fg-placa", PcItem.Warn, Tr.T("Geração de quadros que a sua placa não faz"),
+                    fg is "3" or "4" && series >= 40
+                        ? Tr.F("A geração de quadros 3x e 4x do DLSS só roda nas RTX 50. Na {0} use a 2x (Ligada) em CONFIGURAR.", gpuName)
+                        : Tr.F("A geração de quadros do DLSS só roda em placas NVIDIA RTX 40 ou mais novas: na {0} ela fica desligada, mesmo marcada. Em CONFIGURAR, escolha AMD FSR 3, que roda em qualquer placa.", gpuName)));
+        }
 
         // o que o ReVIctory pede além dos outros (o README dele: 32 GB de RAM no mínimo, processador com AVX2, feito na RX 9070 XT)
         if (port == "revictory") items.AddRange(ReVictoryNeeds(gpuName, amdCard, nvCard));
@@ -159,6 +176,35 @@ public static class PcCheck
             return new PcItem("gamefiles", PcItem.Bad, Tr.T("Arquivos do jogo com defeito"),
                 Tr.F("{0} arquivo(s) de dados do jogo estão cortados, zerados ou duplicados ({1}). O jogo para logo ao abrir (\"code -2147483645\"). Baixe esses arquivos de novo, todos da mesma cópia do jogo, e apague as cópias com \"(1)\" no nome.", bad.Count + copies.Count, list),
                 FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA"));
+        }
+        catch { return null; }
+    }
+
+    // ------------------------------------------------------------------ Controle Inteligente de Aplicativos
+
+    /// <summary>
+    /// O Controle Inteligente de Aplicativos do Windows 11 (HKLM\...\CI\Policy, VerifiedAndReputablePolicyState: 0
+    /// desligado, 1 ligado, 2 avaliando). Ligado, ele barra a cópia do jogo que o port prepara (victory-image-....dll, sem
+    /// assinatura): "Imagem Incorreta ... 0xc0e90002" e o jogo não abre ou fecha. null = desligado ou sem como saber.
+    /// </summary>
+    private static PcItem? SmartAppControl()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\CI\Policy");
+            var state = key?.GetValue("VerifiedAndReputablePolicyState") is int v ? v : 0;
+            var fix = (FixAction.SmartAppControl, Tr.T("ABRIR A SEGURANÇA DO WINDOWS"));
+            return state switch
+            {
+                1 => new PcItem("smartapp", PcItem.Bad, Tr.T("Controle Inteligente de Aplicativos ligado"),
+                    Tr.T("Ele bloqueia os arquivos que os ports preparam para abrir o jogo, porque não têm assinatura digital: aparece \"Imagem Incorreta ... 0xc0e90002\" e o jogo não abre ou fecha. Para jogar, desligue em Controle de aplicativos e do navegador. Atenção: desligado, ele só volta reinstalando o Windows."),
+                    fix.Item1, fix.Item2),
+                2 => new PcItem("smartapp", PcItem.Warn, Tr.T("Controle Inteligente de Aplicativos em avaliação"),
+                    Tr.T("O Windows está decidindo se liga o Controle Inteligente de Aplicativos. Se ele ligar, passa a bloquear os arquivos que os ports preparam (\"Imagem Incorreta ... 0xc0e90002\"). Se esse erro aparecer, desligue em Controle de aplicativos e do navegador."),
+                    fix.Item1, fix.Item2),
+                _ => null,
+            };
         }
         catch { return null; }
     }
