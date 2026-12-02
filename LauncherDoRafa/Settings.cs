@@ -76,6 +76,7 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledMandy { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledScarlett { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledReVictory { get; set; } = new();
+    public Dictionary<string, InstallRecord> InstalledLeila { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledXmem { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledWhipAmd { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledWhipNv { get; set; } = new();
@@ -87,6 +88,8 @@ public sealed class Settings
     public Dictionary<string, string> XmemOptions { get; set; } = new();
     /// <summary>Opções do ReVIctory escolhidas na ⚙ (REV_*, viram as VICTORY_* da partida; vazio = o padrão dele).</summary>
     public Dictionary<string, string> ReVictoryOptions { get; set; } = new();
+    /// <summary>Opções do Leila escolhidas na ⚙ (LEILA_*, viram as VICTORY_* e o settings.xml da partida; vazio = o padrão dele).</summary>
+    public Dictionary<string, string> LeilaOptions { get; set; } = new();
     /// <summary>Opções do ScarlettPort escolhidas na ⚙ (SCARLETT_*, viram parâmetros do "play" da engine; vazio = o padrão).</summary>
     public Dictionary<string, string> ScarlettOptions { get; set; } = new();
     /// <summary>Opções do mandy escolhidas na ⚙ (MANDY_*, viram parâmetros do script dele; vazio = o padrão).</summary>
@@ -181,8 +184,12 @@ public sealed class Settings
     public string ModMenuTag { get; set; } = "";
     /// <summary>A chavinha do MOD MENU (visual novo): ligada, o JOGAR abre com o mod menu.</summary>
     public bool ModMenuOn { get; set; }
-    /// <summary>Qual mod menu o JOGAR COM MOD MENU liga: "shvi" (o Menu do Rafa, pelo ScriptHook VI) ou "zrox" (o Z-ROX).</summary>
-    public string ModMenuEngine { get; set; } = ModMenu.EngineShvi;
+    /// <summary>Qual mod menu o JOGAR COM MOD MENU liga: "lrafa" (o LRafa Menu), "shvi" (o Menu do Rafa, pelo ScriptHook VI)
+    /// ou "zrox" (o Z-ROX). Só vale com ModMenuEngineChosen: sem a pessoa ter escolhido, é o LRafa Menu.</summary>
+    public string ModMenuEngine { get; set; } = ModMenu.EngineLrafa;
+    /// <summary>A pessoa escolheu o mod menu no seletor. Antes do LRafa Menu o padrão gravado era o Menu do Rafa: quem nunca
+    /// escolheu passa para o LRafa Menu, quem escolheu fica com o que escolheu.</summary>
+    public bool ModMenuEngineChosen { get; set; }
     /// <summary>O botão que acompanha o PendingTip (FixAction) e o texto dele.</summary>
     public FixAction PendingTipFix { get; set; }
     public string PendingTipFixLabel { get; set; } = "";
@@ -253,7 +260,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));

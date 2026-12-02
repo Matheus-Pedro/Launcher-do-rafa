@@ -89,6 +89,27 @@ public static class Mandy
     }
 
     /// <summary>
+    /// As LEONIDA_* que o launcher passa pelo -More do script (o script apaga as do ambiente: só entram por ali).
+    /// </summary>
+    public static Dictionary<string, string> MoreFor(IReadOnlyDictionary<string, string> o)
+    {
+        // O jogo encerra o próprio processo (escrita no endereço 0) quando a linha principal fica 30 s parada, o que uma
+        // carga longa ou o driver compilando alcança num PC. O mandy desliga isso por padrão só a partir do 43489ce3
+        // (01/12); antes, só pedindo.
+        var more = new Dictionary<string, string> { ["LEONIDA_NO_WATCHDOG"] = "1" };
+        // Series S: a resolução dinâmica do próprio jogo descia para 1152x648, 960x540 e até 640x360 nas cenas pesadas,
+        // e o FSR 4 dele (que no Series S só aceita 1280x720) dividia por zero: "unhandled exception 0xc0000094 at
+        // leonida-image+0x28f03e8", com "FSR4 configuration mismatch ... received 640x360" no log (27 quedas em
+        // 01-02/12, todas no perfil Series S, o "Desempenho"). A escala presa em 720 de 1080 linhas (a mesma conta do
+        // -Resolution 720 do script) segura o jogo nos 1280x720 de sempre; o resto do caminho do Series S fica igual.
+        if (o.GetValueOrDefault("MANDY_PROFILE", "") == "S") more["LEONIDA_RENDER_SCALE"] = SeriesSScale;
+        return more;
+    }
+
+    /// <summary>720 de 1080 linhas, escrito como o script do mandy escreve (0.####).</summary>
+    public const string SeriesSScale = "0.6667";
+
+    /// <summary>
     /// O script deles, sem janela: abre o jogo (antes prepara os shaders que faltam; o launcher mostra o progresso). Com -Log, o log
     /// do jogo vai para %LOCALAPPDATA%\Leonida\logs (para o relatório de erro e para pedir ajuda).
     /// </summary>
@@ -112,10 +133,8 @@ public static class Mandy
         var getD3d12 = Path.Combine(dir, "d3d12", "scripts", "get-d3d12.ps1");
         static string Q(string v) => "'" + v.Replace("'", "''") + "'";
         var play = $"& {Q(Path.Combine(dir, Script))} {string.Join(' ', args.Select(x => x.StartsWith('-') ? x : Q(x)))}"; // os nomes (-Game) sem aspas: com aspas viram texto
-        // O jogo encerra o próprio processo (escrita no endereço 0) quando a linha principal fica 30 s parada, o que uma
-        // carga longa ou o driver compilando alcança num PC. O mandy desliga isso por padrão só a partir do 43489ce3
-        // (01/12); antes, só pedindo. O script apaga as LEONIDA_* do ambiente: só entra pelo -More (aplicado depois do F1).
-        play += " -More @{LEONIDA_NO_WATCHDOG='1'}";
+        // as LEONIDA_* do launcher (MoreFor): o script apaga as do ambiente, só entram pelo -More (aplicado depois do F1)
+        play += " -More @{" + string.Join("; ", MoreFor(options).Select(p => $"{p.Key}={Q(p.Value)}")) + "}";
         // Windows 10: o Direct3D 12 dele não aceita os shaders do mandy (shader model 6.6). O get-d3d12.ps1 deles baixa o
         // novo da Microsoft (nuget.org, ~22 MB, conferido pela assinatura) uma vez, antes de abrir.
         var body = NeedsAgility(dir) && File.Exists(getD3d12) ? $"& {Q(getD3d12)}; {play}" : play;
@@ -137,7 +156,11 @@ public static class Mandy
         }
         // Tee-Object -FilePath grava linha a linha: o launcher lê a preparação dos shaders enquanto ela acontece. O
         // script já abre o leonida.exe no mesmo console (-NoNewWindow), que aqui fica escondido: sem janela preta.
-        psi.ArgumentList.Add($"Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -FilePath {output}");
+        // A pasta do arquivo tem que existir: num PC que nunca abriu o mandy (sem %LOCALAPPDATA%\Leonida) o Tee-Object
+        // falhava antes de o script rodar, e o jogo "não abria" sem nenhuma linha de motivo (29 relatórios em 01-02/12).
+        try { Directory.CreateDirectory(Leonida); } catch { /* o New-Item abaixo tenta de novo */ }
+        var folder = Q(Leonida);
+        psi.ArgumentList.Add($"New-Item -ItemType Directory -Force -Path {folder} | Out-Null; Remove-Item -LiteralPath {output} -ErrorAction SilentlyContinue; & {{ {body} }} *>&1 | Tee-Object -FilePath {output}");
         PortEnv.Clean(psi, "mandy"); // nada dos outros ports
         return psi;
     }

@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 
 namespace LauncherDoRafa;
@@ -22,8 +24,8 @@ public partial class MainWindow
         var engine = ModMenuEngine;
         ModEngineText.Text = engine switch
         {
-            ModMenu.EngineLrafa => T("LRAFA MENU · NOVO"),
-            ModMenu.EngineZrox => T("Z-ROX · EM TESTE"),
+            ModMenu.EngineLrafa => "LRAFA MENU",
+            ModMenu.EngineZrox => "Z-ROX",
             _ => T("MENU DO RAFA"),
         };
         ToolTip.SetTip(ModPlayBtn, engine switch
@@ -36,39 +38,71 @@ public partial class MainWindow
 
     private void ShowModEngineMenu()
     {
-        var flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
-        foreach (var (engine, title, about) in new[]
+        // Cartões grandes, um por mod menu, com o escolhido em destaque (antes eram linhas de menu miúdas).
+        var flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedLeft, ShowMode = FlyoutShowMode.Standard };
+        flyout.Content = ModEngineCards(() => flyout.Hide());
+        flyout.ShowAt(ModEngineBtn);
+    }
+
+    /// <summary>Os cartões do seletor de mod menu (público para a prévia desenhar sem abrir o flyout).</summary>
+    public Control ModEngineCards(Action close)
+    {
+        var list = new StackPanel { Spacing = 8, Width = 360, Margin = new Avalonia.Thickness(4) };
+        list.Children.Add(new TextBlock { Text = T("ESCOLHA O MOD MENU"), FontSize = 11, FontWeight = FontWeight.Black, LetterSpacing = 1.5,
+                                          Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")), Margin = new Avalonia.Thickness(2, 0, 0, 2) });
+        foreach (var (engine, title, badge, badgeColor, about) in new[]
         {
-            (ModMenu.EngineLrafa, T("LRAFA MENU (NOVO)"), T("O nosso mod menu completo, no idioma do launcher: Modo Deus, teleporte com lugares salvos, veículos, armas, procurado, personagens, roupas, clima, noclip.")),
-            (ModMenu.EngineShvi, T("MENU DO RAFA"), T("Pelo ScriptHook VI: em português, com controle e atalhos F5 a F9.")),
-            (ModMenu.EngineZrox, T("Z-ROX (EM TESTE)"), T("Trocar de personagem, roupas, companheiro, objetos, sem NPCs, noclip, pular missão. O menu é desenhado pelo próprio jogo.")),
+            (ModMenu.EngineLrafa, "LRAFA MENU", T("RECOMENDADO"), "#3DDC97", T("O nosso mod menu completo, no idioma do launcher: Modo Deus, teleporte com lugares salvos, veículos, armas, procurado, personagens, roupas, clima, noclip.")),
+            (ModMenu.EngineShvi, T("MENU DO RAFA"), "SCRIPTHOOK VI", "#9AA0FF", T("Pelo ScriptHook VI: em português, com controle e atalhos F5 a F9.")),
+            (ModMenu.EngineZrox, "Z-ROX", T("EM TESTE"), "#FFD166", T("Trocar de personagem, roupas, companheiro, objetos, sem NPCs, noclip, pular missão. O menu é desenhado pelo próprio jogo.")),
         })
         {
             var on = ModMenuEngine == engine;
-            var item = new MenuItem
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            // a bolinha de escolha
+            head.Children.Add(new Border
             {
-                Header = new StackPanel
+                Width = 16, Height = 16, CornerRadius = new Avalonia.CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
+                BorderThickness = new Avalonia.Thickness(2), BorderBrush = new SolidColorBrush(Color.Parse(on ? "#FF7AA2" : "#66FFFFFF")),
+                Child = on ? new Border { Width = 8, Height = 8, CornerRadius = new Avalonia.CornerRadius(4), Background = new SolidColorBrush(Color.Parse("#FF7AA2")),
+                                          HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
+            });
+            head.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.Black, FontSize = 14, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new Border
+            {
+                CornerRadius = new Avalonia.CornerRadius(5), Padding = new Avalonia.Thickness(6, 1), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.Parse(badgeColor)) { Opacity = 0.2 },
+                Child = new TextBlock { Text = badge, FontSize = 9, FontWeight = FontWeight.Black, LetterSpacing = 0.5, Foreground = new SolidColorBrush(Color.Parse(badgeColor)) },
+            });
+            var card = new Button
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Cursor = new Cursor(StandardCursorType.Hand),
+                Padding = new Avalonia.Thickness(12, 10), CornerRadius = new Avalonia.CornerRadius(10), BorderThickness = new Avalonia.Thickness(on ? 2 : 1),
+                Background = new SolidColorBrush(Color.Parse(on ? "#2EFF2A6D" : "#14FFFFFF")),
+                BorderBrush = new SolidColorBrush(Color.Parse(on ? "#FF7AA2" : "#26FFFFFF")),
+                Content = new StackPanel
                 {
-                    Spacing = 2, MaxWidth = 300,
+                    Spacing = 5,
                     Children =
                     {
-                        new TextBlock { Text = (on ? "✓  " : "     ") + title, FontWeight = FontWeight.Black, FontSize = 12,
-                                        Foreground = new SolidColorBrush(Color.Parse(on ? "#FF7AA2" : "#FFFFFF")) },
-                        new TextBlock { Text = about, FontSize = 10.5, TextWrapping = TextWrapping.Wrap, Margin = new Avalonia.Thickness(18, 0, 0, 0),
-                                        Foreground = new SolidColorBrush(Color.Parse("#B3FFFFFF")) },
+                        head,
+                        new TextBlock { Text = about, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Avalonia.Thickness(24, 0, 0, 0),
+                                        Foreground = new SolidColorBrush(Color.Parse("#C8FFFFFF")) },
                     },
                 },
             };
-            item.Click += (_, _) => SetModEngine(engine);
-            flyout.Items.Add(item);
+            ToolTip.SetTip(card, on ? T("Este é o mod menu escolhido.") : T("Clique para usar este mod menu."));
+            card.Click += (_, _) => { close(); SetModEngine(engine); };
+            list.Children.Add(card);
         }
-        flyout.ShowAt(ModEngineBtn);
+        return list;
     }
 
     private void SetModEngine(string engine)
     {
-        if (ModMenuEngine == engine) return;
+        if (ModMenuEngine == engine && _settings.ModMenuEngineChosen) return;
         _settings.ModMenuEngine = engine;
+        _settings.ModMenuEngineChosen = true;
         _settings.Save();
         RefreshModEngine();
         SetStatus(engine switch

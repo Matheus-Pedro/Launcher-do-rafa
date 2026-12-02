@@ -10,7 +10,7 @@ AppBuilder.Configure<LauncherDoRafa.App>()
     .SetupWithoutStarting();
 LauncherDoRafa.MainWindow.PreviewMode = true;
 
-var states = new[] { "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave", "streamline", "reports", "reportar", "meusreports", "mandy", "mandysettings", "mandyfolders", "starsnag", "library", "librarymin", "donate", "foxhoundsettings", "vamdsettings", "vamdkeys", "mandykeys", "foxhoundkeys", "scarlett", "scarlettsettings", "scarlettkeys", "lastsession", "aftercrash", "rollback", "saveguard", "foxhoundprep", "scarlettpreload", "mandypreload", "vamdpreload", "terminal", "precompilando", "terminalexpandido", "starsamigo", "mural", "muralmenu", "muralmenumin", "videos", "videosenviar", "videosvazio", "videoplayer", "videoplayermeio", "revictory", "revictorysettings", "whipamd", "whipamdsettings", "whipamdkeys", "whipnv", "whipnvsettings", "xmem", "xmemsettings" };
+var states = new[] { "leila", "leilasettings", "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave", "streamline", "reports", "reportar", "meusreports", "mandy", "mandysettings", "mandyfolders", "starsnag", "library", "librarymin", "donate", "foxhoundsettings", "vamdsettings", "vamdkeys", "mandykeys", "foxhoundkeys", "scarlett", "scarlettsettings", "scarlettkeys", "lastsession", "aftercrash", "rollback", "saveguard", "foxhoundprep", "scarlettpreload", "mandypreload", "vamdpreload", "terminal", "precompilando", "terminalexpandido", "starsamigo", "mural", "muralmenu", "muralmenumin", "videos", "videosenviar", "videosvazio", "videoplayer", "videoplayermeio", "revictory", "revictorysettings", "whipamd", "whipamdsettings", "whipamdkeys", "whipnv", "whipnvsettings", "xmem", "xmemsettings" };
 
 // --check [largura altura]: verificador de layout (textos que vazam ou ficam por cima de botões), sem gerar imagens
 if (args.Length > 0 && args[0] == "--check")
@@ -76,6 +76,27 @@ if (args.Length > 1 && args[0] == "--film")
         for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
         w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], $"f{i:D4}.png"));
     }
+    return;
+}
+
+// --modengine pasta: os cartões do seletor de mod menu (o flyout do MOD MENU) e o botão dele na tela
+if (args.Length > 1 && args[0] == "--modengine")
+{
+    var mw = new LauncherDoRafa.MainWindow(autoStart: false);
+    mw.Show();
+    mw.DemoState("ready");
+    var w = new Avalonia.Controls.Window
+    {
+        Width = 400, Height = 420, Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1B1230")),
+        Content = new Avalonia.Controls.Border { Padding = new Thickness(16), Child = mw.ModEngineCards(() => { }) },
+    };
+    w.Show();
+    for (var i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    w.CaptureRenderedFrame()!.Save(Path.Combine(args[1], "modengine-cards.png"));
+    w.Close();
+    for (var i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+    mw.CaptureRenderedFrame()!.Save(Path.Combine(args[1], "modengine-tela.png"));
+    mw.Close();
     return;
 }
 
