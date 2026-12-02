@@ -302,6 +302,13 @@ public static class PcCheck
         if (!nv && amdCard && System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*6\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             yield return new PcItem("whip-gpu", PcItem.Warn, Tr.T("Placa que o Whiplash AMD ainda não segura"),
                 Tr.F("O README do Whiplash AMD avisa que nas RX 6000 a placa ainda cai no meio do jogo. Na {0}, o VIctory AMD ou o RAZDA4A XEN costumam ir melhor.", gpuName));
+        // Windows 10 com o Whiplash AMD: ao contrário do NVIDIA, ele não exporta o D3D12SDKVersion (não pede o Direct3D 12
+        // novo da Microsoft) e não traz o D3D12Core.dll. No Windows 10 o jogo cai logo no começo em +0xb5a5f8 (read 0x68),
+        // a mesma queda do cool_fox quando tirou isso (painel de 02/12: 6 PCs na primeira versão compilada).
+        if (!nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000)
+            yield return new PcItem("whip-win10", PcItem.Bad, Tr.T("O Whiplash AMD não roda no Windows 10"),
+                Tr.T("O Whiplash AMD não traz o Direct3D 12 novo da Microsoft que o Windows 10 precisa, e o jogo fecha logo no começo. No Windows 10, use o VIctory AMD (o port AMD que menos cai) ou atualize para o Windows 11."),
+                FixAction.ChangePort, Tr.T("TROCAR PARA O VICTORY AMD"));
         // Windows 10: o Direct3D 12 dele não tem o shader model 6.6; o Whiplash NVIDIA traz o Agility SDK ao lado
         if (nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000 && game is { Length: > 0 })
         {
