@@ -71,6 +71,9 @@ No app `online`:
      `VIDEO_MAX_APPROVED` (3 por port), `VIDEO_MAX_PENDING` (10 esperando aprovação, somando todos os ports),
      `VIDEO_REPLACE_DAYS` (2) e `VIDEO_PIX` (1 = Pix de R$ 1 por envio, com o `MP_ACCESS_TOKEN`; 0 = sem Pix). Os
      arquivos ficam em `/data/videos`: no pior caso, uns 10 GB (24 aprovados + 10 na fila, de 300 MB cada).
+   - (opcional) Extras pelo painel (`extras.py`, aba EXTRAS): `EXTRAS_MAX_MB` (2048) por arquivo. Ficam em
+     `/data/extras`: o que sobe vai para o rascunho (nenhum launcher vê) e só vai para os launchers ao clicar em
+     PUBLICAR. Se o Easypanel recusar um arquivo grande ao subir, aumente o limite de corpo do pedido no domínio dele.
 2. **Mounts** → **Add Volume**: nome `dados`, **Mount Path `/data`**. Sem isso, o banco some a cada deploy.
 3. **Deploy**.
 
@@ -126,6 +129,8 @@ E um proxy com HTTPS na frente (Caddy: `online.seudominio.com { reverse_proxy 12
 | `POST /ping` `{"id":"<32 hex>","port":"nvidia\|amd\|sixmoon\|coolfox\|foxhound","playing":true}` | "estou aqui"; devolve as contas |
 | `POST /bye` `{"id":"<32 hex>"}` | saiu do launcher |
 | `GET /online` | `{"online":248,"playing":97,"ports":{"nvidia":{"online":120,"playing":50},...},"peak":310,"stars":172}` |
+| `GET /extras` | os extras publicados pelo painel: `{"versao":3,"arquivos":[{"caminho":"pasta/x.dll","tamanho":123,"sha256":"..."}]}` |
+| `GET /extras/arquivo/<sha256>` | um arquivo da lista publicada (com Range: o launcher continua um download parado) |
 | `GET /stream?id=<32 hex>` | `text/event-stream`: `data: <o mesmo JSON>` a cada mudança (e `: ka` a cada 15 s para manter viva) |
 
 Proteções: cada IP conta no máximo 8 códigos (uma casa com vários PCs passa; inventar códigos para inflar a conta,

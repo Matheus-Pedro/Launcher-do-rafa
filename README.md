@@ -149,6 +149,13 @@ dotnet run --project Preview -- .
 
 Os prints do topo deste README (`docs/telas`) saem dessa prévia, em 1470x870: `preview-library.png` → `principal.png`, `preview-ready.png` → `port.png`, `preview-settings.png` → `configuracoes.png`, `preview-saves.png` → `saves.png`, `preview-modsdl.png` → `presente.png` e `preview-starsnag.png` → `procurado.png` (com `-p:Version=X.Y.Z` o número da versão aparece no topo).
 
+### Extras
+
+Dois jeitos de pôr arquivos na pasta do jogo (e o `.torrent` / `magnet.txt` do presente):
+
+- **Pelo painel (recomendado):** aba **EXTRAS** do painel. Suba os arquivos com o caminho dentro da pasta do jogo: ficam no rascunho, sem nenhum launcher ver. **PUBLICAR** manda para todo mundo: cada launcher baixa o que falta ou mudou na próxima abertura, conferindo a SHA-256, sem precisar lançar um launcher novo. Um arquivo que já estava na pasta da pessoa e não veio do launcher não é trocado.
+- **Dentro do .exe:** a pasta `LauncherDoRafa\Extras` (fora do git) vai embutida no `LauncherDoRafa.exe` na hora de compilar.
+
 ### Configuração opcional
 
 Um `launcher.json` ao lado do `.exe` muda de onde ele baixa (veja `launcher.example.json`).

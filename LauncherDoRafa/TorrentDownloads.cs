@@ -57,11 +57,14 @@ public static class TorrentDownloads
         relPath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase)
         || relPath.Equals(MagnetFile, StringComparison.OrdinalIgnoreCase);
 
-    public static IReadOnlyList<TorrentSource> Sources { get; } = LoadSources();
+    public static IReadOnlyList<TorrentSource> Sources { get; private set; } = LoadSources();
 
-    private static List<TorrentSource> LoadSources()
+    /// <summary>Lê de novo as receitas (chegaram ou saíram extras publicados pelo painel: ServerExtras).</summary>
+    public static void Reload() => Sources = LoadSources();
+
+    /// <summary>As receitas: as de dentro do .exe (pasta Extras) e as publicadas pelo painel (ServerExtras).</summary>
+    private static IEnumerable<(string RelPath, byte[] Bytes)> Recipes()
     {
-        var list = new List<TorrentSource>();
         var asm = Assembly.GetExecutingAssembly();
         foreach (var (resource, relPath) in ExtraFiles.Embedded.Where(f => IsTorrentRecipe(f.RelPath)))
         {
@@ -69,6 +72,17 @@ public static class TorrentDownloads
             if (s is null) continue;
             using var ms = new MemoryStream();
             s.CopyTo(ms);
+            yield return (relPath, ms.ToArray());
+        }
+        foreach (var r in ServerExtras.Recipes()) yield return r;
+    }
+
+    private static List<TorrentSource> LoadSources()
+    {
+        var list = new List<TorrentSource>();
+        foreach (var (relPath, bytes) in Recipes())
+        {
+            using var ms = new MemoryStream(bytes);
 
             if (relPath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase))
             {
