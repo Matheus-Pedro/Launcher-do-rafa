@@ -1,0 +1,68 @@
+# Backup do Darner: a cada hora confere as últimas releases na origem oficial (Codeberg TrustNo1-Coder/Darner; o GitHub
+# tyr0nsur/Darner é um espelho) e guarda aqui uma cópia de cada versão estável que ainda não tem, como release
+# "darner-<tag>" (não vira a "latest"). O launcher instala por ela quando o espelho do GitHub não responde (cota da API,
+# espelho fora do ar) e mostra as versões no VERSÕES.
+# O Darner é GPL-3.0: cada backup leva o código-fonte daquela versão e o link da origem. Nenhum arquivo do jogo.
+name: Backup do Darner
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup-darner.yml']
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag específica do Darner (vazio = as mais recentes)'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  ORIGEM: https://codeberg.org/api/v1/repos/TrustNo1-Coder/Darner
+  PAGINA: https://codeberg.org/TrustNo1-Coder/Darner
+  PREFIX: darner-
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir e copiar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "$ORIGEM/releases?limit=10" -o releases.json
+          jq -r '.[] | select(.draft|not) | select(.prerelease|not) | .tag_name' releases.json > tags.txt
+          if [ -n "${TAG_IN:-}" ]; then echo "$TAG_IN" > tags.txt; fi
+          echo "Releases da origem: $(tr '\n' ' ' < tags.txt)"
+          while read -r tag; do
+            [ -n "$tag" ] || continue
+            # versões de teste ("-test", "-pre"...) ficam de fora, como no launcher
+            if echo "$tag" | grep -qiE '[-_.](test|pre|rc|beta|alpha)\b'; then echo "$tag: versão de teste, pulada"; continue; fi
+            mine="$PREFIX$tag"
+            if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Backup $mine já existe."; continue; fi
+            rm -rf dl && mkdir dl
+            n=$(jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .assets | length' releases.json)
+            if [ "${n:-0}" = 0 ]; then echo "$tag: sem arquivos na origem, pulada"; continue; fi
+            jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .assets[] | [.name, .browser_download_url] | @tsv' releases.json |
+              while IFS=$'\t' read -r name url; do curl -fsSL --retry 3 -o "dl/$name" "$url"; done
+            curl -fsSL --retry 3 -o "dl/darner-$tag-source.zip" "$PAGINA/archive/$tag.zip"
+            (cd dl && sha256sum * > SHA256SUMS.txt)
+            jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .body // ""' releases.json > upstream-notes.md
+            {
+              echo "> **Backup automático** da release [$tag]($PAGINA/releases/tag/$tag) do Darner (TrustNo1-Coder e contribuidores)."
+              echo "> O Darner é software livre sob a GPL-3.0; o código-fonte desta versão está anexado (\`darner-$tag-source.zip\`)."
+              echo
+              cat upstream-notes.md
+            } > notes.md
+            gh release create "$mine" dl/* -R "$GITHUB_REPOSITORY" --title "Darner $tag (backup)" --notes-file notes.md --latest=false
+            echo "Backup $mine criado."
+          done < tags.txt
