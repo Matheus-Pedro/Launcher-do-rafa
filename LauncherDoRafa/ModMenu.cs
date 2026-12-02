@@ -17,7 +17,10 @@ namespace LauncherDoRafa;
 ///
 /// O pacote vem da release "modmenu-..." deste repositório (workflow "Mod menu"): LauncherDoRafa-ModMenu.zip.
 ///
-/// Dois mod menus no mesmo pacote, escolhidos no launcher (LAUNCHERDORAFA_MODMENU para o carregador):
+/// Três mod menus no mesmo pacote, escolhidos no launcher (LAUNCHERDORAFA_MODMENU para o carregador):
+///   lrafa o LRafa Menu, o nosso (&lt;jogo&gt;\zrox\lrafa_menu.dll, mods/zrox/lrafa-menu): feito no SDK do Z-ROX, com
+///         tudo do trainer dele e mais (Modo Deus, teleporte com lugares salvos, procurado...), no idioma do launcher
+///         (o launcher grava `idioma` no zrox.toml do port a cada jogo: WriteLanguage).
 ///   shvi  o Menu do Rafa, pelo ScriptHook VI (&lt;jogo&gt;\shvi\)
 ///   zrox  o Z-ROX (&lt;jogo&gt;\zrox\zrox_rafa.dll, compilada do código dele em mods/zrox): liga de dentro do port,
 ///         sem o Z-ROX.exe que o Windows acusa como cavalo de troia. O menu é desenhado pelo próprio jogo (Scaleform).
@@ -36,9 +39,13 @@ public static class ModMenu
     public const string LoaderFile = "d3dcompiler_47.dll";
     public const string EnvVar = "LAUNCHERDORAFA_MODS";
     public const string EngineVar = "LAUNCHERDORAFA_MODMENU";
-    public const string EngineShvi = "shvi", EngineZrox = "zrox";
+    public const string EngineShvi = "shvi", EngineZrox = "zrox", EngineLrafa = "lrafa";
     public static string ZroxDir(string game) => Path.Combine(game, "zrox");
-    public static string NormalizeEngine(string? e) => e == EngineZrox ? EngineZrox : EngineShvi;
+    public static string NormalizeEngine(string? e) => e switch { EngineZrox => EngineZrox, EngineLrafa => EngineLrafa, _ => EngineShvi };
+    /// <summary>Um mod menu do SDK do Z-ROX (o Z-ROX ou o LRafa Menu): fica em &lt;jogo&gt;\zrox e loga igual.</summary>
+    public static bool ZroxFamily(string? engine) => NormalizeEngine(engine) is EngineZrox or EngineLrafa;
+    /// <summary>A DLL de cada mod menu do SDK do Z-ROX, em &lt;jogo&gt;\zrox.</summary>
+    public static string ZroxDll(string engine) => NormalizeEngine(engine) == EngineLrafa ? "lrafa_menu.dll" : "zrox_rafa.dll";
     /// <summary>Um d3dcompiler_47.dll que já estava lá e não é o carregador: guardado com este nome (volta ao tirar).</summary>
     private const string OriginalBackup = "d3dcompiler_47.dll.antes-do-mod-menu";
     /// <summary>Texto que só o carregador tem (para não confundir com um d3dcompiler_47.dll de verdade).</summary>
@@ -102,7 +109,7 @@ public static class ModMenu
     {
         var dir = PortDir(port, game);
         if (dir is null || !IsLoader(Path.Combine(dir, LoaderFile))) return false;
-        if (NormalizeEngine(engine) == EngineZrox) return File.Exists(Path.Combine(ZroxDir(game), "zrox_rafa.dll"));
+        if (ZroxFamily(engine)) return File.Exists(Path.Combine(ZroxDir(game), ZroxDll(engine)));
         var shvi = ShviDir(game);
         return File.Exists(Path.Combine(shvi, "shvi_core.dll"))
             && Directory.Exists(Path.Combine(shvi, "plugins")) && Directory.EnumerateFiles(Path.Combine(shvi, "plugins"), "*.asi").Any();
@@ -169,7 +176,7 @@ public static class ModMenu
                 }
                 else if (rel.StartsWith("zrox" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 {
-                    // o Z-ROX: a zrox_rafa.dll, a licença e o leia-me, em <jogo>\zrox
+                    // o Z-ROX e o LRafa Menu: a zrox_rafa.dll, a lrafa_menu.dll, a licença e o leia-me, em <jogo>\zrox
                     dest = Path.GetFullPath(Path.Combine(game, rel));
                     if (!dest.StartsWith(Path.GetFullPath(ZroxDir(game)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
                 }
@@ -189,9 +196,12 @@ public static class ModMenu
         }
         finally { try { File.Delete(zip); } catch { /* fica para a limpeza */ } }
         if (!Installed(port, game, engine))
-            throw new InvalidOperationException(NormalizeEngine(engine) == EngineZrox
-                ? "Este pacote do mod menu ainda não tem o Z-ROX. Escolha o Menu do Rafa por enquanto."
-                : "O pacote do mod menu veio incompleto.");
+            throw new InvalidOperationException(NormalizeEngine(engine) switch
+            {
+                EngineZrox => "Este pacote do mod menu ainda não tem o Z-ROX. Escolha o Menu do Rafa por enquanto.",
+                EngineLrafa => "Este pacote do mod menu ainda não tem o LRafa Menu. Escolha o Menu do Rafa por enquanto.",
+                _ => "O pacote do mod menu veio incompleto.",
+            });
         return tag;
     }
 
@@ -294,26 +304,30 @@ public static class ModMenu
     /// funcionam": o menu abre, só não aparece. Lido do relatório da partida (Report).
     /// </summary>
     public static bool MenuInvisible(Dictionary<string, object?>? report) =>
-        report is not null && report.GetValueOrDefault("engine") is not EngineZrox
+        report is not null && report.GetValueOrDefault("engine") is not (EngineZrox or EngineLrafa)
         && report.GetValueOrDefault("started") is true && report.GetValueOrDefault("overlay") is string o && o != "desenhando";
 
     /// <summary>
-    /// A partida com o Z-ROX: o que a zrox_rafa.dll disse (zrox\zrox_rafa.log: ligou, ou o motivo de não ligar) e o que
-    /// o Z-ROX fez no jogo (zrox.log, ao lado do .exe do port: começou, o menu apareceu, as opções usadas, erros do menu).
-    /// Mesmo formato do Report do Menu do Rafa, com "engine": "zrox", para o painel comparar os dois.
+    /// A partida com o Z-ROX ou o LRafa Menu: o que a DLL disse (zrox\zrox_rafa.log ou zrox\lrafa_menu.log: ligou, ou o
+    /// motivo de não ligar) e o que o mod fez no jogo (zrox.log, ao lado do .exe do port: começou, o menu apareceu, as
+    /// opções usadas, erros do menu). Mesmo formato do Report do Menu do Rafa, com "engine": "zrox" ou "lrafa", para o
+    /// painel comparar os três.
     /// </summary>
-    public static Dictionary<string, object?> ReportZrox(string port, string game, string tag, DateTime gameStarted)
+    public static Dictionary<string, object?> ReportZrox(string port, string game, string tag, DateTime gameStarted, string engine = EngineZrox)
     {
-        var report = new Dictionary<string, object?> { ["tag"] = tag, ["engine"] = EngineZrox, ["started"] = false, ["opened"] = false, ["used"] = 0 };
-        report["loader"] = LoaderStage(game, gameStarted, EngineZrox);
+        engine = ZroxFamily(engine) ? NormalizeEngine(engine) : EngineZrox;
+        var lrafa = engine == EngineLrafa;
+        var name = lrafa ? "LRafa Menu" : "Z-ROX";
+        var report = new Dictionary<string, object?> { ["tag"] = tag, ["engine"] = engine, ["started"] = false, ["opened"] = false, ["used"] = 0 };
+        report["loader"] = LoaderStage(game, gameStarted, engine);
         report["shvi"] = "nao_rodou"; // (o mesmo campo do Menu do Rafa: até onde o mod chegou)
         try
         {
-            if (ReadFresh(Path.Combine(ZroxDir(game), "zrox_rafa.log"), gameStarted) is { } link)
+            if (ReadFresh(Path.Combine(ZroxDir(game), lrafa ? "lrafa_menu.log" : "zrox_rafa.log"), gameStarted) is { } link)
             {
-                var block = link.Split("---- Z-ROX").LastOrDefault() ?? "";
-                if (block.Contains("Z-ROX ligado")) report["shvi"] = "ligado";
-                else if (System.Text.RegularExpressions.Regex.Match(block, @"Z-ROX NÃO ligou: (.+)") is { Success: true } m)
+                var block = link.Split("---- " + name).LastOrDefault() ?? "";
+                if (block.Contains(name + " ligado")) report["shvi"] = "ligado";
+                else if (System.Text.RegularExpressions.Regex.Match(block, System.Text.RegularExpressions.Regex.Escape(name) + @" NÃO ligou: (.+)") is { Success: true } m)
                 {
                     report["shvi"] = block.Contains("versão do jogo diferente") ? "inerte" : "recusado";
                     report["note"] = Note(m.Groups[1].Value);
@@ -337,6 +351,22 @@ public static class ModMenu
                         var f = "menu|" + Note(line[(line.IndexOf("menu:", StringComparison.Ordinal) + 5)..].Trim());
                         if (!faults.Contains(f)) faults.Add(f);
                     }
+                    if (lrafa)
+                    {
+                        // o LRafa Menu escreve "lrafa: ..." (rodando, cada opção usada, erros já traduzidos na tela)
+                        if (line.Contains("lrafa: LRafa Menu") && line.Contains(" rodando")) report["started"] = true;
+                        if (line.Contains("lrafa: opcao ")) used++;
+                        if (System.Text.RegularExpressions.Regex.Match(line, @"lrafa: idioma (\w+)") is { Success: true } lang) report["idioma"] = lang.Groups[1].Value;
+                        else if (System.Text.RegularExpressions.Regex.Match(line, @"rodando \(idioma (\w+)") is { Success: true } lang0) report["idioma"] = lang0.Groups[1].Value;
+                        if (System.Text.RegularExpressions.Regex.Match(line, @"lrafa: erro (\d+)\.(\d+): (.+)$") is { Success: true } err && faults.Count < 12)
+                        {
+                            // "opção|erro", como o Menu do Rafa: a página e a linha do menu, e o que o jogo respondeu
+                            var page = int.Parse(err.Groups[1].Value);
+                            var f = (page < LrafaPages.Length ? LrafaPages[page] : "página " + page) + " " + err.Groups[2].Value + "|" + Note(err.Groups[3].Value);
+                            if (!faults.Contains(f)) faults.Add(f);
+                        }
+                        continue;
+                    }
                     // as opções usadas: as linhas que o trainer escreve ao rodar uma (invincible, clothes, character...)
                     if (System.Text.RegularExpressions.Regex.IsMatch(line, @"\] (invincible|never wanted|clothes|character|person \d|outfit|look|vehicle|weapon|teleport|time|weather|noclip|spawn)")) used++;
                     if ((line.Contains(" failed") || line.Contains("error")) && !line.Contains("menu:") && faults.Count < 12)
@@ -352,6 +382,11 @@ public static class ModMenu
         catch { /* sem log, vai só o básico */ }
         return report;
     }
+
+    /// <summary>As páginas do LRafa Menu, pelo número que ele escreve no zrox.log ("lrafa: erro 2.1: ...").</summary>
+    private static readonly string[] LrafaPages =
+        ["Principal", "Criar veículo", "Jogador", "Veículo", "Armas", "Mundo", "Clima", "Personagem", "Relacionamento",
+         "Perfil criminoso", "Roupas", "Parte", "Teleporte", "Apagar lugar", "Procurado", "Configurações", "Idioma"];
 
     /// <summary>O texto de um log desta partida (escrito depois do JOGAR). null = não tem.</summary>
     private static string? ReadFresh(string path, DateTime gameStarted)
@@ -374,7 +409,7 @@ public static class ModMenu
     {
         try
         {
-            var log = new FileInfo(Path.Combine(NormalizeEngine(engine) == EngineZrox ? ZroxDir(game) : ShviDir(game), "rafa_loader.log"));
+            var log = new FileInfo(Path.Combine(ZroxFamily(engine) ? ZroxDir(game) : ShviDir(game), "rafa_loader.log"));
             if (!log.Exists || log.LastWriteTime < gameStarted.AddSeconds(-5)) return "nao_rodou";
             string text;
             using (var fs = new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -433,6 +468,63 @@ public static class ModMenu
     {
         var m = TimeLine.Match(line);
         return m.Success ? new TimeSpan(0, int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), int.Parse(m.Groups[4].Value)) : TimeSpan.Zero;
+    }
+
+    /// <summary>
+    /// O idioma do LRafa Menu: a linha `idioma = "pt"` em [mod] do zrox.toml ao lado do .exe do port (o Z-ROX lê esse
+    /// arquivo por cima das configurações que vão dentro da DLL). Muda só essa linha: o resto do arquivo (atalhos que a
+    /// pessoa trocou, por exemplo) fica como está. Falhar aqui não impede o jogo: o menu fica no idioma de antes.
+    /// </summary>
+    public static void WriteLanguage(string port, string game, string lang)
+    {
+        try
+        {
+            var dir = PortDir(port, game);
+            if (dir is null || !Directory.Exists(dir)) return;
+            lang = lang is "pt" or "en" or "es" or "ru" ? lang : "pt";
+            var path = Path.Combine(dir, "zrox.toml");
+            var text = File.Exists(path) ? File.ReadAllText(path) : "";
+            var updated = WithLanguage(text, lang);
+            if (updated != text) File.WriteAllText(path, updated, new UTF8Encoding(false));
+        }
+        catch { /* sem o arquivo, o menu fica no idioma de antes */ }
+    }
+
+    /// <summary>O texto de um zrox.toml com `idioma` em [mod] trocado (ou posto) para `lang`.</summary>
+    public static string WithLanguage(string text, string lang)
+    {
+        var line = $"idioma = \"{lang}\"";
+        if (string.IsNullOrWhiteSpace(text))
+            return "# Launcher do Rafa: o idioma do LRafa Menu (o launcher atualiza esta linha a cada jogo).\n[mod]\n" + line + "\n";
+        var nl = text.Contains("\r\n") ? "\r\n" : "\n";
+        var lines = text.Replace("\r\n", "\n").Split('\n').ToList();
+        int mod = -1, end = lines.Count;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var l = lines[i].Trim();
+            if (l.StartsWith('[') && l.EndsWith(']'))
+            {
+                if (mod >= 0) { end = i; break; }
+                if (l.Equals("[mod]", StringComparison.OrdinalIgnoreCase)) mod = i;
+            }
+        }
+        if (mod < 0)
+        {
+            while (lines.Count > 0 && lines[^1].Trim() == "") lines.RemoveAt(lines.Count - 1);
+            lines.AddRange(["", "[mod]", line, ""]);
+            return string.Join(nl, lines);
+        }
+        for (var i = mod + 1; i < end; i++)
+        {
+            var key = lines[i].Split('=')[0].Trim();
+            if (lines[i].Contains('=') && key.Equals("idioma", StringComparison.OrdinalIgnoreCase))
+            {
+                lines[i] = line;
+                return string.Join(nl, lines);
+            }
+        }
+        lines.Insert(mod + 1, line);
+        return string.Join(nl, lines);
     }
 
     /// <summary>Liga o carregador para o próximo jogo aberto (o port herda as variáveis do launcher), ou tira a variável.</summary>

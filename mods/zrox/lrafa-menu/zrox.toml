@@ -1,0 +1,27 @@
+# As configurações que vão dentro da lrafa_menu.dll (o Z-ROX lê por cima o zrox.toml da pasta do port, se houver).
+# O Launcher do Rafa grava no zrox.toml do port só a linha do idioma (`idioma` em [mod]) a cada jogo.
+
+[zrox]
+log_file = true
+# Quanto uma opção espera um modelo carregar.
+model_wait_ms = 5000
+
+[keys]
+# O menu.
+menu = "F4"
+# Atalhos (dá para trocar no zrox.toml do port: "F5", "Ctrl+Shift+K", "Numpad1" ou "none").
+spawn_vehicle = "F5"
+give_weapons = "F6"
+clear_wanted = "F7"
+never_wanted = "F8"
+invincible = "F9"
+spawn_companion = "F10"
+spawn_prop = "F11"
+inspect = "F12"
+look = "Shift+F12"
+
+[mod]
+# pt, en, es ou ru (o launcher troca pelo idioma escolhido nele)
+idioma = "pt"
+# Munição dada com cada arma.
+ammo = 250

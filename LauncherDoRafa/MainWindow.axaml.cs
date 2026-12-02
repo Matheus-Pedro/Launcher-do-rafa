@@ -947,6 +947,8 @@ public partial class MainWindow : Window
         {
             // o port herda a variável do launcher na hora em que abre: "1" só durante esse Start
             ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey), ModMenuEngine);
+            // o LRafa Menu no idioma do launcher (zrox.toml ao lado do .exe do port)
+            if (withMods && ModMenuEngine == ModMenu.EngineLrafa) ModMenu.WriteLanguage(PortKey, _settings.GamePath, Tr.Lang);
             _gameWithMods = withMods && ModMenu.Supported(PortKey);
             _gameModEngine = ModMenuEngine;
             GameSplash.AllowGameToTakeFocus(); // o jogo (aberto sem janela preta) pode ficar na frente, com o controle respondendo
@@ -2285,7 +2287,7 @@ public partial class MainWindow : Window
             var (avg, low, fg, used) = FpsStats(samples);
             var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
             var modReport = !withMods ? null
-                : _gameModEngine == ModMenu.EngineZrox ? ModMenu.ReportZrox(port, gameDir, modTag, started)
+                : ModMenu.ZroxFamily(_gameModEngine) ? ModMenu.ReportZrox(port, gameDir, modTag, started, _gameModEngine)
                 : ModMenu.Report(gameDir, modTag, started);
             _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
                 { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg, ModMenu = modReport });
@@ -3207,7 +3209,8 @@ public partial class MainWindow : Window
     private async Task UpdateModMenuQuietlyAsync()
     {
         var game = _settings.GamePath;
-        foreach (var port in ModMenu.Ports.Where(p => ModMenu.Installed(p, game) || ModMenu.Installed(p, game, ModMenu.EngineZrox)))
+        foreach (var port in ModMenu.Ports.Where(p => ModMenu.Installed(p, game) || ModMenu.Installed(p, game, ModMenu.EngineZrox)
+                                                      || ModMenu.Installed(p, game, ModMenu.EngineLrafa)))
         {
             try
             {

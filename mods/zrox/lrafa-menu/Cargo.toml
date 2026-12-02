@@ -1,0 +1,29 @@
+[package]
+name = "lrafa-menu"
+description = "LRafa Menu: o mod menu do Launcher do Rafa, feito no SDK do Z-ROX (traduzido em português, inglês, espanhol e russo)."
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+# Um mod é um workspace só dele: sempre compilado para x86_64-pc-windows-msvc (veja .cargo/config.toml).
+[workspace]
+
+[lib]
+name = "lrafa_menu"
+crate-type = ["cdylib"]
+
+[dependencies]
+# a feature lrafa-menu troca o visual do menu (menu/menu.gfx deste crate no lugar do do Z-ROX)
+zrox = { path = "../upstream/crates/zrox", features = ["lrafa-menu"] }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = false
+strip = true

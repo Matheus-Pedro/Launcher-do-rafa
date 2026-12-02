@@ -588,6 +588,24 @@ fn links_the_built_example_mod() {
     );
 }
 
+/// Launcher do Rafa: links the LRafa Menu (mods/zrox/lrafa-menu, when built) into the fake game, as the example
+/// trainer above. With LRAFA_REQUIRED set (the CI), a missing build fails instead of skipping.
+#[test]
+fn links_the_lrafa_menu() {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../lrafa-menu/target/x86_64-pc-windows-msvc/release/lrafa_menu.dll");
+    let Ok(dll) = std::fs::read(&p) else {
+        assert!(std::env::var_os("LRAFA_REQUIRED").is_none(), "the LRafa Menu is not built ({})", p.display());
+        eprintln!("note: the LRafa Menu is not built ({}); skipping", p.display());
+        return;
+    };
+    let (out, r) = patch(&fake_game(), &dll, "[mod]\nidioma = \"ru\"\n", &fake_build(hook_site())).expect("the LRafa Menu links");
+    assert!(r.unwind_entries_added > 10, "the mod's unwind data is merged");
+    let info = inspect(&out).unwrap();
+    assert_eq!(info.mods.len(), 1);
+    assert!(info.mods[0].config.contains("idioma"), "its settings travel with it");
+}
+
 #[test]
 fn chains_several_mods() {
     use zrox_patch::{patch_mods, ModInput};

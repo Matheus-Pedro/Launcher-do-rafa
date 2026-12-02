@@ -1,0 +1,3 @@
+target/
+# só o menu.gfx vai no repositório (o .swf é para prévias)
+menu/menu.swf
