@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎨 Todos os botões principais se ajustam ao texto, inclusive o da biblioteca ("ESCOLHER PASTA" não passa mais da borda).
 - 🚗 LDR Menu: criar um veículo com a tecla segurada ou cliques seguidos não cria mais vários carros um dentro do outro (um por vez).
 
 ## v3.0.84 · 02/12/2026

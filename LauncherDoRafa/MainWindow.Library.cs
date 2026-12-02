@@ -160,6 +160,10 @@ public partial class MainWindow
         ContinueTitle.IsVisible = donnieArt is null;
         ContinueMeta.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "  ·  " + T("ainda não instalado"));
         ContinueText.Text = PrimaryText.Text;
+        // texto longo ("ESCOLHER PASTA", "TENTAR NOVAMENTE"): letra e espaçamento menores, como no botão do port
+        var longText = ContinueText.Text.Length > 10;
+        ContinueText.FontSize = longText ? 13 : 16;
+        ContinueText.LetterSpacing = longText ? 1.5 : 3;
         ContinueIcon.Data = PrimaryIcon.Data;
         ContinueIcon.IsVisible = PrimaryIcon.IsVisible;
         ContinuePlayBtn.IsEnabled = PrimaryBtn.IsEnabled;

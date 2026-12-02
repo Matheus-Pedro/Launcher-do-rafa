@@ -7192,6 +7192,12 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoLibrary(false);
                 break;
+            case "librarypasta": // a biblioteca com o botão de texto longo (ESCOLHER PASTA)
+                SetStatus(T("Selecione a pasta do jogo: o Victory fica numa pasta dentro dela."), Yellow);
+                Progress.IsVisible = false;
+                SetPrimary(T("ESCOLHER PASTA"), FolderIcon, null);
+                DemoLibrary(false);
+                break;
             case "library" or "librarymin":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
