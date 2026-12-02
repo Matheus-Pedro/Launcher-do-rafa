@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.73 · 02/12/2026
 - 📝 NOVO: REPORTAR UM PROBLEMA (menu Reports). Conte o que aconteceu, anexe até 4 prints (arraste, cole com Ctrl+V ou escolha) e mande: o launcher já leva junto o seu PC, a versão do port, as configurações e o log, sem o seu nome. A resposta da equipe aparece em MEUS REPORTS, e o launcher avisa quando chega.
 
 ## v3.0.72 · 02/12/2026
