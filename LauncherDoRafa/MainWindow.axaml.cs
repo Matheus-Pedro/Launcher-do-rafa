@@ -1729,6 +1729,15 @@ public partial class MainWindow : Window
 
     /// <summary>O jogo sumiu com o script do port ainda aberto (o mandy entre preparar os shaders e abrir o jogo).</summary>
     private bool _gameGap;
+    /// <summary>
+    /// Quando o jogo sumiu (null = está aberto). O Victory e a família se reiniciam sozinhos: o aquecimento da primeira
+    /// abertura de uma versão nova (VICTORY_WARMUP_RESTART: joga alguns segundos, fecha e abre de novo) e o menu F1 depois
+    /// de uma opção que pede reinício (fecha e abre outro 3 s depois). Sem esperar, a partida acabava "curta" no reinício e
+    /// a de verdade ficava sem acompanhar (sem FPS, sem relatório de queda, sem "jogando").
+    /// </summary>
+    private DateTime? _gameGoneSince;
+    /// <summary>Quanto o launcher espera o jogo voltar antes de dar a partida por encerrada.</summary>
+    private static readonly TimeSpan RestartGrace = TimeSpan.FromSeconds(10);
 
     private void TrackStarter(Process? p)
     {
@@ -1815,6 +1824,7 @@ public partial class MainWindow : Window
             _gameExitCode = null;
             _memoryGuardTripped = false;
             _memoryLowTicks = 0;
+            _gameGoneSince = null;
             _gameSeen = GameRunningCheap();
             // o programa do port já abre no JOGAR (Victory, sixmoon): a partida começa agora, não "quando aparecer"
             if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
@@ -1836,6 +1846,7 @@ public partial class MainWindow : Window
             {
                 if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); } // a partida começa no jogo de verdade
                 _gameGap = false;
+                _gameGoneSince = null; // voltou (um reinício dele mesmo): a mesma partida continua
                 // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
                 // controle nos últimos 5 s), e sem os 3 primeiros minutos (abertura, menu principal, a primeira
                 // compilação de shaders: dão FPS de 300 no menu ou de 10 compilando). Os de menu e de tela de
@@ -1865,6 +1876,25 @@ public partial class MainWindow : Window
             // espera o jogo fechar. Entre os dois, o jogo ainda não fechou: antes a partida virava "curta" e a queda
             // do jogo de verdade só aparecia na próxima abertura do launcher.
             if (_gameSeen && IsMandy && StarterAlive()) { _gameGap = true; UpdatePortLoading(); return; }
+            // Leila: fechou no aquecimento (gravou a marca): abre de novo, como o launcher dele, e a partida continua
+            if (_gameSeen && IsLeila && _leilaWarmupMark is { } warmed && File.Exists(warmed))
+            {
+                _leilaWarmupMark = null;
+                try
+                {
+                    StartLeila(afterWarmup: true);
+                    SetStatus(T("Leila: reiniciando uma vez depois da primeira abertura desta versão (o aquecimento, como no launcher dele)."), Green);
+                }
+                catch (Exception ex) { Debug.WriteLine($"leila: o reinício do aquecimento falhou: {ex.Message}"); }
+                _gameGoneSince ??= DateTime.Now;
+                return;
+            }
+            // sumiu depois de aberto: espera uns segundos, o jogo pode estar se reiniciando sozinho (aquecimento, menu F1)
+            if (_gameSeen)
+            {
+                _gameGoneSince ??= DateTime.Now;
+                if (DateTime.Now - _gameGoneSince.Value < RestartGrace) return;
+            }
             // fechou (ou nem chegou a abrir): JOGAR de novo
             _gameWatch?.Stop();
             _gameWatch = null;
@@ -2238,8 +2268,8 @@ public partial class MainWindow : Window
         try
         {
             if (!File.Exists(file) || File.GetLastWriteTime(file) < since.AddSeconds(-5)) return null;
-            var last = Tail(file).Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0);
-            return last is null ? null : last.Length > 300 ? last[..300] : last;
+            var reason = ErrorReports.StartFailureReason(Tail(file));
+            return reason is null ? null : reason.Length > 300 ? reason[..300] : reason;
         }
         catch { return null; }
     }
@@ -2261,7 +2291,7 @@ public partial class MainWindow : Window
         var portName = PortWithVersion;
         var version = Installed?.Tag ?? "";
         var dir = PortLogDir(port);
-        var played = seen ? DateTime.Now - _gameSeenAt : TimeSpan.Zero;
+        var played = seen ? (_gameGoneSince ?? DateTime.Now) - _gameSeenAt : TimeSpan.Zero; // até o jogo sumir, sem a espera do reinício
         var settingsNow = PortSettingsNow(); // as do arquivo do port: inclui o que mudaram no F1 durante o jogo
         var samples = _fpsSamples.ToList();
         _fpsSamples.Clear();
@@ -2516,10 +2546,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>JOGAR do Leila: o victory.exe dele direto ("run"), com as variáveis e o settings.xml das escolhas do CONFIGURAR.</summary>
-    private void StartLeila()
+    /// <summary>O aquecimento do Leila em andamento: a marca que o motor grava antes de fechar (null = sem aquecimento).</summary>
+    private string? _leilaWarmupMark;
+
+    private void StartLeila(bool afterWarmup = false)
     {
         var exe = LeilaExe ?? throw new InvalidOperationException(T("Não achei o victory.exe do Leila. Clique em tentar de novo para baixar outra vez."));
-        var psi = Leila.PlayInfo(exe, _settings.GamePath, Leila.Current(_settings), withModMenu: _gameWithMods);
+        // primeira abertura desta versão do motor: o aquecimento (ele fecha uma vez e o launcher abre de novo, no RestartGrace)
+        var mark = afterWarmup ? null : Leila.WarmupMark(exe);
+        _leilaWarmupMark = mark is not null && !File.Exists(mark) ? mark : null;
+        var psi = Leila.PlayInfo(exe, _settings.GamePath, Leila.Current(_settings), withModMenu: _gameWithMods, warmupMark: _leilaWarmupMark);
         ApplyExtraEnv(psi, Leila.Key);
         TrackStarter(StartPort(psi, Leila.Key));
     }

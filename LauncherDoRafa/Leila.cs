@@ -172,8 +172,30 @@ public static class Leila
         return psi;
     }
 
-    /// <summary>JOGAR: "run" com as escolhas; antes, as opções gráficas no settings.xml do jogo (como o launcher dele).</summary>
-    public static ProcessStartInfo PlayInfo(string exe, string game, IReadOnlyDictionary<string, string> o, bool withModMenu)
+    /// <summary>
+    /// A marca de "esta versão do motor já foi aquecida": %LOCALAPPDATA%\Leila\home\warmed\&lt;16 primeiros do SHA-256 do
+    /// victory.exe&gt;.txt (o engine.txt ao lado dele traz o SHA-256 na segunda linha), a mesma do launcher dele. null = sem
+    /// o engine.txt (não dá para saber a versão: não aquece).
+    /// </summary>
+    public static string? WarmupMark(string exe)
+    {
+        try
+        {
+            var lines = File.ReadAllLines(Path.Combine(Path.GetDirectoryName(exe)!, "engine.txt"));
+            var sha = lines.Length > 1 ? lines[1].Trim() : "";
+            return sha.Length >= 16 ? Path.Combine(VictoryHome, "warmed", sha[..16] + ".txt") : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// JOGAR: "run" com as escolhas; antes, as opções gráficas no settings.xml do jogo (como o launcher dele).
+    /// warmupMark: a primeira abertura desta versão do motor (play() do launcher dele, launch.rs): o jogo joga uns
+    /// segundos depois de entrar no mundo, grava a marca e fecha (VICTORY_WARMUP_RESTART), e o launcher abre de novo. A
+    /// primeira partida de um victory.exe novo fica em uns 14 fps com o DLSS e a geração de quadros (o cache do driver,
+    /// menu.rs do VIctory); a segunda já é normal.
+    /// </summary>
+    public static ProcessStartInfo PlayInfo(string exe, string game, IReadOnlyDictionary<string, string> o, bool withModMenu, string? warmupMark = null)
     {
         try { GameSettings.Apply(DataDir, o); } catch { /* sem o settings.xml (o jogo ainda não rodou), fica o do jogo */ }
         var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, CreateNoWindow = true };
@@ -183,6 +205,14 @@ public static class Leila
         psi.ArgumentList.Add(Console(o));
         psi.ArgumentList.Add("--execute");
         With(psi, exe, o, withModMenu);
+        if (warmupMark is not null)
+        {
+            // como o launcher dele: o "reinício" do aquecimento só fecha o jogo (cmd /c exit); quem abre de novo é o launcher
+            psi.Environment["VICTORY_WARMUP_RESTART"] = "10";
+            psi.Environment["VICTORY_WARMUP_MARK"] = warmupMark;
+            psi.Environment["VICTORY_MENU_PLAY"] = "cmd.exe";
+            psi.Environment["VICTORY_MENU_ARGS"] = "/c exit";
+        }
         Directory.CreateDirectory(LogDir);
         psi.Environment["VICTORY_LOG_FILE"] = Path.Combine(LogDir, $"game-{DateTimeOffset.Now.ToUnixTimeSeconds()}.log");
         return psi;

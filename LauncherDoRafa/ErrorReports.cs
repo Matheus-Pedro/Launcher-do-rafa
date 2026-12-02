@@ -240,10 +240,51 @@ public static class ErrorReports
     /// Erros que já se sabe o que são: a pessoa recebe o que fazer (em vez de achar que é bug), e o relatório vai sem
     /// log, só para a conta. Lê o texto do erro (a linha da queda ou a mensagem).
     /// </summary>
+    /// <summary>
+    /// Por que o port não abriu, do que ele escreveu na janela (o arquivo do JOGAR). A última linha costuma ser o "pause"
+    /// do script ("Pressione qualquer tecla para continuar"): o motivo de verdade vem antes, no "Error: ..." e no "Caused by:"
+    /// (o RAZDA4A XEN, o Victory e a família escrevem assim). Visto no painel em 02/12: DLL do FSR faltando, DLL do jogo
+    /// corrompida, DLLs do jogo faltando e placa sem Direct3D 12, todos chegando só como "Pressione qualquer tecla".
+    /// </summary>
+    public static string? StartFailureReason(string tail)
+    {
+        static bool Pause(string l) =>
+            Regex.IsMatch(l, @"^(pressione qualquer tecla|press any key|presione cualquier tecla|appuyez sur une touche|нажмите любую клавишу)", RegexOptions.IgnoreCase);
+        var lines = tail.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !Pause(l)).ToList();
+        if (lines.Count == 0) return null;
+        // o último "Error: ..." e o que vem no "Caused by:" logo depois (a causa de verdade)
+        var e = lines.FindLastIndex(l => l.StartsWith("Error:", StringComparison.Ordinal));
+        if (e >= 0)
+        {
+            var error = lines[e]["Error:".Length..].Trim();
+            var c = lines.FindIndex(e + 1, l => l.StartsWith("Caused by:", StringComparison.Ordinal));
+            var cause = c >= 0 && c + 1 < lines.Count ? lines[c + 1].Trim() : null;
+            return cause is { Length: > 0 } ? $"{error}: {cause}" : error;
+        }
+        return lines[^1];
+    }
+
     public static KnownProblem? Classify(string? text)
     {
         if (string.IsNullOrEmpty(text)) return null;
         var t = text.ToLowerInvariant();
+        // placa sem Direct3D 12 no nível que o jogo pede (GT 730, placas de vídeo antigas): antes do "device removed",
+        // porque o 0x887A0004 (DXGI_ERROR_UNSUPPORTED) também aparece aqui e virava "a placa parou de responder"
+        if (t.Contains("there is no host gpu") || t.Contains("no host d3d12 device"))
+            return new KnownProblem("sem_d3d12", Tr.T("Sua placa de vídeo não roda o Direct3D 12 do jogo (placas antigas, como a GT 730, ou sem driver de vídeo instalado). Atualize o driver da placa; se continuar, o jogo precisa de uma placa mais nova."),
+                FixAction.Driver, Tr.T("ATUALIZAR O DRIVER"));
+        // uma DLL do jogo vazia ou cortada (cópia incompleta, ou zerada pelo disco ou pelo antivírus)
+        if (t.Contains("malformed image") || t.Contains("could not read file magic"))
+            return new KnownProblem("arquivos_jogo", Tr.T("Um arquivo do jogo está vazio ou corrompido (veja o nome no erro: libHttpClient.GDK.dll, XboxBvhBuilder.dll...). Copie a pasta do jogo de novo, inteira, de uma cópia só. Em SEU PC ESTÁ PRONTO? o launcher confere os arquivos do jogo."),
+                FixAction.None, "");
+        // as DLLs do próprio jogo não estão na pasta (a pasta escolhida não é a do jogo, ou a cópia veio pela metade)
+        if (t.Contains("own dlls are missing") || t.Contains("the package is incomplete"))
+            return new KnownProblem("arquivos_jogo", Tr.T("Faltam arquivos do jogo na pasta escolhida (libHttpClient.GDK.dll, XboxBvhBuilder.dll, Bink2Scarlett.dll...): ela não é a pasta do jogo inteira, ou a cópia veio pela metade. Escolha a pasta que tem o game_scarlett_master.exe e todas as DLLs do jogo."),
+                FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA"));
+        // a DLL do FSR da pasta do port não carregou: faltando (o antivírus apaga) ou de outra versão
+        if (t.Contains("fidelityfx") && (t.Contains("did not load") || t.Contains("os error 126")))
+            return new KnownProblem("port_incompleto", Tr.T("Falta um arquivo do port (as DLLs do FSR, na pasta fidelityfx): o antivírus costuma apagar. Adicione a pasta do jogo nas exclusões do antivírus e reinstale o port em VERSÕES (a mesma versão serve)."),
+                FixAction.Versions, Tr.T("REINSTALAR EM VERSÕES"));
         if (t.Contains("memory allocation of") || t.Contains("0x8007000e") || t.Contains("recursos de memória insuficientes")
             || t.Contains("out of memory") || t.Contains("e_outofmemory") || t.Contains("not enough memory"))
             return new KnownProblem("sem_memoria", Tr.T("O Windows ficou sem memória (RAM + memória virtual). Deixe a memória virtual em \"Gerenciado pelo sistema\" num SSD com uns 30 GB livres e feche o que pesa (navegador, gravação de tela) antes de jogar."),
@@ -268,6 +309,12 @@ public static class ErrorReports
         if (t.Contains("+0x1ce6e13") || t.Contains("+0x29defb1"))
             return new KnownProblem("arquivos_jogo", Tr.T("O jogo parou ao conferir os próprios arquivos: algum arquivo .rpf da pasta do jogo está incompleto, zerado ou é de outra cópia. Baixe a pasta do jogo de novo (de uma cópia só, completa) ou troque os arquivos com defeito. Em SEU PC ESTÁ PRONTO? o launcher aponta quais."),
                 FixAction.None, "");
+        // cool_fox: cai 2 a 3 s depois de abrir, logo depois de a placa recusar pipelines do jogo ("host pipeline refused ...
+        // 0x80070057"), lendo um ponteiro nulo em +0xb5a5f8. Painel, 25/11 a 02/12: 73 quedas em 34 PCs, quase todas em
+        // placas mais antigas ou mais fracas (GTX 1650/1660/1080 Ti, RX 580/5600 XT/6600M). É do port: o que resolve é outro port.
+        if (t.Contains("+0xb5a5f8"))
+            return new KnownProblem("port_placa", Tr.T("Este port caiu logo na abertura com a sua placa de vídeo (a placa recusou partes do jogo). Isso acontece no cool_fox com várias placas. Experimente outro port: o VIctory AMD ou o sixmoon nas AMD, o Victory NVIDIA ou o sixmoon nas NVIDIA."),
+                FixAction.ChangePort, Tr.T("TROCAR DE PORT"));
         // 0xc0e90002 (STATUS_SYSTEM_INTEGRITY_POLICY_VIOLATION) ou o Win32 4551: o Controle Inteligente de Aplicativos (ou
         // uma política de controle de aplicativos) barrou a cópia do jogo que o port prepara (victory-image-....dll, sem
         // assinatura). Aparece como "Imagem Incorreta ... não foi projetado para ser executado no Windows".

@@ -8,6 +8,11 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- ⚡ Leila: na primeira vez de cada versão nova, o jogo faz o "aquecimento" do launcher do Leila (fecha uma vez e abre de novo sozinho). Sem isso, a primeira partida de uma versão nova podia ficar em uns 14 FPS com o DLSS e a geração de quadros.
+- 🛠️ Quando o jogo se reinicia sozinho (o aquecimento da primeira abertura de uma versão nova, ou uma opção do F1 que pede reiniciar), o launcher espera ele voltar: antes ele achava que o jogo tinha fechado, parava de acompanhar a partida e não avisava se ela caísse depois.
+- 🩺 Quando o jogo não abre, o launcher agora mostra o motivo de verdade (antes, no RAZDA4A XEN, o aviso era só "Pressione qualquer tecla"): DLL do FSR apagada pelo antivírus, arquivo do jogo corrompido ou faltando, ou placa sem Direct3D 12, cada um com o que fazer.
+- 🩺 cool_fox: quando ele cai logo na abertura por não rodar na sua placa (a queda mais comum dele), o launcher avisa e oferece trocar para o port que menos cai na sua placa.
+- 🛠️ O launcher não fecha mais sozinho quando uma parte dele some com ele aberto (o torrent dos presentes, os avisos da janela), e avisa quando é aberto de dentro do .zip (extraia antes).
 - 🛠️ LDR Menu e Z-ROX: o que eles guardam (os lugares salvos e o idioma do LDR Menu, as roupas do Z-ROX) não ficava salvo na primeira vez num port ("can't create the mod's folder"). Agora a pasta é criada antes do jogo abrir.
 
 ## v3.0.76 · 02/12/2026

@@ -49,6 +49,7 @@ internal static class Program
             SaveCrash(e.ExceptionObject as Exception);
             if (MissingPart(e.ExceptionObject as Exception)) ShowBrokenLauncher(); // ex.: MonoTorrent faltando ao abrir o presente
         };
+        WarnIfInsideZip();
         try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
         catch (Exception ex) when (MissingPart(ex))
         {
@@ -95,6 +96,32 @@ internal static class Program
         catch { /* sem nem isso: o erro fica guardado e vai no próximo relatório */ }
     }
 
+    /// <summary>
+    /// Aberto de dentro do .zip (duplo clique no .zip pelo Explorer): o Windows extrai o .exe para uma pasta temporária
+    /// (%TEMP%\Temp1_...zip) e apaga depois. As partes do launcher que ele carrega só mais tarde (o torrent, os avisos do
+    /// Avalonia) somem no meio e ele cai com "arquivo não encontrado", e a atualização automática não acha onde gravar.
+    /// Avisa uma vez, a cada abertura assim, e segue.
+    /// </summary>
+    private static void WarnIfInsideZip()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            var exe = Environment.ProcessPath ?? "";
+            var temp = Path.GetTempPath();
+            var insideZip = exe.StartsWith(temp, StringComparison.OrdinalIgnoreCase)
+                && (exe.Contains(".zip\\", StringComparison.OrdinalIgnoreCase) || exe.Contains("\\Temp1_", StringComparison.OrdinalIgnoreCase)
+                    || exe.Contains("\\Rar$", StringComparison.OrdinalIgnoreCase) || exe.Contains("\\7z", StringComparison.OrdinalIgnoreCase));
+            if (!insideZip) return;
+            MessageBoxW(IntPtr.Zero,
+                "O Launcher do Rafa foi aberto de dentro do arquivo .zip (o Windows abre de uma pasta temporária e apaga depois).\n\n" +
+                "Assim ele pode fechar sozinho no meio e não consegue se atualizar. Extraia o LauncherDoRafa.exe para uma pasta " +
+                "(por exemplo, a Área de Trabalho ou C:\\Jogos) e abra por lá.",
+                "Launcher do Rafa", 0x30 /* MB_ICONWARNING */);
+        }
+        catch { /* sem aviso: segue */ }
+    }
+
     private static void ShowUnsupportedSystem()
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -126,6 +153,8 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            .WithInterFont()
-            .LogToTrace();
+            .WithInterFont();
+    // Sem o .LogToTrace(): o TraceLogSink do Avalonia carrega o System.Diagnostics.TraceSource na primeira mensagem, e
+    // quando essa DLL não carrega (painel, 25/11 a 02/12: 14 PCs, até a v3.0.70, vindo do watchdog do compositor), o
+    // launcher caía só por tentar escrever um aviso. Os avisos do Avalonia não vão para lugar nenhum que alguém leia.
 }
