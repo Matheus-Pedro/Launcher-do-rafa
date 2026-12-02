@@ -102,6 +102,7 @@ public partial class MainWindow : Window
         ModMenu.SetForNextLaunch(false); // o port só liga o mod menu no JOGAR COM MOD MENU
         // a chavinha do MOD MENU: lembra a escolha; ligada, o JOGAR abre com o mod menu
         ModToggle.IsChecked = _settings.ModMenuOn;
+        InitModEngine();
         ModPlayBtn.BorderBrush = new SolidColorBrush(Color.Parse(_settings.ModMenuOn ? "#FF2A6D" : "#38FFFFFF"));
         ModToggle.IsCheckedChanged += (_, _) =>
         {
@@ -926,8 +927,9 @@ public partial class MainWindow : Window
         try
         {
             // o port herda a variável do launcher na hora em que abre: "1" só durante esse Start
-            ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey));
+            ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey), ModMenuEngine);
             _gameWithMods = withMods && ModMenu.Supported(PortKey);
+            _gameModEngine = ModMenuEngine;
             GameSplash.AllowGameToTakeFocus(); // o jogo (aberto sem janela preta) pode ficar na frente, com o controle respondendo
             _ = GameSplash.FocusGameWindowAsync(TimeSpan.FromMinutes(10), _cts.Token);
             var (consoleFiles, consoleDirs) = GameConsoleSources(PortKey);
@@ -2220,7 +2222,9 @@ public partial class MainWindow : Window
             // a partida, para a conta de compatibilidade (funcionou ou não, e o FPS)
             var (avg, low, fg, used) = FpsStats(samples);
             var result = !seen ? "nao_abriu" : crash is not null ? "caiu" : "ok";
-            var modReport = withMods ? ModMenu.Report(gameDir, modTag, started) : null;
+            var modReport = !withMods ? null
+                : _gameModEngine == ModMenu.EngineZrox ? ModMenu.ReportZrox(port, gameDir, modTag, started)
+                : ModMenu.Report(gameDir, modTag, started);
             _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
                 { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg, ModMenu = modReport });
             var menuInvisible = ModMenu.MenuInvisible(modReport);
@@ -3093,12 +3097,15 @@ public partial class MainWindow : Window
     private bool _primaryIsPlay;
     /// <summary>O jogo aberto agora foi pelo botão MOD MENU (a partida leva o resumo do menu para o painel).</summary>
     private bool _gameWithMods;
+    /// <summary>O mod menu da partida em andamento (o que foi escolhido no JOGAR).</summary>
+    private string _gameModEngine = ModMenu.EngineShvi;
+    private string ModMenuEngine => ModMenu.NormalizeEngine(_settings.ModMenuEngine);
     /// <summary>Já existe uma release do mod menu para baixar (ou ele já está instalado): só então o botão aparece.</summary>
     private bool _modMenuAvailable;
 
     private void UpdateModPlay() =>
         ModPlayBtn.IsVisible = _primaryIsPlay && ModMenu.Supported(PortKey)
-                               && (PreviewMode || _modMenuAvailable || (HasFolder && ModMenu.Installed(PortKey, _settings.GamePath)));
+                               && (PreviewMode || _modMenuAvailable || (HasFolder && ModMenu.Installed(PortKey, _settings.GamePath, ModMenuEngine)));
 
     /// <summary>
     /// Ao abrir: tem mod menu publicado? (o endereço fixo da release "modmenu"; sem ele, a lista de releases). Se já
@@ -3125,7 +3132,7 @@ public partial class MainWindow : Window
     private async Task UpdateModMenuQuietlyAsync()
     {
         var game = _settings.GamePath;
-        foreach (var port in ModMenu.Ports.Where(p => ModMenu.Installed(p, game)))
+        foreach (var port in ModMenu.Ports.Where(p => ModMenu.Installed(p, game) || ModMenu.Installed(p, game, ModMenu.EngineZrox)))
         {
             try
             {
@@ -3145,7 +3152,7 @@ public partial class MainWindow : Window
         if (!HasFolder || !ModMenu.Supported(PortKey)) return true;
         try { await _modMenuUpdate; } catch { /* falhou: confere de novo abaixo */ }
         var game = _settings.GamePath;
-        var have = ModMenu.Installed(PortKey, game);
+        var have = ModMenu.Installed(PortKey, game, ModMenuEngine);
         string? latest = null;
         try
         {
@@ -3165,7 +3172,7 @@ public partial class MainWindow : Window
             {
                 if (p.total > 0) { Progress.IsIndeterminate = false; Progress.Value = 100.0 * p.done / p.total; }
             });
-            _settings.ModMenuTag = await ModMenu.InstallAsync(_cfg, PortKey, game, progress, _cts.Token);
+            _settings.ModMenuTag = await ModMenu.InstallAsync(_cfg, PortKey, game, progress, _cts.Token, ModMenuEngine);
             _settings.Save();
             return true;
         }

@@ -1,0 +1,31 @@
+Z-ROX NO LAUNCHER DO RAFA (em teste) - só modo história
+======================================================
+
+O que é
+  O Z-ROX é um mod menu para os ports do VIctory (GPL-3.0-or-later). O launcher usa o código dele, compilado no
+  GitHub do Launcher do Rafa (workflow "Mod menu"), e NÃO o Z-ROX.exe original.
+
+Por que sem o Z-ROX.exe
+  O Z-ROX.exe liga o menu de FORA do jogo: abre os programas do PC procurando o jogo, reserva memória executável nele
+  e reescreve o código. É o que um vírus faz, e o Windows acusa como cavalo de troia.
+  Aqui, a zrox_rafa.dll liga o mesmo menu de DENTRO do port: o Carregador do Rafa (d3dcompiler_47.dll, que o port já
+  carrega) a chama no momento em que o port acaba de mapear o jogo. Nenhum outro programa é aberto e nenhum arquivo
+  do jogo é mudado.
+
+Como usar
+  No launcher, no botão MOD MENU ao lado do JOGAR: clique no nome embaixo de "MOD MENU" e escolha Z-ROX. Ligue a
+  chavinha e clique em JOGAR. No jogo: F4 (ou RB + seta para a esquerda no controle) abre o menu.
+  Atalhos: F5 veículo, F6 armas, F7 tira o procurado, F8 nunca procurado, F9 invencível, F10 companheiro,
+  F11 objeto, F12 inspeção (no log).
+
+Precisa do game_scarlett_master.exe 1.0.2.1 (a mesma versão do resto do launcher). Em outra versão, a zrox_rafa.dll
+não liga e o jogo abre normal, sem o menu (o motivo fica no log).
+
+Logs (vão no REPORTAR UM PROBLEMA do launcher)
+  zrox\zrox_rafa.log     se o Z-ROX ligou, ou por que não
+  zrox\rafa_loader.log   o Carregador do Rafa
+  zrox.log               o que o Z-ROX fez no jogo (ao lado do .exe do port)
+
+Código-fonte
+  O Z-ROX: mods/zrox/upstream no repositório do Launcher do Rafa (github.com/RParagon/Launcher-do-rafa), como veio
+  do autor. A ligação de dentro do port: mods/zrox/rafa. Licença: LICENSE.txt (GPL-3.0).

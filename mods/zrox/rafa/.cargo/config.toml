@@ -1,0 +1,8 @@
+# A DLL é carregada pelo Carregador do Rafa (MinGW) dentro do port: compila com o MinGW também (dá para compilar no
+# Linux, como o carregador). O trainer do Z-ROX continua no alvo MSVC dele (rust-lld, sem bibliotecas do Windows).
+[build]
+target = "x86_64-pc-windows-gnu"
+
+[target.x86_64-pc-windows-gnu]
+linker = "x86_64-w64-mingw32-gcc"
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,32 @@
+[package]
+name = "zrox-rafa"
+description = "Z-ROX no Launcher do Rafa: liga o trainer do Z-ROX no jogo de dentro do próprio port (pelo Carregador do Rafa), sem injetor externo."
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+# um workspace só dela (o upstream tem o dele)
+[workspace]
+
+[lib]
+name = "zrox_rafa"
+crate-type = ["cdylib"]
+
+[dependencies]
+zrox-patch = { path = "../upstream/crates/zrox-patch" }
+zrox-layout = { path = "../upstream/crates/zrox-layout" }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_System_Memory",
+    "Win32_System_Kernel",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+] }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

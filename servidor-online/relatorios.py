@@ -300,7 +300,9 @@ def _mod_menu_json(v):
              "loader": _s(v.get("loader"), 24), "shvi": _s(v.get("shvi"), 24), "note": _s(v.get("note"), 100),
              "hint": bool(v.get("hint")),
              # o desenho do menu na tela: desenhando / falhou / outra_tela / nao_ligou (F4 "não abre" com os atalhos funcionando)
-             "overlay": _s(v.get("overlay"), 24), "overlay_note": _s(v.get("overlay_note"), 100)}
+             "overlay": _s(v.get("overlay"), 24), "overlay_note": _s(v.get("overlay_note"), 100),
+             # qual mod menu: shvi (o Menu do Rafa) ou zrox (o Z-ROX); sem o campo, as partidas antigas: shvi
+             "engine": "zrox" if v.get("engine") == "zrox" else "shvi"}
     return json.dumps(clean, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -314,7 +316,8 @@ def mod_menu_summary(c, since):
             m = json.loads(r["mod_menu"])
         except ValueError:
             continue
-        g = groups.setdefault((r["port"], m.get("tag") or "?"), {"port": r["port"], "tag": m.get("tag") or "?", "pcs": set(),
+        engine = m.get("engine") or "shvi"
+        g = groups.setdefault((r["port"], engine, m.get("tag") or "?"), {"port": r["port"], "engine": engine, "tag": m.get("tag") or "?", "pcs": set(),
                               "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
                               "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0})
         g["pcs"].add(r["pc"])
@@ -330,17 +333,17 @@ def mod_menu_summary(c, since):
             # onde parou: no carregador, ou (se ele ligou) no ScriptHook VI
             stage = m["loader"] if m["loader"] != "ligou" else "shvi:" + (m.get("shvi") or "?")
             short = (r["minutes"] or 0) < 3
-            x = stages.setdefault((r["port"], stage), {"port": r["port"], "stage": stage, "count": 0, "short": 0})
+            x = stages.setdefault((r["port"], engine, stage), {"port": r["port"], "engine": engine, "stage": stage, "count": 0, "short": 0})
             x["count"] += 1
             x["short"] += 1 if short else 0
             if m.get("note"):
-                n = notes.setdefault((r["port"], m["note"]), {"port": r["port"], "note": m["note"], "count": 0})
+                n = notes.setdefault((r["port"], m["note"]), {"port": r["port"], "engine": engine, "note": m["note"], "count": 0})
                 n["count"] += 1
-        if m.get("started") and m.get("overlay") and m["overlay"] != "desenhando":
+        if engine == "shvi" and m.get("started") and m.get("overlay") and m["overlay"] != "desenhando":
             # ligou, mas o menu não apareceu na tela: conta no grupo e entra em "por que não ligou" com o motivo
             g["invisible"] += 1
             stage = "overlay:" + m["overlay"]
-            x = stages.setdefault((r["port"], stage), {"port": r["port"], "stage": stage, "count": 0, "short": 0})
+            x = stages.setdefault((r["port"], engine, stage), {"port": r["port"], "engine": engine, "stage": stage, "count": 0, "short": 0})
             x["count"] += 1
             x["short"] += 1 if (r["minutes"] or 0) < 3 else 0
             if m.get("overlay_note"):
@@ -354,7 +357,7 @@ def mod_menu_summary(c, since):
         g["with_faults"] += 1 if m.get("faults") else 0
         for f in m.get("faults") or []:
             option, _, native = f.partition("|")
-            x = faults.setdefault((r["port"], option, native), {"port": r["port"], "option": option, "native": native,
+            x = faults.setdefault((r["port"], engine, option, native), {"port": r["port"], "engine": engine, "option": option, "native": native,
                                                                "count": 0, "pcs": set(), "crashed": 0})
             x["count"] += 1
             x["pcs"].add(r["pc"])

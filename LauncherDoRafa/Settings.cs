@@ -177,6 +177,8 @@ public sealed class Settings
     public string ModMenuTag { get; set; } = "";
     /// <summary>A chavinha do MOD MENU (visual novo): ligada, o JOGAR abre com o mod menu.</summary>
     public bool ModMenuOn { get; set; }
+    /// <summary>Qual mod menu o JOGAR COM MOD MENU liga: "shvi" (o Menu do Rafa, pelo ScriptHook VI) ou "zrox" (o Z-ROX).</summary>
+    public string ModMenuEngine { get; set; } = ModMenu.EngineShvi;
     /// <summary>O botão que acompanha o PendingTip (FixAction) e o texto dele.</summary>
     public FixAction PendingTipFix { get; set; }
     public string PendingTipFixLabel { get; set; } = "";

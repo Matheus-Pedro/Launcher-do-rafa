@@ -129,7 +129,7 @@ public partial class MainWindow
         if (port == PortKey) items.Add(T("As configurações do port"));
         if (sessions > 0) items.Add(F("As últimas partidas ({0})", Math.Min(5, sessions)));
         if (File.Exists(GameLogFile(port))) items.Add(T("O fim do log do jogo"));
-        if (_settings.ModMenuOn && HasFolder && File.Exists(Path.Combine(ModMenu.ShviDir(_settings.GamePath), "shvi.log"))) items.Add(T("O log do mod menu"));
+        if (_settings.ModMenuOn && ModLogs(port).Count > 0) items.Add(ModMenuEngine == ModMenu.EngineZrox ? T("O log do Z-ROX") : T("O log do mod menu"));
         foreach (var text in items)
             ReportAutoList.Children.Add(new StackPanel
             {
@@ -149,6 +149,7 @@ public partial class MainWindow
         {
             ["instalado"] = HasFolder ? _settings.InstalledFor(_settings.GamePath, port)?.Tag : null,
             ["mod_menu"] = _settings.ModMenuOn,
+            ["mod_menu_engine"] = ModMenuEngine,
             ["canal"] = AppInfo.IsBeta ? "beta" : "normal",
         };
         if (port == PortKey)
@@ -168,14 +169,25 @@ public partial class MainWindow
     {
         var sb = new StringBuilder();
         if (File.Exists(GameLogFile(port))) sb.Append(ErrorReports.Tail(GameLogFile(port)));
-        var shvi = HasFolder ? Path.Combine(ModMenu.ShviDir(_settings.GamePath), "shvi.log") : "";
-        if (_settings.ModMenuOn && File.Exists(shvi))
-        {
-            var mod = ErrorReports.Tail(shvi);
-            sb.Append("\n\n===== mod menu (shvi.log) =====\n").Append(mod.Length > 120_000 ? mod[^120_000..] : mod);
-        }
+        if (_settings.ModMenuOn)
+            foreach (var file in ModLogs(port))
+            {
+                var mod = ErrorReports.Tail(file);
+                sb.Append($"\n\n===== mod menu ({Path.GetFileName(file)}) =====\n").Append(mod.Length > 120_000 ? mod[^120_000..] : mod);
+            }
         var text = ErrorReports.Redact(sb.ToString());
         return text.Length > 400_000 ? text[^400_000..] : text;
+    }
+
+    /// <summary>Os logs do mod menu escolhido que existem: o shvi.log (Menu do Rafa) ou o zrox_rafa.log e o zrox.log (Z-ROX).</summary>
+    private List<string> ModLogs(string port)
+    {
+        if (!HasFolder) return [];
+        var game = _settings.GamePath;
+        var files = ModMenuEngine == ModMenu.EngineZrox
+            ? new[] { Path.Combine(ModMenu.ZroxDir(game), "zrox_rafa.log"), Path.Combine(ModMenu.PortDir(port, game) ?? game, "zrox.log") }
+            : new[] { Path.Combine(ModMenu.ShviDir(game), "shvi.log") };
+        return files.Where(File.Exists).ToList();
     }
 
     // ------------------------------------------------------------------ prints
