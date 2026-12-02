@@ -1876,6 +1876,19 @@ public partial class MainWindow : Window
             // espera o jogo fechar. Entre os dois, o jogo ainda não fechou: antes a partida virava "curta" e a queda
             // do jogo de verdade só aparecia na próxima abertura do launcher.
             if (_gameSeen && IsMandy && StarterAlive()) { _gameGap = true; UpdatePortLoading(); return; }
+            // Leila: fechou no aquecimento (gravou a marca): abre de novo, como o launcher dele, e a partida continua
+            if (_gameSeen && IsLeila && _leilaWarmupMark is { } warmed && File.Exists(warmed))
+            {
+                _leilaWarmupMark = null;
+                try
+                {
+                    StartLeila(afterWarmup: true);
+                    SetStatus(T("Leila: reiniciando uma vez depois da primeira abertura desta versão (o aquecimento, como no launcher dele)."), Green);
+                }
+                catch (Exception ex) { Debug.WriteLine($"leila: o reinício do aquecimento falhou: {ex.Message}"); }
+                _gameGoneSince ??= DateTime.Now;
+                return;
+            }
             // sumiu depois de aberto: espera uns segundos, o jogo pode estar se reiniciando sozinho (aquecimento, menu F1)
             if (_gameSeen)
             {
@@ -2533,10 +2546,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>JOGAR do Leila: o victory.exe dele direto ("run"), com as variáveis e o settings.xml das escolhas do CONFIGURAR.</summary>
-    private void StartLeila()
+    /// <summary>O aquecimento do Leila em andamento: a marca que o motor grava antes de fechar (null = sem aquecimento).</summary>
+    private string? _leilaWarmupMark;
+
+    private void StartLeila(bool afterWarmup = false)
     {
         var exe = LeilaExe ?? throw new InvalidOperationException(T("Não achei o victory.exe do Leila. Clique em tentar de novo para baixar outra vez."));
-        var psi = Leila.PlayInfo(exe, _settings.GamePath, Leila.Current(_settings), withModMenu: _gameWithMods);
+        // primeira abertura desta versão do motor: o aquecimento (ele fecha uma vez e o launcher abre de novo, no RestartGrace)
+        var mark = afterWarmup ? null : Leila.WarmupMark(exe);
+        _leilaWarmupMark = mark is not null && !File.Exists(mark) ? mark : null;
+        var psi = Leila.PlayInfo(exe, _settings.GamePath, Leila.Current(_settings), withModMenu: _gameWithMods, warmupMark: _leilaWarmupMark);
         ApplyExtraEnv(psi, Leila.Key);
         TrackStarter(StartPort(psi, Leila.Key));
     }
