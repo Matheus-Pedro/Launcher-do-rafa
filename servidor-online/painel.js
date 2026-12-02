@@ -134,6 +134,9 @@ async function load() {
     if (r.status === 403) { location.href = "/painel"; return; }
     state.data = await r.json();
     render();
+    // os reports abertos, no contador da aba (mesmo sem abrir ela)
+    fetch("/api/reportes", { credentials: "same-origin", cache: "no-store" }).then(x => x.json())
+      .then(x => { document.getElementById("c-reports").textContent = x.abertos || ""; }).catch(() => {});
   } catch {
     document.getElementById("updated").textContent = "sem conexão com o servidor";
   } finally {
@@ -186,8 +189,85 @@ function render() {
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
-                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural(), videos: () => viewVideos(), extras: () => viewExtras() };
+                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural(), videos: () => viewVideos(), extras: () => viewExtras(),
+                  reports: () => viewReports() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
+}
+
+/** Reports do launcher (REPORTAR UM PROBLEMA): o texto, os prints, o PC, o contexto e o log; responder e resolver. */
+function viewReports() {
+  const card = el("section", { class: "card" }, el("h2", { text: "REPORTS" }),
+    el("p", { class: "small muted", text: "O que as pessoas mandam pelo botão REPORTAR UM PROBLEMA do launcher, com prints, o PC, as configurações, as últimas partidas e o fim do log. A resposta aparece no launcher da pessoa (MEUS REPORTS). Contra spam: texto mínimo, sem repetir o mesmo report, 2 min entre envios, 3 por dia (1 para quem nunca jogou pelo launcher), no máximo 3 esperando resposta por PC, e BLOQUEAR PC para quem abusar." }));
+  const filt = el("div", { style: "display:flex;gap:8px;margin:6px 0 4px" });
+  const list = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
+  card.append(filt, list);
+  state.repFilter = state.repFilter || "aberto";
+  const call = async (url, opts) => {
+    const r = await fetch(url, { credentials: "same-origin", ...opts });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) alert(d.erro || "Não deu.");
+    return r.ok;
+  };
+  const kv = o => Object.entries(o || {}).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join("\n");
+  const draw = d => {
+    const reps = d.reportes || [];
+    document.getElementById("c-reports").textContent = d.abertos || "";
+    filt.replaceChildren(...[["aberto", `ABERTOS (${d.abertos})`], ["resolvido", "RESOLVIDOS"], ["todos", "TODOS"]].map(([k, label]) => {
+      const b = el("button", { type: "button", class: "copybtn", style: state.repFilter === k ? "" : "background:#3a3550", text: label });
+      b.addEventListener("click", () => { state.repFilter = k; draw(d); });
+      return b;
+    }));
+    const shown = reps.filter(r => state.repFilter === "todos" || r.status === state.repFilter);
+    list.replaceChildren(...(shown.length ? shown.map(r => {
+      const pc = r.pc || {};
+      const box = el("div", { class: "rep" + (r.lido ? "" : " novo") });
+      box.append(el("div", {}, el("b", { text: `#${r.id} · ${r.port_name} ${r.version || ""}` }),
+        el("span", { class: "tag " + r.status, text: r.status === "aberto" ? "ABERTO" : "RESOLVIDO" }),
+        r.lido ? null : el("span", { class: "tag aberto", text: "NOVO" }),
+        r.bloqueado ? el("span", { class: "tag aberto", text: "PC BLOQUEADO" }) : null,
+        el("div", { class: "small muted", text: `${ago(r.ts)} · launcher v${r.launcher || "?"} · PC ${r.pc_id}` + (r.do_pc_7d > 1 ? ` (${r.do_pc_7d} reports em 7 dias)` : "") + (r.contato ? ` · contato: ${r.contato}` : "") })));
+      box.append(el("div", { class: "texto", text: r.texto }));
+      box.append(el("div", { class: "small", text: [pc.gpu, pc.cpu, pc.ram ? `${pc.ram} GB RAM` : "", pc.vram ? `${pc.vram} GB de vídeo` : "", pc.os, pc.gpu_full ? `driver: ${pc.gpu_full}` : ""].filter(Boolean).join(" · ") }));
+      if (r.prints.length) box.append(el("div", { class: "prints" }, r.prints.map(n => {
+        const src = `/api/reportes/print?id=${r.id}&n=${n}`;
+        return el("a", { href: src, target: "_blank", rel: "noopener" }, el("img", { src, alt: `print ${n + 1}`, loading: "lazy" }));
+      })));
+      const ctx = r.contexto || {};
+      const det = el("details", {}, el("summary", { text: "Contexto (configurações, partidas, mod menu)" }), el("pre", { text: kv(ctx) || "(nada)" }));
+      box.append(det);
+      if (r.log) box.append(el("a", { href: `/api/reportes/log?id=${r.id}`, target: "_blank", rel: "noopener", class: "small", text: "VER O LOG" }));
+      if (r.resposta) box.append(el("div", { class: "resp", text: `Sua resposta (${ago(r.resposta_ts)}): ${r.resposta}` }));
+      const ta = el("textarea", { placeholder: r.resposta ? "Mudar a resposta…" : "Responder (aparece no launcher da pessoa)…" });
+      const btns = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px" });
+      const mk = (label, fn, alt) => { const b = el("button", { type: "button", class: "copybtn", style: alt ? "background:#3a3550" : "", text: label }); b.addEventListener("click", fn); return b; };
+      const answer = async resolver => {
+        if (!ta.value.trim() && !resolver) return;
+        if (await call("/api/reportes/responder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, texto: ta.value.trim() || r.resposta, resolver }) })) refresh();
+      };
+      btns.append(mk("RESPONDER", () => answer(false)), mk("RESPONDER E RESOLVER", () => answer(true)),
+        mk(r.status === "aberto" ? "MARCAR RESOLVIDO" : "REABRIR", async () => { if (await call(`/api/reportes/status?id=${r.id}&status=${r.status === "aberto" ? "resolvido" : "aberto"}`)) refresh(); }, true),
+        r.lido ? null : mk("MARCAR LIDO", async () => { if (await call(`/api/reportes/lido?id=${r.id}`)) refresh(); }, true),
+        mk(r.bloqueado ? "DESBLOQUEAR PC" : "BLOQUEAR PC", async () => {
+          if (r.bloqueado) { if (await call(`/api/reportes/bloquear?id=${r.id}&on=0`)) refresh(); return; }
+          if (confirm(`Bloquear o PC ${r.pc_id}? Os próximos reports dele são recusados, e os abertos sem resposta dele somem.`)
+              && await call(`/api/reportes/bloquear?id=${r.id}&on=1`)) refresh();
+        }, true),
+        mk("APAGAR", async () => { if (confirm(`Apagar o report #${r.id} (com os prints e o log)?`) && await call(`/api/reportes/apagar?id=${r.id}`)) refresh(); }, true));
+      box.append(ta, btns);
+      return box;
+    }) : [el("p", { class: "small muted", text: state.repFilter === "aberto" ? "Nenhum report aberto. 🎉" : "Nada aqui." })]));
+    if ((d.bloqueados || []).length) list.append(el("details", { style: "margin-top:14px" },
+      el("summary", { class: "small", text: `PCs bloqueados (${d.bloqueados.length})` }),
+      ...d.bloqueados.map(b => {
+        const free = el("button", { type: "button", class: "copybtn", style: "background:#3a3550;margin-left:8px", text: "LIBERAR" });
+        free.addEventListener("click", async () => { if (await call(`/api/reportes/liberar?pc=${b.pc_id}`)) refresh(); });
+        return el("div", { class: "small", style: "margin:6px 0" }, `PC ${b.pc_id} · bloqueado ${ago(b.ts)}`, free);
+      })));
+  };
+  const refresh = () => fetch("/api/reportes", { credentials: "same-origin", cache: "no-store" }).then(r => r.json()).then(draw)
+    .catch(() => list.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar os reports." })));
+  refresh();
+  return card;
 }
 
 /** O mural da caixinha de Natal: as mensagens de quem fez o Pix, com o botão de esconder (moderação). */
@@ -309,7 +389,7 @@ function viewExtras() {
 /** Vídeos dos ports: os que esperam aprovação (com o player) e os aprovados de cada port. */
 function viewVideos() {
   const card = el("section", { class: "card" }, el("h2", { text: "VÍDEOS DOS PORTS" }),
-    el("p", { class: "small muted", text: "Quem joga manda um vídeo (até 300 MB, com Pix de R$ 1) e ele aparece na página do port, com as especificações do PC. Até 3 aprovados por port; o dono pode trocar a cada 2 dias (o novo volta para cá)." }));
+    el("p", { class: "small muted", text: "Quem joga manda um vídeo (até 300 MB, com Pix de R$ 1) e ele aparece na página do port, com as especificações do PC. Até 3 aprovados por port; o dono pode trocar quando quiser (o novo volta para cá)." }));
   const list = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
   card.append(list);
   const act = async (url) => {

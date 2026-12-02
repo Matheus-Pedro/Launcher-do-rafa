@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace LauncherDoRafa;
 
 /// <summary>
-/// A tela RELATÓRIOS: os problemas mais comuns de cada port (o /problemas do servidor: juntos, anônimos, 7 dias). Só
+/// A aba PROBLEMAS COMUNS da página Reports: os problemas mais comuns de cada port (o /problemas do servidor: juntos, anônimos, 7 dias). Só
 /// lê quando a pessoa abre a tela, com o launcher na frente: nada roda enquanto o jogo está aberto.
 /// </summary>
 public partial class MainWindow
@@ -16,10 +16,10 @@ public partial class MainWindow
     private string _reportsPort = "nvidia";
     private int _reportsLoad;
 
-    private void OpenReports()
+    /// <summary>A aba PROBLEMAS COMUNS (carrega quando a pessoa abre a aba).</summary>
+    private void OpenCommonProblems()
     {
         _reportsPort = PortKey;
-        ReportsOverlay.IsVisible = true;
         BuildReportsPorts();
         _ = LoadReportsAsync();
     }
@@ -79,6 +79,7 @@ public partial class MainWindow
     {
         _reportsPort = "nvidia";
         ReportsOverlay.IsVisible = true;
+        ShowReportsTab("common");
         BuildReportsPorts();
         ReportsTitle.Text = T("RELATÓRIOS") + " · " + InfoOf("nvidia").Name.ToUpperInvariant();
         ReportsList.Children.Clear();

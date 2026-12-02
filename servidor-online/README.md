@@ -19,6 +19,21 @@ sai sozinho quando o jogo fecha.
 O servidor é um arquivo só (`online.py`), só com o Python 3, sem banco de dados: tudo fica na memória. Reiniciou,
 em segundos a conta volta sozinha (os launchers reconectam).
 
+## Reports (REPORTAR UM PROBLEMA, com prints)
+
+No launcher (menu **Reports**), a pessoa conta o que aconteceu e anexa até 4 prints (arrastando, colando com Ctrl+V ou
+escolhendo). O launcher manda junto o PC (sem nome), o port e a versão, as configurações, as últimas partidas e o fim do
+log do jogo (e do mod menu). Tudo cai na aba **REPORTS** do painel: lá dá para ver os prints e o log, **responder** (a
+resposta aparece no launcher da pessoa, em MEUS REPORTS), marcar como resolvido, apagar e **bloquear o PC** de quem
+abusar. Com `DISCORD_ALERTS_WEBHOOK`, cada report novo avisa no canal (no máximo 10 por hora).
+
+Contra spam (reportes.py): texto mínimo (uma frase), sem letra repetida sem fim nem links demais; o mesmo report do
+mesmo PC é recusado por 7 dias; 2 minutos entre envios; 3 por dia por PC (1 para PC que nunca jogou pelo launcher); no
+máximo 3 esperando resposta por PC; 6 por hora por internet; 60 por hora no servidor todo e 400 abertos no máximo.
+Prints só com o código do report, até 1 hora depois, e só imagem de verdade. Variáveis (opcionais): `REPORT_PER_DAY`
+(3), `REPORT_MAX_PRINTS` (4), `REPORT_PRINT_MB` (8), `REPORT_GLOBAL_HOUR` (60), `REPORT_MAX_OPEN` (400).
+Os resolvidos há mais de 180 dias saem sozinhos.
+
 ## Relatórios: erros e compatibilidade (painel)
 
 O mesmo servidor guarda, num SQLite:

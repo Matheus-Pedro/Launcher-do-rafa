@@ -675,10 +675,10 @@
                   <TextBlock Text="Configurações" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Classes="navlabel"/>
                 </StackPanel>
               </Button>
-              <Button x:Name="NavReportsBtn" Classes="nav" ToolTip.Tip="Os problemas mais comuns de cada port, de quem joga pelo launcher">
+              <Button x:Name="NavReportsBtn" Classes="nav" ToolTip.Tip="Reportar um problema (com prints), ver as respostas e os problemas mais comuns de cada port">
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M0,16 L0,9 L4,9 L4,16 Z M6,16 L6,4 L10,4 L10,16 Z M12,16 L12,0 L16,0 L16,16 Z"/>
-                  <TextBlock Text="Relatórios" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Classes="navlabel"/>
+                  <Path Width="14" Height="14" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}" Data="M0,0 L2,0 L2,16 L0,16 Z M3,1 L15,1 L12,5.5 L15,10 L3,10 Z"/>
+                  <TextBlock Text="Reports" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Classes="navlabel"/>
                 </StackPanel>
               </Button>
               <Button x:Name="NavMuralBtn" Classes="nav" IsVisible="False" ToolTip.Tip="Recados de quem ajudou o projeto: reaja com um clique">
@@ -1571,26 +1571,126 @@
       <!-- ===================== RELATÓRIOS (os problemas mais comuns do port, juntos e anônimos) ===================== -->
       <Border x:Name="ReportsOverlay" IsVisible="False" Background="#CC05010C">
         <Border Width="680" Margin="0,52,0,24" Background="#F20E0620" BorderBrush="#55FF6B9D" BorderThickness="1"
-                CornerRadius="16" Padding="24,20" HorizontalAlignment="Center">
+                CornerRadius="16" Padding="22,18" HorizontalAlignment="Center">
+          <!-- REPORTS: reportar um problema (com prints, vai para o painel), os meus reports (com a resposta) e os
+               problemas mais comuns de cada port (MainWindow.ReportProblem.cs e MainWindow.Reports.cs) -->
           <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock x:Name="ReportsTitle" Text="RELATÓRIOS" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
-                <Button Grid.Column="1" x:Name="ReportsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
-                  <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button x:Name="ReportsTabNew" Classes="libfilter selected" Content="REPORTAR UM PROBLEMA"/>
+                <Button x:Name="ReportsTabMine" Classes="libfilter">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="MEUS REPORTS"/>
+                    <Border x:Name="ReportsMineBadge" IsVisible="False" Background="#FF2A6D" CornerRadius="8" Padding="5,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="ReportsMineBadgeText" FontSize="10" FontWeight="Black" Foreground="White"/>
+                    </Border>
+                  </StackPanel>
                 </Button>
-              </Grid>
-              <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
-                         Text="Os problemas mais comuns nos últimos 7 dias, de quem joga pelo launcher: juntos e sem nada de ninguém. Serve para ver se o seu problema é só seu e para os autores dos ports acharem a causa."/>
-              <WrapPanel x:Name="ReportsPorts" Margin="0,8,0,0"/>
-            </StackPanel>
-            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-              <TextBlock x:Name="ReportsNote" FontSize="11" Foreground="#99FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
-              <Button Grid.Column="1" x:Name="ReportsDoneBtn" Classes="ghost" Content="PRONTO"/>
+                <Button x:Name="ReportsTabCommon" Classes="libfilter" Content="PROBLEMAS COMUNS"/>
+              </StackPanel>
+              <Button Grid.Column="1" x:Name="ReportsCloseBtn" Classes="win close" Width="32" Height="28" ToolTip.Tip="Fechar">
+                <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="10" Height="10"/>
+              </Button>
             </Grid>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <StackPanel x:Name="ReportsList" Spacing="8" Margin="0,0,12,0"/>
-            </ScrollViewer>
+            <Panel>
+              <!-- ===== REPORTAR UM PROBLEMA ===== -->
+              <DockPanel x:Name="ReportNewPanel">
+                <Border DockPanel.Dock="Bottom" BorderBrush="#1FFFFFFF" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,10,0,0">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
+                      <Ellipse x:Name="ReportNoteDot" Width="7" Height="7" Fill="#66FFFFFF" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="ReportNote" FontSize="11.5" Foreground="#B3FFFFFF" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="400"
+                                 Text="Quanto mais detalhe, mais rápido a gente resolve."/>
+                    </StackPanel>
+                    <Border Grid.Column="1" CornerRadius="10" BoxShadow="0 8 22 0 #55FF2A6D">
+                      <Button x:Name="ReportSendBtn" Classes="primary" Height="38" MinWidth="170">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Path Width="13" Height="13" Stretch="Uniform" Fill="White" Data="M0,7 L16,0 L11,16 L8,9 Z" VerticalAlignment="Center"/>
+                          <TextBlock x:Name="ReportSendText" Text="ENVIAR REPORT" FontSize="13" FontWeight="Black" LetterSpacing="1.5" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Button>
+                    </Border>
+                  </Grid>
+                </Border>
+                <ScrollViewer Classes="slim" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <Grid ColumnDefinitions="*,16,270" Margin="0,0,10,0">
+                    <!-- o que aconteceu, o port e o contato -->
+                    <StackPanel Spacing="10">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="O QUE ACONTECEU?" FontSize="10.5" FontWeight="Black" LetterSpacing="1.6" Foreground="#FF7AA2"/>
+                        <TextBlock FontSize="11" Foreground="#99FFFFFF" TextWrapping="Wrap"
+                                   Text="Conte o que você fez, o que esperava e o que deu errado. Se acontece sempre, diga como repetir."/>
+                      </StackPanel>
+                      <Panel>
+                        <TextBox x:Name="ReportText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="132" MaxHeight="220" MaxLength="3000" FontSize="12.5"
+                                 Watermark="Ex.: o jogo fecha uns 10 minutos depois de entrar no carro. Acontece sempre, com o DLSS ligado ou não."/>
+                        <TextBlock x:Name="ReportCount" Text="0/3000" FontSize="10" Foreground="#66FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                   Margin="0,0,10,6" IsHitTestVisible="False"/>
+                      </Panel>
+                      <Grid ColumnDefinitions="*,10,*">
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="PORT" FontSize="10" FontWeight="Black" LetterSpacing="1.4" Foreground="#99FFFFFF"/>
+                          <ComboBox x:Name="ReportPort" HorizontalAlignment="Stretch" FontSize="12"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="4">
+                          <TextBlock Text="SEU DISCORD (OPCIONAL)" FontSize="10" FontWeight="Black" LetterSpacing="1.4" Foreground="#99FFFFFF"/>
+                          <TextBox x:Name="ReportContact" MaxLength="40" FontSize="12" Watermark="Para a gente te chamar, se precisar"/>
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+                    <!-- os prints e o que vai junto -->
+                    <StackPanel Grid.Column="2" Spacing="10">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="PRINTS" FontSize="10.5" FontWeight="Black" LetterSpacing="1.6" Foreground="#FF7AA2"/>
+                        <TextBlock FontSize="11" Foreground="#99FFFFFF" TextWrapping="Wrap" Text="Até 4. Arraste, cole com Ctrl+V (Win+Shift+S tira o print) ou escolha."/>
+                      </StackPanel>
+                      <Panel x:Name="ReportDrop" DragDrop.AllowDrop="True" MinHeight="112" Background="#0DFFFFFF" Cursor="Hand">
+                        <Rectangle x:Name="ReportDropEdge" Stroke="#40FFFFFF" StrokeThickness="1.5" StrokeDashArray="5,4" RadiusX="12" RadiusY="12"/>
+                        <StackPanel x:Name="ReportDropHint" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                          <Path Width="26" Height="22" Stretch="Uniform" Fill="#80FFFFFF" HorizontalAlignment="Center"
+                                Data="M2,4 L7,4 L9,1 L15,1 L17,4 L22,4 C23.1,4 24,4.9 24,6 L24,19 C24,20.1 23.1,21 22,21 L2,21 C0.9,21 0,20.1 0,19 L0,6 C0,4.9 0.9,4 2,4 Z M12,7 C9.2,7 7,9.2 7,12 C7,14.8 9.2,17 12,17 C14.8,17 17,14.8 17,12 C17,9.2 14.8,7 12,7 Z"/>
+                          <TextBlock Text="ANEXAR PRINTS" FontSize="11" FontWeight="Black" LetterSpacing="1.2" Foreground="#CCFFFFFF" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                        <WrapPanel x:Name="ReportPrints" Margin="8" VerticalAlignment="Top"/>
+                      </Panel>
+                      <Border Background="#0FFFFFFF" CornerRadius="12" Padding="12,10">
+                        <StackPanel Spacing="6">
+                          <TextBlock Text="VAI JUNTO, SOZINHO" FontSize="10" FontWeight="Black" LetterSpacing="1.4" Foreground="#7EF0BD"/>
+                          <StackPanel x:Name="ReportAutoList" Spacing="3"/>
+                          <TextBlock FontSize="10" Foreground="#80FFFFFF" TextWrapping="Wrap" Text="Sem o seu nome nem o nome do PC (saem dos caminhos de pasta)."/>
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                  </Grid>
+                </ScrollViewer>
+              </DockPanel>
+              <!-- ===== MEUS REPORTS ===== -->
+              <DockPanel x:Name="ReportMinePanel" IsVisible="False">
+                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                  <TextBlock x:Name="ReportMineNote" FontSize="11" Foreground="#99FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                  <Button Grid.Column="1" x:Name="ReportMineRefreshBtn" Classes="ghost" Content="ATUALIZAR"/>
+                </Grid>
+                <ScrollViewer Classes="slim" VerticalScrollBarVisibility="Auto">
+                  <StackPanel x:Name="ReportMineList" Spacing="10" Margin="0,0,10,0"/>
+                </ScrollViewer>
+              </DockPanel>
+              <!-- ===== PROBLEMAS COMUNS (o que já existia) ===== -->
+              <DockPanel x:Name="ReportsCommonPanel" IsVisible="False">
+                <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+                  <TextBlock x:Name="ReportsTitle" Text="RELATÓRIOS" FontSize="13" FontWeight="Black" LetterSpacing="2.5" Foreground="#FF7AA2"/>
+                  <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
+                             Text="Os problemas mais comuns nos últimos 7 dias, de quem joga pelo launcher: juntos e sem nada de ninguém. Serve para ver se o seu problema é só seu e para os autores dos ports acharem a causa."/>
+                  <WrapPanel x:Name="ReportsPorts" Margin="0,8,0,0"/>
+                </StackPanel>
+                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+                  <TextBlock x:Name="ReportsNote" FontSize="11" Foreground="#99FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                  <Button Grid.Column="1" x:Name="ReportsDoneBtn" Classes="ghost" Content="PRONTO"/>
+                </Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <StackPanel x:Name="ReportsList" Spacing="8" Margin="0,0,12,0"/>
+                </ScrollViewer>
+              </DockPanel>
+            </Panel>
           </DockPanel>
         </Border>
       </Border>
