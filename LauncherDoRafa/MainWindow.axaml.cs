@@ -679,6 +679,7 @@ public partial class MainWindow : Window
             return;
         }
         _settings.Gpu = gpu;
+        _settings.PortUsedAt[gpu] = DateTime.Now;
         _settings.Save();
         OnlineStateChanged();
         _ = LoadCompatAsync();
@@ -785,7 +786,7 @@ public partial class MainWindow : Window
         ToolTip.SetTip(VendorScarlettBtn, T("ScarlettPort (em teste): runtime próprio com a engine baseada no Victory NVIDIA, para NVIDIA e AMD, com DLSS, geração de quadros e importação de save do PS5."));
         ToolTip.SetTip(VendorFoxhoundBtn, T("foxhound (em teste): port novo para placas NVIDIA RTX, com DLSS e Frame Generation."));
         ToolTip.SetTip(VendorXmemBtn, T("VIctory xmem (Linux, em teste): o VIctory no Linux com placa AMD, com um driver Mesa modificado. O launcher baixa e prepara tudo pelo setup.sh dele."));
-        ToolTip.SetTip(VendorReVictoryBtn, T("ReVIctory (em teste): fork do VIctory para placas AMD RX 9000, com FSR 4, geração de quadros e ray tracing. Compilado pelo launcher a partir do código dele."));
+        ToolTip.SetTip(VendorReVictoryBtn, T("ReVIctory: fork do VIctory para placas AMD RX 9000, com FSR 4, geração de quadros e ray tracing. Compilado pelo launcher a partir do código dele."));
     }
 
     /// <summary>
@@ -2212,6 +2213,7 @@ public partial class MainWindow : Window
             }
             var known = ErrorReports.Classify(crash);
             _settings.LogCheckedUntil[port] = DateTime.Now;
+            _settings.PortUsedAt[port] = DateTime.Now; // jogou: vai para o começo da biblioteca
             _settings.Save();
 
             // a partida, para a conta de compatibilidade (funcionou ou não, e o FPS)

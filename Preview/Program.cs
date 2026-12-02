@@ -86,7 +86,7 @@ if (args.Length > 0 && args[0] == "--dots")
     w.Show();
     w.DemoState("library");
     for (var k = 0; k < 3; k++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
-    var grid = w.FindControl<Avalonia.Controls.Primitives.UniformGrid>("LibraryGrid")!;
+    var grid = w.FindControl<Avalonia.Controls.StackPanel>("LibraryRow")!;
     var lib = w.FindControl<Avalonia.Controls.Grid>("LibraryView")!;
     var dots = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(grid).OfType<Avalonia.Controls.Button>().First(b => b.Classes.Contains("win"));
     dots.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));

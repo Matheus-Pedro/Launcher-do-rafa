@@ -290,7 +290,14 @@
     </Style>
     <Style Selector="Button.libcard:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
     <Style Selector="Button.libcard:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
-    <Style Selector="Button.libcard Border.libcover"><Setter Property="BorderBrush" Value="#1FFFFFFF"/></Style>
+    <Style Selector="Button.libcard Border.libcover">
+      <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
+      <Setter Property="RenderTransform" Value="translateY(0px)"/>
+      <Setter Property="Transitions">
+        <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut"/></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.libcard:pointerover Border.libcover"><Setter Property="RenderTransform" Value="translateY(-4px)"/></Style>
     <Style Selector="Button.libcard:pointerover Border.libcover"><Setter Property="BorderBrush" Value="#99FFFFFF"/></Style>
     <Style Selector="Button.libcard:focus-visible Border.libcover"><Setter Property="BorderBrush" Value="#FFD166"/></Style>
     <Style Selector="Button.libcard.selected Border.libcover"><Setter Property="BorderBrush" Value="#FF2A6D"/></Style>
@@ -867,9 +874,29 @@
               </StackPanel>
               <StackPanel Grid.Column="1" x:Name="LibraryFilters" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom"/>
             </Grid>
-            <ScrollViewer x:Name="LibraryScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-              <UniformGrid x:Name="LibraryGrid" Columns="7" VerticalAlignment="Top"/>
-            </ScrollViewer>
+            <!-- uma fileira que rola para o lado (roda do mouse também), o último port usado primeiro; as sombras nas pontas
+                 mostram que tem mais para lá -->
+            <Panel Grid.Row="2">
+              <ScrollViewer x:Name="LibraryScroll" Classes="slim" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Auto">
+                <StackPanel x:Name="LibraryRow" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,6,0,12"/>
+              </ScrollViewer>
+              <Border x:Name="LibraryFadeLeft" Width="46" HorizontalAlignment="Left" IsHitTestVisible="False" Opacity="0">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#F00B0912"/>
+                    <GradientStop Offset="1" Color="#000B0912"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <Border x:Name="LibraryFadeRight" Width="46" HorizontalAlignment="Right" IsHitTestVisible="False" Opacity="0">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="100%,0%" EndPoint="0%,0%">
+                    <GradientStop Offset="0" Color="#F00B0912"/>
+                    <GradientStop Offset="1" Color="#000B0912"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+            </Panel>
           </Grid>
 
           <!-- a página do port rola: a primeira tela (banner e cartões) tem a altura da janela, e embaixo vêm os vídeos -->
