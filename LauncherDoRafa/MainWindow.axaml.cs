@@ -6583,6 +6583,14 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoVideos(state == "videosenviar", state == "videosvazio");
                 break;
+            case "videoplayer" or "videoplayermeio":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                DemoVideos();
+                // depois de a página rolar até os vídeos
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => DemoVideoPlayer(state == "videoplayer" ? 1 : 0.3), Avalonia.Threading.DispatcherPriority.Background);
+                break;
             case "mural":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;

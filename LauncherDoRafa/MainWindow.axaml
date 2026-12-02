@@ -2061,6 +2061,36 @@
           </StackPanel>
         </Border>
       </Border>
+      <!-- ===================== O PLAYER DOS VÍDEOS DA COMUNIDADE (WebView2, por cima de tudo) =====================
+           Abre crescendo a partir da miniatura clicada até cobrir a área do port (MainWindow.Videos.cs, AnimatePlayer). -->
+      <Panel x:Name="VideoPlayerOverlay" IsVisible="False" ZIndex="40">
+        <Border x:Name="VideoPlayerBackdrop" Background="#D905010C" Opacity="0"/>
+        <Border x:Name="VideoPlayerCard" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#F20E0620"
+                BorderBrush="#55FF6B9D" BorderThickness="1" CornerRadius="14" Padding="12" ClipToBounds="True"
+                BoxShadow="0 18 60 0 #B3000000">
+          <DockPanel>
+            <Grid x:Name="VideoPlayerHeader" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="4,0,0,10" Opacity="0">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock x:Name="VideoPlayerTitle" FontSize="14" FontWeight="Black" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="VideoPlayerSub" FontSize="11" Foreground="#A6FFFFFF" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="VideoPlayerShareBtn" Classes="ghost" Content="🔗 COPIAR LINK"/>
+                <Button x:Name="VideoPlayerBrowserBtn" Classes="ghost" Content="ABRIR NO NAVEGADOR"/>
+                <Button x:Name="VideoPlayerCloseBtn" Classes="win close" Width="30" Height="28" ToolTip.Tip="Fechar (Esc)">
+                  <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" Width="8" Height="8"/>
+                </Button>
+              </StackPanel>
+            </Grid>
+            <Border x:Name="VideoPlayerSlot" Background="Black" CornerRadius="10" ClipToBounds="True">
+              <Panel>
+                <Image x:Name="VideoPlayerPoster" Stretch="UniformToFill"/>
+                <ContentControl x:Name="VideoPlayerHostBox"/>
+              </Panel>
+            </Border>
+          </DockPanel>
+        </Border>
+      </Panel>
       <!-- ===================== INTRODUÇÃO AO ABRIR (por cima de tudo, some sozinha) ===================== -->
       <Border x:Name="IntroOverlay" IsVisible="False" Background="#05010C" CornerRadius="16" ClipToBounds="True">
         <Grid>

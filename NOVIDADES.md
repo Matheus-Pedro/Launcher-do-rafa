@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎬 Vídeos da comunidade: agora dá para assistir no próprio launcher. Clicou no vídeo, ele cresce da miniatura até ocupar a tela do port e já começa a tocar (com pular, volume e tela cheia). Esc ou o X fecha. Num PC sem o WebView2 do Windows, abre no navegador como antes.
+- 🔁 Não tem mais espera de 2 dias para trocar o seu vídeo: troque quando quiser (o novo passa pela aprovação, e o antigo fica no ar até lá).
 
 ## v3.0.71 · 01/12/2026
 - 🎮 MOD MENU: quando o menu do F4 não consegue aparecer na tela (os atalhos F5 a F9 funcionam, mas o menu não), o launcher agora percebe no fim da partida e diz o que fazer: desligar a geração de quadros e os overlays (MSI Afterburner / RivaTuner, Discord, Steam, GeForce). E o motivo vai para o painel, para a correção de vez.
