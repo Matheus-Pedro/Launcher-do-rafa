@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     private readonly Settings _settings = Settings.Load();
     private readonly Updater _updater;
     private readonly Updater _sixmoon;
+    private readonly Updater _donnie;
+    private readonly Updater _darner;
     private readonly Updater _coolfox;
     private readonly Updater _foxhound;
     private readonly Updater _vamd;
@@ -61,6 +63,8 @@ public partial class MainWindow : Window
         Tr.Apply(this);
         _updater = new Updater(_cfg, PortSource.Victory(_cfg));
         _sixmoon = new Updater(_cfg, PortSource.Sixmoon(_cfg));
+        _donnie = new Updater(_cfg, PortSource.Donnie(_cfg));
+        _darner = new Updater(_cfg, PortSource.Darner(_cfg));
         _coolfox = new Updater(_cfg, PortSource.CoolFox(_cfg));
         _foxhound = new Updater(_cfg, PortSource.Foxhound(_cfg));
         _vamd = new Updater(_cfg, PortSource.Vamd(_cfg));
@@ -73,7 +77,7 @@ public partial class MainWindow : Window
         _xen = new XenUpdater(_cfg);
         // no Linux só o VIctory xmem roda (os outros são programas de Windows); no Windows ele não aparece
         if (!PreviewMode && (Xmem.Available ? _settings.Gpu != "xmem" : _settings.Gpu == "xmem")) { _settings.Gpu = Xmem.Available ? "xmem" : SuggestedGpu() ?? "nvidia"; _settings.Save(); }
-        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon" or "coolfox" or "foxhound" or "vamd" or "mandy" or "scarlett" or "revictory" or Leila.Key or Whiplash.AmdKey or Whiplash.NvidiaKey or "xmem"))
+        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon" or Donnie.Key or Darner.Key or "coolfox" or "foxhound" or "vamd" or "mandy" or "scarlett" or "revictory" or Leila.Key or Whiplash.AmdKey or Whiplash.NvidiaKey or "xmem"))
         {
             // primeira vez: sugere pela placa (dá para trocar no seletor NVIDIA | AMD)
             _settings.Gpu = SuggestedGpu() ?? "nvidia";
@@ -87,6 +91,8 @@ public partial class MainWindow : Window
         VendorNvidiaBtn.Click += async (_, _) => await SwitchVendorAsync("nvidia");
         VendorAmdBtn.Click += async (_, _) => await SwitchVendorAsync("amd");
         VendorSixmoonBtn.Click += async (_, _) => await SwitchVendorAsync("sixmoon");
+        VendorDonnieBtn.Click += async (_, _) => await SwitchVendorAsync(Donnie.Key);
+        VendorDarnerBtn.Click += async (_, _) => await SwitchVendorAsync(Darner.Key);
         VendorCoolFoxBtn.Click += async (_, _) => await SwitchVendorAsync("coolfox");
         VendorFoxhoundBtn.Click += async (_, _) => await SwitchVendorAsync("foxhound");
         VendorVamdBtn.Click += async (_, _) => await SwitchVendorAsync("vamd");
@@ -329,6 +335,11 @@ public partial class MainWindow : Window
     /// <summary>AMD = RAZDA4A XEN; NVIDIA = Victory NVIDIA (o de sempre); SIXMOON = sixmoon (placas NVIDIA).</summary>
     private bool IsAmd => _settings.Gpu == "amd";
     private bool IsSixmoon => _settings.Gpu == "sixmoon";
+    /// <summary>Donnie: o port do próprio launcher (o sixmoon com outro nome), aberto como o sixmoon.</summary>
+    private bool IsDonnie => _settings.Gpu == Donnie.Key;
+    /// <summary>Darner: o VIctory NVIDIA com o nome novo, em &lt;jogo&gt;\darner, aberto com "darner.exe play" e a pasta dele (DARNER_HOME).</summary>
+    private bool IsDarner => _settings.Gpu == Darner.Key;
+    private string? DarnerExe => HasFolder && IsDarner ? Darner.Exe(_settings.GamePath, Installed?.Exe) : null;
     /// <summary>cool_fox: NVIDIA e AMD, com perfis por placa (os scripts Play-VIctory*.cmd dele).</summary>
     private bool IsCoolFox => _settings.Gpu == "coolfox";
     /// <summary>foxhound: fork do VIctory para NVIDIA RTX, aberto pelo launcher dele (Foxhound.exe --play).</summary>
@@ -353,8 +364,8 @@ public partial class MainWindow : Window
     private string? ReVictoryExe => HasFolder ? ReVictory.Exe(_settings.GamePath, Installed?.Exe) : null;
     private string? LeilaExe => HasFolder ? Leila.Exe(_settings.GamePath, Installed?.Exe) : null;
     private string? ScarlettExe => HasFolder ? Scarlett.Exe(_settings.GamePath, Installed?.Exe) : null;
-    private bool IsVictory => !IsAmd && !IsSixmoon && !IsCoolFox && !IsFoxhound && !IsVamd && !IsMandy && !IsScarlett && !IsReVictory && !IsLeila && !IsXmem && !IsWhiplash;
-    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory";
+    private bool IsVictory => !IsAmd && !IsSixmoon && !IsDonnie && !IsDarner && !IsCoolFox && !IsFoxhound && !IsVamd && !IsMandy && !IsScarlett && !IsReVictory && !IsLeila && !IsXmem && !IsWhiplash;
+    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsDonnie ? "Donnie" : IsDarner ? "Darner" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory";
     /// <summary>A marca de placa do port escolhido (o sixmoon é para NVIDIA, como o Victory).</summary>
     private string PortVendor => IsAmd || IsVamd || IsReVictory || IsXmem || (IsWhiplash && !IsWhipNv) ? "amd" : IsCoolFox || IsMandy || IsScarlett || IsLeila ? SuggestedGpu() ?? "nvidia" : "nvidia"; // o cool_fox e o mandy servem para as duas
     private string? XenDir => HasFolder ? Xen.Dir(_settings.GamePath) : null;
@@ -369,7 +380,7 @@ public partial class MainWindow : Window
         : IsAmd ? _xen.GetLatestAsync(ct) : PortUpdater!.GetLatestAsync(ct);
 
     /// <summary>O atualizador do port escolhido (null no XEN, que não sai em releases).</summary>
-    private Updater? PortUpdater => IsAmd || IsXmem ? null : IsSixmoon ? _sixmoon : IsCoolFox ? _coolfox : IsFoxhound ? _foxhound : IsVamd ? _vamd : IsMandy ? _mandy : IsScarlett ? _scarlett : IsReVictory ? _revictory : IsLeila ? _leila : IsWhiplash ? (IsWhipNv ? _whipNv : _whipAmd) : _updater;
+    private Updater? PortUpdater => IsAmd || IsXmem ? null : IsSixmoon ? _sixmoon : IsDonnie ? _donnie : IsDarner ? _darner : IsCoolFox ? _coolfox : IsFoxhound ? _foxhound : IsVamd ? _vamd : IsMandy ? _mandy : IsScarlett ? _scarlett : IsReVictory ? _revictory : IsLeila ? _leila : IsWhiplash ? (IsWhipNv ? _whipNv : _whipAmd) : _updater;
 
     /// <summary>A versão fixada do port escolhido (tela VERSÕES; no XEN, uma wave). null = sempre a mais recente.</summary>
     private string? PinnedTag => _settings.PinnedVersion.GetValueOrDefault(_settings.Gpu) is { Length: > 0 } t ? t : null;
@@ -431,7 +442,7 @@ public partial class MainWindow : Window
             ShowRelease(_latest);
         }
         catch (OperationCanceledException) { return; }
-        catch
+        catch (Exception ex)
         {
             _latest = null;
             ChangelogText.Text = T("Não foi possível carregar as novidades.");
@@ -439,6 +450,11 @@ public partial class MainWindow : Window
             {
                 if (!await EnsureExtrasAsync()) return;
                 SetReady(T("Sem conexão com o GitHub. Usando a versão instalada."), warn: true);
+            }
+            else if (ex is NoReleaseYetException) // o Donnie antes da primeira release: não é falta de internet
+            {
+                ChangelogText.Text = "";
+                SetError(F("O {0} ainda não tem versão publicada. Tente de novo mais tarde.", EngineName), CheckAndUpdateAsync);
             }
             else
                 SetError(T("Não foi possível conectar ao GitHub. Verifique sua internet."), CheckAndUpdateAsync);
@@ -566,6 +582,8 @@ public partial class MainWindow : Window
             var exe = IsXmem ? await _xmem.InstallAsync(rel, progress, _cts.Token)
                 : amd ? await _xen.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsSixmoon ? await _sixmoon.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : IsDonnie ? await _donnie.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : IsDarner ? await _darner.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsCoolFox ? await _coolfox.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsFoxhound ? await _foxhound.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsVamd ? await _vamd.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
@@ -595,6 +613,8 @@ public partial class MainWindow : Window
             // Download da origem falhou: tenta o backup da mesma versão no repositório do launcher.
             var mirror = IsAmd ? await _xen.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsSixmoon ? await _sixmoon.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : IsDonnie ? await _donnie.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : IsDarner ? await _darner.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsCoolFox ? await _coolfox.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsFoxhound ? await _foxhound.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsVamd ? await _vamd.GetMirrorOfAsync(rel.Tag, _cts.Token)
@@ -726,6 +746,8 @@ public partial class MainWindow : Window
         Avalonia.Threading.Dispatcher.UIThread.Post(ApplyDefaultPreset); // o preset de todos os ports, se este ainda não recebeu
         var amd = IsAmd;
         var six = IsSixmoon;
+        var don = IsDonnie;
+        var dar = IsDarner;
         var fox = IsCoolFox;
         var hound = IsFoxhound;
         var vamd = IsVamd;
@@ -744,24 +766,30 @@ public partial class MainWindow : Window
         VendorReVictoryBtn.Classes.Set("selected", rev);
         VendorLeilaBtn.Classes.Set("selected", leila);
         VendorXmemBtn.Classes.Set("selected", xmem);
-        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon" : fox ? "Launcher do Rafa · cool_fox"
+        Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon" : don ? "Launcher do Rafa · Donnie (beta)" : dar ? "Launcher do Rafa · Darner" : fox ? "Launcher do Rafa · cool_fox"
             : hound ? "Launcher do Rafa · foxhound" : vamd ? "Launcher do Rafa · VIctory AMD" : mandy ? "Launcher do Rafa · mandy" : scarlett ? "Launcher do Rafa · ScarlettPort" : rev ? "Launcher do Rafa · ReVIctory" : leila ? "Launcher do Rafa · Leila" : whip ? (whipNv ? "Launcher do Rafa · Whiplash NVIDIA" : "Launcher do Rafa · Whiplash AMD") : xmem ? "Launcher do Rafa · VIctory xmem (Linux)" : "Launcher do Rafa · Victory NVIDIA";
         VendorFoxhoundBtn.Classes.Set("selected", hound);
         VendorNvidiaBtn.Classes.Set("selected", IsVictory);
         VendorAmdBtn.Classes.Set("selected", amd);
         VendorSixmoonBtn.Classes.Set("selected", six);
+        VendorDonnieBtn.Classes.Set("selected", don);
+        VendorDarnerBtn.Classes.Set("selected", dar);
         VendorCoolFoxBtn.Classes.Set("selected", fox);
-        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : fox ? "COOL FOX" : hound ? "FOXHOUND" : mandy ? "MANDY" : scarlett ? "SCARLETT" : rev ? "REVICTORY" : leila ? "LEILA" : whip ? "WHIPLASH" : "VICTORY";
+        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : don ? "DONNIE" : dar ? "DARNER" : fox ? "COOL FOX" : hound ? "FOXHOUND" : mandy ? "MANDY" : scarlett ? "SCARLETT" : rev ? "REVICTORY" : leila ? "LEILA" : whip ? "WHIPLASH" : "VICTORY";
         HeroLogo.Source = mandy ? MandyLogo() : null;
         HeroLogo.IsVisible = mandy && HeroLogo.Source is not null;
+        // o Donnie com a arte dele no banner (o nome já está na arte: o título some e fica só o BETA)
+        _sceneDefault ??= SceneArt.Source;
+        SceneArt.Source = don && DonnieBanner() is { } donnieArt ? donnieArt : _sceneDefault;
+        HeroTitle.IsVisible = !(don && DonnieBanner() is not null);
         HeroTitle.FontSize = hound || vamd || scarlett || rev || whip ? 52 : amd || fox ? 56 : 64;
-        HeroSub.Text = amd ? "XEN" : vamd ? "AMD" : scarlett ? "PORT" : xmem ? "XMEM" : whip ? (whipNv ? "NVIDIA" : "AMD") : "";
-        HeroSub.IsVisible = amd || vamd || scarlett || xmem || whip;
-        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : mandy ? "MANDY" : scarlett ? "SCARLETTPORT" : rev ? "REVICTORY" : leila ? "LEILA" : whip ? (whipNv ? "WHIPLASH NVIDIA" : "WHIPLASH AMD") : xmem ? "VICTORY XMEM" : "VICTORY";
+        HeroSub.Text = amd ? "XEN" : vamd ? "AMD" : don ? "BETA" : scarlett ? "PORT" : xmem ? "XMEM" : whip ? (whipNv ? "NVIDIA" : "AMD") : "";
+        HeroSub.IsVisible = amd || vamd || (don && DonnieBanner() is null) || scarlett || xmem || whip; // Donnie: a etiqueta BETA basta
+        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : don ? "DONNIE" : dar ? "DARNER" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : mandy ? "MANDY" : scarlett ? "SCARLETTPORT" : rev ? "REVICTORY" : leila ? "LEILA" : whip ? (whipNv ? "WHIPLASH NVIDIA" : "WHIPLASH AMD") : xmem ? "VICTORY XMEM" : "VICTORY";
         SettingsHintText.Text = amd || vamd ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
-        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : mandy ? T("Configurações do mandy") : T("Configurações do Victory (as mesmas do F1)"));
-        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : fox ? T("CONFIGURAÇÕES DO COOL FOX") : mandy ? T("CONFIGURAÇÕES DO MANDY")
+        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : don ? T("Configurações do Donnie (as mesmas do F1)") : dar ? T("Configurações do Darner (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : mandy ? T("Configurações do mandy") : T("Configurações do Victory (as mesmas do F1)"));
+        SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : don ? T("CONFIGURAÇÕES DO DONNIE") : dar ? T("CONFIGURAÇÕES DO DARNER") : fox ? T("CONFIGURAÇÕES DO COOL FOX") : mandy ? T("CONFIGURAÇÕES DO MANDY")
             : hound ? T("CONFIGURAÇÕES DO FOXHOUND") : vamd ? T("CONFIGURAÇÕES DO VICTORY AMD") : scarlett ? T("CONFIGURAÇÕES DO SCARLETTPORT") : rev ? T("CONFIGURAÇÕES DO REVICTORY") : leila ? T("CONFIGURAÇÕES DO LEILA") : whip ? (whipNv ? T("CONFIGURAÇÕES DO WHIPLASH NVIDIA") : T("CONFIGURAÇÕES DO WHIPLASH AMD")) : xmem ? T("CONFIGURAÇÕES DO VICTORY XMEM") : T("CONFIGURAÇÕES DO VICTORY");
         SettingsSub.Text = scarlett
             ? T("As opções de imagem do ScarlettPort (as mesmas do launcher dele). Cada mudança já fica salva e vale quando você clicar em JOGAR.")
@@ -783,7 +811,7 @@ public partial class MainWindow : Window
             ? T("As mesmas opções do launcher do XEN. Cada mudança já fica salva e vale quando você clicar em JOGAR. \"Padrão do perfil\" deixa valer o que o perfil escolhido define. No jogo: F2 ou ~ liga o mouse na câmera, F3 mostra o painel.")
             : fox ? T("O cool_fox não tem menu F1: cada perfil liga as opções que ele recomenda para um tipo de placa. Vale quando você clicar em JOGAR.")
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
-        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : fox ? T("PADRÃO DO COOL FOX") : mandy ? T("PADRÃO DO MANDY")
+        SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : don ? T("PADRÃO DO DONNIE") : dar ? T("PADRÃO DO DARNER") : fox ? T("PADRÃO DO COOL FOX") : mandy ? T("PADRÃO DO MANDY")
             : whip ? T("PADRÃO DO WHIPLASH") : hound || vamd || scarlett || rev || leila || xmem ? T("PADRÃO") : T("PADRÃO DO VICTORY");
         BindingsOpenBtn.Content = hound || vamd ? T("JANELA DO PORT") : T("TECLAS E MOUSE");
         ToolTip.SetTip(BindingsOpenBtn, hound || vamd ? T("Abre a janela do próprio port: opções avançadas, teclas, consertar shaders, logs") : T("Escolher as teclas do mouse e teclado do Victory"));
@@ -791,6 +819,8 @@ public partial class MainWindow : Window
             : fox ? T("Volta para o perfil automático (pela placa) e tira as opções escolhidas aqui")
             : mandy ? T("Volta todas as opções do mandy ao padrão dele")
             : six ? T("Apaga o sixmoon-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
+            : don ? T("Apaga o donnie-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
+            : dar ? T("Apaga o darner-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)")
             : T("Apaga o victory-settings.txt e volta tudo ao padrão (inclusive as opções avançadas do F1)"));
         // NVIDIA: troca as teclas (bindings.ini); AMD: mostra as teclas fixas do XEN; sixmoon: as teclas ficam no F1 dele (CONTROLES)
         BindingsOpenBtn.IsVisible = true; // Victory: troca as teclas; os outros: as teclas deles (foxhound/VIctory AMD: a janela do port)
@@ -798,6 +828,8 @@ public partial class MainWindow : Window
             ? T("Monta os pipelines das partidas anteriores e guarda na biblioteca, para o jogo não travar montando eles enquanto você joga. Jogue um pouco antes (a primeira partida ensina quais são), feche o jogo e pré-compile. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do XEN ou do driver de vídeo pode pedir de novo.")
             : fox ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, com as opções do perfil escolhido, para o jogo não parar para fazer isso enquanto você joga. Os pipelines só aparecem depois de jogar um pouco pelo launcher. Se parar no meio, o que já foi feito fica guardado. Uma versão nova do cool_fox, outro perfil ou um driver novo podem pedir de novo.")
             : six ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores (a mesma do PRÉ-TRADUZIR do F1 do sixmoon), para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do sixmoon ou do driver de vídeo pode pedir de novo.")
+            : don ? T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores (a mesma do PRÉ-TRADUZIR do F1 do Donnie), para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Donnie ou do driver de vídeo pode pedir de novo.")
+            : dar ? T("Traduz todos os shaders do jogo e monta todos os pipelines que as partidas anteriores criaram (o mesmo do PRELOAD SHADERS do F1 do Darner), para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Darner ou do driver de vídeo pode pedir de novo.")
             : T("Traduz todos os shaders do jogo e monta os pipelines das partidas anteriores, para o jogo não parar para fazer isso enquanto você joga. Pode demorar bastante (depende mais do processador). Se parar no meio, o que já foi feito fica guardado e a próxima vez continua dali. Uma versão nova do Victory ou do driver de vídeo pode pedir de novo.");
 
         // a placa do PC: avisa se parece ser da outra marca
@@ -812,6 +844,8 @@ public partial class MainWindow : Window
         ToolTip.SetTip(VendorNvidiaBtn, T("Victory NVIDIA: para placas GeForce RTX e GTX 16"));
         ToolTip.SetTip(VendorAmdBtn, T("RAZDA4A XEN: para placas Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova)"));
         ToolTip.SetTip(VendorSixmoonBtn, T("sixmoon: outro port para placas NVIDIA RTX, com menu F1 próprio"));
+        ToolTip.SetTip(VendorDonnieBtn, T("Donnie (beta): o port do próprio Launcher do Rafa, nascido do sixmoon, para placas NVIDIA RTX, com menu F1 próprio"));
+        ToolTip.SetTip(VendorDarnerBtn, T("Darner (novo): o VIctory NVIDIA com o nome novo e o trabalho mais recente, para placas NVIDIA RTX, numa pasta só dele"));
         ToolTip.SetTip(VendorCoolFoxBtn, T("cool_fox: outro port da família do Victory, para NVIDIA e AMD, com perfis para placas de 4 GB, 8 GB e AMD"));
         ToolTip.SetTip(VendorVamdBtn, T("VIctory AMD: fork do RAZDA4A XEN para placas AMD RX 6000 ou mais novas, com FSR 4 também nas RX 6000/7000, ajuste automático e mouse e teclado no carro."));
         ToolTip.SetTip(VendorMandyBtn, T("mandy (em teste): a continuação do Leonida, da família do Victory, para NVIDIA e AMD, com menu F1, trainer no F4 e Frame Generation. Compilado pelo launcher a partir do código deles."));
@@ -953,10 +987,12 @@ public partial class MainWindow : Window
         try { await _modMenuUpdate; } catch { /* segue */ }
         if (withMods && !await EnsureModMenuAsync()) return;
         if (IsLeila && !await EnsureLeilaD3d12Async()) return;
+        if (IsDarner) await EnsureDarnerSdksAsync();
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
         if (IsVictory) ApplyControllerMnk();
         if (IsSixmoon) ApplySixmoonControllerMnk(Controllers.Scan(), restore: true);
+        if (IsDonnie) ApplyDonnieControllerMnk(Controllers.Scan(), restore: true);
         await AutoBackupSavesAsync();
         try
         {
@@ -972,6 +1008,8 @@ public partial class MainWindow : Window
             StartConsole(PortKey, T("JOGAR"), consoleFiles, consoleDirs); // o TERMINAL da página mostra o que o port escreve
             if (IsAmd) StartXen();
             else if (IsSixmoon) StartSixmoon(exe);
+            else if (IsDonnie) StartDonnie(exe);
+            else if (IsDarner) StartDarner(exe);
             else if (IsCoolFox) StartCoolFox();
             else if (IsFoxhound) StartFoxhound("--play");
             else if (IsVamd) StartVamd("-NoGui");
@@ -1167,26 +1205,28 @@ public partial class MainWindow : Window
         else
         {
             var six = IsSixmoon;
-            var port = six ? "sixmoon" : "nvidia";
-            var home = six ? Sixmoon.Home : VictorySettings.Home;
+            var don = IsDonnie;
+            var dar = IsDarner;
+            var port = six ? "sixmoon" : don ? Donnie.Key : dar ? Darner.Key : "nvidia";
+            var home = six ? Sixmoon.Home : don ? Donnie.Home : dar ? Darner.Home : VictorySettings.Home;
             var custom = _settings.PortHomes.ContainsKey(port);
             var dataActions = new List<(string, string, Func<Task>)>
             {
                 (T("MUDAR"), T("Leva tudo (saves, configurações e o cache de shaders) para outra pasta, por exemplo em outro disco"), () => PickPortHomeAsync(port)),
             };
             if (custom) dataActions.Add((T("PADRÃO"), T("Traz de volta para a pasta padrão, no disco do Windows"), () => MovePortHomeAsync(port, null)));
-            list.Add(new(F("DADOS DO {0}", (six ? "sixmoon" : "Victory").ToUpperInvariant()),
+            list.Add(new(F("DADOS DO {0}", (six ? "sixmoon" : don ? "Donnie" : dar ? "Darner" : "Victory").ToUpperInvariant()),
                 custom ? T("Saves, configurações, logs e o cache de shaders, na pasta que você escolheu.")
                        : T("Saves, configurações, logs e o cache de shaders. O cache passa de 10 GB: dá para mudar para outro disco."),
                 home, Actions: dataActions.ToArray()));
             list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? P(home, "data")));
             list.Add(new(T("CONFIGURAÇÕES"), T("As mesmas opções do F1 (o launcher grava aqui também)."),
-                six ? SixmoonSettings.FilePath : VictorySettings.FilePath, IsFile: true, Measure: false));
-            if (!six) list.Add(new(T("TECLAS"), T("As teclas do mouse e teclado (TECLAS E MOUSE, nas configurações)."), Bindings.FilePath, IsFile: true, Measure: false));
+                six ? SixmoonSettings.FilePath : don ? DonnieSettings.FilePath : dar ? DarnerSettings.FilePath : VictorySettings.FilePath, IsFile: true, Measure: false));
+            if (!six && !don) list.Add(new(T("TECLAS"), T("As teclas do mouse e teclado (TECLAS E MOUSE, nas configurações)."), dar ? System.IO.Path.Combine(Darner.Home, "bindings.ini") : Bindings.FilePath, IsFile: true, Measure: false));
             list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), P(home, "logs")));
             list.Add(CacheItem(P(home, "cache"), port));
-            list.Add(new(T("PORT INSTALADO"), six ? "sixmoon" : "Victory NVIDIA",
-                game is null ? null : six ? P(game, "sixmoon") : ResolveLaunchExe() ?? P(game, "victory.exe"), IsFile: !six, Measure: six));
+            list.Add(new(T("PORT INSTALADO"), six ? "sixmoon" : don ? "Donnie" : dar ? "Darner" : "Victory NVIDIA",
+                game is null ? null : six ? P(game, "sixmoon") : don ? P(game, Donnie.Folder) : dar ? P(game, Darner.Folder) : ResolveLaunchExe() ?? P(game, "victory.exe"), IsFile: !six && !don && !dar, Measure: six || don || dar));
         }
         list.Add(new(T("PASTA DO JOGO"), T("O seu dump (a pasta com o game_scarlett_master.exe)."), game, Measure: false));
         list.Add(new(T("BACKUPS DOS SAVES"), T("Os zips do botão de backup dos saves."), SaveDest));
@@ -1479,6 +1519,8 @@ public partial class MainWindow : Window
         [
             new("Victory NVIDIA", PortData.Home("nvidia"), Pink, P(PortData.Home("nvidia"), "cache"), "nvidia"),
             new("sixmoon", PortData.Home("sixmoon"), new SolidColorBrush(Color.Parse("#B07CFF")), P(PortData.Home("sixmoon"), "cache"), "sixmoon"),
+            new("Donnie", PortData.Home(Donnie.Key), new SolidColorBrush(Color.Parse("#FF2F93")), P(PortData.Home(Donnie.Key), "cache"), Donnie.Key),
+            new("Darner", PortData.Home(Darner.Key), new SolidColorBrush(Color.Parse("#5CEBFF")), P(PortData.Home(Darner.Key), "cache"), Darner.Key),
             new("cool_fox", CoolFox.Home, new SolidColorBrush(Color.Parse("#3DB5FF")), CoolFox.CacheDir, "coolfox"),
             new("foxhound", Foxhound.Home, new SolidColorBrush(Color.Parse("#FFD166")), Foxhound.CacheDir, "foxhound"),
             new("VIctory AMD", HasFolder ? VamdDir : null, new SolidColorBrush(Color.Parse("#D8434F")), HasFolder ? VictoryAmd.CacheDir(VamdDir) : null, "vamd"),
@@ -1787,8 +1829,43 @@ public partial class MainWindow : Window
         Progress.IsVisible = loading;
         Progress.IsIndeterminate = true;
         ChangeFolderBtn.IsEnabled = !loading;
-        SetPrimary(loading ? T("CARREGANDO...") : T("JOGO ABERTO"), PlayIcon, null, enabled: false);
+        // aberto: o botão fecha o jogo (o Alt+F4 não fecha a janela do jogo em vários ports; pedido de 02/12)
+        if (loading) SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
+        else SetPrimary(T("FECHAR O JOGO"), StopIcon, CloseGameAsync);
         WatchGame(restart: false);
+    }
+
+    private const string StopIcon = "M3,3 H13 V13 H3 Z";
+    private DateTime _closeAskedAt = DateTime.MinValue;
+    /// <summary>A pessoa fechou o jogo pelo launcher: a partida não conta como queda.</summary>
+    private bool _userClosedGame;
+
+    /// <summary>
+    /// FECHAR O JOGO: o primeiro clique pede confirmação (o que não foi salvo se perde); o segundo, em até 5 s, fecha o
+    /// jogo e o que ele abriu, como a proteção de memória faz.
+    /// </summary>
+    private Task CloseGameAsync()
+    {
+        if (DateTime.Now - _closeAskedAt > TimeSpan.FromSeconds(5))
+        {
+            _closeAskedAt = DateTime.Now;
+            SetStatus(T("Clique de novo em FECHAR O JOGO para confirmar. O que não foi salvo no jogo se perde."), Yellow);
+            PrimaryText.Text = T("CONFIRMAR: FECHAR");
+            _ = Task.Delay(5000).ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_gameWatch is not null && _gameSeen && PrimaryText.Text == T("CONFIRMAR: FECHAR")) PrimaryText.Text = T("FECHAR O JOGO");
+            }));
+            return Task.CompletedTask;
+        }
+        _closeAskedAt = DateTime.MinValue;
+        _userClosedGame = true;
+        foreach (var id in GamePids().ToList())
+        {
+            try { using var p = System.Diagnostics.Process.GetProcessById(id); p.Kill(entireProcessTree: true); } catch { /* já fechou */ }
+        }
+        SetStatus(T("Fechando o jogo..."), Green);
+        PrimaryBtn.IsEnabled = false;
+        return Task.CompletedTask;
     }
 
     /// <summary>Confere a cada 2 s se o jogo ainda está aberto. O XEN demora uns segundos para o programa aparecer.</summary>
@@ -1824,6 +1901,7 @@ public partial class MainWindow : Window
         {
             _gameStarted = DateTime.Now;
             _gameExitCode = null;
+            _userClosedGame = false;
             _memoryGuardTripped = false;
             _memoryLowTicks = 0;
             _gameGoneSince = null;
@@ -2086,7 +2164,7 @@ public partial class MainWindow : Window
         if (StarsNagOverlay.IsVisible) UpdateStarsNag(); // os números chegaram com a tela aberta
         OnlineText.Text = c.Playing > 0 ? F("{0} online · {1} jogando", c.Online.ToString("N0", Tr.Culture), c.Playing.ToString("N0", Tr.Culture))
                                         : F("{0} online", c.Online.ToString("N0", Tr.Culture));
-        string Name(string p) => p switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
+        string Name(string p) => p switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
         var lines = c.Ports.Where(p => p.Value.Online > 0).OrderByDescending(p => p.Value.Online)
                      .Select(p => F("{0}: {1} online, {2} jogando", Name(p.Key), p.Value.Online, p.Value.Playing));
         ToolTip.SetTip(OnlineBox, string.Join("\n", new[] { T("Com o Launcher do Rafa aberto agora") }.Concat(lines)));
@@ -2113,6 +2191,8 @@ public partial class MainWindow : Window
                 Whiplash.AmdKey or Whiplash.NvidiaKey => Whiplash.LogDir(port),
                 "xmem" => Xmem.LogDir,
                 "sixmoon" => System.IO.Path.Combine(Sixmoon.Home, "logs"),
+                Donnie.Key => Donnie.LogDir,
+                Darner.Key => Darner.LogDir,
                 _ => System.IO.Path.Combine(VictorySettings.Home, "logs"),
             };
         }
@@ -2160,7 +2240,7 @@ public partial class MainWindow : Window
             if (IsLeila) return Leila.MainSettings(_settings);
             if (IsWhiplash) return Whiplash.MainSettings(PortKey, _settings);
             if (IsXmem) return Xmem.MainSettings(_settings);
-            var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
+            var current = IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current() : IsDonnie ? DonnieSettings.Current() : IsDarner ? DarnerSettings.Current()
                 : IsCoolFox ? CoolFoxSettings.Current(_settings) : VictorySettings.Current();
             var copy = new Dictionary<string, string>(current);
             if (IsCoolFox) copy["COOLFOX_PROFILE_RESOLVED"] = CoolFoxProfileNow; // "auto" vira o perfil de verdade
@@ -2303,6 +2383,8 @@ public partial class MainWindow : Window
         var modTag = _settings.ModMenuTag;
         var exitCode = _gameExitCode;
         _gameExitCode = null;
+        // fechado pelo FECHAR O JOGO: saída normal, não queda
+        if (_userClosedGame) { exitCode = 0; _userClosedGame = false; }
         _ = Task.Run(async () =>
         {
             await Task.Delay(3000); // o port termina de escrever o log
@@ -2408,7 +2490,7 @@ public partial class MainWindow : Window
                 if (log is null || !had || File.GetLastWriteTime(log) <= until) continue; // primeira vez: só marca, não manda o passado
                 if (ErrorReports.CrashLine(log) is not { } crash) continue;
                 var rec = _settings.InstalledFor(_settings.GamePath, port);
-                var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
+                var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
                 var portName = rec?.Tag is { Length: > 0 } t ? $"{name} {t}" : name;
                 var known = ErrorReports.Classify(crash);
                 var session = new SessionReport("caiu", port, rec?.Tag ?? "", 0, null, null, known?.Code);
@@ -2423,7 +2505,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>
-    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory NVIDIA";
+    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsDonnie ? "Donnie" : IsDarner ? "Darner" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory NVIDIA";
 
     /// <summary>Espera a janela do jogo e mostra "LRafa" no canto dela por alguns segundos.</summary>
     private async Task ShowGameSplashAsync()
@@ -2631,6 +2713,78 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Abre o jogo pelo Donnie: "donnie.exe play &lt;game_scarlett_master.exe&gt;", como o sixmoon. Ele só abre com
+    /// LAUNCHERDORAFA_DONNIE=1 (Donnie.Allow), que o launcher põe depois de limpar as variáveis dos outros ports.
+    /// </summary>
+    private void StartDonnie(string exe)
+    {
+        var game = _cfg.GameExeNames.Select(n => System.IO.Path.Combine(_settings.GamePath, n)).FirstOrDefault(File.Exists)
+                   ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(exe)! };
+        psi.ArgumentList.Add("play");
+        psi.ArgumentList.Add(game);
+        PortEnv.Clean(psi, Donnie.Key); // nada das VICTORY_* e SIXMOON_* dos outros ports
+        ApplyExtraEnv(psi, Donnie.Key);
+        Donnie.Allow(psi);
+        TrackStarter(StartPort(psi, Donnie.Key));
+    }
+
+    /// <summary>
+    /// Abre o jogo pelo Darner: "darner.exe play &lt;game_scarlett_master.exe&gt;", sempre com a DARNER_HOME do launcher
+    /// (sem ela, a primeira abertura dele levaria a %LOCALAPPDATA%\victory do Victory NVIDIA embora: Darner.cs).
+    /// </summary>
+    private void StartDarner(string exe)
+    {
+        var game = _cfg.GameExeNames.Select(n => System.IO.Path.Combine(_settings.GamePath, n)).FirstOrDefault(File.Exists)
+                   ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+        var psi = Darner.PlayInfo(exe, game); // nada das VICTORY_* e dos outros ports, e a DARNER_HOME
+        ApplyExtraEnv(psi, Darner.Key); // as DARNER_* do AVANÇADO vão pelo --set (o play apaga as do ambiente)
+        TrackStarter(StartPort(psi, Darner.Key));
+    }
+
+    /// <summary>
+    /// Antes do JOGAR do Darner: os arquivos do DLSS da NVIDIA (e o FSR 3 da AMD, quando a geração de quadros vai usar
+    /// ele) baixados pelo próprio Darner ("get-dlss" / "get-fsr"), uma vez. Aberto pelo launcher ele não tem terminal
+    /// para perguntar e pularia o download calado, rodando sem DLSS. Sem internet, o jogo abre assim mesmo.
+    /// </summary>
+    private async Task EnsureDarnerSdksAsync()
+    {
+        if (PreviewMode || !OperatingSystem.IsWindows() || DarnerExe is not { } exe) return;
+        var current = DarnerSettings.Current();
+        var jobs = new List<(string Command, string Text)>();
+        if (!Darner.HasDlss && Darner.NeedsDlss(current))
+            jobs.Add(("get-dlss", T("Baixando os arquivos do DLSS da NVIDIA para o Darner (uns 70 MB, uma vez só)...")));
+        if (!Darner.HasFsr && Darner.NeedsFsr(current, GpuName()))
+            jobs.Add(("get-fsr", T("Baixando o FSR 3 da AMD para a geração de quadros do Darner (uns 30 MB, uma vez só)...")));
+        foreach (var (command, text) in jobs)
+        {
+            SetBusy(text, indeterminate: true);
+            try
+            {
+                using var p = Process.Start(Darner.FetchInfo(exe, command))!;
+                p.StandardInput.Close();
+                var output = p.StandardOutput.ReadToEndAsync();
+                var errors = p.StandardError.ReadToEndAsync();
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                limit.CancelAfter(TimeSpan.FromMinutes(10));
+                try { await p.WaitForExitAsync(limit.Token); }
+                catch (OperationCanceledException) when (!_cts.IsCancellationRequested) { try { p.Kill(entireProcessTree: true); } catch { } }
+                // o que ele escreveu fica em <pasta do Darner>\launcher-get-dlss.log (para quando o DLSS não vier); fora
+                // da pasta logs, que o launcher lê como os logs das partidas
+                try
+                {
+                    await File.WriteAllTextAsync(System.IO.Path.Combine(Darner.Home, $"launcher-{command}.log"),
+                        $"darner {command}: {(p.HasExited ? p.ExitCode.ToString() : "parado depois de 10 min")}\n{await output}{await errors}");
+                }
+                catch { /* só o log */ }
+            }
+            catch (OperationCanceledException) when (_cts.IsCancellationRequested) { return; }
+            catch { /* sem os arquivos o Darner abre do mesmo jeito (com o upscaling do próprio jogo) */ }
+        }
+        if (jobs.Count > 0) SetBusy(T("Abrindo o jogo..."), true);
+    }
+
+    /// <summary>
     /// Atualizado = mesma versão registrada E o arquivo do Victory ainda está na pasta com o tamanho certo
     /// (se alguém apagou ou trocou por um exe antigo na mão, baixa de novo).
     /// </summary>
@@ -2643,7 +2797,8 @@ public partial class MainWindow : Window
 
         if (latest.Asset.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && latest.Asset.Size > 0)
         {
-            var file = System.IO.Path.Combine(_settings.GamePath, latest.Asset.Name);
+            // o Darner guarda o .exe solto da release em <jogo>\darner\darner.exe (não na pasta do jogo)
+            var file = IsDarner ? ResolveLaunchExe()! : System.IO.Path.Combine(_settings.GamePath, latest.Asset.Name);
             if (!File.Exists(file) || new FileInfo(file).Length != latest.Asset.Size) return false;
         }
         return true;
@@ -3127,6 +3282,7 @@ public partial class MainWindow : Window
         HeroTagline.Text = PinnedTag is { } pin ? F("Fixado na {0} (VERSÕES).", pin)
             : IsReVictory ? T("Mínimo: 32 GB de RAM e processador com AVX2 (64 GB recomendados). Feito na RX 9070 XT: 25 a 30 fps.")
             : IsLeila ? T("Mínimo: processador com AVX2, placa Direct3D 12 e 16 GB de RAM (32 GB recomendados, memória virtual de 24 GB com 16). DLSS nas NVIDIA RTX.")
+            : IsDarner ? T("Mínimo: RTX com mesh shaders (GTX 10 e 16 não rodam) e processador com AVX2. 32 GB de RAM é o recomendado; com menos, ele se ajusta.")
             : IsWhipNv ? T("Mínimo: RTX com mesh shaders, 32 GB de RAM com a memória virtual ligada e processador com AVX2. Windows 10 precisa do D3D12 Agility (vem junto).")
             : IsWhiplash ? T("Mínimo: Radeon RDNA 3 ou mais nova, processador com AVX2 e muita RAM (64 GB recomendados). Medido numa RX 7900 XTX.")
             : T("Sempre na última versão.");
@@ -3165,18 +3321,33 @@ public partial class MainWindow : Window
                                                       FontSize = 12, Foreground = Yellow, TextWrapping = TextWrapping.Wrap });
             return;
         }
-        ShowVersionList(list);
+        // A que o launcher instala sem nada fixado: a release marcada como "Latest" na origem. Nem sempre é a de
+        // número mais alto (o foxhound publicou a v0.8.3 sem a marca e a "Latest" continuou a v0.8.2): escolher na
+        // lista uma versão que não é ela fixa a versão, senão o clique voltava para a v0.8.2 (reports de 02/12).
+        string? latest = null;
+        if (PinnedTag is null && Installed?.Tag is { Length: > 0 } inst) latest = inst;
+        try
+        {
+            using var quick = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            quick.CancelAfter(TimeSpan.FromSeconds(8));
+            latest = (IsXmem ? await _xmem.GetLatestAsync(quick.Token) : IsAmd ? await _xen.GetLatestAsync(quick.Token) : await PortUpdater!.GetLatestAsync(quick.Token)).Tag;
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { return; }
+        catch { /* sem resposta: fica a instalada (sem nada fixado ela é a "Latest"), ou nenhuma */ }
+        ShowVersionList(list, latest);
     }
 
-    private void ShowVersionList(List<VersionChoice> list)
+    private void ShowVersionList(List<VersionChoice> list, string? latest = null)
     {
         VersionsList.Children.Clear();
         var installed = Installed?.Tag;
         var newest = list.FirstOrDefault(v => v.Official)?.Tag ?? list.FirstOrDefault()?.Tag;
+        latest ??= newest;
         foreach (var v in list.Take(40))
         {
             var tags = new List<string>();
             if (v.Tag == newest) tags.Add(T("a mais recente"));
+            if (v.Tag == latest && latest != newest) tags.Add(T("a marcada como estável pelo autor"));
             if (!v.Official && !IsAmd) tags.Add(T("só no backup (a origem apagou)")); // no XEN, as waves antigas só ficam no backup mesmo
             else if (v.Backup) tags.Add(T("com backup"));
             var mine = v.Tag == installed;
@@ -3200,7 +3371,8 @@ public partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
             };
             var tag = v.Tag;
-            btn.Click += async (_, _) => await ChooseVersionAsync(tag == newest ? null : tag);
+            // só a "Latest" da origem desfixa (volta ao "sempre a mais recente"); qualquer outra fica fixada
+            btn.Click += async (_, _) => await ChooseVersionAsync(tag == latest ? null : tag);
             Grid.SetColumn(btn, 1);
             row.Children.Add(btn);
             VersionsList.Children.Add(new Border
@@ -3446,6 +3618,8 @@ public partial class MainWindow : Window
     {
         SetStatus(IsAmd ? T("Selecione a pasta do jogo: o RAZDA4A XEN fica numa pasta dentro dela.")
             : IsSixmoon ? T("Selecione a pasta do jogo: o sixmoon fica numa pasta dentro dela.")
+            : IsDonnie ? T("Selecione a pasta do jogo: o Donnie fica numa pasta dentro dela.")
+            : IsDarner ? T("Selecione a pasta do jogo: o Darner fica numa pasta dentro dela.")
             : IsCoolFox ? T("Selecione a pasta do jogo: o cool_fox fica numa pasta dentro dela.")
             : IsFoxhound ? T("Selecione a pasta do jogo: o foxhound fica numa pasta dentro dela.")
             : IsVamd ? T("Selecione a pasta do jogo: o VIctory AMD fica numa pasta dentro dela.")
@@ -3479,7 +3653,7 @@ public partial class MainWindow : Window
 
     /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
     private VictoryOption[] CurrentOptions =>
-        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsScarlett ? Scarlett.Options : IsReVictory ? ReVictory.Options : IsLeila ? Leila.Options : IsWhipNv ? Whiplash.NvidiaOptions : IsWhiplash ? Whiplash.AmdOptions : IsXmem ? Xmem.Options : IsFoxhound ? FoxhoundSettings.Options : IsVamd ? VamdSettings.Options : VictorySettings.Options;
+        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsDonnie ? DonnieSettings.Options : IsDarner ? DarnerSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsScarlett ? Scarlett.Options : IsReVictory ? ReVictory.Options : IsLeila ? Leila.Options : IsWhipNv ? Whiplash.NvidiaOptions : IsWhiplash ? Whiplash.AmdOptions : IsXmem ? Xmem.Options : IsFoxhound ? FoxhoundSettings.Options : IsVamd ? VamdSettings.Options : VictorySettings.Options;
 
     private void BuildSettingsPanel()
     {
@@ -3533,7 +3707,7 @@ public partial class MainWindow : Window
     private void LoadSettingsIntoCombos()
     {
         var current = IsFoxhound ? FoxhoundSettings.Current() : IsVamd ? VamdSettings.Current(VamdDir)
-            : IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current()
+            : IsAmd ? Xen.Current(_settings) : IsSixmoon ? SixmoonSettings.Current() : IsDonnie ? DonnieSettings.Current() : IsDarner ? DarnerSettings.Current()
             : IsCoolFox ? CoolFoxSettings.Current(_settings)
             : IsMandy ? Mandy.Current(_settings)
             : IsScarlett ? Scarlett.Current(_settings)
@@ -3545,6 +3719,7 @@ public partial class MainWindow : Window
             : VictorySettings.Current();
         if (IsVictory && _settings.MnkSuspended) current["VICTORY_MNK"] = "1";
         if (IsSixmoon && _settings.SixmoonMnkSuspended) current["SIXMOON_MNK"] = "1";
+        if (IsDonnie && _settings.DonnieMnkSuspended) current["DONNIE_MNK"] = "1";
         _settingsLoading = true;
         foreach (var (key, combo) in _settingsCombos)
         {
@@ -3602,7 +3777,7 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ presets (NVIDIA)
 
     private (string Name, string Detail, Dictionary<string, string> Values)[] Presets =>
-        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsMandy ? MandyPresets : IsScarlett ? ScarlettPresets : IsReVictory ? ReVictoryPresets : IsLeila ? LeilaPresets : IsWhipNv ? WhipNvPresets : IsWhiplash ? WhipAmdPresets : IsXmem ? XmemPresets : IsVamd ? VamdPresets : IsFoxhound ? FoxhoundPresets
+        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsDonnie ? DonniePresets : IsDarner ? DarnerPresets : IsMandy ? MandyPresets : IsScarlett ? ScarlettPresets : IsReVictory ? ReVictoryPresets : IsLeila ? LeilaPresets : IsWhipNv ? WhipNvPresets : IsWhiplash ? WhipAmdPresets : IsXmem ? XmemPresets : IsVamd ? VamdPresets : IsFoxhound ? FoxhoundPresets
         : IsCoolFox ? [] : VictoryPresets;
 
     /// <summary>VIctory xmem: o run.sh dele (1440p, ray tracing ligado e Series X são o padrão).</summary>
@@ -3706,6 +3881,47 @@ public partial class MainWindow : Window
         {
             ["SIXMOON_MENU_CONSOLE"] = "series-s", ["SIXMOON_MENU_DLSS"] = "performance",
             ["SIXMOON_MENU_FRAMEGEN"] = "2", ["SIXMOON_MENU_FG_TYPE"] = "auto",
+        }),
+    ];
+
+    /// <summary>Os mesmos três do Victory NVIDIA, com as opções do Darner (DARNER_ no lugar de VICTORY_).</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] DarnerPresets =
+    [
+        ("Qualidade", "Series X 1440p · DLSS Quality", new()
+        {
+            ["DARNER_MENU_CONSOLE"] = "series-x", ["DARNER_MENU_RES"] = "1440", ["DARNER_MENU_DLSS"] = "quality",
+            ["DARNER_MENU_FRAMEGEN"] = "0", ["DARNER_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Equilíbrio", "1080p → 1440p · DLSS Balanced · 2x", new()
+        {
+            ["DARNER_MENU_CONSOLE"] = "series-x", ["DARNER_MENU_RES"] = "1080to1440", ["DARNER_MENU_DLSS"] = "balanced",
+            ["DARNER_MENU_FRAMEGEN"] = "2", ["DARNER_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Desempenho", "Series S · DLSS Performance · 2x", new()
+        {
+            // no Series S a resolução e o modo do DLSS andam juntos (540 = Performance), como no F1
+            ["DARNER_MENU_CONSOLE"] = "series-s", ["DARNER_MENU_S_RES"] = "540", ["DARNER_MENU_DLSS"] = "performance",
+            ["DARNER_MENU_FRAMEGEN"] = "2", ["DARNER_MENU_FG_TYPE"] = "auto",
+        }),
+    ];
+
+    /// <summary>Os mesmos três do sixmoon, com as opções do Donnie (DONNIE_ no lugar de SIXMOON_).</summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] DonniePresets =
+    [
+        ("Qualidade", "Series X 1440p · DLSS Quality", new()
+        {
+            ["DONNIE_MENU_CONSOLE"] = "series-x", ["DONNIE_MENU_RES"] = "1440", ["DONNIE_MENU_DLSS"] = "quality",
+            ["DONNIE_MENU_FRAMEGEN"] = "0", ["DONNIE_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Equilíbrio", "1080p → 1440p · DLSS Balanced · 2x", new()
+        {
+            ["DONNIE_MENU_CONSOLE"] = "series-x", ["DONNIE_MENU_RES"] = "1080to1440", ["DONNIE_MENU_DLSS"] = "balanced",
+            ["DONNIE_MENU_FRAMEGEN"] = "2", ["DONNIE_MENU_FG_TYPE"] = "auto",
+        }),
+        ("Desempenho", "Series S · DLSS Performance · 2x", new()
+        {
+            ["DONNIE_MENU_CONSOLE"] = "series-s", ["DONNIE_MENU_DLSS"] = "performance",
+            ["DONNIE_MENU_FRAMEGEN"] = "2", ["DONNIE_MENU_FG_TYPE"] = "auto",
         }),
     ];
 
@@ -3972,6 +4188,27 @@ public partial class MainWindow : Window
                 SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
                 return;
             }
+            if (IsDarner)
+            {
+                DarnerSettings.Save(changed); // o mesmo arquivo do F1 dele (só escolhas do jogador)
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
+                return;
+            }
+            if (IsDonnie)
+            {
+                if (changed.ContainsKey("DONNIE_MNK") && _settings.DonnieMnkSuspended)
+                {
+                    _settings.DonnieMnkSuspended = false; // a pessoa escolheu de novo: vale a escolha dela
+                    _settings.Save();
+                }
+                DonnieSettings.Save(changed);
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
+                return;
+            }
             if (IsSixmoon)
             {
                 if (changed.ContainsKey("SIXMOON_MNK") && _settings.SixmoonMnkSuspended)
@@ -4008,6 +4245,8 @@ public partial class MainWindow : Window
         {
             if (IsAmd) Xen.Reset(_settings, XenDir);
             else if (IsSixmoon) SixmoonSettings.Reset();
+            else if (IsDonnie) DonnieSettings.Reset();
+            else if (IsDarner) DarnerSettings.Reset();
             else if (IsCoolFox) { _settings.CoolFoxProfile = "auto"; _settings.CoolFoxOptions.Clear(); _settings.Save(); }
             else if (IsMandy) { _settings.MandyOptions.Clear(); _settings.Save(); }
             else if (IsScarlett) { _settings.ScarlettOptions.Clear(); _settings.Save(); }
@@ -4021,7 +4260,7 @@ public partial class MainWindow : Window
             else VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = IsMandy ? T("Tudo de volta ao padrão do mandy.") : IsFoxhound || IsVamd || IsScarlett || IsReVictory || IsLeila || IsXmem || IsWhiplash ? F("Tudo de volta ao padrão do {0}.", EngineName) : IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : IsCoolFox ? T("De volta ao perfil automático e às opções do perfil.") : T("Tudo de volta ao padrão do Victory.");
+            SettingsNote.Text = IsMandy ? T("Tudo de volta ao padrão do mandy.") : IsFoxhound || IsVamd || IsScarlett || IsReVictory || IsLeila || IsXmem || IsWhiplash ? F("Tudo de volta ao padrão do {0}.", EngineName) : IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : IsDonnie ? T("Tudo de volta ao padrão do Donnie.") : IsDarner ? T("Tudo de volta ao padrão do Darner.") : IsCoolFox ? T("De volta ao perfil automático e às opções do perfil.") : T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
@@ -4194,7 +4433,11 @@ public partial class MainWindow : Window
         // controle de Xbox conectado: o sixmoon 1.x com o mouse e teclado ligado não deixaria ele jogar, nem aberto pelo
         // sixmoon.exe (o arquivo vale para os dois). Confere ao abrir o launcher e quando um controle é conectado.
         var xbox = _pads?.Xbox ?? 0;
-        if (xbox > 0 && _lastXboxPads == 0 && !PreviewMode) ApplySixmoonControllerMnk(_pads!, restore: false);
+        if (xbox > 0 && _lastXboxPads == 0 && !PreviewMode)
+        {
+            ApplySixmoonControllerMnk(_pads!, restore: false);
+            ApplyDonnieControllerMnk(_pads!, restore: false); // o Donnie é o sixmoon 1.1.7: o mesmo caso, no arquivo dele
+        }
         _lastXboxPads = xbox;
         ShowControllers();
     }
@@ -4255,6 +4498,38 @@ public partial class MainWindow : Window
             text = T("Nenhum · joga no mouse e teclado");
             color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             tip = T("O sixmoon joga no mouse e teclado (as teclas mudam no F1, CONTROLES). Pode conectar um controle a qualquer momento.");
+        }
+        else if (IsDonnie && (p.Any || p.Unsupported.Count > 0))
+        {
+            var names = new List<string>();
+            if (p.Xbox == 1) names.Add(T("controle de Xbox"));
+            else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
+            names.AddRange(p.PlayStation);
+            text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names)) : F("{0} · pode não funcionar", string.Join(", ", p.Unsupported));
+            color = names.Count > 0 ? Green : Yellow;
+            tip = T("O Donnie lê controles de Xbox e de PlayStation, e o mouse e teclado ao mesmo tempo. Para outros controles, use o Steam Input ou o DS4Windows.");
+        }
+        else if (IsDonnie)
+        {
+            text = T("Nenhum · joga no mouse e teclado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("O Donnie joga no mouse e teclado (as teclas mudam no F1, CONTROLES). Pode conectar um controle a qualquer momento.");
+        }
+        else if (IsDarner && (p.Any || p.Unsupported.Count > 0))
+        {
+            var names = new List<string>();
+            if (p.Xbox == 1) names.Add(T("controle de Xbox"));
+            else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
+            names.AddRange(p.PlayStation);
+            text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names)) : F("{0} · pode não funcionar", string.Join(", ", p.Unsupported));
+            color = names.Count > 0 ? Green : Yellow;
+            tip = T("O Darner lê controles de Xbox e de PlayStation 4 e 5 (o DualSense também direto, em CONFIGURAR, Controles). Para outros controles, use o Steam Input ou o DS4Windows.");
+        }
+        else if (IsDarner)
+        {
+            text = T("Nenhum conectado");
+            color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = T("Pode conectar um controle de Xbox ou de PlayStation 4/5 a qualquer momento.");
         }
         else if (p.Any)
         {
@@ -4341,6 +4616,31 @@ public partial class MainWindow : Window
         catch { /* não impede de jogar */ }
     }
 
+    /// <summary>
+    /// O mesmo do sixmoon para o Donnie (o sixmoon 1.1.7 com outro nome): DONNIE_MNK no donnie-settings.txt, com a
+    /// marca separada (DonnieMnkSuspended), para um port não religar o mouse e teclado do outro.
+    /// </summary>
+    private void ApplyDonnieControllerMnk(ControllerScan pads, bool restore)
+    {
+        try
+        {
+            if (!File.Exists(DonnieSettings.FilePath)) return; // Donnie nunca aberto: nada gravado
+            if (DonnieSettings.Mnk() == "1" && pads.Xbox > 0)
+            {
+                DonnieSettings.Save(new Dictionary<string, string> { ["DONNIE_MNK"] = "" });
+                _settings.DonnieMnkSuspended = true;
+                _settings.Save();
+            }
+            else if (restore && _settings.DonnieMnkSuspended && pads.Xbox == 0)
+            {
+                DonnieSettings.Save(new Dictionary<string, string> { ["DONNIE_MNK"] = "1" });
+                _settings.DonnieMnkSuspended = false;
+                _settings.Save();
+            }
+        }
+        catch { /* não impede de jogar */ }
+    }
+
     // ------------------------------------------------------------------ pré-compilar shaders
 
     private readonly ShaderPreload _preload = new();
@@ -4368,7 +4668,7 @@ public partial class MainWindow : Window
 
     /// <summary>Cada marca tem a sua pré-compilação (pastas e programas diferentes).</summary>
     private string PreloadKey(string path) =>
-        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : IsCoolFox ? "|coolfox" : IsFoxhound ? "|foxhound" : IsVamd ? "|vamd" : IsMandy ? "|mandy" : IsScarlett ? "|scarlett" : IsReVictory ? "|revictory" : IsLeila ? "|leila" : IsWhiplash ? "|" + PortKey : IsXmem ? "|xmem" : "");
+        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : IsDonnie ? "|donnie" : IsDarner ? "|darner" : IsCoolFox ? "|coolfox" : IsFoxhound ? "|foxhound" : IsVamd ? "|vamd" : IsMandy ? "|mandy" : IsScarlett ? "|scarlett" : IsReVictory ? "|revictory" : IsLeila ? "|leila" : IsWhiplash ? "|" + PortKey : IsXmem ? "|xmem" : "");
 
     /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
     private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
@@ -4531,10 +4831,15 @@ public partial class MainWindow : Window
         System.Diagnostics.ProcessStartInfo[]? steps = null; // ports que preparam em programas (vale o código de saída)
         try
         {
-            if (IsVamd || IsMandy || IsScarlett || IsReVictory || IsLeila || IsXmem || IsWhiplash)
+            if (IsVamd || IsMandy || IsScarlett || IsReVictory || IsLeila || IsXmem || IsWhiplash || IsDarner)
             {
                 if (SaveBackups.GameRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
-                if (IsVamd)
+                if (IsDarner)
+                {
+                    var dexe = DarnerExe ?? throw new InvalidOperationException(F("Instale o {0} primeiro (o botão principal).", EngineName));
+                    steps = Darner.PreloadSteps(dexe, _settings.GamePath);
+                }
+                else if (IsVamd)
                 {
                     var dir = VamdDir;
                     if (!File.Exists(VictoryAmd.ScriptPath(dir)))
@@ -4599,6 +4904,13 @@ public partial class MainWindow : Window
                 var game = _cfg.GameExeNames.Select(n => System.IO.Path.Combine(_settings.GamePath, n)).FirstOrDefault(File.Exists)
                            ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
                 psi = ShaderPreload.SixmoonStartInfo(exe, game);
+            }
+            else if (IsDonnie)
+            {
+                if (SaveBackups.GameRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
+                var game = _cfg.GameExeNames.Select(n => System.IO.Path.Combine(_settings.GamePath, n)).FirstOrDefault(File.Exists)
+                           ?? throw new InvalidOperationException(T("Não achei o executável do jogo nesta pasta."));
+                psi = ShaderPreload.DonnieStartInfo(exe, game);
             }
             else psi = ShaderPreload.VictoryStartInfo(exe);
         }
@@ -4847,6 +5159,8 @@ public partial class MainWindow : Window
     {
         "amd" => HasFolder ? System.IO.Path.Combine(Xen.Dir(_settings.GamePath), "data") : null,
         "sixmoon" => Sixmoon.DataDir,
+        Donnie.Key => Donnie.DataDir,
+        Darner.Key => Darner.DataDir,
         "coolfox" => CoolFox.DataDir,
         "foxhound" => Foxhound.DataDir,
         "vamd" => HasFolder ? VictoryAmd.DataDir(VictoryAmd.Dir(_settings.GamePath, _settings.InstalledFor(_settings.GamePath, "vamd")?.Exe)) : null,
@@ -4895,7 +5209,7 @@ public partial class MainWindow : Window
 
     private string PortName(string port) => port switch
     {
-        "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA",
+        "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA",
     };
 
     /// <summary>
@@ -5747,6 +6061,8 @@ public partial class MainWindow : Window
 
     /// <summary>O zoom da cena (o banner).</summary>
     private ScaleTransform SceneZoom => (ScaleTransform)SceneArt.RenderTransform!;
+    /// <summary>A arte do banner de todos os ports (Assets/banner.jpg), para voltar a ela depois do Donnie.</summary>
+    private Avalonia.Media.IImage? _sceneDefault;
 
     private static double EaseOutQuint(double v) => 1 - Math.Pow(1 - Clamp01(v), 5);
 
@@ -6058,9 +6374,10 @@ public partial class MainWindow : Window
     {
         var amd = IsAmd;
         // XEN, cool_fox, VIctory AMD, mandy, foxhound e sixmoon: as teclas deles, só para ver (o Victory troca aqui)
-        var fixedKeys = !IsVictory && !IsScarlett && !IsLeila; // o ScarlettPort e o Leila usam o mesmo bindings.ini do Victory, na pasta deles
-        Bindings.DirOverride = IsScarlett ? Scarlett.Home : IsLeila ? Leila.Home : null;
-        BindingsResetBtn.Content = IsScarlett || IsLeila ? T("PADRÃO") : T("PADRÃO DO VICTORY");
+        // o ScarlettPort, o Leila e o Darner usam o mesmo bindings.ini do Victory, na pasta deles
+        var fixedKeys = !IsVictory && !IsScarlett && !IsLeila && !IsDarner;
+        Bindings.DirOverride = IsScarlett ? Scarlett.Home : IsLeila ? Leila.Home : IsDarner ? Darner.Home : null;
+        BindingsResetBtn.Content = IsScarlett || IsLeila || IsDarner ? T("PADRÃO") : T("PADRÃO DO VICTORY");
         BindingsPortBtn.IsVisible = IsFoxhound;
         SensitivityRow.IsVisible = !fixedKeys;
         BindingsResetBtn.IsVisible = !fixedKeys;
@@ -6074,13 +6391,14 @@ public partial class MainWindow : Window
             : IsReVictory ? T("No ReVIctory as teclas são fixas e seguem o GTA V de PC, com o \"Mouse e teclado\" ligado em CONFIGURAR (desligado, só o controle mexe no jogo).")
             : IsFoxhound ? T("As teclas do foxhound agora (o teclado vira um controle de Xbox). Para trocar, use o botão TROCAR NA JANELA DO FOXHOUND: a mudança vale até com o jogo aberto.")
             : IsSixmoon ? T("No sixmoon as teclas se trocam no F1 dentro do jogo (CONTROLES). O controle funciona junto com o teclado.")
+            : IsDonnie ? T("No Donnie as teclas se trocam no F1 dentro do jogo (CONTROLES). O controle funciona junto com o teclado.")
             : T("Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR.");
         if (fixedKeys)
         {
             _capture = null;
             BindingsNote.Text = "";
             BindingsMnkOff.IsVisible = false;
-            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : IsMandy ? PortKeys.Mandy : IsReVictory || IsWhipNv ? PortKeys.ReVictory : IsWhiplash ? PortKeys.WhipAmd : IsFoxhound ? PortKeys.Foxhound() : IsSixmoon ? [] : IsVamd ? PortKeys.Vamd : Xen.Keys);
+            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : IsMandy ? PortKeys.Mandy : IsReVictory || IsWhipNv ? PortKeys.ReVictory : IsWhiplash ? PortKeys.WhipAmd : IsFoxhound ? PortKeys.Foxhound() : IsSixmoon || IsDonnie ? [] : IsVamd ? PortKeys.Vamd : Xen.Keys);
             BindingsOverlay.IsVisible = true;
             return;
         }
@@ -6092,7 +6410,8 @@ public partial class MainWindow : Window
         SensitivityText.Text = _binds.Sensitivity.ToString("0.000", CultureInfo.InvariantCulture);
         BindingsNote.Text = "";
         BindingsMnkOff.IsVisible = IsScarlett ? _settings.ScarlettOptions.GetValueOrDefault("SCARLETT_MNK") == "0"
-            : IsLeila ? _settings.LeilaOptions.GetValueOrDefault("LEILA_MNK") == "0" : !MnkWanted;
+            : IsLeila ? _settings.LeilaOptions.GetValueOrDefault("LEILA_MNK") == "0"
+            : IsDarner ? DarnerSettings.Current().GetValueOrDefault("DARNER_MNK") != "1" : !MnkWanted;
         BuildBindingsList();
         BindingsOverlay.IsVisible = true;
     }
@@ -6310,6 +6629,7 @@ public partial class MainWindow : Window
         try
         {
             if (IsScarlett) { _settings.ScarlettOptions.Remove("SCARLETT_MNK"); _settings.Save(); } // volta ao Automático
+            else if (IsDarner) DarnerSettings.Save(new Dictionary<string, string> { ["DARNER_MNK"] = "1" });
             else VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "1" });
             BindingsMnkOff.IsVisible = false;
             if (!File.Exists(Bindings.FilePath)) Bindings.Save(_binds); // já deixa o arquivo com as teclas da tela
@@ -6479,8 +6799,10 @@ public partial class MainWindow : Window
         // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
         var amd = state.StartsWith("amd", StringComparison.Ordinal);
         var six = state.StartsWith("sixmoon", StringComparison.Ordinal); // "sixmoon": a tela com o sixmoon escolhido
+        var don = state.StartsWith("donnie", StringComparison.Ordinal); // "donnie": a tela com o Donnie escolhido
+        var dar = state.StartsWith("darner", StringComparison.Ordinal); // "darner": a tela com o Darner escolhido
         var fox = state.StartsWith("coolfox", StringComparison.Ordinal); // "coolfox": a tela com o cool_fox escolhido
-        _settings.Gpu = state.StartsWith("whipamd", StringComparison.Ordinal) ? Whiplash.AmdKey : state.StartsWith("whipnv", StringComparison.Ordinal) ? Whiplash.NvidiaKey : amd ? "amd" : six ? "sixmoon" : fox ? "coolfox" : state.StartsWith("foxhound", StringComparison.Ordinal) || state == "streamline" ? "foxhound" : state.StartsWith("vamd", StringComparison.Ordinal) ? "vamd" : state.StartsWith("mandy", StringComparison.Ordinal) ? "mandy" : state.StartsWith("scarlett", StringComparison.Ordinal) ? "scarlett" : state.StartsWith("revictory", StringComparison.Ordinal) ? "revictory" : state.StartsWith("leila", StringComparison.Ordinal) ? Leila.Key : state.StartsWith("xmem", StringComparison.Ordinal) ? "xmem" : "nvidia";
+        _settings.Gpu = state.StartsWith("whipamd", StringComparison.Ordinal) ? Whiplash.AmdKey : state.StartsWith("whipnv", StringComparison.Ordinal) ? Whiplash.NvidiaKey : amd ? "amd" : six ? "sixmoon" : don ? Donnie.Key : dar ? Darner.Key : fox ? "coolfox" : state.StartsWith("foxhound", StringComparison.Ordinal) || state == "streamline" ? "foxhound" : state.StartsWith("vamd", StringComparison.Ordinal) ? "vamd" : state.StartsWith("mandy", StringComparison.Ordinal) ? "mandy" : state.StartsWith("scarlett", StringComparison.Ordinal) ? "scarlett" : state.StartsWith("revictory", StringComparison.Ordinal) ? "revictory" : state.StartsWith("leila", StringComparison.Ordinal) ? Leila.Key : state.StartsWith("xmem", StringComparison.Ordinal) ? "xmem" : "nvidia";
         if (state.StartsWith("scarlett", StringComparison.Ordinal)) state = state.Length > 8 ? state[8..] : "scarlett";
         if (state.StartsWith("revictory", StringComparison.Ordinal)) state = state.Length > 9 ? state[9..] : "revictory";
         if (state.StartsWith("leila", StringComparison.Ordinal)) state = state.Length > 5 ? state[5..] : "ready";
@@ -6495,10 +6817,12 @@ public partial class MainWindow : Window
         if (fox) state = state.Length > 7 ? state[7..] : "ready";
         if (amd) state = state.Length > 3 ? state[3..] : "ready";
         if (six) state = state.Length > 7 ? state[7..] : "ready";
+        if (don) state = state.Length > 6 ? state[6..] : "ready";
+        if (dar) state = state.Length > 6 ? state[6..] : "ready";
         // a página do port com números de exemplo (a prévia não fala com o servidor)
         _portHealth["nvidia"] = (0.062, 3104, "v2026.11.30.02"); _portHealth["amd"] = (0.131, 2292, "Wave 15 · 02110f1");
         _portHealth["sixmoon"] = (0.04, 1456, "v1.0.0"); _portHealth["coolfox"] = (0.51, 1350, null);
-        _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null); _portHealth["mandy"] = (0.09, 61, null); _portHealth["scarlett"] = (0.07, 96, null); _portHealth["revictory"] = (0.15, 12, null); _portHealth[Leila.Key] = (0.05, 20, null);
+        _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null); _portHealth["mandy"] = (0.09, 61, null); _portHealth["scarlett"] = (0.07, 96, null); _portHealth["revictory"] = (0.15, 12, null); _portHealth[Leila.Key] = (0.05, 20, null); _portHealth[Donnie.Key] = (0.03, 24, null); _portHealth[Darner.Key] = (0.05, 38, null);
         // como está em 01/12/2026: os repositórios do Victory NVIDIA e do ScarlettPort bloqueados, o do XEN apagado
         _origins["nvidia"] = (GitHub.RepoState.Blocked, null); _origins["scarlett"] = (GitHub.RepoState.Blocked, null); _origins["amd"] = (GitHub.RepoState.Gone, null);
         _myCompat = (_settings.Gpu, 41, 48);
@@ -6533,6 +6857,14 @@ public partial class MainWindow : Window
             ? new ReleaseInfo("v2026.11.29.02", "cool_fox",
                 "- Correções dos forks do VIctory\n- Texturas sem o maior nível em placas de 8 GB\n- Sem PowerShell nos scripts (falso positivo do Defender)",
                 DateTimeOffset.Now, new ReleaseAsset("cool_fox-windows-x64.zip", "", 0))
+            : dar
+            ? new ReleaseInfo("v2026.12.01.02", "Darner v2026.12.01.02",
+                "## Darner v2026.12.01.02\n- O projeto tem um nome novo: Darner (o programa agora é darner.exe)\n- PRELOAD SHADERS com janela própria e todos os pipelines das partidas anteriores\n- Nitidez NIS depois do DLSS (F1, desligada por padrão)",
+                DateTimeOffset.Now, new ReleaseAsset("darner.exe", "", 0))
+            : don
+            ? new ReleaseInfo("v0.1.0", "Donnie v0.1.0",
+                "## O que mudou no Donnie\n- A primeira versão: o sixmoon 1.1.7 com o nome novo, pelo Launcher do Rafa",
+                DateTimeOffset.Now, new ReleaseAsset("donnie-0.1.0-windows.zip", "", 0))
             : six
             ? new ReleaseInfo("v0.1.7", "sixmoon",
                 "- Geração de quadros dinâmica nas RTX 50\n- DLSS Ultra desempenho\n- Explicação dos modelos de DLSS no F1",

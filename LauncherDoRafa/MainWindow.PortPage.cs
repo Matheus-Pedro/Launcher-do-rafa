@@ -24,6 +24,10 @@ public partial class MainWindow
             T("Para placas AMD Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova), com FSR, geração de quadros e as opções do launcher do XEN."), "#E76624"),
         "sixmoon" => new("sixmoon", "sixmoon", _cfg.SixmoonOwner, _cfg.SixmoonRepo, "GPL-3.0-or-later", ["NVIDIA RTX", T("Menu F1")],
             T("Outro port para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#00A888"),
+        Donnie.Key => new(Donnie.Key, "Donnie", _cfg.DonnieOwner, _cfg.DonnieRepo, "GPL-3.0", ["NVIDIA RTX", T("Menu F1"), "BETA"],
+            T("O port do próprio Launcher do Rafa (em beta): nasceu do sixmoon 1.1.7, para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#FF2F93"), // o rosa da marca do Donnie
+        Darner.Key => new(Darner.Key, "Darner", _cfg.DarnerOwner, _cfg.DarnerRepo, "GPL-3.0", ["NVIDIA RTX", "DLSS", "Frame Gen", T("Menu F1"), T("NOVO")],
+            T("O VIctory NVIDIA com o nome novo (do mesmo autor), com o trabalho mais recente: para placas NVIDIA RTX, com DLSS, geração de quadros, ray tracing e o menu F1 completo. Fica numa pasta só dele: não mexe nos saves nem no cache do Victory NVIDIA."), "#5CEBFF"), // o ciano da marca do Darner (theme::CYAN no menu dele)
         "coolfox" => new("coolfox", "cool_fox", _cfg.CoolFoxOwner, _cfg.CoolFoxRepo, "GPL-3.0-or-later", ["NVIDIA", "AMD", T("Perfis")],
             T("Da família do Victory, para NVIDIA e AMD, com perfis prontos para placas de 4 GB, 8 GB e AMD."), "#D28E05"),
         "foxhound" => new("foxhound", "foxhound", _cfg.FoxhoundOwner, _cfg.FoxhoundRepo, null, ["NVIDIA RTX", "DLSS", "Frame Gen", T("EM TESTE")],
@@ -50,7 +54,7 @@ public partial class MainWindow
 
     /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
     /// <summary>Os ports de Windows (no Linux não abrem: são programas de Windows).</summary>
-    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
+    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
 
     /// <summary>Os ports deste sistema: no Linux, só o VIctory xmem; no Windows, todos os outros.</summary>
     internal static string[] AllPorts => Xmem.Available && !PreviewMode ? ["xmem"] : WindowsPorts;
@@ -63,6 +67,21 @@ public partial class MainWindow
         try { _mandyLogo = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/mandy-logo.png"))); } catch { }
         return _mandyLogo;
     }
+
+    private static readonly Dictionary<string, Bitmap?> Brand = [];
+    /// <summary>Uma imagem de Assets (a marca do Donnie: banner, ícone, logo), carregada uma vez.</summary>
+    private static Bitmap? Asset(string file)
+    {
+        if (Brand.TryGetValue(file, out var b)) return b;
+        try { b = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/" + file))); } catch { b = null; }
+        return Brand[file] = b;
+    }
+    /// <summary>A arte do Donnie (a marca dele): o banner da página, o ícone da lista e a logo da biblioteca.</summary>
+    private static Bitmap? DonnieBanner() => Asset("donnie-banner.jpg");
+    private static Bitmap? DonnieIcon() => Asset("donnie-icon.png");
+    private static Bitmap? DonnieLogo() => Asset("donnie-logo.png");
+    /// <summary>A capa da biblioteca: a arte de capa do Donnie (já traz o nome).</summary>
+    private static Bitmap? DonnieCover() => Asset("donnie-capa.jpg");
 
     private sealed record PortCard(Button Button, Image Cover, Ellipse Dot);
     private readonly Dictionary<string, PortCard> _cards = [];
@@ -88,7 +107,7 @@ public partial class MainWindow
     {
         var buttons = new (Button B, string Port)[]
         {
-            (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorFoxhoundBtn, "foxhound"),
+            (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorDonnieBtn, Donnie.Key), (VendorDarnerBtn, Darner.Key), (VendorFoxhoundBtn, "foxhound"),
             (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorLeilaBtn, Leila.Key), (VendorWhipAmdBtn, Whiplash.AmdKey), (VendorWhipNvBtn, Whiplash.NvidiaKey), (VendorXmemBtn, "xmem"),
         };
         foreach (var (b, port) in buttons)
@@ -110,6 +129,13 @@ public partial class MainWindow
                 RenderOptions.SetBitmapInterpolationMode(logoImg, BitmapInterpolationMode.HighQuality);
                 thumb.Child = new Grid { Children = { cover, new Border { Background = new SolidColorBrush(Color.Parse("#8C0B0912")) }, logoImg } };
             }
+            else if (port == Donnie.Key && DonnieIcon() is { } icon)
+            {
+                // o Donnie com o ícone dele (a marca), no lugar da capa do jogo
+                cover.Source = icon;
+                cover.Opacity = 1;
+                thumb.Child = cover;
+            }
             else thumb.Child = cover;
             grid.Children.Add(thumb);
             var name = new TextBlock
@@ -118,6 +144,13 @@ public partial class MainWindow
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis,
                 Classes = { "navlabel" }, // some com a barra recolhida
             };
+            if (port == Donnie.Key)
+            {
+                // o Donnie em beta: a marca ao lado do nome, no laranja do título do jogo
+                name.Text = null;
+                name.Inlines = [new Avalonia.Controls.Documents.Run(info.Name),
+                    new Avalonia.Controls.Documents.Run("  BETA") { FontSize = 9, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#24D6C5")) }]; // verde-água da marca
+            }
             Grid.SetColumn(name, 1);
             grid.Children.Add(name);
             var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center, Classes = { "navlabel" } };
@@ -172,7 +205,7 @@ public partial class MainWindow
         }
         foreach (var t in info.Tags)
         {
-            var test = t == T("EM TESTE");
+            var test = t == T("EM TESTE") || t == "BETA";
             PortPageTags.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Color.Parse(test ? "#40FFC857" : "#2EFFFFFF")),
@@ -198,7 +231,7 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
+    private static readonly string[] DefaultPortOrder = ["nvidia", Darner.Key, "sixmoon", Donnie.Key, "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo

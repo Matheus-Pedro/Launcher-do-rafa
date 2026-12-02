@@ -81,6 +81,24 @@ public sealed class ShaderPreload
         return psi;
     }
 
+    /// <summary>
+    /// Donnie (o sixmoon com outro nome): "donnie.exe play &lt;jogo&gt; --preload", igual ao sixmoon, com DONNIE_ no lugar
+    /// de SIXMOON_. Ele só abre com LAUNCHERDORAFA_DONNIE=1 (Donnie.Allow).
+    /// </summary>
+    public static ProcessStartInfo DonnieStartInfo(string donnieExe, string gameExe)
+    {
+        var psi = VictoryStartInfo(donnieExe);
+        psi.ArgumentList.Clear();
+        psi.ArgumentList.Add("play");
+        psi.ArgumentList.Add(gameExe);
+        psi.ArgumentList.Add("--preload");
+        PreloadGuard.LimitPlayPreload(psi, "DONNIE_");
+        PortEnv.Clean(psi, Donnie.Key); // nada das VICTORY_* e SIXMOON_* dos outros ports (inclui o VICTORY_PRELOAD de cima)
+        psi.Environment["DONNIE_PRELOAD_CONSOLE"] = "1";
+        Donnie.Allow(psi);
+        return psi;
+    }
+
     /// <summary>Roda até terminar, dar erro ou Stop(); cada linha nova atualiza o estado e chama onChange.</summary>
     /// <param name="psi">VictoryStartInfo (NVIDIA) ou Xen.WarmStartInfo (AMD): os dois escrevem o progresso igual (warm.rs).</param>
     public async Task<PreloadState> RunAsync(ProcessStartInfo psi, Action<PreloadState> onChange, string? logPath = null)

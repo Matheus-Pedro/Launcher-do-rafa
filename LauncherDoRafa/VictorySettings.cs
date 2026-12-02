@@ -100,7 +100,8 @@ public static class VictorySettings
 }
 
 /// <summary>
-/// O arquivo de configurações que o menu F1 grava (Victory: victory-settings.txt; sixmoon: sixmoon-settings.txt).
+/// O arquivo de configurações que o menu F1 grava (Victory: victory-settings.txt; sixmoon: sixmoon-settings.txt;
+/// Donnie: donnie-settings.txt).
 /// Os dois vêm da mesma base e usam o mesmo formato: uma linha CHAVE=valor por opção (vazio = padrão do build).
 /// </summary>
 public sealed class SettingsFile(Func<string> path, string prefix)

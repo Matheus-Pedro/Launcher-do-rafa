@@ -148,7 +148,7 @@ public partial class MainWindow
         var info = InfoOf(PortKey);
         var mandy = PortKey == "mandy";
         ContinueTitle.Text = HeroTitle.Text + (HeroSub.IsVisible ? " " + HeroSub.Text : "");
-        ContinueLogo.Source = mandy ? MandyLogo() : null;
+        ContinueLogo.Source = mandy ? MandyLogo() : PortKey == Donnie.Key ? DonnieLogo() : null;
         ContinueLogo.IsVisible = ContinueLogo.Source is not null;
         ContinueMeta.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "  ·  " + T("ainda não instalado"));
         ContinueText.Text = PrimaryText.Text;
@@ -249,7 +249,7 @@ public partial class MainWindow
             BoxShadow = BoxShadows.Parse("0 10 26 0 #8C000000"),
         };
         var layers = new Grid();
-        var img = new Image { Source = Cover(), Stretch = Stretch.UniformToFill };
+        var img = new Image { Source = port == Donnie.Key ? DonnieCover() ?? Cover() : Cover(), Stretch = Stretch.UniformToFill };
         RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
         layers.Children.Add(img);
         layers.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse(info.Color)) { Opacity = 0.22 } }); // a cor do port, de leve

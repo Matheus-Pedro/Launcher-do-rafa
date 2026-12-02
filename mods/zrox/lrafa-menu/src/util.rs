@@ -64,6 +64,15 @@ pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<()> {
         return Err(Error::Refused("already in a vehicle"));
     }
     let car = g.spawn_vehicle(model, me.ahead(SPAWN_DISTANCE_M)?, me.heading()?)?;
+    // Moto ou bicicleta: sentar direto no banco deixava o personagem preso em pé ao lado dela, sem
+    // conseguir fazer mais nada (relato do Discord, 02/12: a moto Alvino). Nelas ele monta pela animação
+    // do próprio jogo; os outros veículos continuam com o jogador sentado na hora.
+    if car.wheel_count().unwrap_or(4) <= 2 {
+        let _ = me.clear_tasks();
+        me.enter_vehicle(&car, zrox::Seat::Driver, zrox::Gait::Run, Some(8000))?;
+        zrox::log!("lrafa: moto criada, montando pela animação");
+        return Ok(());
+    }
     me.enter(&car)
 }
 

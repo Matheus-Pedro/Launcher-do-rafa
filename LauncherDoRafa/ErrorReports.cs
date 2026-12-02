@@ -13,7 +13,7 @@ namespace LauncherDoRafa;
 /// <param name="Signature">O que identifica "o mesmo erro" (agrupa no servidor e não manda o mesmo várias vezes no dia).</param>
 public sealed record ErrorReport(string Kind, string Message, string Port = "", string? LogFile = null, string? Signature = null)
 {
-    /// <summary>"nvidia", "amd", "sixmoon" ou "coolfox".</summary>
+    /// <summary>"nvidia", "amd", "sixmoon", "donnie", "darner", "coolfox"... (a chave do port).</summary>
     public string PortKey { get; init; } = "";
     /// <summary>A versão do port (tag ou wave).</summary>
     public string Version { get; init; } = "";
