@@ -888,6 +888,9 @@ public partial class MainWindow : Window
         if (_launching) return; // já está abrindo: o segundo clique não abre outro jogo
         if (!HasGame) { SetNeedGame(); return; }
         if (_preloadRunning) { OpenPreload(); return; } // os dois juntos disputariam os mesmos arquivos
+        // o Foxhound.exe que ficou aberto depois de uma partida (sem jogo): fecha, para o novo abrir com o mod menu e as
+        // opções de agora (um Play nele abriria sem o mod menu)
+        if (IsFoxhound && !PreviewMode) await Task.Run(Foxhound.CloseIdleLauncher);
         if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
         if (PcBlockers().Count > 0) { OpenPcCheck(beforePlay: true); return; } // algo vermelho: avisa antes (dá para jogar mesmo assim)
         if (withMods && !skipVersionCheck && ShowModVersionAdvice()) return; // tem uma versão mais estável para o mod menu
@@ -1717,6 +1720,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Confere a cada 2 s se o jogo ainda está aberto. O XEN demora uns segundos para o programa aparecer.</summary>
+    private int _foxhoundIdleTicks;
+
     private void WatchGame(bool restart = true)
     {
         if (restart || _gameWatch is null)
@@ -1730,6 +1735,13 @@ public partial class MainWindow : Window
         if (_gameWatch is not null) return;
         _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
+            // foxhound: o jogo fechou, mas o Foxhound.exe ficou aberto (ele volta para a janela dele). Sem victory.exe
+            // por 2 voltas seguidas (4 s), passado o começo: fecha ele, e o launcher volta como nos outros ports.
+            if (IsFoxhound && _gameSeen && DateTime.Now - _gameSeenAt > TimeSpan.FromSeconds(30))
+            {
+                if (Foxhound.GameProcessRunning()) _foxhoundIdleTicks = 0;
+                else if (++_foxhoundIdleTicks >= 2) { _foxhoundIdleTicks = 0; _ = Task.Run(Foxhound.CloseIdleLauncher); }
+            }
             var running = GameRunningCheap();
             var wasSeen = _gameSeen;
             _gameSeen |= running;
