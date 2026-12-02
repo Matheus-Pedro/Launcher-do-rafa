@@ -1027,7 +1027,8 @@
                   <Grid x:Name="HeroButtons" ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="0,6,0,0">
                     <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D">
                       <Button x:Name="PrimaryBtn" Classes="primary" Height="50" MinWidth="200">
-                        <StackPanel Orientation="Horizontal" Spacing="12">
+                        <!-- margem dos dois lados (o estilo primary não tem padding): o itálico passava da borda à direita -->
+                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="22,0,28,0" HorizontalAlignment="Center">
                           <Path x:Name="PrimaryIcon" Width="14" Height="16" Stretch="Uniform" Fill="White" Data="M0,0 L14,8 L0,16 Z" VerticalAlignment="Center"/>
                           <TextBlock x:Name="PrimaryText" Text="AGUARDE" FontSize="21" FontWeight="Black" FontStyle="Italic" LetterSpacing="4" VerticalAlignment="Center"/>
                         </StackPanel>

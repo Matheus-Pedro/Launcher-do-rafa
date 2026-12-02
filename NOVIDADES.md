@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎨 O botão principal se ajusta ao texto: "TENTAR NOVAMENTE" e os outros textos longos não passam mais da borda.
+- 💡 Port de NVIDIA numa placa AMD: o aviso agora recomenda (e troca para) o VIctory AMD, o port AMD que menos cai.
 
 ## v3.0.81 · 02/12/2026
 - ⏹️ Com o jogo aberto, o botão vira FECHAR O JOGO (clique duas vezes para confirmar): para quando o Alt+F4 não fecha o jogo.
