@@ -115,6 +115,33 @@ jobs:
           key: leila-cargo-${{ hashFiles('leila/engine/BASE', 'leila/engine/patches/*.patch') }}
           restore-keys: leila-cargo-
 
+      - name: Baixar o VIctory NVIDIA no commit-base do Leila
+        shell: pwsh
+        run: |
+          # O build.ps1 do Leila clona github.com/trustno1-coder/VIctory-NVIDIA, que saiu do ar (02/12/2026). O commit de
+          # engine\BASE continua em várias cópias públicas: o git confere cada objeto pelo SHA, então o commit buscado
+          # pelo hash é o mesmo código, venha de onde vier. Com a pasta pronta, o build.ps1 não clona (só faz fetch dele).
+          $base = (Get-Content leila\engine\BASE -Raw).Trim()
+          $work = "$PWD\leila\engine\work"
+          $mirrors = @(
+            'trustno1-coder/VIctory-NVIDIA',
+            'NootNoot1234/VIctory-NVIDIA',
+            'KyleS98/VIctory-Neo',
+            'Zmeurica/victory-zmeurica',
+            'AnGorRoc/VIctory-Fusion-4070'
+          )
+          $env:GIT_TERMINAL_PROMPT = '0'
+          foreach ($m in $mirrors) {
+            Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+            git init --quiet $work
+            git -C $work remote add origin "https://github.com/$m.git"
+            git -C $work fetch --quiet --depth 1 origin $base 2>$null
+            if ($LASTEXITCODE -eq 0) { Write-Host "commit $base de github.com/$m"; "$m" | Set-Content leila-base-origem.txt; break }
+            Write-Host "github.com/$m não tem o commit (ou não está público)"
+          }
+          if (-not (Test-Path leila-base-origem.txt)) { throw "nenhuma cópia pública tem o commit $base" }
+          if ((git -C $work cat-file -t $base) -ne 'commit') { throw "o commit $base não veio" }
+
       - name: Compilar o motor (o engine\build.ps1 do Leila)
         shell: pwsh
         run: |
@@ -130,10 +157,11 @@ jobs:
           Copy-Item "leila\launcher\src-tauri\icons\game.ico" "$out\leila.ico"
           Copy-Item "leila\LICENSE" "$out\LICENSE-LEILA.txt"
           Copy-Item "leila\README.md" "$out\README-LEILA.md"
+          $origem = (Get-Content leila-base-origem.txt -Raw).Trim()
           @"
           Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
           github.com/tshadofr/Leila, commit ${{ needs.check.outputs.sha }}, com o engine\build.ps1 dele: o VIctory NVIDIA
-          (github.com/trustno1-coder/VIctory-NVIDIA) no commit de engine\BASE, com os patches de engine\patches.
+          no commit de engine\BASE (buscado de github.com/$origem), com os patches de engine\patches.
           O Leila e o VIctory são GPL-3.0 (LICENSE-LEILA.txt, LICENSE.txt). O código-fonte do Leila desta versão está na release.
           A pasta amd tem as DLLs de geração de quadros da AMD (FidelityFX SDK 2.4.0, licença MIT em amd\LICENSE.md).
           "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
