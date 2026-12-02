@@ -55,6 +55,9 @@ pub(crate) fn inspect(g: &Game<'_>) -> Result<()> {
     }
 }
 
+/// Quando o último veículo foi criado (`Game::now_ms`), para não criar vários com a tecla segurada.
+static LAST_SPAWN_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
 /// Spawns `model` ahead of the player and seats them in it. A model that isn't in memory yet makes
 /// `spawn_vehicle` request it and return `ModelStreaming`, which makes Z-ROX run the action (or
 /// timer step) again until the model is in.
@@ -63,6 +66,15 @@ pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<()> {
     if me.vehicle()?.is_some() {
         return Err(Error::Refused("already in a vehicle"));
     }
+    // Um veículo por vez: com a tecla segurada (F5 ou Enter repetem sozinhos) ou cliques seguidos, o pedido chegava
+    // várias vezes antes de o jogo marcar o jogador dentro do primeiro, e saíam vários carros um dentro do outro
+    // (relato do Discord, 02/12). Um segundo pedido em menos de 1,5 s é ignorado.
+    let now = g.now_ms();
+    let last = LAST_SPAWN_MS.load(core::sync::atomic::Ordering::Relaxed);
+    if last != 0 && now.saturating_sub(last) < 1500 {
+        return Ok(());
+    }
+    LAST_SPAWN_MS.store(now, core::sync::atomic::Ordering::Relaxed);
     let car = g.spawn_vehicle(model, me.ahead(SPAWN_DISTANCE_M)?, me.heading()?)?;
     // Moto ou bicicleta: sentar direto no banco deixava o personagem preso em pé ao lado dela, sem
     // conseguir fazer mais nada (relato do Discord, 02/12: a moto Alvino). Nelas ele monta pela animação
