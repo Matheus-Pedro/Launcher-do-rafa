@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 MOD MENU: quando o menu do F4 não consegue aparecer na tela (os atalhos F5 a F9 funcionam, mas o menu não), o launcher agora percebe no fim da partida e diz o que fazer: desligar a geração de quadros e os overlays (MSI Afterburner / RivaTuner, Discord, Steam, GeForce). E o motivo vai para o painel, para a correção de vez.
 - 🔗 Vídeos da comunidade: cada vídeo ganhou o botão COPIAR LINK, e quem tem vídeo aprovado no port ganha o COPIAR O LINK DO MEU VÍDEO. Colado no Discord, o link vira um cartão com a capa, o PC de quem gravou e o vídeo tocando ali mesmo.
 - 🛠️ foxhound: a geração de quadros "Ligada" não fazia nada com o DLSS desligado, ou em placas abaixo da RTX 40. Agora o CONFIGURAR liga o DLSS junto (e avisa), e o SEU PC ESTÁ PRONTO? avisa quando a sua placa não faz a do DLSS, sugerindo a do AMD FSR 3, que roda em qualquer placa.
 - 🩺 "Imagem Incorreta ... 0xc0e90002" ao abrir o jogo: é o Controle Inteligente de Aplicativos do Windows bloqueando os arquivos que o port prepara. Agora o SEU PC ESTÁ PRONTO? avisa antes de jogar quando ele está ligado, e o aviso de queda explica o erro, com o botão que abre a Segurança do Windows no lugar certo.

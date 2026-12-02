@@ -215,9 +215,18 @@ public static class ModMenu
                 if (!faults.Contains(entry) && faults.Count < 12) faults.Add(entry);
             }
             string shvi = "comecou", note = "";
+            // o desenho do menu na tela (o overlay D3D12 do ScriptHook VI), à parte das teclas: com ele falhando, o F5 a
+            // F9 funcionam e o F4 "não abre" (o menu abre, mas não aparece). desenhando / falhou / outra_tela / nao_ligou
+            string overlay = "nao_ligou", overlayNote = "";
             foreach (var raw in lines)
             {
                 var line = raw.TrimEnd('\r');
+                // preso a uma tela que parou (a do carregamento) enquanto o jogo mostra outra: até ela "tomar o lugar", não aparece
+                if (line.Contains("overlay: attached") || line.Contains("takes over")) { overlay = "desenhando"; overlayNote = ""; }
+                else if (line.Contains("overlay: ") && (line.Contains("overlay off") || line.Contains("not drawing") || line.Contains("no D3D12 queue found")
+                                                        || line.Contains("faulted")))
+                { overlay = "falhou"; overlayNote = Note(line); }
+                else if (line.Contains("overlay: another swap chain") && overlay == "desenhando") overlay = "outra_tela";
                 // o ScriptHook VI: parado (versão do jogo, assinaturas), recusado, pronto, ou ligado no modo história
                 if (line.Contains("staying inert")) { shvi = "inerte"; note = Note(line); }
                 else if (line.Contains("preflight refused")) { shvi = "recusado"; note = Note(line); }
@@ -248,6 +257,8 @@ public static class ModMenu
             foreach (var w in waiting) Add(last.Length > 0 ? last + " (ligada)" : "?", w.Native); // opção ligada que falhou depois
             report["shvi"] = shvi;
             if (note.Length > 0) report["note"] = note;
+            report["overlay"] = overlay;
+            if (overlayNote.Length > 0) report["overlay_note"] = overlayNote;
             report["used"] = used;
             report["faults"] = faults;
             report["diag"] = new Dictionary<string, object?> { ["ran"] = diagRan, ["refused"] = diagRefused };
@@ -255,6 +266,13 @@ public static class ModMenu
         catch { /* sem log, vai só o básico */ }
         return report;
     }
+
+    /// <summary>
+    /// O mod menu ligou no jogo, mas não conseguiu desenhar na tela (o overlay)? É o "F4 não abre, mas o F5 e o F7
+    /// funcionam": o menu abre, só não aparece. Lido do relatório da partida (Report).
+    /// </summary>
+    public static bool MenuInvisible(Dictionary<string, object?>? report) =>
+        report is not null && report.GetValueOrDefault("started") is true && report.GetValueOrDefault("overlay") is string o && o != "desenhando";
 
     /// <summary>
     /// O que o Carregador do Rafa fez nesta partida (o rafa_loader.log ganha um bloco a cada jogo aberto com ele):
