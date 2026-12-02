@@ -364,20 +364,38 @@ patch(root / "CMakeLists.txt", [
 # o teste do caso dos ports: swap chain antes do Install, ExecuteCommandLists numa thread e Present em outra
 patch(root / "tests" / "overlay" / "warp_test.cpp", [
     ("#include <string>\n", "#include <string>\n#include <thread>\n"),
-    ("Gpu g;\n", "Gpu g;\nbool g_execOtherThread = false;  // Menu do Rafa: latethread\n"),
+    ("Gpu g;\n", "Gpu g;\nbool g_execOtherThread = false;  // Menu do Rafa: latethread\nIDXGISwapChain3* g_lateSecond = nullptr;  // Menu do Rafa: latetakeover\n"),
     ("    ID3D12CommandList* lists[] = {g.list};\n    g.queue->ExecuteCommandLists(1, lists);\n    bb->Release();\n",
      "    ID3D12CommandList* lists[] = {g.list};\n"
      "    if (g_execOtherThread) std::thread([&] { g.queue->ExecuteCommandLists(1, lists); }).join();  // a thread de desenho do jogo\n"
      "    else g.queue->ExecuteCommandLists(1, lists);\n"
      "    bb->Release();\n"),
     ("    const bool late = mode == \"late\";\n",
-     "    const bool late = mode == \"late\" || mode == \"latethread\";\n"
+     "    const bool late = mode == \"late\" || mode == \"latethread\" || mode == \"latetakeover\";\n"
      "    g_execOtherThread = mode == \"latethread\";\n"),
-    ("\"recreate\"};\n", "\"recreate\", \"latethread\"};\n"),
+    # latetakeover: as duas telas existem antes do mod; a primeira (a de carregamento) para e a segunda segue
+    ("    if (late) {\n        if (int rc = CreateGpu()) return rc;\n    }\n",
+     "    if (late) {\n        if (int rc = CreateGpu()) return rc;\n"
+     "        if (mode == \"latetakeover\") { if (int rc = SecondSwapChain(&g_lateSecond)) return rc; }\n    }\n"),
+    ("    if (mode == \"recreate\") {",
+     "    if (mode == \"latetakeover\") {  // Menu do Rafa: a tela nova foi criada antes do mod (sem o gancho de criação)\n"
+     "        IDXGISwapChain3* first = g.swapChain;\n"
+     "        g.swapChain = g_lateSecond;\n"
+     "        if (int rc = Frames(70)) return rc;\n"
+     "        ov::Status st = ov::GetStatus();\n"
+     "        CHECK(st.attached && !st.disabled && st.width == 320 && st.height == 200);\n"
+     "        Pixel c = ReadPixel(160, 100);\n"
+     "        if (!IsColor(c, 255, 0, 0, 255)) PrintPixel(\"centre on the late second swap chain\", c);\n"
+     "        CHECK(IsColor(c, 255, 0, 0, 255));\n"
+     "        first->Release();\n"
+     "        return -1;\n"
+     "    }\n"
+     "    if (mode == \"recreate\") {"),
+    ("\"recreate\"};\n", "\"recreate\", \"latethread\", \"latetakeover\"};\n"),
 ])
 patch(root / "CMakeLists.txt", [
     ("foreach(mode late fp16 fault drawfault closefault disable stale recreate)\n",
-     "foreach(mode late fp16 fault drawfault closefault disable stale recreate latethread)\n"),
+     "foreach(mode late fp16 fault drawfault closefault disable stale recreate latethread latetakeover)\n"),
 ])
 
 print("Menu do Rafa aplicado: controle, português e só o que funciona")
