@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ ReVIctory: o PRÉ-COMPILAR parava com "os error 3" num PC que nunca tinha jogado, depois de traduzir todos os shaders (a pasta dos pipelines ainda não existia). Agora o launcher cria a pasta antes, e ele vai até o fim.
 - 🛠️ Painel: aba WHIPLASH. Cola o magnet da build nova e clica em COMPILAR E PUBLICAR: o GitHub baixa, confere, compila os dois Whiplash e publica, com o código-fonte e o .torrent guardados como backup.
 
 ## v3.0.74 · 02/12/2026

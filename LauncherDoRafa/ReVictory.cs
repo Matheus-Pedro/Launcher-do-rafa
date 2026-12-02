@@ -202,6 +202,10 @@ public static class ReVictory
     public static ProcessStartInfo[] PreloadSteps(string exe, string game, IReadOnlyDictionary<string, string> o)
     {
         var jobs = Math.Min(Math.Max(1, Environment.ProcessorCount / 2), PreloadGuard.Jobs()).ToString(); // pela RAM também
+        // O "warm" desta versão do ReVIctory abre os arquivos de <cache>\pipelines sem criar a pasta: num PC que nunca
+        // jogou, ela não existe e ele para com "os error 3" (o caminho não existe) depois de traduzir tudo. As versões
+        // mais novas da família criam ("a first preload on a PC no run has written pipelines down on yet").
+        try { Directory.CreateDirectory(Path.Combine(CacheDir, "pipelines")); } catch { /* sem a pasta, o warm diz por quê */ }
         ProcessStartInfo Step(params string[] args)
         {
             var psi = ShaderPreload.Embedded(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)! });
