@@ -231,16 +231,18 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = ["nvidia", Darner.Key, "sixmoon", Donnie.Key, "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
+    private static readonly string[] DefaultPortOrder = [Donnie.Key, "nvidia", Darner.Key, "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo
-    /// launcher). Os com poucos dados (menos de 20 partidas) vão para o fim, na ordem de sempre.
+    /// launcher). Os com poucos dados (menos de 20 partidas) vão para o fim, na ordem de sempre. O Donnie, o port do
+    /// próprio launcher, fica sempre em primeiro.
     /// </summary>
     private string[] RankedPorts() =>
         DefaultPortOrder.Where(AllPorts.Contains)
             .Select((p, i) => (p, i, h: _portHealth.TryGetValue(p, out var h) && h.Sessions >= 20 ? h.Rate : double.MaxValue))
-            .OrderBy(x => OnlyBackup(x.p)) // os que perderam o repositório oficial (só pelo backup) depois dos que continuam
+            .OrderBy(x => x.p != Donnie.Key) // o Donnie fixo no topo
+            .ThenBy(x => OnlyBackup(x.p)) // os que perderam o repositório oficial (só pelo backup) depois dos que continuam
             .ThenBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
 
     /// <summary>A barra lateral na ordem do mais estável (os mesmos botões, só mudam de lugar).</summary>

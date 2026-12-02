@@ -2405,6 +2405,17 @@ public partial class MainWindow : Window
                     if (console is not null) fresh = GameLogFile(port);
                 }
             }
+            // queda grave que só foi para o terminal (o arquivo do JOGAR), com uma saída que não parece queda: o
+            // Whiplash AMD caiu em "unhandled exception" e saiu "normal", e a partida entrava como ok (report #12, 02/12)
+            if (seen && crash is null && File.Exists(GameLogFile(port)) && File.GetLastWriteTime(GameLogFile(port)) >= started.AddSeconds(-5)
+                && ErrorReports.CrashLine(GameLogFile(port)) is { } fromConsole
+                && (ErrorReports.HardCrash(fromConsole)
+                    // uma exceção não tratada logo no começo não é o jogo fechando normal (essa vem perto do fechamento)
+                    || fromConsole.Contains("unhandled exception", StringComparison.OrdinalIgnoreCase) && played < TimeSpan.FromMinutes(3)))
+            {
+                crash = fromConsole;
+                fresh = GameLogFile(port);
+            }
             // mandy que nem abriu o jogo: o motivo está no que o script dele escreveu (sem jogo, não tem log do jogo)
             if (!seen && port == "mandy" && crash is null && Mandy.StartProblem(started) is { } why)
             {
