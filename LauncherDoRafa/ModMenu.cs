@@ -371,6 +371,7 @@ public static class ModMenu
                         // o LDR Menu escreve "lrafa: ..." (rodando, cada opção usada, erros já traduzidos na tela)
                         if (line.Contains("lrafa: LRafa Menu") && line.Contains(" rodando")) report["started"] = true;
                         if (line.Contains("lrafa: opcao ")) used++;
+                        if (line.Contains("lrafa: dica mostrada")) report["hint"] = true; // o aviso "aperte F4" apareceu
                         if (System.Text.RegularExpressions.Regex.Match(line, @"lrafa: idioma (\w+)") is { Success: true } lang) report["idioma"] = lang.Groups[1].Value;
                         else if (System.Text.RegularExpressions.Regex.Match(line, @"rodando \(idioma (\w+)") is { Success: true } lang0) report["idioma"] = lang0.Groups[1].Value;
                         if (System.Text.RegularExpressions.Regex.Match(line, @"lrafa: erro (\d+)\.(\d+): (.+)$") is { Success: true } err && faults.Count < 12)
