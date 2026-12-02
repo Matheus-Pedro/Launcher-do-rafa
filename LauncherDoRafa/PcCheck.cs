@@ -305,10 +305,17 @@ public static class PcCheck
         // Windows 10 com o Whiplash AMD: ao contrário do NVIDIA, ele não exporta o D3D12SDKVersion (não pede o Direct3D 12
         // novo da Microsoft) e não traz o D3D12Core.dll. No Windows 10 o jogo cai logo no começo em +0xb5a5f8 (read 0x68),
         // a mesma queda do cool_fox quando tirou isso (painel de 02/12: 6 PCs na primeira versão compilada).
-        if (!nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000)
-            yield return new PcItem("whip-win10", PcItem.Bad, Tr.T("O Whiplash AMD não roda no Windows 10"),
-                Tr.T("O Whiplash AMD não traz o Direct3D 12 novo da Microsoft que o Windows 10 precisa, e o jogo fecha logo no começo. No Windows 10, use o VIctory AMD (o port AMD que menos cai) ou atualize para o Windows 11."),
-                FixAction.ChangePort, Tr.T("TROCAR PARA O VICTORY AMD"));
+        // Desde a 2026.11.29-b1.2 o launcher compila o Whiplash AMD com os exports e o D3D12\D3D12Core.dll junto: o aviso
+        // fica só para quem ainda tem a versão sem o arquivo na pasta.
+        if (!nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000 && game is { Length: > 0 })
+        {
+            var amdRoot = Path.Combine(game, Whiplash.AmdFolder);
+            var amdAgility = Directory.Exists(amdRoot) && Directory.EnumerateFiles(amdRoot, "D3D12Core.dll", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3 }).Any();
+            if (Directory.Exists(amdRoot) && !amdAgility)
+                yield return new PcItem("whip-win10", PcItem.Bad, Tr.T("O Whiplash AMD não roda no Windows 10"),
+                    Tr.T("Esta versão do Whiplash AMD não traz o Direct3D 12 novo da Microsoft que o Windows 10 precisa, e o jogo fecha logo no começo. Atualize para a versão mais nova em VERSÕES (ela já traz), ou use o VIctory AMD."),
+                    FixAction.Versions, Tr.T("ABRIR VERSÕES"));
+        }
         // Windows 10: o Direct3D 12 dele não tem o shader model 6.6; o Whiplash NVIDIA traz o Agility SDK ao lado
         if (nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000 && game is { Length: > 0 })
         {
