@@ -359,7 +359,96 @@ patch(root / "CMakeLists.txt", [
 # nunca se prendia, e o menu abria sem aparecer (os atalhos F5 a F9 funcionavam). Agora: a mesma tentativa por thread
 # primeiro; senão, a fila DIRECT mais recente do mesmo device, de qualquer thread; e não desiste (só avisa no log).
 # Teste: shvi_overlay_warp latethread (swap chain antes do Install, ExecuteCommandLists numa thread e Present em outra).
-# (a correção entra no próximo commit: primeiro o teste, para ver ele falhar)
+patch(root / "src" / "core" / "overlay_d3d12.cpp", [
+    ("    std::mutex mapMu;  // swap chain -> queue, from the creation hooks (AddRef'd queues)\n",
+     "    std::mutex mapMu;  // swap chain -> queue, from the creation hooks (AddRef'd queues)\n"
+     "    // Menu do Rafa: as filas DIRECT que executaram, de qualquer thread (a mais recente primeiro, AddRef'd, até 8)\n"
+     "    std::mutex directMu;\n"
+     "    std::vector<ID3D12CommandQueue*> directQueues;\n"
+     "    bool loggedGlobalAttach = false;\n"),
+    ("void STDMETHODCALLTYPE HookExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists) {\n"
+     "    if (q && q->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT) t_lastDirect = q;\n",
+     "void RememberDirect(ID3D12CommandQueue* q) {  // Menu do Rafa: a fila para o late attach, de qualquer thread\n"
+     "    std::lock_guard<std::mutex> lock(G->directMu);\n"
+     "    auto& v = G->directQueues;\n"
+     "    if (!v.empty() && v.front() == q) return;  // o caso comum, a cada quadro: nada a fazer\n"
+     "    auto it = std::find(v.begin(), v.end(), q);\n"
+     "    if (it != v.end()) v.erase(it);\n"
+     "    else q->AddRef();\n"
+     "    v.insert(v.begin(), q);\n"
+     "    if (v.size() > 8) { v.back()->Release(); v.pop_back(); }\n"
+     "}\n\n"
+     "void STDMETHODCALLTYPE HookExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists) {\n"
+     "    if (q && q->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT) { t_lastDirect = q; RememberDirect(q); }\n"),
+    # a busca global (antes do SelectChain) e a troca de tela sem o gancho de criação
+    ("// True when sc is the swap chain the overlay draws on (attaching it if it is the first).\n",
+     "// Menu do Rafa: a fila DIRECT mais recente do device desta swap chain, de qualquer thread (AddRef'd). nullptr = nenhuma.\n"
+     "ID3D12CommandQueue* GlobalDirectFor(IDXGISwapChain* sc) {\n"
+     "    ID3D12Device* scDevice = nullptr;\n"
+     "    if (FAILED(sc->GetDevice(IID_PPV_ARGS(&scDevice)))) return nullptr;\n"
+     "    ID3D12CommandQueue* found = nullptr;\n"
+     "    {\n"
+     "        std::lock_guard<std::mutex> lock(G->directMu);\n"
+     "        for (ID3D12CommandQueue* q : G->directQueues) {\n"
+     "            ID3D12Device* qDevice = nullptr;\n"
+     "            bool same = SUCCEEDED(q->GetDevice(IID_PPV_ARGS(&qDevice))) && qDevice == scDevice;\n"
+     "            SafeRelease(qDevice);\n"
+     "            if (same) { found = q; found->AddRef(); break; }\n"
+     "        }\n"
+     "    }\n"
+     "    SafeRelease(scDevice);\n"
+     "    if (found && !G->loggedGlobalAttach) {\n"
+     "        G->loggedGlobalAttach = true;\n"
+     "        SHVI_LOG(\"overlay: attach with the game's DIRECT queue from any thread (Menu do Rafa)\");\n"
+     "    }\n"
+     "    return found;\n"
+     "}\n\n"
+     "// True when sc is the swap chain the overlay draws on (attaching it if it is the first).\n"),
+    # a tela nova do jogo (a de carregamento parou): sem o gancho de criação, a fila DIRECT do device dela
+    ("        ID3D12CommandQueue* q = TakeCreationQueue(sc);\n"
+     "        if (!q) return false;\n",
+     "        ID3D12CommandQueue* q = TakeCreationQueue(sc);\n"
+     "        QueueSource takeSource = QueueSource::Creation;\n"
+     "        if (!q) { q = GlobalDirectFor(sc); takeSource = QueueSource::ExecuteFallback; }  // Menu do Rafa: criada antes do mod\n"
+     "        if (!q) return false;\n"),
+    ("        G->othersSinceOurs = 0;\n"
+     "        G->loggedOther = false;\n"
+     "        return Attach(sc, q, QueueSource::Creation);\n",
+     "        G->othersSinceOurs = 0;\n"
+     "        G->loggedOther = false;\n"
+     "        return Attach(sc, q, takeSource);\n"),
+    ("    // Late attach: a swap chain created before Install. Use the last DIRECT queue that\n"
+     "    // executed on this thread, if it belongs to the swap chain's device.\n"
+     "    if (G->fallbackGaveUp) return false;\n",
+     "    // Late attach: a swap chain created before Install. Use the last DIRECT queue that\n"
+     "    // executed on this thread, if it belongs to the swap chain's device.\n"),
+    ("        if (match) {\n"
+     "            lastDirect->AddRef();\n"
+     "            return Attach(sc, lastDirect, QueueSource::ExecuteFallback);\n"
+     "        }\n"
+     "    }\n"
+     "    if (++G->unmatchedPresents >= kFallbackPresents) {\n"
+     "        G->fallbackGaveUp = true;\n"
+     "        SHVI_LOG(\"overlay: no D3D12 queue found for the presenting swap chain after %d presents; \"\n"
+     "                 \"only swap chains created from now on can attach\", kFallbackPresents);\n"
+     "    }\n"
+     "    return false;\n",
+     "        if (match) {\n"
+     "            lastDirect->AddRef();\n"
+     "            return Attach(sc, lastDirect, QueueSource::ExecuteFallback);\n"
+     "        }\n"
+     "    }\n"
+     "    // Menu do Rafa: o jogo apresenta numa thread e desenha em outra. A fila DIRECT mais recente do mesmo device,\n"
+     "    // de qualquer thread (os jogos usam uma fila DIRECT para a imagem).\n"
+     "    if (ID3D12CommandQueue* found = GlobalDirectFor(sc)) return Attach(sc, found, QueueSource::ExecuteFallback);\n"
+     "    if (++G->unmatchedPresents == kFallbackPresents) {  // só avisa: continua tentando (a fila pode aparecer depois)\n"
+     "        G->fallbackGaveUp = true;\n"
+     "        SHVI_LOG(\"overlay: no D3D12 queue found for the presenting swap chain after %d presents; \"\n"
+     "                 \"still trying (Menu do Rafa)\", kFallbackPresents);\n"
+     "    }\n"
+     "    return false;\n"),
+    ("#include <cfloat>\n", "#include <algorithm>\n#include <cfloat>\n"),
+])
 
 # o teste do caso dos ports: swap chain antes do Install, ExecuteCommandLists numa thread e Present em outra
 patch(root / "tests" / "overlay" / "warp_test.cpp", [
