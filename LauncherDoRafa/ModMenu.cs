@@ -10,7 +10,7 @@ namespace LauncherDoRafa;
 ///   &lt;jogo&gt;\shvi\                       o ScriptHook VI e o menu, um só para todos os ports
 ///   &lt;jogo&gt;\d3dcompiler_47.dll            o carregador do Victory NVIDIA (ao lado do victory.exe)
 ///   &lt;jogo&gt;\RAZDA4A-XEN\d3dcompiler_47.dll o carregador do RAZDA4A XEN (ao lado do RAZDA4A_XEN.exe)
-///   &lt;jogo&gt;\sixmoon, cool_fox, foxhound, victory-amd: o carregador ao lado do .exe de cada um (veja PortDir)
+///   &lt;jogo&gt;\sixmoon, donnie, cool_fox, foxhound, victory-amd: o carregador ao lado do .exe de cada um (veja PortDir)
 /// O carregador só age no port da pasta em que está, e só quando o port abre com LAUNCHERDORAFA_MODS=1 (o botão MOD
 /// MENU) ou, sem a variável, com um shvi\mods.on (teste à mão; o launcher apaga ao instalar). O JOGAR normal abre sem
 /// a variável e sem o mods.on: sem mods.
@@ -60,9 +60,11 @@ public static class ModMenu
     /// </summary>
     /// Leila (02/12/2026): o mesmo VIctory NVIDIA por baixo (carrega o jogo como "victory-image-..." pelo LoadLibraryExW e
     /// importa o d3dcompiler_47.dll). Com o MOD MENU do launcher, o mod menu F4 do próprio Leila fica de fora.
+    /// Donnie (02/12/2026): o sixmoon com outro nome (o mesmo .exe por dentro: importa o d3dcompiler_47.dll e carrega o
+    /// jogo preparado pelo LoadLibraryExW). O carregador, o LDR Menu e o Z-ROX ficam ao lado do donnie.exe.
     /// Whiplash AMD e NVIDIA (02/12/2026): os dois .exe compilados pelo launcher importam o d3dcompiler_47.dll e carregam
     /// o jogo como "victory-image-..." pelo LoadLibraryExW (conferido nos pacotes publicados).
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -74,6 +76,7 @@ public static class ModMenu
         "nvidia" => game,
         "amd" => Xen.Dir(game),
         "sixmoon" => ExeDir(Path.Combine(game, "sixmoon"), "sixmoon.exe"),
+        Donnie.Key => ExeDir(Path.Combine(game, Donnie.Folder), Donnie.ExeName),
         "coolfox" => ExeDir(Path.Combine(game, CoolFox.Folder), "victory.exe"),
         "foxhound" => ExeDir(Path.Combine(game, Foxhound.Folder), "victory.exe"),
         "vamd" => VictoryAmd.Dir(game, null),                                                          // jaxe.exe (ou o victory.exe das versões antigas)

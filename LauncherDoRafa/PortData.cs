@@ -1,9 +1,9 @@
 namespace LauncherDoRafa;
 
 /// <summary>
-/// A pasta de dados do Victory e do sixmoon (saves, configurações, logs e o cache de shaders, que passa de 10 GB):
+/// A pasta de dados do Victory, do sixmoon e do Donnie (saves, configurações, logs e o cache de shaders, que passa de 10 GB):
 /// por padrão em %LOCALAPPDATA%\victory e \sixmoon, no disco do Windows. Os dois aceitam outra pasta pela variável
-/// VICTORY_HOME / SIXMOON_HOME (home() no play.rs de cada um). O launcher deixa escolher outra pasta (outro disco),
+/// VICTORY_HOME / SIXMOON_HOME / DONNIE_HOME (home() no play.rs de cada um). O launcher deixa escolher outra pasta (outro disco),
 /// move o que já existe para lá e grava a variável:
 /// - no próprio processo, para tudo o que o launcher abre (JOGAR, pré-compilar) e para o que ele mesmo lê;
 /// - na conta do Windows (variável de usuário, como o README do sixmoon ensina com "setx"), para o port achar a pasta
@@ -16,24 +16,28 @@ public static class PortData
     /// "nvidia" (Victory), "sixmoon" ou "coolfox". O cool_fox não tem variável própria (VICTORY_DATA_DIR também valeria
     /// para o Victory e o XEN): a pasta dele fica só no launcher, que passa ao abrir (CoolFox.StartInfo).
     /// </summary>
-    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", "coolfox" or "foxhound" or "vamd" or "mandy" or "scarlett" or "revictory" or Leila.Key or "xmem" or Whiplash.AmdKey or Whiplash.NvidiaKey => null, _ => "VICTORY_HOME" };
+    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", Donnie.Key => "DONNIE_HOME", "coolfox" or "foxhound" or "vamd" or "mandy" or "scarlett" or "revictory" or Leila.Key or "xmem" or Whiplash.AmdKey or Whiplash.NvidiaKey => null, _ => "VICTORY_HOME" };
 
-    private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", "coolfox" => CoolFox.Folder, "foxhound" => Foxhound.Folder, _ => "victory" };
+    private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", Donnie.Key => Donnie.Folder, "coolfox" => CoolFox.Folder, "foxhound" => Foxhound.Folder, _ => "victory" };
 
     public static string DefaultHome(string port) =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName(port));
 
-    public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, "coolfox" => CoolFox.Home, "foxhound" => Foxhound.Home, _ => VictorySettings.Home };
+    public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, Donnie.Key => Donnie.Home, "coolfox" => CoolFox.Home, "foxhound" => Foxhound.Home, _ => VictorySettings.Home };
 
     /// <summary>
     /// Variáveis a mais, junto com a do port. O sixmoon apaga as SIXMOON_* que não estão na lista KEPT do play.rs
     /// antes de abrir o jogo, e SIXMOON_HOME não está: as configurações e os logs iam para a pasta escolhida, mas os
     /// saves e o cache iam para %LOCALAPPDATA%\sixmoon (o jogo nunca via o save pronto nem o restaurado).
-    /// SIXMOON_DATA_DIR e SIXMOON_CACHE_DIR estão na KEPT: com elas, saves e cache ficam na pasta escolhida.
+    /// SIXMOON_DATA_DIR e SIXMOON_CACHE_DIR estão na KEPT: com elas, saves e cache ficam na pasta escolhida. O Donnie é o
+    /// sixmoon com outro nome: o mesmo, com DONNIE_DATA_DIR e DONNIE_CACHE_DIR.
     /// </summary>
-    private static (string Name, string Value)[] ExtraVariables(string port, string home) => port == "sixmoon"
-        ? [("SIXMOON_DATA_DIR", Path.Combine(home, "data")), ("SIXMOON_CACHE_DIR", Path.Combine(home, "cache"))]
-        : [];
+    private static (string Name, string Value)[] ExtraVariables(string port, string home) => port switch
+    {
+        "sixmoon" => [("SIXMOON_DATA_DIR", Path.Combine(home, "data")), ("SIXMOON_CACHE_DIR", Path.Combine(home, "cache"))],
+        Donnie.Key => [("DONNIE_DATA_DIR", Path.Combine(home, "data")), ("DONNIE_CACHE_DIR", Path.Combine(home, "cache"))],
+        _ => [],
+    };
 
     /// <summary>Ao abrir o launcher: a pasta escolhida antes vale para este processo (e o que ele abrir).</summary>
     public static void Apply(Settings settings)

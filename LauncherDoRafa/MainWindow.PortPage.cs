@@ -24,6 +24,8 @@ public partial class MainWindow
             T("Para placas AMD Radeon RX 6000, 7000 e 9000 (RDNA2 ou mais nova), com FSR, geração de quadros e as opções do launcher do XEN."), "#E76624"),
         "sixmoon" => new("sixmoon", "sixmoon", _cfg.SixmoonOwner, _cfg.SixmoonRepo, "GPL-3.0-or-later", ["NVIDIA RTX", T("Menu F1")],
             T("Outro port para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#00A888"),
+        Donnie.Key => new(Donnie.Key, "Donnie", _cfg.DonnieOwner, _cfg.DonnieRepo, "GPL-3.0", ["NVIDIA RTX", T("Menu F1"), "BETA"],
+            T("O port do próprio Launcher do Rafa (em beta): nasceu do sixmoon 1.1.7, para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#F2994A"),
         "coolfox" => new("coolfox", "cool_fox", _cfg.CoolFoxOwner, _cfg.CoolFoxRepo, "GPL-3.0-or-later", ["NVIDIA", "AMD", T("Perfis")],
             T("Da família do Victory, para NVIDIA e AMD, com perfis prontos para placas de 4 GB, 8 GB e AMD."), "#D28E05"),
         "foxhound" => new("foxhound", "foxhound", _cfg.FoxhoundOwner, _cfg.FoxhoundRepo, null, ["NVIDIA RTX", "DLSS", "Frame Gen", T("EM TESTE")],
@@ -50,7 +52,7 @@ public partial class MainWindow
 
     /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
     /// <summary>Os ports de Windows (no Linux não abrem: são programas de Windows).</summary>
-    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
+    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
 
     /// <summary>Os ports deste sistema: no Linux, só o VIctory xmem; no Windows, todos os outros.</summary>
     internal static string[] AllPorts => Xmem.Available && !PreviewMode ? ["xmem"] : WindowsPorts;
@@ -88,7 +90,7 @@ public partial class MainWindow
     {
         var buttons = new (Button B, string Port)[]
         {
-            (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorFoxhoundBtn, "foxhound"),
+            (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorDonnieBtn, Donnie.Key), (VendorFoxhoundBtn, "foxhound"),
             (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorLeilaBtn, Leila.Key), (VendorWhipAmdBtn, Whiplash.AmdKey), (VendorWhipNvBtn, Whiplash.NvidiaKey), (VendorXmemBtn, "xmem"),
         };
         foreach (var (b, port) in buttons)
@@ -118,6 +120,13 @@ public partial class MainWindow
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis,
                 Classes = { "navlabel" }, // some com a barra recolhida
             };
+            if (port == Donnie.Key)
+            {
+                // o Donnie em beta: a marca ao lado do nome, no laranja do título do jogo
+                name.Text = null;
+                name.Inlines = [new Avalonia.Controls.Documents.Run(info.Name),
+                    new Avalonia.Controls.Documents.Run("  BETA") { FontSize = 9, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#FFA45C")) }];
+            }
             Grid.SetColumn(name, 1);
             grid.Children.Add(name);
             var dot = new Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse("#40FFFFFF")), VerticalAlignment = VerticalAlignment.Center, Classes = { "navlabel" } };
@@ -172,7 +181,7 @@ public partial class MainWindow
         }
         foreach (var t in info.Tags)
         {
-            var test = t == T("EM TESTE");
+            var test = t == T("EM TESTE") || t == "BETA";
             PortPageTags.Children.Add(new Border
             {
                 Background = new SolidColorBrush(Color.Parse(test ? "#40FFC857" : "#2EFFFFFF")),
@@ -198,7 +207,7 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
+    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", Donnie.Key, "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo

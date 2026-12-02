@@ -418,6 +418,20 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// </summary>
     public bool MirrorOnly { get; init; }
 
+    /// <summary>
+    /// Prefixo das tags na própria origem (o Donnie publica "donnie-v0.1.0"). O launcher mostra e guarda a versão sem
+    /// ele ("v0.1.0") e põe de volta ao perguntar à origem. Vazio = as tags da origem são a própria versão.
+    /// </summary>
+    public string UpstreamTagPrefix { get; init; } = "";
+
+    /// <summary>A tag na origem para a versão que o launcher mostra.</summary>
+    public string UpstreamTag(string tag) => UpstreamTagPrefix + tag;
+
+    /// <summary>A versão que o launcher mostra para uma tag da origem; null = a tag não é deste port (outro prefixo).</summary>
+    public string? FromUpstreamTag(string tag) =>
+        UpstreamTagPrefix.Length == 0 ? tag
+        : tag.StartsWith(UpstreamTagPrefix, StringComparison.OrdinalIgnoreCase) ? tag[UpstreamTagPrefix.Length..] : null;
+
     public string AssetFileFor(string tag) =>
         AssetFile.Length > 0 ? AssetFile.Replace("{version}", tag.TrimStart('v', 'V')) : AssetName;
 
@@ -467,7 +481,18 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource Sixmoon(Config c) =>
         new(c.SixmoonOwner, c.SixmoonRepo, c.SixmoonAssetName, "sixmoon.exe", c.SixmoonMirrorTagPrefix, "sixmoon")
         { AssetFile = "sixmoon-{version}-windows.zip" };
+
+    /// <summary>
+    /// O Donnie (o sixmoon com outro nome) fica em &lt;pasta do jogo&gt;\donnie. As releases ficam no repositório dele, com
+    /// tags "donnie-v&lt;versão&gt;" e o zip donnie-&lt;versão&gt;-windows.zip.
+    /// </summary>
+    public static PortSource Donnie(Config c) =>
+        new(c.DonnieOwner, c.DonnieRepo, c.DonnieAssetName, LauncherDoRafa.Donnie.ExeName, c.DonnieMirrorTagPrefix, LauncherDoRafa.Donnie.Folder)
+        { AssetFile = "donnie-{version}-windows.zip", UpstreamTagPrefix = c.DonnieTagPrefix };
 }
+
+/// <summary>A origem existe, mas ainda não publicou nenhuma versão (o Donnie antes da primeira release).</summary>
+public sealed class NoReleaseYetException(string message) : HttpRequestException(message);
 
 /// <summary>Busca a última versão de um port (Victory NVIDIA ou sixmoon) e instala na pasta do build.</summary>
 public sealed class Updater(Config cfg, PortSource src)
@@ -497,6 +522,7 @@ public sealed class Updater(Config cfg, PortSource src)
 
     private async Task<ReleaseInfo> GetUpstreamAsync(CancellationToken ct)
     {
+        if (src.UpstreamTagPrefix.Length > 0) return await GetUpstreamWithPrefixAsync(ct);
         // A página do GitHub (sem cota) diz a tag da última release; a API (60 por hora) só se mudou.
         var tag = await GitHub.LatestReleaseTagAsync(src.Owner, src.Repo, ct);
         try
@@ -515,6 +541,36 @@ public sealed class Updater(Config cfg, PortSource src)
         var asset = new ReleaseAsset(file,
             $"https://github.com/{src.Owner}/{src.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(file)}", 0);
         return new ReleaseInfo(tag, tag, "", null, asset);
+    }
+
+    /// <summary>
+    /// A origem com prefixo nas tags (o Donnie): a release mais nova com o prefixo. Com a API no limite e nada guardado,
+    /// a tag mais nova da página de releases (sem cota) e o arquivo pelo endereço fixo. Sem nenhuma release ainda:
+    /// NoReleaseYetException (a tela diz que ainda não saiu, e não que falta internet).
+    /// </summary>
+    private async Task<ReleaseInfo> GetUpstreamWithPrefixAsync(CancellationToken ct)
+    {
+        var prefix = src.UpstreamTagPrefix;
+        JsonElement? latest;
+        try { latest = await GitHub.LatestWithPrefixAsync(src.Owner, src.Repo, prefix, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch
+        {
+            var newest = (await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct)).Select(src.FromUpstreamTag).FirstOrDefault(t => t is { Length: > 0 });
+            if (newest is null) throw;
+            return FixedUpstreamAsset(newest) ?? throw new HttpRequestException("GitHub sem resposta");
+        }
+        if (latest is null) throw new NoReleaseYetException(Tr.F("O {0} ainda não tem versão publicada", src.Repo));
+        return FromRelease(latest.Value, prefix, fromMirror: false);
+    }
+
+    /// <summary>A versão pelo endereço fixo do arquivo na origem (sem a API e sem as notas). null = sem nome de arquivo.</summary>
+    private ReleaseInfo? FixedUpstreamAsset(string tag)
+    {
+        var file = src.AssetFileFor(tag);
+        if (string.IsNullOrWhiteSpace(file)) return null;
+        return new ReleaseInfo(tag, tag, "", null, new ReleaseAsset(file,
+            $"https://github.com/{src.Owner}/{src.Repo}/releases/download/{Uri.EscapeDataString(src.UpstreamTag(tag))}/{Uri.EscapeDataString(file)}", 0));
     }
 
     /// <summary>
@@ -541,13 +597,15 @@ public sealed class Updater(Config cfg, PortSource src)
         try
         {
             using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(src.Owner, src.Repo), ct, maxAge: TimeSpan.FromMinutes(10));
-            foreach (var (tag, date) in Releases(doc.RootElement.EnumerateArray())) Add(tag, date, true, false);
+            foreach (var (tag, date) in Releases(doc.RootElement.EnumerateArray()))
+                if (src.FromUpstreamTag(tag) is { } version) Add(version, date, true, false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch
         {
             // API no limite e nada guardado: as tags da página (sem data)
-            foreach (var tag in await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct)) Add(tag, null, true, false);
+            foreach (var tag in await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct))
+                if (src.FromUpstreamTag(tag) is { } version) Add(version, null, true, false);
         }
         try
         {
@@ -579,18 +637,17 @@ public sealed class Updater(Config cfg, PortSource src)
         try
         {
             using var doc = await GitHub.GetJsonAsync(
-                $"https://api.github.com/repos/{src.Owner}/{src.Repo}/releases/tags/{Uri.EscapeDataString(tag)}", ct, maxAge: TimeSpan.FromHours(6));
-            return FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
+                $"https://api.github.com/repos/{src.Owner}/{src.Repo}/releases/tags/{Uri.EscapeDataString(src.UpstreamTag(tag))}", ct, maxAge: TimeSpan.FromHours(6));
+            return FromRelease(doc.RootElement, tagPrefix: src.UpstreamTagPrefix, fromMirror: false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception upstreamError)
         {
             if (await GetMirrorOfAsync(tag, ct) is { } mirror) return mirror;
             // sem API e sem backup: o arquivo da origem tem endereço fixo (sem as notas)
-            var file = src.AssetFileFor(tag);
-            if (string.IsNullOrWhiteSpace(file)) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(upstreamError);
-            return new ReleaseInfo(tag, tag, "", null, new ReleaseAsset(file,
-                $"https://github.com/{src.Owner}/{src.Repo}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(file)}", 0));
+            if (FixedUpstreamAsset(tag) is { } fixedAsset) return fixedAsset;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(upstreamError);
+            throw; // não chega aqui
         }
     }
 

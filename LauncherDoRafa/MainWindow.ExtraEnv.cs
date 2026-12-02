@@ -9,7 +9,7 @@ namespace LauncherDoRafa;
 /// <summary>
 /// CONFIGURAR → AVANÇADO: variáveis extras do port (uma NOME=valor por linha), para quem sabe o que está fazendo (o
 /// autor do port pediu para testar uma, o README dele fala de outra). Vão em todo JOGAR e PRÉ-COMPILAR desse port.
-/// Só as do próprio port passam (VICTORY_ no Victory, SIXMOON_ no sixmoon, LEONIDA_ no mandy, SCARLETT_ no
+/// Só as do próprio port passam (VICTORY_ no Victory, SIXMOON_ no sixmoon, DONNIE_ no Donnie, LEONIDA_ no mandy, SCARLETT_ no
 /// ScarlettPort...): nada de mexer em variáveis do Windows. No foxhound é o mesmo campo "Further switches" da janela
 /// dele (o launcher.ini); o VIctory AMD tira as variáveis que herda, então lá não tem.
 /// </summary>
@@ -21,6 +21,7 @@ public partial class MainWindow
     private static string[]? EnvPrefixes(string port) => port switch
     {
         "sixmoon" => ["SIXMOON_", "MIMALLOC_"],
+        Donnie.Key => ["DONNIE_", "MIMALLOC_"],
         "mandy" => ["LEONIDA_", "MIMALLOC_"],
         "scarlett" => ["SCARLETT_", "MIMALLOC_"],
         "vamd" => null,

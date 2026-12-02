@@ -7,6 +7,7 @@ const PORTS = [
   { key: "nvidia", name: "Victory NVIDIA", color: "var(--p-nvidia)" },
   { key: "amd", name: "RAZDA4A XEN", color: "var(--p-amd)" },
   { key: "sixmoon", name: "sixmoon", color: "var(--p-sixmoon)" },
+  { key: "donnie", name: "Donnie", color: "var(--p-donnie)" },
   { key: "coolfox", name: "cool_fox", color: "var(--p-coolfox)" },
   { key: "foxhound", name: "foxhound", color: "var(--p-foxhound)" },
   { key: "vamd", name: "VIctory AMD", color: "var(--p-vamd)" },

@@ -74,6 +74,8 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledAmd { get; set; } = new();
     /// <summary>sixmoon instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\sixmoon).</summary>
     public Dictionary<string, InstallRecord> InstalledSixmoon { get; set; } = new();
+    /// <summary>Donnie instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\donnie).</summary>
+    public Dictionary<string, InstallRecord> InstalledDonnie { get; set; } = new();
     /// <summary>cool_fox instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\cool_fox).</summary>
     public Dictionary<string, InstallRecord> InstalledCoolFox { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledFoxhound { get; set; } = new();
@@ -161,6 +163,8 @@ public sealed class Settings
     /// Xbox só mexe no F1 e o jogo não recebe nada dele. Liga de volta quando não tiver controle.
     /// </summary>
     public bool SixmoonMnkSuspended { get; set; }
+    /// <summary>O mesmo para o Donnie (DONNIE_MNK no donnie-settings.txt), separado do sixmoon.</summary>
+    public bool DonnieMnkSuspended { get; set; }
     /// <summary>Pré-compilação de shaders: pasta do jogo -> com qual versão do Victory foi feita.</summary>
     public Dictionary<string, PreloadRecord> Preloads { get; set; } = new();
     /// <summary>Torrents da pasta Extras: infohash -> onde salvou e o que baixou.</summary>
@@ -265,7 +269,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));

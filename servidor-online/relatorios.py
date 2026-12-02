@@ -30,8 +30,8 @@ DISCORD_ALERTS_WEBHOOK = os.environ.get("DISCORD_ALERTS_WEBHOOK", "")
 LOGS_PER_ERROR = 5                                   # logs de exemplo guardados por tipo de erro (os mais novos)
 MAX_LOG = 600_000                                    # bytes de log aceitos por relatório
 KEEP_DAYS = 120                                      # depois disso, o detalhe sai (a conta do tipo de erro fica)
-PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", "leila", "whipamd", "whipnv", "xmem"}
-PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "coolfox": "cool_fox", "foxhound": "foxhound",
+PORTS = {"nvidia", "amd", "sixmoon", "donnie", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", "leila", "whipamd", "whipnv", "xmem"}
+PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "donnie": "Donnie", "coolfox": "cool_fox", "foxhound": "foxhound",
               "vamd": "VIctory AMD", "mandy": "mandy", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "leila": "Leila", "whipamd": "Whiplash AMD", "whipnv": "Whiplash NVIDIA", "xmem": "VIctory xmem"}
 RESULTS = {"ok", "caiu", "nao_abriu"}
 # O FPS só conta de partidas com pelo menos 45 leituras "em jogo" (3 minutos jogando de verdade: janela do jogo na
@@ -405,6 +405,8 @@ MAIN_SETTINGS = {
                ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_MENU_FG_TYPE", "tipo de FG")],
     "sixmoon": [("SIXMOON_MENU_CONSOLE", "console"), ("SIXMOON_MENU_RES", "resolução"), ("SIXMOON_MENU_S_RES", "resolução (S)"),
                 ("SIXMOON_MENU_DLSS", "DLSS"), ("SIXMOON_MENU_FRAMEGEN", "FG"), ("SIXMOON_MENU_FG_TYPE", "tipo de FG")],
+    "donnie": [("DONNIE_MENU_CONSOLE", "console"), ("DONNIE_MENU_RES", "resolução"), ("DONNIE_MENU_S_RES", "resolução (S)"),
+               ("DONNIE_MENU_DLSS", "DLSS"), ("DONNIE_MENU_FRAMEGEN", "FG"), ("DONNIE_MENU_FG_TYPE", "tipo de FG")],
     "amd": [("XEN_PROFILE", "perfil"), ("XEN_FRAMEGEN", "FSR FG")],
     "foxhound": [("FOXHOUND_RES", "resolução"), ("FOXHOUND_DLSS", "DLSS"), ("FOXHOUND_FRAMEGEN", "FG"), ("FOXHOUND_FPS", "FPS alvo")],
     "vamd": [("VAMD_QUALITY", "qualidade"), ("VAMD_CONSOLE", "console"), ("VAMD_UPSCALER", "upscaler"), ("VAMD_FRAMEGEN", "FG")],
@@ -423,8 +425,9 @@ MAIN_SETTINGS = {
 def main_settings(port, cfg):
     """As opções principais da partida, na ordem de MAIN_SETTINGS. A resolução que vale é a do console escolhido
     (o Series S tem a dele): a do outro fica de fora."""
-    console = cfg.get("VICTORY_MENU_CONSOLE") or cfg.get("SIXMOON_MENU_CONSOLE") or ""
-    skip = {"VICTORY_MENU_RES", "SIXMOON_MENU_RES"} if console == "series-s" else {"VICTORY_MENU_S_RES", "SIXMOON_MENU_S_RES"} if console else set()
+    console = cfg.get("VICTORY_MENU_CONSOLE") or cfg.get("SIXMOON_MENU_CONSOLE") or cfg.get("DONNIE_MENU_CONSOLE") or ""
+    skip = ({"VICTORY_MENU_RES", "SIXMOON_MENU_RES", "DONNIE_MENU_RES"} if console == "series-s"
+            else {"VICTORY_MENU_S_RES", "SIXMOON_MENU_S_RES", "DONNIE_MENU_S_RES"} if console else set())
     return {k: cfg[k] for k, _ in MAIN_SETTINGS.get(port, []) if cfg.get(k) and k not in skip}
 
 

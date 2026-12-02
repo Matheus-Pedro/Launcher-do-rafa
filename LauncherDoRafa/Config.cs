@@ -63,6 +63,17 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do sixmoon no repositório do launcher (ex.: sixmoon-v0.1.7).</summary>
     public string SixmoonMirrorTagPrefix { get; set; } = "sixmoon-";
 
+    // ---- Donnie: o port do próprio Launcher do Rafa (o sixmoon 1.1.7 com outro nome), releases "donnie-v<versão>" no
+    // repositório dele, um zip com o donnie.exe. O repositório é nosso: não precisa de backup no repositório do launcher.
+    public string DonnieOwner { get; set; } = "RParagon";
+    public string DonnieRepo { get; set; } = "Donnie";
+    /// <summary>Parte do nome do zip da release (ex.: donnie-0.1.0-windows.zip).</summary>
+    public string DonnieAssetName { get; set; } = "windows.zip";
+    /// <summary>Prefixo das tags das releases do Donnie no repositório dele (ex.: donnie-v0.1.0).</summary>
+    public string DonnieTagPrefix { get; set; } = "donnie-";
+    /// <summary>Prefixo de um backup do Donnie no repositório do launcher, se um dia tiver (ex.: donnie-v0.1.0).</summary>
+    public string DonnieMirrorTagPrefix { get; set; } = "donnie-";
+
     // ---- cool_fox: releases do repositório oficial, um zip com o victory.exe e os scripts dos perfis
     public string CoolFoxOwner { get; set; } = "DoubleGhosty";
     public string CoolFoxRepo { get; set; } = "cool_fox";

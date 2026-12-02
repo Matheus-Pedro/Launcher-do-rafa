@@ -72,7 +72,7 @@ public static class PreloadGuard
     }
 
     /// <summary>
-    /// "play ... --set VICTORY_PRELOAD_JOBS=N" (ou SIXMOON_): o play limpa as VICTORY_* que não conhece antes de
+    /// "play ... --set VICTORY_PRELOAD_JOBS=N" (ou SIXMOON_, DONNIE_): o play limpa as VICTORY_* que não conhece antes de
     /// começar, então a variável só chega no "preload" pelo --set. Só se o .exe conhece a opção.
     /// </summary>
     public static void LimitPlayPreload(ProcessStartInfo psi, string prefix)
