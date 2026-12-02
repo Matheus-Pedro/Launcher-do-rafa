@@ -1,5 +1,6 @@
-# Pacote do mod menu (modo história): o Carregador do Rafa (mods/rafa-loader) e o ScriptHook VI com o trainer de
-# exemplo, compilados do código-fonte. Sempre sai como artefato do Actions (para testar à mão). Rodado à mão com
+# Pacote do mod menu (modo história): o Carregador do Rafa (mods/rafa-loader), o ScriptHook VI com o trainer de
+# exemplo (o Menu do Rafa) e o Z-ROX (mods/zrox: o trainer dele e a zrox_rafa.dll, que o liga de dentro do port, sem
+# o Z-ROX.exe), todos compilados do código-fonte. Sempre sai como artefato do Actions (para testar à mão). Rodado à mão com
 # "publicar" marcado, vira também a release "modmenu-<data>" (não é a latest), de onde o JOGAR COM MOD MENU do
 # launcher baixa o LauncherDoRafa-ModMenu.zip, e atualiza a release de tag fixa "modmenu" (o endereço que o launcher
 # confere primeiro). Nenhum arquivo do jogo.
@@ -37,6 +38,33 @@ jobs:
         with:
           name: rafa-loader
           path: mods/rafa-loader/d3dcompiler_47.dll
+          if-no-files-found: error
+
+  zrox:
+    # o Z-ROX compila no Linux: o trainer no alvo MSVC dele (rust-lld, sem bibliotecas do Windows) e a zrox_rafa.dll com
+    # o MinGW, como o Carregador do Rafa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust e MinGW
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc,x86_64-pc-windows-gnu
+      - name: Testes do Z-ROX (o patcher, a tabela do jogo e o runtime)
+        working-directory: mods/zrox/upstream
+        run: cargo test --locked -p zrox-patch -p zrox-layout -p zrox-rt
+      - name: Trainer do Z-ROX
+        working-directory: mods/zrox/upstream/mods/examples/trainer
+        run: cargo build --release --locked
+      - name: zrox_rafa.dll (o trainer vai dentro)
+        working-directory: mods/zrox/rafa
+        run: |
+          cargo build --release
+          x86_64-w64-mingw32-objdump -p target/x86_64-pc-windows-gnu/release/zrox_rafa.dll | grep -q victory_on_title_mapped
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zrox
+          path: mods/zrox/rafa/target/x86_64-pc-windows-gnu/release/zrox_rafa.dll
           if-no-files-found: error
 
   shvi:
@@ -81,7 +109,7 @@ jobs:
           if-no-files-found: error
 
   pacote:
-    needs: [loader, shvi]
+    needs: [loader, shvi, zrox]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +117,8 @@ jobs:
         with: { name: rafa-loader, path: pkg }
       - uses: actions/download-artifact@v4
         with: { name: shvi, path: shvi-out }
+      - uses: actions/download-artifact@v4
+        with: { name: zrox, path: zrox-out }
       - name: Montar a pasta
         run: |
           set -e
@@ -98,6 +128,11 @@ jobs:
           cp "$(find shvi-out -name 1794606036.json)" pkg/shvi/natives/
           cp "$(find shvi-out -name trainer_models.txt)" pkg/shvi/
           cp mods/rafa-loader/LEIA-ME.txt pkg/
+          # o Z-ROX (GPL-3.0): a DLL, a licença e onde está o código-fonte
+          mkdir -p pkg/zrox
+          cp "$(find zrox-out -name zrox_rafa.dll)" pkg/zrox/
+          cp mods/zrox/upstream/LICENSE pkg/zrox/LICENSE.txt
+          cp mods/zrox/LEIA-ME.txt pkg/zrox/
           # teste à mão (sem o launcher): o carregador só liga com este arquivo. O launcher apaga e liga pela variável.
           echo "mod menu ligado sem o launcher (apague para desligar)" > pkg/shvi/mods.on
           (cd pkg && find . -type f | sort && sha256sum $(find . -type f | sort) > SHA256SUMS.txt)

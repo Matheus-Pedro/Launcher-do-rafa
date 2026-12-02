@@ -11,6 +11,12 @@
  *      código dele: nessa hora o carregador chama victory_on_title_mapped do shvi\shvi_core.dll, o mesmo que a
  *      variável VICTORY_LOAD_DLLS do ScriptHook VI faria num port com o ajuste dele.
  *
+ * Dois mod menus (LAUNCHERDORAFA_MODMENU, que o launcher define):
+ *   - "shvi" (ou sem a variável): o Menu do Rafa, pelo ScriptHook VI (<pasta do jogo>\shvi\shvi_core.dll);
+ *   - "zrox": o Z-ROX, pela zrox_rafa.dll (<pasta do jogo>\zrox\zrox_rafa.dll), que liga o trainer do Z-ROX de dentro
+ *     do port, sem o injetor externo (o Z-ROX.exe que o Windows acusa como cavalo de troia). Mesma entrada:
+ *     victory_on_title_mapped.
+ *
  * Liga só quando:
  *   - LAUNCHERDORAFA_MODS=1 (o botão MOD MENU do launcher), ou, sem a variável, existe <pasta do jogo>\shvi\mods.on
  *     (teste à mão; o launcher apaga ao instalar o mod menu). LAUNCHERDORAFA_MODS com outro valor: desligado;
@@ -151,6 +157,7 @@ typedef struct {
 
 static wchar_t g_gameExe[MAX_PATH];
 static wchar_t g_corePath[MAX_PATH];
+static BOOL g_zrox;  /* o mod menu escolhido é o Z-ROX (senão, o ScriptHook VI) */
 static volatile LONG g_started;
 
 /* A data e o tamanho do game_scarlett_master.exe (lidos do arquivo): o que o port mapeia é uma cópia preparada dele,
@@ -196,21 +203,23 @@ static void StartHook(HMODULE title) {
         (unsigned long)nt->FileHeader.TimeDateStamp);
 
     // criar veículos: no ScriptHook VI fica atrás desta variável (confirmado no jogo pelo autor em 27/11/2026)
-    SetEnvironmentVariableW(L"SHVI_EXPERIMENTAL_VEHICLE", L"1");
+    if (!g_zrox) SetEnvironmentVariableW(L"SHVI_EXPERIMENTAL_VEHICLE", L"1");
+    const char *what = g_zrox ? "zrox_rafa.dll" : "shvi_core.dll";
     HMODULE core = LoadLibraryW(g_corePath);
     if (!core) {
-        Log("shvi_core.dll não carregou (erro %lu): o jogo segue sem mods", GetLastError());
+        Log("%s não carregou (erro %lu): o jogo segue sem mods", what, GetLastError());
         return;
     }
     typedef int(__cdecl * OnTitle)(const TitleInfo *);
     OnTitle onTitle = (OnTitle)(void *)GetProcAddress(core, "victory_on_title_mapped");
     if (!onTitle) {
-        Log("shvi_core.dll sem victory_on_title_mapped: o jogo segue sem mods");
+        Log("%s sem victory_on_title_mapped: o jogo segue sem mods", what);
         return;
     }
     TitleInfo info = {sizeof(TitleInfo), 1, title, nt->OptionalHeader.SizeOfImage, g_gameExe};
     int rc = onTitle(&info);
-    Log("victory_on_title_mapped devolveu %d (0 = ScriptHook VI ligado; detalhes em shvi\\shvi.log)", rc);
+    Log(g_zrox ? "victory_on_title_mapped devolveu %d (0 = Z-ROX ligado; detalhes em zrox\\zrox_rafa.log)"
+               : "victory_on_title_mapped devolveu %d (0 = ScriptHook VI ligado; detalhes em shvi\\shvi.log)", rc);
 }
 
 /* ------------------------------------------------------------------ troca do LoadLibraryExW do port */
@@ -296,9 +305,13 @@ static void Setup(HMODULE self) {
         _snwprintf(on, MAX_PATH, L"%ls\\shvi\\mods.on", g_gameDir);
         if (!FileExists(on)) return;
     }
-    _snwprintf(g_corePath, MAX_PATH, L"%ls\\shvi\\shvi_core.dll", g_gameDir);
-    if (!FileExists(g_corePath)) return;  // ScriptHook VI não instalado: só repassa
-    _snwprintf(g_logPath, MAX_PATH, L"%ls\\shvi\\rafa_loader.log", g_gameDir);
+    wchar_t menu[16];
+    DWORD m = GetEnvironmentVariableW(L"LAUNCHERDORAFA_MODMENU", menu, 16);
+    g_zrox = m > 0 && m < 16 && _wcsicmp(menu, L"zrox") == 0;
+    const wchar_t *folder = g_zrox ? L"zrox" : L"shvi";
+    _snwprintf(g_corePath, MAX_PATH, g_zrox ? L"%ls\\zrox\\zrox_rafa.dll" : L"%ls\\shvi\\shvi_core.dll", g_gameDir);
+    if (!FileExists(g_corePath)) return;  // o mod menu escolhido não está instalado: só repassa
+    _snwprintf(g_logPath, MAX_PATH, L"%ls\\%ls\\rafa_loader.log", g_gameDir, folder);
 
     wchar_t host[MAX_PATH];
     GetModuleFileNameW(NULL, host, MAX_PATH);

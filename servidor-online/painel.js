@@ -657,8 +657,8 @@ const MM_STAGES = {
   sem_import: ["Port não serve", "Esta versão do port não carrega o jogo do jeito que o carregador espera."],
   esperando: ["Fechou antes do jogo", "O carregador esperou, mas o jogo não chegou a ser carregado (fechou antes, ou o port mudou o jeito de carregar)."],
   core_falhou: ["ScriptHook VI não carregou", "O shvi_core.dll não abriu (arquivo faltando ou bloqueado)."],
-  "shvi:inerte": ["ScriptHook VI parado", "Entrou no jogo, mas ficou parado: versão do jogo diferente ou funções não encontradas (veja os motivos)."],
-  "shvi:recusado": ["ScriptHook VI recusou", "A checagem antes de começar recusou (veja os motivos)."],
+  "shvi:inerte": ["Mod parado (versão do jogo)", "Entrou no jogo, mas ficou parado: versão do jogo diferente ou funções não encontradas (veja os motivos)."],
+  "shvi:recusado": ["Mod recusou", "A checagem antes de começar recusou, ou o Z-ROX não conseguiu se ligar (veja os motivos)."],
   "shvi:pronto": ["Não chegou ao modo história", "O ScriptHook VI ficou pronto, mas o jogo não chegou ao modo história (fechou no menu, ou online)."],
   "shvi:comecou": ["ScriptHook VI começou e parou", "Começou e não terminou de ligar."],
   "shvi:nao_rodou": ["Sem log do ScriptHook VI", "O carregador ligou, mas não há shvi.log desta partida."],
@@ -675,7 +675,7 @@ function viewModMenu(groups, faults, extra) {
   t.pcs = extra.pcs ?? 0;
   const kpi = (label, value, sub) => el("div", { class: "card kpi" }, el("div", { class: "v", text: value }), el("div", { class: "l", text: label }), sub ? el("div", { class: "d muted", text: sub }) : null);
   const top = el("div", { class: "card" }, el("h2", { text: "MOD MENU (EM TESTE)" }),
-    el("p", { class: "sub", text: "Partidas abertas pelo botão MOD MENU do launcher. LIGOU: o ScriptHook VI entrou no jogo. ABRIU O MENU: a pessoa abriu o menu pelo menos uma vez. COM ERRO: alguma opção falhou dentro do jogo (lista embaixo). DIAGNÓSTICO: rodaram o teste automático do menu." }));
+    el("p", { class: "sub", text: "Partidas abertas pelo botão MOD MENU do launcher, com o Menu do Rafa (ScriptHook VI) ou o Z-ROX. LIGOU: o mod entrou no jogo. ABRIU O MENU: a pessoa abriu o menu pelo menos uma vez. COM ERRO: alguma opção falhou dentro do jogo (lista embaixo). DIAGNÓSTICO: rodaram o teste automático do menu." }));
   if (!groups.length) { top.append(el("div", { class: "empty", text: "Ninguém jogou com o mod menu nesse filtro ainda (só partidas da versão nova do launcher)." })); return top; }
   const kpis = el("div", { class: "grid kpis" },
     kpi("partidas com o mod menu", fmt(t.sessions), `${fmt(t.pcs)} PCs`),
@@ -684,8 +684,24 @@ function viewModMenu(groups, faults, extra) {
     kpi("abriram o menu", `${pct(t.opened, t.sessions)}%`, `${fmt(t.opened)} partidas`),
     kpi("caíram", `${pct(t.crashed, t.sessions)}%`, `${fmt(t.crashed)} partidas`),
     kpi("rodaram o diagnóstico", fmt(t.diag)));
+  // Menu do Rafa x Z-ROX: o mesmo filtro, lado a lado (para decidir com o tempo qual fica como o padrão)
+  const ENGINE = { shvi: "MENU DO RAFA", zrox: "Z-ROX" };
+  const byEngine = {};
+  for (const g of groups) {
+    const e = byEngine[g.engine || "shvi"] ||= { sessions: 0, started: 0, opened: 0, crashed: 0, failed: 0, used: 0, invisible: 0, with_faults: 0 };
+    for (const k in e) e[k] += g[k] || 0;
+  }
+  const cmp = el("div", { class: "grid kpis", style: "margin:4px 0 14px" }, ...Object.entries(ENGINE).map(([k, name]) => {
+    const e = byEngine[k];
+    if (!e) return kpi(name, "–", "ninguém jogou com ele nesse filtro");
+    return kpi(name, `${pct(e.opened, e.sessions)}% abriram`,
+      `${fmt(e.sessions)} partidas · ligou ${pct(e.started, e.sessions)}% · caiu ${pct(e.crashed, e.sessions)}%` +
+      (e.invisible ? ` · menu invisível ${fmt(e.invisible)}` : "") + ` · ${fmt(e.used)} opções usadas`);
+  }));
+  top.append(el("h2", { text: "MENU DO RAFA x Z-ROX", style: "margin-top:12px" }), cmp);
   top.append(sortTable("modmenu", [
     { key: "port", title: "PORT", cell: r => portCell(r.port) },
+    { key: "engine", title: "MOD MENU", cell: r => el("b", { text: ENGINE[r.engine || "shvi"] }) },
     { key: "tag", title: "VERSÃO DO MENU", cell: r => el("span", { class: "gpu", text: String(r.tag).replace(/^modmenu-/, "") }) },
     { key: "pcs", title: "PCS", num: true },
     { key: "sessions", title: "PARTIDAS", num: true },
@@ -703,6 +719,7 @@ function viewModMenu(groups, faults, extra) {
   if (!faults.length) bad.append(el("div", { class: "empty", text: "Nenhuma opção deu erro nesse filtro." }));
   else bad.append(sortTable("modmenufaults", [
     { key: "port", title: "PORT", cell: r => portCell(r.port) },
+    { key: "engine", title: "MOD MENU", cell: r => (r.engine || "shvi") === "zrox" ? "Z-ROX" : "MENU DO RAFA" },
     { key: "option", title: "OPÇÃO", cell: r => el("span", { class: "gpu", text: r.option || "?" }) },
     { key: "native", title: "FUNÇÃO DO JOGO", cell: r => el("span", { class: "muted", text: r.native }) },
     { key: "pcs", title: "PCS", num: true },
@@ -716,6 +733,7 @@ function viewModMenu(groups, faults, extra) {
   else {
     why.append(sortTable("modmenustages", [
       { key: "port", title: "PORT", cell: r => portCell(r.port) },
+      { key: "engine", title: "MOD MENU", cell: r => (r.engine || "shvi") === "zrox" ? "Z-ROX" : "MENU DO RAFA" },
       { key: "stage", title: "ONDE PAROU", cell: r => el("div", {}, el("b", { text: mmStage(r.stage)[0] }), el("div", { class: "small muted", text: mmStage(r.stage)[1] })) },
       { key: "count", title: "PARTIDAS", num: true },
       { key: "short", title: "CURTAS", num: true, cell: r => el("span", { class: "muted", text: fmt(r.short) }) },

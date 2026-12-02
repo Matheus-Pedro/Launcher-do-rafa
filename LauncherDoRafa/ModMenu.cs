@@ -16,6 +16,11 @@ namespace LauncherDoRafa;
 /// a variável e sem o mods.on: sem mods.
 ///
 /// O pacote vem da release "modmenu-..." deste repositório (workflow "Mod menu"): LauncherDoRafa-ModMenu.zip.
+///
+/// Dois mod menus no mesmo pacote, escolhidos no launcher (LAUNCHERDORAFA_MODMENU para o carregador):
+///   shvi  o Menu do Rafa, pelo ScriptHook VI (&lt;jogo&gt;\shvi\)
+///   zrox  o Z-ROX (&lt;jogo&gt;\zrox\zrox_rafa.dll, compilada do código dele em mods/zrox): liga de dentro do port,
+///         sem o Z-ROX.exe que o Windows acusa como cavalo de troia. O menu é desenhado pelo próprio jogo (Scaleform).
 /// </summary>
 public static class ModMenu
 {
@@ -30,6 +35,10 @@ public static class ModMenu
     public const string AssetName = "LauncherDoRafa-ModMenu.zip";
     public const string LoaderFile = "d3dcompiler_47.dll";
     public const string EnvVar = "LAUNCHERDORAFA_MODS";
+    public const string EngineVar = "LAUNCHERDORAFA_MODMENU";
+    public const string EngineShvi = "shvi", EngineZrox = "zrox";
+    public static string ZroxDir(string game) => Path.Combine(game, "zrox");
+    public static string NormalizeEngine(string? e) => e == EngineZrox ? EngineZrox : EngineShvi;
     /// <summary>Um d3dcompiler_47.dll que já estava lá e não é o carregador: guardado com este nome (volta ao tirar).</summary>
     private const string OriginalBackup = "d3dcompiler_47.dll.antes-do-mod-menu";
     /// <summary>Texto que só o carregador tem (para não confundir com um d3dcompiler_47.dll de verdade).</summary>
@@ -86,14 +95,14 @@ public static class ModMenu
     }
 
     /// <summary>Tudo no lugar para esse port?</summary>
-    public static bool Installed(string port, string game)
+    public static bool Installed(string port, string game, string engine = EngineShvi)
     {
         var dir = PortDir(port, game);
+        if (dir is null || !IsLoader(Path.Combine(dir, LoaderFile))) return false;
+        if (NormalizeEngine(engine) == EngineZrox) return File.Exists(Path.Combine(ZroxDir(game), "zrox_rafa.dll"));
         var shvi = ShviDir(game);
-        return dir is not null
-            && File.Exists(Path.Combine(shvi, "shvi_core.dll"))
-            && Directory.Exists(Path.Combine(shvi, "plugins")) && Directory.EnumerateFiles(Path.Combine(shvi, "plugins"), "*.asi").Any()
-            && IsLoader(Path.Combine(dir, LoaderFile));
+        return File.Exists(Path.Combine(shvi, "shvi_core.dll"))
+            && Directory.Exists(Path.Combine(shvi, "plugins")) && Directory.EnumerateFiles(Path.Combine(shvi, "plugins"), "*.asi").Any();
     }
 
     /// <summary>
@@ -130,7 +139,8 @@ public static class ModMenu
     /// Baixa a release mais nova do mod menu e põe cada arquivo no lugar (o shvi na pasta do jogo, o carregador ao lado
     /// do .exe do port). Devolve a tag instalada.
     /// </summary>
-    public static async Task<string> InstallAsync(Config cfg, string port, string game, IProgress<(long done, long total)>? progress, CancellationToken ct)
+    public static async Task<string> InstallAsync(Config cfg, string port, string game, IProgress<(long done, long total)>? progress, CancellationToken ct,
+                                                  string engine = EngineShvi)
     {
         var dir = PortDir(port, game) ?? throw new InvalidOperationException("Este port não tem mod menu.");
         if (!Directory.Exists(dir)) throw new InvalidOperationException("Instale o port antes de ligar o mod menu.");
@@ -154,6 +164,12 @@ public static class ModMenu
                     dest = Path.GetFullPath(Path.Combine(game, rel));
                     if (!dest.StartsWith(Path.GetFullPath(shvi) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
                 }
+                else if (rel.StartsWith("zrox" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    // o Z-ROX: a zrox_rafa.dll, a licença e o leia-me, em <jogo>\zrox
+                    dest = Path.GetFullPath(Path.Combine(game, rel));
+                    if (!dest.StartsWith(Path.GetFullPath(ZroxDir(game)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                }
                 else if (entry.Name.Equals(LoaderFile, StringComparison.OrdinalIgnoreCase))
                 {
                     dest = Path.Combine(dir, LoaderFile);
@@ -169,7 +185,10 @@ public static class ModMenu
             try { File.Delete(Path.Combine(shvi, "mods.on")); } catch { /* sem ele, tudo bem */ }
         }
         finally { try { File.Delete(zip); } catch { /* fica para a limpeza */ } }
-        if (!Installed(port, game)) throw new InvalidOperationException("O pacote do mod menu veio incompleto.");
+        if (!Installed(port, game, engine))
+            throw new InvalidOperationException(NormalizeEngine(engine) == EngineZrox
+                ? "Este pacote do mod menu ainda não tem o Z-ROX. Escolha o Menu do Rafa por enquanto."
+                : "O pacote do mod menu veio incompleto.");
         return tag;
     }
 
@@ -191,7 +210,7 @@ public static class ModMenu
     /// </summary>
     public static Dictionary<string, object?> Report(string game, string tag, DateTime gameStarted)
     {
-        var report = new Dictionary<string, object?> { ["tag"] = tag, ["started"] = false, ["opened"] = false, ["used"] = 0 };
+        var report = new Dictionary<string, object?> { ["tag"] = tag, ["engine"] = EngineShvi, ["started"] = false, ["opened"] = false, ["used"] = 0 };
         // até onde chegou, para o painel saber por que o menu não ligou: o carregador e o ScriptHook VI
         report["loader"] = LoaderStage(game, gameStarted);
         report["shvi"] = "nao_rodou"; // sem shvi.log novo: o ScriptHook VI não começou nesta partida
@@ -272,7 +291,75 @@ public static class ModMenu
     /// funcionam": o menu abre, só não aparece. Lido do relatório da partida (Report).
     /// </summary>
     public static bool MenuInvisible(Dictionary<string, object?>? report) =>
-        report is not null && report.GetValueOrDefault("started") is true && report.GetValueOrDefault("overlay") is string o && o != "desenhando";
+        report is not null && report.GetValueOrDefault("engine") is not EngineZrox
+        && report.GetValueOrDefault("started") is true && report.GetValueOrDefault("overlay") is string o && o != "desenhando";
+
+    /// <summary>
+    /// A partida com o Z-ROX: o que a zrox_rafa.dll disse (zrox\zrox_rafa.log: ligou, ou o motivo de não ligar) e o que
+    /// o Z-ROX fez no jogo (zrox.log, ao lado do .exe do port: começou, o menu apareceu, as opções usadas, erros do menu).
+    /// Mesmo formato do Report do Menu do Rafa, com "engine": "zrox", para o painel comparar os dois.
+    /// </summary>
+    public static Dictionary<string, object?> ReportZrox(string port, string game, string tag, DateTime gameStarted)
+    {
+        var report = new Dictionary<string, object?> { ["tag"] = tag, ["engine"] = EngineZrox, ["started"] = false, ["opened"] = false, ["used"] = 0 };
+        report["loader"] = LoaderStage(game, gameStarted, EngineZrox);
+        report["shvi"] = "nao_rodou"; // (o mesmo campo do Menu do Rafa: até onde o mod chegou)
+        try
+        {
+            if (ReadFresh(Path.Combine(ZroxDir(game), "zrox_rafa.log"), gameStarted) is { } link)
+            {
+                var block = link.Split("---- Z-ROX").LastOrDefault() ?? "";
+                if (block.Contains("Z-ROX ligado")) report["shvi"] = "ligado";
+                else if (System.Text.RegularExpressions.Regex.Match(block, @"Z-ROX NÃO ligou: (.+)") is { Success: true } m)
+                {
+                    report["shvi"] = block.Contains("versão do jogo diferente") ? "inerte" : "recusado";
+                    report["note"] = Note(m.Groups[1].Value);
+                }
+                else report["shvi"] = "comecou";
+            }
+            var dir = PortDir(port, game);
+            var zlog = new[] { dir, game }.Where(d => d is not null).Select(d => Path.Combine(d!, "zrox.log"))
+                                         .Select(p => ReadFresh(p, gameStarted)).FirstOrDefault(t => t is not null);
+            if (zlog is not null)
+            {
+                var faults = new List<string>();
+                var used = 0;
+                foreach (var raw in zlog.Split('\n'))
+                {
+                    var line = raw.TrimEnd('\r');
+                    if (line.Contains("Z-ROX ") && line.Contains(" running ")) report["started"] = true;
+                    if (line.Contains("menu: on screen")) report["opened"] = true;
+                    if ((line.Contains("menu: can't") || line.Contains("menu: not opened")) && faults.Count < 12)
+                    {
+                        var f = "menu|" + Note(line[(line.IndexOf("menu:", StringComparison.Ordinal) + 5)..].Trim());
+                        if (!faults.Contains(f)) faults.Add(f);
+                    }
+                    // as opções usadas: as linhas que o trainer escreve ao rodar uma (invincible, clothes, character...)
+                    if (System.Text.RegularExpressions.Regex.IsMatch(line, @"\] (invincible|never wanted|clothes|character|person \d|outfit|look|vehicle|weapon|teleport|time|weather|noclip|spawn)")) used++;
+                    if ((line.Contains(" failed") || line.Contains("error")) && !line.Contains("menu:") && faults.Count < 12)
+                    {
+                        var f = "trainer|" + Note(line.Length > 30 ? line[(line.IndexOf(']') + 1)..].Trim() : line);
+                        if (!faults.Contains(f)) faults.Add(f);
+                    }
+                }
+                report["used"] = used;
+                report["faults"] = faults;
+            }
+        }
+        catch { /* sem log, vai só o básico */ }
+        return report;
+    }
+
+    /// <summary>O texto de um log desta partida (escrito depois do JOGAR). null = não tem.</summary>
+    private static string? ReadFresh(string path, DateTime gameStarted)
+    {
+        var info = new FileInfo(path);
+        if (!info.Exists || info.LastWriteTime < gameStarted.AddSeconds(-5)) return null;
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (fs.Length > 2 * 1024 * 1024) fs.Seek(-2 * 1024 * 1024, SeekOrigin.End);
+        using var reader = new StreamReader(fs, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
 
     /// <summary>
     /// O que o Carregador do Rafa fez nesta partida (o rafa_loader.log ganha um bloco a cada jogo aberto com ele):
@@ -280,11 +367,11 @@ public static class ModMenu
     /// "sem_import" (esta versão do port não serve), "esperando" (o jogo não chegou a ser mapeado: fechou antes ou
     /// mudou o jeito de carregar), "core_falhou", "ligou" (o ScriptHook VI aceitou) ou "recusou_N".
     /// </summary>
-    private static string LoaderStage(string game, DateTime gameStarted)
+    private static string LoaderStage(string game, DateTime gameStarted, string engine = EngineShvi)
     {
         try
         {
-            var log = new FileInfo(Path.Combine(ShviDir(game), "rafa_loader.log"));
+            var log = new FileInfo(Path.Combine(NormalizeEngine(engine) == EngineZrox ? ZroxDir(game) : ShviDir(game), "rafa_loader.log"));
             if (!log.Exists || log.LastWriteTime < gameStarted.AddSeconds(-5)) return "nao_rodou";
             string text;
             using (var fs = new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -315,7 +402,7 @@ public static class ModMenu
             {
                 var rc = System.Text.RegularExpressions.Regex.Match(block, @"victory_on_title_mapped devolveu (-?\d+)");
                 if (rc.Success) return rc.Groups[1].Value == "0" ? "ligou" : "recusou_" + rc.Groups[1].Value;
-                if (block.Contains("shvi_core.dll")) return "core_falhou";
+                if (block.Contains("não carregou") || block.Contains("sem victory_on_title_mapped")) return "core_falhou";
                 if (block.Contains("importa LoadLibraryExW")) return "sem_import";
                 return "esperando";
             }
@@ -346,5 +433,9 @@ public static class ModMenu
     }
 
     /// <summary>Liga o carregador para o próximo jogo aberto (o port herda as variáveis do launcher), ou tira a variável.</summary>
-    public static void SetForNextLaunch(bool on) => Environment.SetEnvironmentVariable(EnvVar, on ? "1" : null);
+    public static void SetForNextLaunch(bool on, string engine = EngineShvi)
+    {
+        Environment.SetEnvironmentVariable(EnvVar, on ? "1" : null);
+        Environment.SetEnvironmentVariable(EngineVar, on ? NormalizeEngine(engine) : null);
+    }
 }

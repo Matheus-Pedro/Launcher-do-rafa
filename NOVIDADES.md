@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 NOVO (em teste): o mod menu Z-ROX, como opção ao Menu do Rafa. No botão MOD MENU, clique no nome embaixo e escolha: o Z-ROX troca de personagem (Jason, Lucia, Mandy), mexe nas roupas, chama companheiro, coloca objetos, tira os NPCs, tem noclip e pula missão. É compilado pelo próprio launcher a partir do código dele e entra pelo Carregador do Rafa, sem o Z-ROX.exe que o Windows acusa como vírus.
 
 ## v3.0.73 · 02/12/2026
 - 📝 NOVO: REPORTAR UM PROBLEMA (menu Reports). Conte o que aconteceu, anexe até 4 prints (arraste, cole com Ctrl+V ou escolha) e mande: o launcher já leva junto o seu PC, a versão do port, as configurações e o log, sem o seu nome. A resposta da equipe aparece em MEUS REPORTS, e o launcher avisa quando chega.
