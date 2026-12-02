@@ -99,6 +99,12 @@ public sealed class Config
     /// <summary>Prefixo das releases do ReVIctory compiladas pelo launcher (ex.: revictory-v2026.12.01-925ac0a).</summary>
     public string ReVictoryMirrorTagPrefix { get; set; } = "revictory-";
 
+    // ---- Whiplash: sai só como código-fonte (num torrent); o build-whiplash.yml compila e publica aqui
+    public string WhipAmdAssetName { get; set; } = "whiplash-amd-win64.zip";
+    public string WhipAmdMirrorTagPrefix { get; set; } = "whiplash-amd-";
+    public string WhipNvAssetName { get; set; } = "whiplash-nvidia-win64.zip";
+    public string WhipNvMirrorTagPrefix { get; set; } = "whiplash-nvidia-";
+
     // ---- mandy (Leonida Continued): não publica o programa pronto; o build-mandy.yml compila e publica aqui
     public string MandyOwner { get; set; } = "ProjectLeonida";
     public string MandyRepo { get; set; } = "mandy";

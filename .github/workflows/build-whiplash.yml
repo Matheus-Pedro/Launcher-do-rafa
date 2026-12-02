@@ -15,6 +15,10 @@
 name: Compilar o Whiplash
 
 on:
+  # mudou o workflow ou um .torrent num branch: só baixa e compila (teste); publicar, só rodado à mão
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/build-whiplash.yml', 'ports/whiplash/**']
   workflow_dispatch:
     inputs:
       fonte:
@@ -35,6 +39,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # sem os campos (o teste do push): a versão já conhecida
+  FONTE_PADRAO: 'magnet:?xt=urn:btih:a46e75b9feff01bbf4cd6542c279d514f533cb4a&dn=Whiplash'
+  VERSAO_PADRAO: '2026.11.29-b1'
+
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -54,12 +63,14 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSAO: ${{ inputs.versao }}
+          VERSAO: ${{ inputs.versao || env.VERSAO_PADRAO }}
           FORCE: ${{ inputs.forcar }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           case "$VERSAO" in *[!0-9A-Za-z.-]*|"") echo "versão inválida: $VERSAO"; exit 1;; esac
           echo "versao=$VERSAO" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "push" ]; then echo "Teste (push): baixa e compila, sem publicar."; echo "build=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           if gh release view "whiplash-amd-v$VERSAO" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
              && gh release view "whiplash-nvidia-v$VERSAO" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
             echo "As duas releases da versão $VERSAO já existem. Nada a compilar."
@@ -71,9 +82,9 @@ jobs:
       - name: Baixar o código (torrent ou .zip)
         if: steps.check.outputs.build == '1'
         env:
-          FONTE: ${{ inputs.fonte }}
+          FONTE: ${{ inputs.fonte || env.FONTE_PADRAO }}
           SHA: ${{ inputs.sha256 }}
-          VERSAO: ${{ inputs.versao }}
+          VERSAO: ${{ inputs.versao || env.VERSAO_PADRAO }}
         run: |
           set -euo pipefail
           mkdir -p dl src
@@ -150,6 +161,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: whiplash-source }
 
+      # as DLLs do FSR da AMD (FidelityFX SDK 2.4.0, assinadas pela AMD, licença MIT): as mesmas que o ReVIctory guarda
+      # no repositório dele (o Whiplash-AMD manda baixar essa versão; o NVIDIA usa para a geração de quadros FSR 3)
+      - name: FidelityFX (do ReVIctory)
+        uses: actions/checkout@v4
+        with:
+          repository: ReTerryDavis/ReVIctory
+          path: ffx
+          sparse-checkout: bin/fidelityfx-2.4.0
+          persist-credentials: false
+
       - name: Extrair
         shell: pwsh
         run: |
@@ -184,12 +205,26 @@ jobs:
           New-Item -ItemType Directory -Force $out | Out-Null
           Copy-Item "$src\${{ matrix.out }}\${{ matrix.exe }}" "$out\${{ matrix.exe }}"
           if (Test-Path "$src\victory.example.toml") { Copy-Item "$src\victory.example.toml" $out }
+          New-Item -ItemType Directory -Force "$out\fidelityfx" | Out-Null
+          Copy-Item "ffx\bin\fidelityfx-2.4.0\*" "$out\fidelityfx\"
+          if ("${{ matrix.port }}" -eq "nvidia") {
+            # o D3D12 Agility SDK 1.614 (Microsoft, redistribuível): o Windows 10 não tem o shader model 6.6 sem ele
+            $nupkg = "d3d12.nupkg"
+            Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.614.1/microsoft.direct3d.d3d12.1.614.1.nupkg" -OutFile $nupkg
+            if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne "9880AA91602DD51DD6CF7911A2BCA7A2323513B15338573CDE014B3356EEAFF2") { throw "o pacote do Agility SDK não confere" }
+            Expand-Archive $nupkg -DestinationPath agility
+            New-Item -ItemType Directory -Force "$out\D3D12" | Out-Null
+            Copy-Item "agility\build\native\bin\x64\D3D12Core.dll" "$out\D3D12\"
+            Copy-Item "agility\LICENSE.txt" "$out\D3D12\LICENSE-Agility-SDK.txt"
+          }
           Copy-Item "$src\LICENSE", "$src\README.md" $out
           foreach ($f in 'README-AMD.md', 'Credit.md') { if (Test-Path "$src\$f") { Copy-Item "$src\$f" $out } }
           @"
           Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir do código do ${{ matrix.dir }},
           versão $env:VERSAO (do torrent oficial do Whiplash), com: ${{ matrix.cargo }}
           O Whiplash é GPL-3.0 (LICENSE). O código-fonte desta versão está na release. Nenhum arquivo do jogo.
+          fidelityfx: as DLLs do FSR da AMD (FidelityFX SDK 2.4.0, MIT). D3D12 (só no NVIDIA): o D3D12Core.dll do
+          Agility SDK 1.614.1 da Microsoft (redistribuível; licença em D3D12\LICENSE-Agility-SDK.txt).
           "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
           Compress-Archive -Path "$out\*" -DestinationPath "whiplash-${{ matrix.port }}-win64.zip" -CompressionLevel Optimal
           Get-Item "whiplash-${{ matrix.port }}-win64.zip" | Format-List Name, Length
@@ -203,6 +238,7 @@ jobs:
   # escreve as releases daqui, sem rodar nada do código de fora
   publish:
     needs: [fonte, build]
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write

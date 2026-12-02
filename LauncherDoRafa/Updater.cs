@@ -440,6 +440,15 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource ReVictory(Config c) =>
         new(c.ReVictoryOwner, c.ReVictoryRepo, c.ReVictoryAssetName, LauncherDoRafa.ReVictory.ExeName, c.ReVictoryMirrorTagPrefix, LauncherDoRafa.ReVictory.Folder) { MirrorOnly = true };
 
+    /// <summary>
+    /// O Whiplash fica em &lt;pasta do jogo&gt;\whiplash-amd ou \whiplash-nvidia. Não tem repositório de origem: as versões
+    /// são só as que o build-whiplash.yml compila aqui (o "dono" é o próprio repositório do launcher).
+    /// </summary>
+    public static PortSource WhipAmd(Config c) =>
+        new(c.LauncherOwner, c.LauncherRepo, c.WhipAmdAssetName, LauncherDoRafa.Whiplash.AmdExe, c.WhipAmdMirrorTagPrefix, LauncherDoRafa.Whiplash.AmdFolder) { MirrorOnly = true };
+    public static PortSource WhipNv(Config c) =>
+        new(c.LauncherOwner, c.LauncherRepo, c.WhipNvAssetName, LauncherDoRafa.Whiplash.NvidiaExe, c.WhipNvMirrorTagPrefix, LauncherDoRafa.Whiplash.NvidiaFolder) { MirrorOnly = true };
+
     /// <summary>O ScarlettPort fica em &lt;pasta do jogo&gt;\scarlettport (o ScarlettPort.exe e a pasta runtime com a engine).</summary>
     public static PortSource Scarlett(Config c) =>
         new(c.ScarlettOwner, c.ScarlettRepo, c.ScarlettAssetName, LauncherDoRafa.Scarlett.RuntimeExe, c.ScarlettMirrorTagPrefix, LauncherDoRafa.Scarlett.Folder);

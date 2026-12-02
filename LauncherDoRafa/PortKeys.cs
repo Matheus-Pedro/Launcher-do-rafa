@@ -66,6 +66,24 @@ public static class PortKeys
     ];
 
     /// <summary>
+    /// Whiplash AMD (crates\victory-hle\src\modules\gameinput.rs dele): o teclado como um controle (o padrão) e, com
+    /// "Mouse e teclado" ligado (VICTORY_PC_CONTROLS), o mouse na câmera. As teclas mudam no input.ini, ao lado dos saves.
+    /// </summary>
+    public static readonly (string Group, string Label, string Hint, string[] Keys)[] WhipAmd =
+    [
+        ("Como controle", "Andar (analógico esquerdo)", "", ["W", "A", "S", "D"]),
+        ("Como controle", "Câmera (analógico direito)", "Com \"Mouse e teclado\" ligado, o mouse vira a câmera", ["I", "J", "K", "L"]),
+        ("Como controle", "A / B / X / Y", "", ["Enter", "Backspace", "X", "Y"]),
+        ("Como controle", "LB / RB", "", ["Q", "E"]),
+        ("Como controle", "LT / RT (mirar / atirar)", "Com o mouse: botão direito e esquerdo", ["Z", "C"]),
+        ("Como controle", "L3 / R3", "", ["F", "H"]),
+        ("Como controle", "Direcional", "", ["↑", "↓", "←", "→"]),
+        ("Como controle", "Menu / View", "", ["Esc", "Tab"]),
+        ("Mouse e teclado", "Mirar / atirar", "", ["Mouse2", "Mouse1"]),
+        ("Mouse e teclado", "Soltar o cursor", "", ["F1"]),
+    ];
+
+    /// <summary>
     /// ReVIctory com o "Mouse e teclado" ligado (VICTORY_KBM_GTA=1): o jeito do GTA V de PC no controle virtual dele
     /// (crates\victory-hle\src\modules\gameinput.rs, GTA_BUTTONS). Sem ele, o teclado não mexe no jogo: só o controle.
     /// </summary>
