@@ -224,6 +224,8 @@ public sealed class Settings
     public Dictionary<string, DateTimeOffset> ErrorReportsSent { get; set; } = new();
     /// <summary>Até quando o log de cada port já foi conferido atrás de queda (para não mandar a mesma queda de novo).</summary>
     public Dictionary<string, DateTime> LogCheckedUntil { get; set; } = new();
+    /// <summary>Quando cada port foi usado por último (escolhido ou jogado): a biblioteca põe o mais recente primeiro.</summary>
+    public Dictionary<string, DateTime> PortUsedAt { get; set; } = new();
     /// <summary>Mostrar "LRafa" por alguns segundos no canto do jogo quando ele abre.</summary>
     public bool GameSplash { get; set; } = true;
     /// <summary>Última pasta escolhida para os downloads.</summary>
