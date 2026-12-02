@@ -1,0 +1,215 @@
+# Compila o Leila (github.com/tshadofr/Leila) para o launcher.
+#
+# O Leila sai como um launcher próprio (leila.exe, com o motor embutido). O que o Launcher do Rafa usa é só o motor: um
+# victory.exe, o VIctory NVIDIA com os patches do Leila por cima (engine/patches, aplicados em ordem no commit de
+# engine/BASE). Aqui o GitHub roda o mesmo engine\build.ps1 do Leila (clona o VIctory NVIDIA, aplica os patches, compila
+# com o Rust fixado por ele e baixa as DLLs de geração de quadros da AMD conferidas pelo SHA-256) e publica uma release
+# "leila-v<versão>" (não vira a "latest" do launcher). Assim cada versão fica na tela VERSÕES do launcher.
+#
+# - O pacote tem o victory.exe, o engine.txt (base, SHA-256 do victory.exe e a chave do tradutor de shaders), a pasta
+#   amd (FidelityFX, MIT) e o leila.ico (o ícone que o motor põe na janela do jogo).
+# - O Leila é GPL-3.0, como o VIctory: cada release leva o código-fonte do Leila daquela versão e o link da origem.
+#   Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura; a release é publicada por outro job, a partir do pacote.
+#
+# Roda a cada 3 horas e à mão. Automático: a release mais nova do Leila (o que o autor publicou), se ainda não virou
+# release aqui. À mão (com "ref"): compila o que foi pedido (uma tag vX.Y.Z do Leila, um commit ou um branch).
+# Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
+name: Compilar o Leila
+
+on:
+  schedule:
+    - cron: '53 */3 * * *'
+  # um push que muda este arquivo (num branch claude/...) só compila, para conferir: publica só pelo agendamento ou à mão
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/build-leila.yml']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag (v1.0.0), commit ou branch do Leila (vazio = a release mais nova dele)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se essa versão já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: tshadofr/Leila
+  PREFIX: leila-
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-}"
+          if [ -z "$ref" ]; then
+            # a release mais nova que o autor publicou (o leila.exe dele): é a versão que ele considera pronta
+            ref=$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name 2>/dev/null || true)
+            if [ -z "$ref" ]; then echo "O Leila ainda não tem release. Nada a compilar."; echo "build=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
+          json=$(gh api "repos/$UPSTREAM/commits/$ref")
+          sha=$(echo "$json" | jq -r .sha)
+          if [[ "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag="${PREFIX}$ref"
+          else
+            date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+            tag="${PREFIX}v$date-${sha:0:7}"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (o build.ps1 do Leila, os build.rs do motor), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o Leila
+        uses: actions/checkout@v4
+        with:
+          repository: tshadofr/Leila
+          ref: ${{ needs.check.outputs.sha }}
+          path: leila
+          persist-credentials: false
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          # só o registro: a pasta do motor (engine\work) o build.ps1 clona do zero, e uma target restaurada antes
+          # deixaria a pasta não vazia para o git clone
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: leila-cargo-${{ hashFiles('leila/engine/BASE', 'leila/engine/patches/*.patch') }}
+          restore-keys: leila-cargo-
+
+      - name: Compilar o motor (o engine\build.ps1 do Leila)
+        shell: pwsh
+        run: |
+          # o build.ps1 clona o VIctory NVIDIA (o rust-toolchain.toml de lá fixa o Rust) e aplica os patches com git am
+          git config --global core.autocrlf false
+          & .\leila\engine\build.ps1 -Work "$PWD\leila\engine\work" -Out "$PWD\pkg"
+          if (-not (Test-Path pkg\victory.exe)) { throw "o build.ps1 não gerou o victory.exe" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $out = "pkg"
+          Copy-Item "leila\launcher\src-tauri\icons\game.ico" "$out\leila.ico"
+          Copy-Item "leila\LICENSE" "$out\LICENSE-LEILA.txt"
+          Copy-Item "leila\README.md" "$out\README-LEILA.md"
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
+          github.com/tshadofr/Leila, commit ${{ needs.check.outputs.sha }}, com o engine\build.ps1 dele: o VIctory NVIDIA
+          (github.com/trustno1-coder/VIctory-NVIDIA) no commit de engine\BASE, com os patches de engine\patches.
+          O Leila e o VIctory são GPL-3.0 (LICENSE-LEILA.txt, LICENSE.txt). O código-fonte do Leila desta versão está na release.
+          A pasta amd tem as DLLs de geração de quadros da AMD (FidelityFX SDK 2.4.0, licença MIT em amd\LICENSE.md).
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Get-ChildItem -Recurse $out | Format-Table FullName, Length
+          Compress-Archive -Path "$out\*" -DestinationPath "leila-win64.zip" -CompressionLevel Optimal
+          Get-Item leila-win64.zip | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leila-win64
+          path: leila-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora
+  publish:
+    needs: [check, build]
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: leila-win64
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "$TAG-source.zip"
+          sha256sum leila-win64.zip "$TAG-source.zip" > SHA256SUMS.txt
+          # as notas da release do Leila (quando é uma versão dele), senão os commits
+          ver="${TAG#$PREFIX}"
+          changes=$(gh api "repos/$UPSTREAM/releases/tags/$ver" -q .body 2>/dev/null | sed '/SHA-256/,$d' | head -n 20 || true)
+          if [ -z "$changes" ]; then
+            changes=$(gh api "repos/$UPSTREAM/commits?sha=$SHA&per_page=10" \
+              -q '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' | head -n 8 | sed 's/^/- /')
+          fi
+          {
+            echo "## O que mudou no Leila"
+            echo "$changes"
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
+            echo "> do [Leila](https://github.com/$UPSTREAM), com o engine\\build.ps1 dele (o VIctory NVIDIA com os patches do Leila)."
+            echo "> Só o motor: o Launcher do Rafa abre o jogo com as mesmas opções do launcher do Leila."
+            echo "> O Leila é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
+            echo "> o código-fonte desta versão está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" leila-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" leila-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              --title "Leila ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  cleanup:
+    needs: [check, publish]
+    if: always() && inputs.manter != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+          sort -V -r | tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done
