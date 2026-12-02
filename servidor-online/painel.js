@@ -322,7 +322,8 @@ function viewReports() {
         if (!ta.value.trim() && !resolver) return;
         if (await call("/api/reportes/responder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, texto: ta.value.trim() || r.resposta, resolver }) })) refresh();
       };
-      btns.append(mk("RESPONDER", () => answer(false)), mk("RESPONDER E RESOLVER", () => answer(true)),
+      // .filter(Boolean): o MARCAR LIDO de um report já lido é null, e o append escrevia "null" na tela
+      btns.append(...[mk("RESPONDER", () => answer(false)), mk("RESPONDER E RESOLVER", () => answer(true)),
         mk(r.status === "aberto" ? "MARCAR RESOLVIDO" : "REABRIR", async () => { if (await call(`/api/reportes/status?id=${r.id}&status=${r.status === "aberto" ? "resolvido" : "aberto"}`)) refresh(); }, true),
         r.lido ? null : mk("MARCAR LIDO", async () => { if (await call(`/api/reportes/lido?id=${r.id}`)) refresh(); }, true),
         mk(r.bloqueado ? "DESBLOQUEAR PC" : "BLOQUEAR PC", async () => {
@@ -330,7 +331,7 @@ function viewReports() {
           if (confirm(`Bloquear o PC ${r.pc_id}? Os próximos reports dele são recusados, e os abertos sem resposta dele somem.`)
               && await call(`/api/reportes/bloquear?id=${r.id}&on=1`)) refresh();
         }, true),
-        mk("APAGAR", async () => { if (confirm(`Apagar o report #${r.id} (com os prints e o log)?`) && await call(`/api/reportes/apagar?id=${r.id}`)) refresh(); }, true));
+        mk("APAGAR", async () => { if (confirm(`Apagar o report #${r.id} (com os prints e o log)?`) && await call(`/api/reportes/apagar?id=${r.id}`)) refresh(); }, true)].filter(Boolean));
       box.append(ta, btns);
       return box;
     }) : [el("p", { class: "small muted", text: (state.repFilter === "aberto" ? "Nenhum report aberto" : "Nada aqui") +

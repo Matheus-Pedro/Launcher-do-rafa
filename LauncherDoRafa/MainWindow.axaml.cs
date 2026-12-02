@@ -3410,6 +3410,10 @@ public partial class MainWindow : Window
     private void SetPrimary(string text, string icon, Func<Task>? action, bool enabled = true)
     {
         PrimaryText.Text = text;
+        // texto longo ("TENTAR NOVAMENTE", "CONFIRMAR: FECHAR", traduções): letra e espaçamento menores, o botão não estoura
+        var longText = text.Length > 12;
+        PrimaryText.FontSize = longText ? 17 : 21;
+        PrimaryText.LetterSpacing = longText ? 2 : 4;
         PrimaryIcon.Data = Geometry.Parse(icon);
         PrimaryIcon.IsVisible = enabled;
         _primaryAction = action;
@@ -6893,6 +6897,9 @@ public partial class MainWindow : Window
                 SetBusy("", false);
                 Progress.Value = 62;
                 StatusText.Text = "Baixando v2026.11.28.01  ·  6.9 de 11.1 MB  ·  8.4 MB/s";
+                break;
+            case "erro": // o botão com texto longo (TENTAR NOVAMENTE)
+                SetError(T("Não foi possível conectar ao GitHub"), () => Task.CompletedTask);
                 break;
             case "nogame":
                 VersionInstalled.Text = _latest!.Tag;
