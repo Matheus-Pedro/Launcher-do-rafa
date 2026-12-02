@@ -1,4 +1,4 @@
-//! Testes das traduções do LRafa Menu (o i18n.rs do mod, compilado no PC):
+//! Testes das traduções do LDR Menu (o i18n.rs do mod, compilado no PC):
 //! cargo test --target x86_64-unknown-linux-gnu (ou o alvo do seu PC).
 #![no_std]
 extern crate alloc;

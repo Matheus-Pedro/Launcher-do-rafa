@@ -1,6 +1,6 @@
 [package]
 name = "lrafa-menu"
-description = "LRafa Menu: o mod menu do Launcher do Rafa, feito no SDK do Z-ROX (traduzido em português, inglês, espanhol e russo)."
+description = "LDR Menu: o mod menu do Launcher do Rafa, feito no SDK do Z-ROX (traduzido em português, inglês, espanhol e russo)."
 version = "1.0.0"
 edition = "2021"
 license = "GPL-3.0-or-later"

@@ -13,8 +13,8 @@
  *
  * Três mod menus (LAUNCHERDORAFA_MODMENU, que o launcher define):
  *   - "shvi" (ou sem a variável): o Menu do Rafa, pelo ScriptHook VI (<pasta do jogo>\shvi\shvi_core.dll);
- *   - "lrafa": o LRafa Menu, o nosso mod menu no SDK do Z-ROX (<pasta do jogo>\zrox\lrafa_menu.dll: a mesma
- *     zrox_rafa.dll, com o LRafa Menu dentro no lugar do trainer);
+ *   - "lrafa": o LDR Menu, o nosso mod menu no SDK do Z-ROX (<pasta do jogo>\zrox\lrafa_menu.dll: a mesma
+ *     zrox_rafa.dll, com o LDR Menu dentro no lugar do trainer);
  *   - "zrox": o Z-ROX, pela zrox_rafa.dll (<pasta do jogo>\zrox\zrox_rafa.dll), que liga o trainer do Z-ROX de dentro
  *     do port, sem o injetor externo (o Z-ROX.exe que o Windows acusa como cavalo de troia). Mesma entrada:
  *     victory_on_title_mapped.
@@ -159,8 +159,8 @@ typedef struct {
 
 static wchar_t g_gameExe[MAX_PATH];
 static wchar_t g_corePath[MAX_PATH];
-static BOOL g_zrox;  /* o mod menu escolhido é do SDK do Z-ROX: o Z-ROX ou o LRafa Menu (senão, o ScriptHook VI) */
-static BOOL g_lrafa; /* ...e é o LRafa Menu */
+static BOOL g_zrox;  /* o mod menu escolhido é do SDK do Z-ROX: o Z-ROX ou o LDR Menu (senão, o ScriptHook VI) */
+static BOOL g_lrafa; /* ...e é o LDR Menu */
 static volatile LONG g_started;
 
 /* A data e o tamanho do game_scarlett_master.exe (lidos do arquivo): o que o port mapeia é uma cópia preparada dele,
@@ -221,7 +221,7 @@ static void StartHook(HMODULE title) {
     }
     TitleInfo info = {sizeof(TitleInfo), 1, title, nt->OptionalHeader.SizeOfImage, g_gameExe};
     int rc = onTitle(&info);
-    Log(g_lrafa  ? "victory_on_title_mapped devolveu %d (0 = LRafa Menu ligado; detalhes em zrox\\lrafa_menu.log)"
+    Log(g_lrafa  ? "victory_on_title_mapped devolveu %d (0 = LDR Menu ligado; detalhes em zrox\\lrafa_menu.log)"
         : g_zrox ? "victory_on_title_mapped devolveu %d (0 = Z-ROX ligado; detalhes em zrox\\zrox_rafa.log)"
                  : "victory_on_title_mapped devolveu %d (0 = ScriptHook VI ligado; detalhes em shvi\\shvi.log)", rc);
 }

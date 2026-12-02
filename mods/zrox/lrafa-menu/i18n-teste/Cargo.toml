@@ -1,12 +1,12 @@
 [package]
 name = "lrafa-menu-i18n-teste"
-description = "Testes das traduções do LRafa Menu, no PC (o mod em si só roda dentro do jogo)."
+description = "Testes das traduções do LDR Menu, no PC (o mod em si só roda dentro do jogo)."
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
 
-# um workspace só dele (o do LRafa Menu compila para o Windows)
+# um workspace só dele (o do LDR Menu compila para o Windows)
 [workspace]
 
 [lib]

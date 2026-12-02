@@ -1,9 +1,9 @@
-// O visual do LRafa Menu (o mod menu do Launcher do Rafa), feito a partir do menu do Z-ROX (GPL-3.0):
+// O visual do LDR Menu (o mod menu do Launcher do Rafa), feito a partir do menu do Z-ROX (GPL-3.0):
 // desenha uma `zrox::menu::View`. O Z-ROX chama `root.zrox_set(...)` quando a tela muda e `root.zrox_hide()`
 // quando o menu fecha; o jogo desenha o filme a cada quadro.
 //
 // O idioma vem no começo do título da página: "\u0001pt\u0001Jogador" (pt, en, es, ru): os textos fixos daqui
-// (MENU PRINCIPAL, BUSCA, LIGADO...) seguem o idioma do LRafa Menu, que segue o do Launcher do Rafa.
+// (MENU PRINCIPAL, BUSCA, LIGADO...) seguem o idioma do LDR Menu, que segue o do Launcher do Rafa.
 // A fonte leva o cirílico (U+0400-U+04FF), para o russo.
 //
 // Compilar: ./build.sh (precisa do Haxe 4); o menu.gfx gerado vai no repositório. Prévia com dados de exemplo:
@@ -41,7 +41,7 @@ class MenuView extends Sprite {
 	/** The whole menu is drawn at this size, growing from its top-left corner. */
 	public static inline var SCALE = 1.5;
 
-	static inline var NAME = "LRAFA MENU";
+	static inline var NAME = "LDR MENU";
 	// as cores do Launcher do Rafa: rosa para laranja
 	static inline var BANNER_TOP = 0xFF2A6D;
 	static inline var BANNER_BOTTOM = 0xFF8A3D;
@@ -68,7 +68,7 @@ class MenuView extends Sprite {
 	var bold:String;
 	var lang:String = "pt";
 
-	/** Os textos fixos do menu, no idioma do LRafa Menu. */
+	/** Os textos fixos do menu, no idioma do LDR Menu. */
 	function tr(key:String):String {
 		var t:Dynamic = switch (lang) {
 			case "en": {main: "MAIN MENU", search: "SEARCH", on: "ON", off: "OFF", none: "No matches", tag: "LAUNCHER DO RAFA  ·  MOD MENU"};
@@ -192,7 +192,7 @@ class MenuView extends Sprite {
 
 		// Page bar: the page's name (or the search), the position on the right.
 		rect(X, y, W, SUB_H, PANEL, 0.95);
-		var page = titleText == "" || titleText == "Z-ROX" || titleText == "LRafa Menu" ? tr("main") : titleText.toUpperCase();
+		var page = titleText == "" || titleText == "Z-ROX" || titleText == "LDR Menu" ? tr("main") : titleText.toUpperCase();
 		var subText = search == null ? page : tr("search") + ": " + search.toUpperCase() + "_";
 		place(sub, X + PAD, y + 8, W - 2 * PAD - 90, SUB_H, subText);
 		place(counter, X + W - PAD - 90, y + 8, 90, SUB_H, counterText);
@@ -246,7 +246,7 @@ class MenuView extends Sprite {
 		rect(X, y, W, 1, 0x2A2A2A, 1.0);
 		y += 1;
 		rect(X, y, W, FOOT_H, PANEL, 0.95);
-		place(footer, X, y + 4, W, FOOT_H, "LRAFA MENU  ·  " + (counterText == null ? "" : counterText));
+		place(footer, X, y + 4, W, FOOT_H, "LDR MENU  ·  " + (counterText == null ? "" : counterText));
 		y += FOOT_H;
 
 		var hasDescription = descriptionText != null && descriptionText != "";
@@ -330,7 +330,7 @@ class Menu {
 		images.zrox_images("https://example.org/x.png\t100\t100\t256\t256");
 		#end
 		#if zrox_preview_main
-		m.zrox_set("\u0001pt\u0001LRafa Menu", null, "1/3", "s\tCriar veículo\t\n1\tInvencível\t\n0\tModo Deus\t", 0, "Escolha um veículo para aparecer do seu lado.");
+		m.zrox_set("\u0001pt\u0001LDR Menu", null, "1/3", "s\tCriar veículo\t\n1\tInvencível\t\n0\tModo Deus\t", 0, "Escolha um veículo para aparecer do seu lado.");
 		#elseif zrox_preview_ru
 		m.zrox_set("\u0001ru\u0001Игрок", null, "1/2", "a\tВылечить\t\n1\tБессмертие\t", 1, "Вы не получаете урона.");
 		#elseif zrox_preview_spawn

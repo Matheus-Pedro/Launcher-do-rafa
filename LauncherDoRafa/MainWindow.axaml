@@ -1038,15 +1038,15 @@
                       <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
                         <Path Width="20" Height="14" Stretch="Uniform" VerticalAlignment="Center" Fill="#FFD0DE"
                               Data="M5,0 L17,0 C20,0 22,2.5 22,6 L22,9 C22,12.5 20,15 17.5,15 C16,15 15,14 14,12.5 L13.2,11 L8.8,11 L8,12.5 C7,14 6,15 4.5,15 C2,15 0,12.5 0,9 L0,6 C0,2.5 2,0 5,0 Z M5.5,4 L5.5,5.5 L4,5.5 L4,7.5 L5.5,7.5 L5.5,9 L7.5,9 L7.5,7.5 L9,7.5 L9,5.5 L7.5,5.5 L7.5,4 Z M16,4 A1.2,1.2 0 1 0 16,6.4 A1.2,1.2 0 1 0 16,4 Z M18,6.6 A1.2,1.2 0 1 0 18,9 A1.2,1.2 0 1 0 18,6.6 Z"/>
-                        <!-- qual mod menu: clicar no nome escolhe entre o LRafa Menu, o Menu do Rafa e o Z-ROX -->
+                        <!-- qual mod menu: clicar no nome escolhe entre o LDR Menu, o Menu do Rafa e o Z-ROX -->
                         <Button x:Name="ModEngineBtn" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" Cursor="Hand"
-                                ToolTip.Tip="Escolher o mod menu: o LRafa Menu, o Menu do Rafa ou o Z-ROX">
+                                ToolTip.Tip="Escolher o mod menu: o LDR Menu, o Menu do Rafa ou o Z-ROX">
                           <StackPanel Spacing="3">
                             <TextBlock x:Name="ModPlayText" Text="MOD MENU" FontSize="11" FontWeight="Black" Foreground="White"/>
                             <!-- o mod menu escolhido, num botãozinho que parece botão (antes era um texto de 8 px que mal se via) -->
                             <Border x:Name="ModEngineChip" CornerRadius="7" Padding="7,2,6,2" Background="#33FFD166" BorderBrush="#99FFD166" BorderThickness="1">
                               <StackPanel Orientation="Horizontal" Spacing="5">
-                                <TextBlock x:Name="ModEngineText" Text="LRAFA MENU" FontSize="10" FontWeight="Black" LetterSpacing="0.5" Foreground="#FFD166" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ModEngineText" Text="LDR MENU" FontSize="10" FontWeight="Black" LetterSpacing="0.5" Foreground="#FFD166" VerticalAlignment="Center"/>
                                 <Path Width="7" Height="5" Stretch="Uniform" Fill="#FFD166" Data="M0,0 L6,0 L3,4 Z" VerticalAlignment="Center"/>
                               </StackPanel>
                             </Border>

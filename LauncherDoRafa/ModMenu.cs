@@ -18,7 +18,7 @@ namespace LauncherDoRafa;
 /// O pacote vem da release "modmenu-..." deste repositório (workflow "Mod menu"): LauncherDoRafa-ModMenu.zip.
 ///
 /// Três mod menus no mesmo pacote, escolhidos no launcher (LAUNCHERDORAFA_MODMENU para o carregador):
-///   lrafa o LRafa Menu, o nosso (&lt;jogo&gt;\zrox\lrafa_menu.dll, mods/zrox/lrafa-menu): feito no SDK do Z-ROX, com
+///   lrafa o LDR Menu, o nosso (&lt;jogo&gt;\zrox\lrafa_menu.dll, mods/zrox/lrafa-menu): feito no SDK do Z-ROX, com
 ///         tudo do trainer dele e mais (Modo Deus, teleporte com lugares salvos, procurado...), no idioma do launcher
 ///         (o launcher grava `idioma` no zrox.toml do port a cada jogo: WriteLanguage).
 ///   shvi  o Menu do Rafa, pelo ScriptHook VI (&lt;jogo&gt;\shvi\)
@@ -42,7 +42,7 @@ public static class ModMenu
     public const string EngineShvi = "shvi", EngineZrox = "zrox", EngineLrafa = "lrafa";
     public static string ZroxDir(string game) => Path.Combine(game, "zrox");
     public static string NormalizeEngine(string? e) => e switch { EngineZrox => EngineZrox, EngineLrafa => EngineLrafa, _ => EngineShvi };
-    /// <summary>Um mod menu do SDK do Z-ROX (o Z-ROX ou o LRafa Menu): fica em &lt;jogo&gt;\zrox e loga igual.</summary>
+    /// <summary>Um mod menu do SDK do Z-ROX (o Z-ROX ou o LDR Menu): fica em &lt;jogo&gt;\zrox e loga igual.</summary>
     public static bool ZroxFamily(string? engine) => NormalizeEngine(engine) is EngineZrox or EngineLrafa;
     /// <summary>A DLL de cada mod menu do SDK do Z-ROX, em &lt;jogo&gt;\zrox.</summary>
     public static string ZroxDll(string engine) => NormalizeEngine(engine) == EngineLrafa ? "lrafa_menu.dll" : "zrox_rafa.dll";
@@ -179,7 +179,7 @@ public static class ModMenu
                 }
                 else if (rel.StartsWith("zrox" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 {
-                    // o Z-ROX e o LRafa Menu: a zrox_rafa.dll, a lrafa_menu.dll, a licença e o leia-me, em <jogo>\zrox
+                    // o Z-ROX e o LDR Menu: a zrox_rafa.dll, a lrafa_menu.dll, a licença e o leia-me, em <jogo>\zrox
                     dest = Path.GetFullPath(Path.Combine(game, rel));
                     if (!dest.StartsWith(Path.GetFullPath(ZroxDir(game)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
                 }
@@ -202,7 +202,7 @@ public static class ModMenu
             throw new InvalidOperationException(NormalizeEngine(engine) switch
             {
                 EngineZrox => "Este pacote do mod menu ainda não tem o Z-ROX. Escolha o Menu do Rafa por enquanto.",
-                EngineLrafa => "Este pacote do mod menu ainda não tem o LRafa Menu. Escolha o Menu do Rafa por enquanto.",
+                EngineLrafa => "Este pacote do mod menu ainda não tem o LDR Menu. Escolha o Menu do Rafa por enquanto.",
                 _ => "O pacote do mod menu veio incompleto.",
             });
         return tag;
@@ -311,7 +311,7 @@ public static class ModMenu
         && report.GetValueOrDefault("started") is true && report.GetValueOrDefault("overlay") is string o && o != "desenhando";
 
     /// <summary>
-    /// A partida com o Z-ROX ou o LRafa Menu: o que a DLL disse (zrox\zrox_rafa.log ou zrox\lrafa_menu.log: ligou, ou o
+    /// A partida com o Z-ROX ou o LDR Menu: o que a DLL disse (zrox\zrox_rafa.log ou zrox\lrafa_menu.log: ligou, ou o
     /// motivo de não ligar) e o que o mod fez no jogo (zrox.log, ao lado do .exe do port: começou, o menu apareceu, as
     /// opções usadas, erros do menu). Mesmo formato do Report do Menu do Rafa, com "engine": "zrox" ou "lrafa", para o
     /// painel comparar os três.
@@ -356,7 +356,7 @@ public static class ModMenu
                     }
                     if (lrafa)
                     {
-                        // o LRafa Menu escreve "lrafa: ..." (rodando, cada opção usada, erros já traduzidos na tela)
+                        // o LDR Menu escreve "lrafa: ..." (rodando, cada opção usada, erros já traduzidos na tela)
                         if (line.Contains("lrafa: LRafa Menu") && line.Contains(" rodando")) report["started"] = true;
                         if (line.Contains("lrafa: opcao ")) used++;
                         if (System.Text.RegularExpressions.Regex.Match(line, @"lrafa: idioma (\w+)") is { Success: true } lang) report["idioma"] = lang.Groups[1].Value;
@@ -386,7 +386,7 @@ public static class ModMenu
         return report;
     }
 
-    /// <summary>As páginas do LRafa Menu, pelo número que ele escreve no zrox.log ("lrafa: erro 2.1: ...").</summary>
+    /// <summary>As páginas do LDR Menu, pelo número que ele escreve no zrox.log ("lrafa: erro 2.1: ...").</summary>
     private static readonly string[] LrafaPages =
         ["Principal", "Criar veículo", "Jogador", "Veículo", "Armas", "Mundo", "Clima", "Personagem", "Relacionamento",
          "Perfil criminoso", "Roupas", "Parte", "Teleporte", "Apagar lugar", "Procurado", "Configurações", "Idioma"];
@@ -474,7 +474,7 @@ public static class ModMenu
     }
 
     /// <summary>
-    /// O idioma do LRafa Menu: a linha `idioma = "pt"` em [mod] do zrox.toml ao lado do .exe do port (o Z-ROX lê esse
+    /// O idioma do LDR Menu: a linha `idioma = "pt"` em [mod] do zrox.toml ao lado do .exe do port (o Z-ROX lê esse
     /// arquivo por cima das configurações que vão dentro da DLL). Muda só essa linha: o resto do arquivo (atalhos que a
     /// pessoa trocou, por exemplo) fica como está. Falhar aqui não impede o jogo: o menu fica no idioma de antes.
     /// </summary>
@@ -498,7 +498,7 @@ public static class ModMenu
     {
         var line = $"idioma = \"{lang}\"";
         if (string.IsNullOrWhiteSpace(text))
-            return "# Launcher do Rafa: o idioma do LRafa Menu (o launcher atualiza esta linha a cada jogo).\n[mod]\n" + line + "\n";
+            return "# Launcher do Rafa: o idioma do LDR Menu (o launcher atualiza esta linha a cada jogo).\n[mod]\n" + line + "\n";
         var nl = text.Contains("\r\n") ? "\r\n" : "\n";
         var lines = text.Replace("\r\n", "\n").Split('\n').ToList();
         int mod = -1, end = lines.Count;

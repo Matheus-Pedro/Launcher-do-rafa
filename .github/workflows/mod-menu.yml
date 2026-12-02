@@ -1,6 +1,6 @@
 # Pacote do mod menu (modo história): o Carregador do Rafa (mods/rafa-loader), o ScriptHook VI com o trainer de
 # exemplo (o Menu do Rafa), o Z-ROX (mods/zrox: o trainer dele e a zrox_rafa.dll, que o liga de dentro do port, sem
-# o Z-ROX.exe) e o LRafa Menu (mods/zrox/lrafa-menu: o nosso mod menu no SDK do Z-ROX, na lrafa_menu.dll), todos
+# o Z-ROX.exe) e o LDR Menu (mods/zrox/lrafa-menu: o nosso mod menu no SDK do Z-ROX, na lrafa_menu.dll), todos
 # compilados do código-fonte. Sempre sai como artefato do Actions (para testar à mão). Rodado à mão com
 # "publicar" marcado, vira também a release "modmenu-<data>" (não é a latest), de onde o JOGAR COM MOD MENU do
 # launcher baixa o LauncherDoRafa-ModMenu.zip, e atualiza a release de tag fixa "modmenu" (o endereço que o launcher
@@ -54,14 +54,14 @@ jobs:
       - name: Trainer do Z-ROX
         working-directory: mods/zrox/upstream/mods/examples/trainer
         run: cargo build --release --locked
-      - name: LRafa Menu (as traduções em dia e o mod)
+      - name: LDR Menu (as traduções em dia e o mod)
         working-directory: mods/zrox/lrafa-menu
         run: |
           python3 traducoes.py
           git diff --exit-code -- src/i18n_table.rs || { echo "::error::rode python3 traducoes.py e suba o src/i18n_table.rs"; exit 1; }
           (cd i18n-teste && cargo test --locked --target x86_64-unknown-linux-gnu)
           cargo build --release --locked
-      - name: Testes do Z-ROX (o patcher, a tabela do jogo, o runtime; o trainer e o LRafa Menu ligam)
+      - name: Testes do Z-ROX (o patcher, a tabela do jogo, o runtime; o trainer e o LDR Menu ligam)
         working-directory: mods/zrox/upstream
         env:
           LRAFA_REQUIRED: '1'
@@ -71,7 +71,7 @@ jobs:
         run: |
           cargo build --release
           x86_64-w64-mingw32-objdump -p target/x86_64-pc-windows-gnu/release/zrox_rafa.dll | grep -q victory_on_title_mapped
-      - name: lrafa_menu.dll (a mesma DLL, com o LRafa Menu dentro no lugar do trainer)
+      - name: lrafa_menu.dll (a mesma DLL, com o LDR Menu dentro no lugar do trainer)
         working-directory: mods/zrox/rafa
         run: |
           L="$GITHUB_WORKSPACE/mods/zrox/lrafa-menu"
@@ -173,7 +173,7 @@ jobs:
           tag="modmenu-$(date -u +%Y.%m.%d-%H%M)"
           gh release create "$tag" LauncherDoRafa-ModMenu.zip -R "$GITHUB_REPOSITORY" --latest=false \
             --title "Mod menu $(date -u +%d/%m/%Y)" \
-            --notes "Mod menu do Launcher do Rafa (modo história): Carregador do Rafa + LRafa Menu + ScriptHook VI (modpapi/scripthook-vi @ ${SHVI_COMMIT:0:7}) com o trainer de exemplo + Z-ROX. Baixado pelo botão JOGAR COM MOD MENU. Nenhum arquivo do jogo."
+            --notes "Mod menu do Launcher do Rafa (modo história): Carregador do Rafa + LDR Menu + ScriptHook VI (modpapi/scripthook-vi @ ${SHVI_COMMIT:0:7}) com o trainer de exemplo + Z-ROX. Baixado pelo botão JOGAR COM MOD MENU. Nenhum arquivo do jogo."
           # a release de tag fixa "modmenu", sempre com o pacote mais novo e o modmenu-atual.txt (tag e SHA-256): o
           # launcher acha o mod menu por esse endereço fixo, que não some atrás das releases de backup dos ports
           printf '%s\n%s\n' "$tag" "$(sha256sum LauncherDoRafa-ModMenu.zip | cut -d' ' -f1)" > modmenu-atual.txt

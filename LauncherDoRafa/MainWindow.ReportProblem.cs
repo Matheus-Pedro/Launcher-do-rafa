@@ -129,7 +129,7 @@ public partial class MainWindow
         if (port == PortKey) items.Add(T("As configurações do port"));
         if (sessions > 0) items.Add(F("As últimas partidas ({0})", Math.Min(5, sessions)));
         if (File.Exists(GameLogFile(port))) items.Add(T("O fim do log do jogo"));
-        if (_settings.ModMenuOn && ModLogs(port).Count > 0) items.Add(ModMenuEngine switch { ModMenu.EngineZrox => T("O log do Z-ROX"), ModMenu.EngineLrafa => T("O log do LRafa Menu"), _ => T("O log do mod menu") });
+        if (_settings.ModMenuOn && ModLogs(port).Count > 0) items.Add(ModMenuEngine switch { ModMenu.EngineZrox => T("O log do Z-ROX"), ModMenu.EngineLrafa => T("O log do LDR Menu"), _ => T("O log do mod menu") });
         foreach (var text in items)
             ReportAutoList.Children.Add(new StackPanel
             {
@@ -180,7 +180,7 @@ public partial class MainWindow
     }
 
     /// <summary>Os logs do mod menu escolhido que existem: o shvi.log (Menu do Rafa), ou o zrox_rafa.log / lrafa_menu.log e o
-    /// zrox.log (Z-ROX / LRafa Menu).</summary>
+    /// zrox.log (Z-ROX / LDR Menu).</summary>
     private List<string> ModLogs(string port)
     {
         if (!HasFolder) return [];
