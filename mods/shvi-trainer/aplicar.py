@@ -352,4 +352,32 @@ patch(root / "CMakeLists.txt", [
      "shvi_add_mod(trainer SOURCES samples/trainer/trainer_main.cpp NO_INSTALL)\n"
      "if(MSVC)\n  target_compile_options(trainer PRIVATE /utf-8)  # Menu do Rafa: acentos em UTF-8 no menu\nendif()\n"),
 ])
+# ------------------------------------------------------------------ overlay: o menu aparecer nos ports (late attach)
+# O mod menu entra quando o jogo já está carregando: a swap chain já existe e os ganchos de criação não a viram. O
+# ScriptHook VI então procura a fila de comandos pela última que rodou NA MESMA THREAD do Present (thread_local) e
+# desiste depois de 120 quadros. Os ports (Victory e família) desenham numa thread e apresentam em outra: o overlay
+# nunca se prendia, e o menu abria sem aparecer (os atalhos F5 a F9 funcionavam). Agora: a mesma tentativa por thread
+# primeiro; senão, a fila DIRECT mais recente do mesmo device, de qualquer thread; e não desiste (só avisa no log).
+# Teste: shvi_overlay_warp latethread (swap chain antes do Install, ExecuteCommandLists numa thread e Present em outra).
+# (a correção entra no próximo commit: primeiro o teste, para ver ele falhar)
+
+# o teste do caso dos ports: swap chain antes do Install, ExecuteCommandLists numa thread e Present em outra
+patch(root / "tests" / "overlay" / "warp_test.cpp", [
+    ("#include <string>\n", "#include <string>\n#include <thread>\n"),
+    ("Gpu g;\n", "Gpu g;\nbool g_execOtherThread = false;  // Menu do Rafa: latethread\n"),
+    ("    ID3D12CommandList* lists[] = {g.list};\n    g.queue->ExecuteCommandLists(1, lists);\n    bb->Release();\n",
+     "    ID3D12CommandList* lists[] = {g.list};\n"
+     "    if (g_execOtherThread) std::thread([&] { g.queue->ExecuteCommandLists(1, lists); }).join();  // a thread de desenho do jogo\n"
+     "    else g.queue->ExecuteCommandLists(1, lists);\n"
+     "    bb->Release();\n"),
+    ("    const bool late = mode == \"late\";\n",
+     "    const bool late = mode == \"late\" || mode == \"latethread\";\n"
+     "    g_execOtherThread = mode == \"latethread\";\n"),
+    ("\"recreate\"};\n", "\"recreate\", \"latethread\"};\n"),
+])
+patch(root / "CMakeLists.txt", [
+    ("foreach(mode late fp16 fault drawfault closefault disable stale recreate)\n",
+     "foreach(mode late fp16 fault drawfault closefault disable stale recreate latethread)\n"),
+])
+
 print("Menu do Rafa aplicado: controle, português e só o que funciona")

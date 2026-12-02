@@ -58,6 +58,11 @@ jobs:
           cmake -S . -B build -A x64
           cmake --build build --config Release --parallel
           cmake --install build --config Release --prefix dist
+      - name: Testar o desenho do menu (overlay D3D12, WARP, sem placa de vídeo)
+        # o caso dos ports: a tela do jogo já existe antes do mod e o quadro é mostrado por outra thread (latethread).
+        # Se o desenho do menu quebrar, o pacote não sai.
+        working-directory: shvi
+        run: ctest --test-dir build -C Release -R overlay_warp --output-on-failure
       - name: Tabela completa de natives (todas as opções do trainer)
         working-directory: shvi
         shell: bash
