@@ -207,6 +207,29 @@ jobs:
           if ($t2 -eq $t) { Write-Host "::warning::o título da janela não foi encontrado em $f (o código mudou); fica como veio" }
           else { [IO.File]::WriteAllText((Resolve-Path $f), $t2); Write-Host "título da janela: $name" }
 
+      # Whiplash-AMD no Windows 10: ao contrário do NVIDIA, ele não pedia o Direct3D 12 novo da Microsoft (Agility SDK)
+      # e o jogo fechava no começo (+0xb5a5f8, read 0x68; a mesma queda do cool_fox sem isso). Aqui ele ganha os dois
+      # exports do NVIDIA (D3D12SDKVersion e D3D12SDKPath, ports/whiplash/amd-agility) e o pacote leva o D3D12Core.dll.
+      - name: Arquivos do launcher para o Whiplash-AMD
+        if: matrix.port == 'amd'
+        uses: actions/checkout@v4
+        with:
+          path: rafa
+          sparse-checkout: ports/whiplash/amd-agility
+          persist-credentials: false
+
+      - name: Direct3D 12 novo no Whiplash-AMD (Windows 10)
+        if: matrix.port == 'amd'
+        shell: pwsh
+        run: |
+          $app = "src\${{ matrix.dir }}\apps\victory"
+          $main = "$app\src\main.rs"
+          if ((Get-Content $main -Raw) -match 'D3D12SDKVersion') { Write-Host "o Whiplash-AMD já exporta o D3D12SDKVersion: nada a fazer"; exit 0 }
+          if (Test-Path "$app\build.rs") { throw "o Whiplash-AMD ganhou um build.rs: juntar com ports/whiplash/amd-agility/build.rs à mão" }
+          Copy-Item "rafa\ports\whiplash\amd-agility\build.rs" "$app\build.rs"
+          Add-Content $main (Get-Content "rafa\ports\whiplash\amd-agility\main-append.rs" -Raw)
+          Write-Host "exports do Agility SDK adicionados ao Whiplash-AMD"
+
       - name: Compilar
         shell: pwsh
         working-directory: src/${{ matrix.dir }}
@@ -227,8 +250,9 @@ jobs:
           if (Test-Path "$src\victory.example.toml") { Copy-Item "$src\victory.example.toml" $out }
           New-Item -ItemType Directory -Force "$out\fidelityfx" | Out-Null
           Copy-Item "ffx\bin\fidelityfx-2.4.0\*" "$out\fidelityfx\"
-          if ("${{ matrix.port }}" -eq "nvidia") {
-            # o D3D12 Agility SDK 1.614 (Microsoft, redistribuível): o Windows 10 não tem o shader model 6.6 sem ele
+          if ($true) {
+            # o D3D12 Agility SDK 1.614 (Microsoft, redistribuível): o Windows 10 não tem o shader model 6.6 sem ele (nos
+            # dois: o NVIDIA já exportava o pedido; o AMD ganha os exports no passo "Direct3D 12 novo no Whiplash-AMD")
             $nupkg = "d3d12.nupkg"
             Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.614.1/microsoft.direct3d.d3d12.1.614.1.nupkg" -OutFile $nupkg
             if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne "9880AA91602DD51DD6CF7911A2BCA7A2323513B15338573CDE014B3356EEAFF2") { throw "o pacote do Agility SDK não confere" }
