@@ -57,10 +57,21 @@ public static class TorrentDownloads
         relPath.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase)
         || relPath.Equals(MagnetFile, StringComparison.OrdinalIgnoreCase);
 
-    public static IReadOnlyList<TorrentSource> Sources { get; private set; } = LoadSources();
+    public static IReadOnlyList<TorrentSource> Sources { get; private set; } = SafeLoad();
 
     /// <summary>Lê de novo as receitas (chegaram ou saíram extras publicados pelo painel: ServerExtras).</summary>
-    public static void Reload() => Sources = LoadSources();
+    public static void Reload() => Sources = SafeLoad();
+
+    /// <summary>
+    /// As receitas, sem nunca derrubar o launcher. O LoadSources usa o MonoTorrent: se a DLL dele não carrega (painel,
+    /// 25/11 a 02/12: "Could not load MonoTorrent.Client", 19 PCs, até a v3.0.72), o erro vinha no inicializador desta classe
+    /// e derrubava o launcher na abertura (TypeInitializationException no RefreshModsButton). Agora fica sem os presentes.
+    /// </summary>
+    private static List<TorrentSource> SafeLoad()
+    {
+        try { return LoadSources(); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"torrents: receitas não carregaram ({ex.GetType().Name}): {ex.Message}"); return []; }
+    }
 
     /// <summary>As receitas: as de dentro do .exe (pasta Extras) e as publicadas pelo painel (ServerExtras).</summary>
     private static IEnumerable<(string RelPath, byte[] Bytes)> Recipes()

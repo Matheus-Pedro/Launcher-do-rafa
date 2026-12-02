@@ -381,7 +381,8 @@ public partial class MainWindow
                 return;
             case FixAction.ChangePort:
                 PcCheckOverlay.IsVisible = false;
-                await SwitchVendorAsync(IsCoolFox ? (SuggestedGpu() ?? "nvidia") : PortVendor == "amd" ? "nvidia" : "amd");
+                // do cool_fox: o port da marca da placa que menos cai (VIctory AMD nas AMD, Victory NVIDIA nas NVIDIA; painel de 02/12)
+                await SwitchVendorAsync(IsCoolFox ? (SuggestedGpu() == "amd" ? "vamd" : "nvidia") : PortVendor == "amd" ? "nvidia" : "amd");
                 break;
         }
         StatusActionBtn.IsVisible = false;

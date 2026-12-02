@@ -2238,8 +2238,8 @@ public partial class MainWindow : Window
         try
         {
             if (!File.Exists(file) || File.GetLastWriteTime(file) < since.AddSeconds(-5)) return null;
-            var last = Tail(file).Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0);
-            return last is null ? null : last.Length > 300 ? last[..300] : last;
+            var reason = ErrorReports.StartFailureReason(Tail(file));
+            return reason is null ? null : reason.Length > 300 ? reason[..300] : reason;
         }
         catch { return null; }
     }
