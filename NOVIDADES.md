@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.85 · 02/12/2026
 - 🪟 Whiplash AMD no Windows 10: a versão nova compilada pelo launcher traz o Direct3D 12 da Microsoft que o Windows 10 precisa (antes fechava logo no começo). Quem ainda tem a versão antiga vê um aviso para atualizar.
 - 🔀 O botão TROCAR dos avisos agora escolhe pela placa do PC: numa AMD vai para o VIctory AMD, numa NVIDIA para o Victory NVIDIA (no Whiplash AMD ele mandava para o port de NVIDIA).
 - 🏷️ Whiplash: a janela do jogo mostra "Whiplash AMD" ou "Whiplash NVIDIA" (antes mostrava "VIctory" e parecia que o launcher tinha aberto o port errado). Vale a partir da próxima versão do Whiplash compilada pelo launcher.
