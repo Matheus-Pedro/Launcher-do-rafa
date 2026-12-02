@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ LDR Menu e Z-ROX: o que eles guardam (os lugares salvos e o idioma do LDR Menu, as roupas do Z-ROX) não ficava salvo na primeira vez num port ("can't create the mod's folder"). Agora a pasta é criada antes do jogo abrir.
 
 ## v3.0.76 · 02/12/2026
 - 🛠️ VIctory xmem: o PRÉ-COMPILAR parava na hora com "StandardOut has not been redirected" (era o launcher, que não pedia a saída do run.sh dele). Agora ele traduz e monta os pipelines até o fim.

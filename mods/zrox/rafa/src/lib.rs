@@ -128,6 +128,15 @@ unsafe fn start(info: *const TitleInfo) -> Result<(), String> {
         *g = Some(dir.join(LOG_FILE));
     }
     log(&format!("---- {NAME} (Launcher do Rafa) {}: jogo em {:p}", env!("CARGO_PKG_VERSION"), info.image_base));
+    // A pasta onde o mod guarda as coisas dele (store.txt: os lugares salvos e o idioma do LDR Menu, as roupas do
+    // Z-ROX): mods\<mod> ao lado do .exe do port. O runtime do Z-ROX cria uma pasta de cada vez e falhava sem a mods
+    // ("can't create the mod's folder"); daqui, com o std, ela já fica pronta antes de o jogo rodar.
+    if let Some(port_dir) = std::env::current_exe().ok().as_deref().and_then(Path::parent) {
+        let store = port_dir.join("mods").join(MOD_NAME);
+        if let Err(e) = std::fs::create_dir_all(&store) {
+            log(&format!("não deu para criar a pasta do mod ({e}): o que ele guarda não vai ficar salvo"));
+        }
+    }
 
     let base = info.image_base as usize;
     let (stamp, size) = image_header(base).ok_or("a imagem do jogo não tem um cabeçalho PE")?;
