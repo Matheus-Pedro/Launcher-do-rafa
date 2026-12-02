@@ -371,6 +371,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(404, {"erro": "sem miniatura"})
         elif url.path.startswith("/videos/arquivo/"):
             self.send_video(videos.file_of(url.path.rsplit("/", 1)[-1]))
+        elif url.path.startswith("/v/"):
+            # a página de um vídeo para o Discord (as etiquetas do Discord e o player)
+            page = videos.share_page(url.path[3:].strip("/"), self.public_base())
+            if page:
+                self.send_page(200, page)
+            else:
+                self.send_page(404, "<!doctype html><meta charset=utf-8><title>Vídeo não encontrado</title><p>Esse vídeo não existe ou saiu do ar.")
         elif url.path == "/extras":
             self.reply(200, extras.public_list())
         elif url.path.startswith("/extras/arquivo/"):
@@ -399,6 +406,15 @@ class Handler(BaseHTTPRequestHandler):
             if name == "painel" and hmac.compare_digest(value.encode(), self.session_token().encode()):
                 return True
         return False
+
+    def public_base(self):
+        """O endereço público do servidor (os links da página de vídeo): PUBLIC_URL, ou o domínio que o pedido usou."""
+        env = os.environ.get("PUBLIC_URL", "").rstrip("/")
+        if env:
+            return env
+        host = re.sub(r"[^A-Za-z0-9.:\-]", "", self.headers.get("Host", ""))[:200] or "localhost"
+        proto = "https" if TRUST_PROXY or self.headers.get("X-Forwarded-Proto", "") == "https" else "http"
+        return f"{proto}://{host}"
 
     def send_page(self, code, body, ctype="text/html; charset=utf-8", cookie=None, location=None):
         data = body.encode() if isinstance(body, str) else body

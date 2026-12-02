@@ -35,6 +35,7 @@ public partial class MainWindow
         // o selo VÍDEOS ao lado das etiquetas leva até a galeria, embaixo dos cartões
         VideosBtn.Click += (_, _) => ScrollToVideos();
         VideosDiscordBtn.Click += (_, _) => OpenUrl(_cfg.DiscordInvite);
+        VideosShareBtn.Click += async (_, _) => { if (_myVideoId is { } id) await CopyVideoLinkAsync(id, VideosShareBtn, T("COPIAR O LINK DO MEU VÍDEO")); };
         VideosSendBtn.Click += (_, _) =>
         {
             VideosSendPanel.IsVisible = !VideosSendPanel.IsVisible;
@@ -73,6 +74,21 @@ public partial class MainWindow
     }
 
     private string VideosBase => $"{_cfg.OnlineUrl.TrimEnd('/')}/videos";
+
+    /// <summary>O vídeo aprovado desta pessoa no port aberto (para o COPIAR O LINK DO MEU VÍDEO). null = não tem.</summary>
+    private long? _myVideoId;
+
+    /// <summary>O link para mandar no Discord: a página /v/&lt;id&gt; do servidor (com a capa, o PC e o vídeo tocando lá).</summary>
+    private string VideoLink(long id) => $"{_cfg.OnlineUrl.TrimEnd('/')}/v/{id}";
+
+    private async Task CopyVideoLinkAsync(long id, Button button, string label)
+    {
+        try { if (Clipboard is { } cb) await cb.SetTextAsync(VideoLink(id)); }
+        catch { return; }
+        button.Content = T("✓ LINK COPIADO, É SÓ COLAR NO DISCORD");
+        await Task.Delay(2500);
+        button.Content = label;
+    }
 
     /// <summary>Trocou de port: volta para o topo e carrega a galeria dele.</summary>
     private void PortVideosChanged()
@@ -130,7 +146,7 @@ public partial class MainWindow
         if (_videosInfo is not { } info)
         {
             VideosNote.Text = F("Gente de verdade jogando o {0}, com o PC de cada um.", InfoOf(PortKey).Name);
-            VideosSendBtn.IsVisible = VideosDiscordBtn.IsVisible = false;
+            VideosSendBtn.IsVisible = VideosDiscordBtn.IsVisible = VideosShareBtn.IsVisible = false;
             for (var i = 0; i < 3; i++) VideosList.Children.Add(VideoSkeleton());
             return;
         }
@@ -139,6 +155,9 @@ public partial class MainWindow
         var code = info.TryGetProperty("codigo", out var c) ? c.GetString() ?? "" : "";
         var mine = info.TryGetProperty("meu", out var m) && m.ValueKind == JsonValueKind.Object ? m : (JsonElement?)null;
         var max = info.TryGetProperty("max", out var mx) ? mx.GetInt32() : 3;
+        // o vídeo desta pessoa no ar: o botão de copiar o link dele (para mandar no Discord)
+        _myVideoId = mine is { } myv && myv.GetProperty("status").GetString() == "aprovado" ? myv.GetProperty("id").GetInt64() : null;
+        VideosShareBtn.IsVisible = _myVideoId is not null;
         if (items.Count == 0 && open)
         {
             // nenhum vídeo ainda: no lugar da grade vazia, um convite largo para ser o primeiro
@@ -217,6 +236,18 @@ public partial class MainWindow
         head.Children.Add(new TextBlock { Text = Ago(it.Ts), FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#66FFFFFF")), VerticalAlignment = VerticalAlignment.Center });
         info.Children.Add(head);
         info.Children.Add(new TextBlock { Text = line, FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis });
+        // o link para o Discord (a página com a capa, o PC e o vídeo tocando lá): um botão pequeno, que não abre o vídeo
+        var shareLabel = T("🔗 COPIAR LINK");
+        var share = new Button
+        {
+            Content = shareLabel, FontSize = 9.5, FontWeight = FontWeight.Bold, Padding = new Thickness(7, 2), Margin = new Thickness(0, 4, 0, 0),
+            Background = new SolidColorBrush(Color.Parse("#26FFFFFF")), Foreground = new SolidColorBrush(Color.Parse("#FF7AA2")),
+            BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(7), HorizontalAlignment = HorizontalAlignment.Left,
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+        };
+        ToolTip.SetTip(share, T("Copia o link do vídeo para mandar no Discord: lá ele aparece com a capa e o PC, e toca ali mesmo."));
+        share.Click += async (_, _) => await CopyVideoLinkAsync(it.Id, share, shareLabel);
+        info.Children.Add(share);
         var tip = string.Join("\n", it.Specs.Select(s => $"{T(s.Key)}: {s.Value}"));
         var tile = new Border
         {
