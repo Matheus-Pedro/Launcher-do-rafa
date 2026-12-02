@@ -1,0 +1,239 @@
+# Compila o Whiplash (Whiplash-AMD e Whiplash-NVIDIA, forks do VIctory, GPL-3.0) para o launcher.
+#
+# O Whiplash não tem repositório público nem publica o programa pronto: sai como código-fonte num torrent. Aqui o
+# GitHub baixa esse código (pelo magnet, conferindo cada peça, ou por um .zip https com o SHA-256 conferido), compila
+# os dois como o README deles ensina e publica uma release para cada (não viram a "latest" do launcher):
+#   whiplash-amd-v<versão>     whiplash-amd-win64.zip     (victory.exe, placas AMD)
+#   whiplash-nvidia-v<versão>  whiplash-nvidia-win64.zip  (whiplash-nvidia.exe, placas NVIDIA)
+# Cada release leva o código-fonte daquela versão (GPL-3.0) e o SHA256SUMS.txt. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora só roda nos jobs de compilação, só de leitura (sem permissão de escrever neste
+# repositório); a release é publicada por outro job, a partir do pacote pronto. Do launcher deles (PowerShell e os dois
+# .exe) nada é usado.
+#
+# Versão nova: Run workflow com o magnet em "fonte" e a versão em "versao" (ports/whiplash/LEIA-ME.md).
+name: Compilar o Whiplash
+
+on:
+  workflow_dispatch:
+    inputs:
+      fonte:
+        description: 'Magnet da build (ou link https de um .zip com o mesmo conteúdo)'
+        required: true
+        default: 'magnet:?xt=urn:btih:a46e75b9feff01bbf4cd6542c279d514f533cb4a&xt=urn:btmh:12206209a4e6f85c44a3875d8410a92e7229ab8396adca22d7c04be63f990c983ef9&dn=Whiplash&xl=55902208'
+      versao:
+        description: 'Versão (ex.: 2026.11.29-b1 para a "2026 - 11 - 29 BUILD #1")'
+        required: true
+        default: '2026.11.29-b1'
+      sha256:
+        description: 'Só com link .zip: o SHA-256 do arquivo'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se a versão já tem release (1 = sim)'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  # baixa e confere o código; não compila nem roda nada dele
+  fonte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      versao: ${{ steps.check.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ inputs.versao }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          case "$VERSAO" in *[!0-9A-Za-z.-]*|"") echo "versão inválida: $VERSAO"; exit 1;; esac
+          echo "versao=$VERSAO" >> "$GITHUB_OUTPUT"
+          if gh release view "whiplash-amd-v$VERSAO" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+             && gh release view "whiplash-nvidia-v$VERSAO" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "As duas releases da versão $VERSAO já existem. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Baixar o código (torrent ou .zip)
+        if: steps.check.outputs.build == '1'
+        env:
+          FONTE: ${{ inputs.fonte }}
+          SHA: ${{ inputs.sha256 }}
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl src
+          case "$FONTE" in
+            magnet:*)
+              sudo apt-get update -qq && sudo apt-get install -y -qq aria2 >/dev/null
+              hash=$(echo "$FONTE" | grep -oiE 'btih:[0-9a-f]{40}' | cut -d: -f2 | tr 'A-F' 'a-f')
+              [ -n "$hash" ] || { echo "magnet sem btih"; exit 1; }
+              # o metadado: o .torrent guardado aqui (ports/whiplash), senão o próprio magnet (pelos pares)
+              meta=""
+              for t in ports/whiplash/*.torrent; do
+                [ -f "$t" ] || continue
+                if python3 -I .github/scripts/torrent_hash.py "$t" | grep -qi "^$hash\$"; then meta="$t"; fi
+              done
+              trackers="udp://tracker.opentrackr.org:1337/announce,udp://open.stealth.si:80/announce,udp://tracker.torrent.eu.org:451/announce,udp://exodus.desync.com:6969/announce,https://tracker.gbitt.info:443/announce"
+              if [ -n "$meta" ]; then
+                echo "Metadado: $meta"
+                aria2c --dir=dl --seed-time=0 --bt-tracker="$trackers" --enable-dht=true --bt-stop-timeout=1800 \
+                       --check-integrity=true --summary-interval=60 --console-log-level=warn "$meta"
+              else
+                aria2c --dir=dl --seed-time=0 --bt-tracker="$trackers" --enable-dht=true --bt-stop-timeout=1800 \
+                       --check-integrity=true --summary-interval=60 --console-log-level=warn "$FONTE"
+              fi
+              ;;
+            https://*)
+              [ -n "${SHA:-}" ] || { echo "com link .zip, o SHA-256 é obrigatório"; exit 1; }
+              curl -fsSL --retry 3 -o dl/whiplash.zip "$FONTE"
+              echo "$SHA  dl/whiplash.zip" | sha256sum -c -
+              (cd dl && unzip -q whiplash.zip && rm whiplash.zip)
+              ;;
+            *) echo "fonte tem que ser um magnet ou um link https"; exit 1;;
+          esac
+          # as duas pastas do código (do launcher deles nada é usado)
+          for d in Whiplash-AMD Whiplash-NVIDIA; do
+            found=$(find dl -maxdepth 3 -type d -name "$d" | head -n 1)
+            [ -n "$found" ] || { echo "não achei $d no download"; exit 1; }
+            cp -r "$found" "src/$d"
+          done
+          find dl -name '*.pad' -prune -o -type f -print | wc -l
+          (cd src && zip -qr "../whiplash-$VERSAO-source.zip" Whiplash-AMD Whiplash-NVIDIA)
+          ls -l whiplash-*-source.zip
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.build == '1'
+        with:
+          name: whiplash-source
+          path: whiplash-*-source.zip
+          retention-days: 3
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: fonte
+    if: needs.fonte.outputs.build == '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - port: amd
+            dir: Whiplash-AMD
+            exe: victory.exe
+            # o perfil das medições deles (README-AMD e scripts\play.ps1): diag, sem os diagnósticos
+            cargo: cargo build --locked --profile diag -p victory
+            out: target\diag
+          - port: nvidia
+            dir: Whiplash-NVIDIA
+            exe: whiplash-nvidia.exe
+            cargo: cargo build --locked --release -p victory
+            out: target\release
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: whiplash-source }
+
+      - name: Extrair
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem whiplash-*-source.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath src
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src/${{ matrix.dir }}/target
+          key: whiplash-${{ matrix.port }}-${{ hashFiles(format('src/{0}/Cargo.lock', matrix.dir), format('src/{0}/rust-toolchain.toml', matrix.dir)) }}
+          restore-keys: whiplash-${{ matrix.port }}-
+
+      - name: Compilar
+        shell: pwsh
+        working-directory: src/${{ matrix.dir }}
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          ${{ matrix.cargo }}
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        env:
+          VERSAO: ${{ needs.fonte.outputs.versao }}
+        run: |
+          $src = "src\${{ matrix.dir }}"; $out = "pkg"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item "$src\${{ matrix.out }}\${{ matrix.exe }}" "$out\${{ matrix.exe }}"
+          if (Test-Path "$src\victory.example.toml") { Copy-Item "$src\victory.example.toml" $out }
+          Copy-Item "$src\LICENSE", "$src\README.md" $out
+          foreach ($f in 'README-AMD.md', 'Credit.md') { if (Test-Path "$src\$f") { Copy-Item "$src\$f" $out } }
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir do código do ${{ matrix.dir }},
+          versão $env:VERSAO (do torrent oficial do Whiplash), com: ${{ matrix.cargo }}
+          O Whiplash é GPL-3.0 (LICENSE). O código-fonte desta versão está na release. Nenhum arquivo do jogo.
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "whiplash-${{ matrix.port }}-win64.zip" -CompressionLevel Optimal
+          Get-Item "whiplash-${{ matrix.port }}-win64.zip" | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whiplash-${{ matrix.port }}-win64
+          path: whiplash-${{ matrix.port }}-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora
+  publish:
+    needs: [fonte, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+
+      - name: Publicar as releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.fonte.outputs.versao }}
+        run: |
+          set -euo pipefail
+          src="whiplash-$VERSAO-source.zip"
+          for port in amd nvidia; do
+            tag="whiplash-$port-v$VERSAO"
+            pkg="whiplash-$port-win64.zip"
+            name=$([ "$port" = amd ] && echo "Whiplash AMD" || echo "Whiplash NVIDIA")
+            sha256sum "$pkg" "$src" > SHA256SUMS.txt
+            {
+              echo "## $name $VERSAO"
+              echo
+              echo "> **Compilado pelo Launcher do Rafa** a partir do código-fonte do Whiplash (torrent oficial, conferido peça por peça)."
+              echo "> O Whiplash não publica o programa pronto; esta é a compilação do código deles, sem mudanças."
+              echo "> O Whiplash é software livre sob a GPL-3.0; o código-fonte desta versão está anexado."
+              echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+            } > notes.md
+            if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$tag" "$pkg" "$src" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+            else
+              gh release create "$tag" "$pkg" "$src" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+                --title "$name $VERSAO" --notes-file notes.md --latest=false
+            fi
+          done
