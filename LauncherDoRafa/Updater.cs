@@ -572,6 +572,23 @@ public sealed class Updater(Config cfg, PortSource src)
     private async Task<ReleaseInfo> GetUpstreamWithPrefixAsync(CancellationToken ct)
     {
         var prefix = src.UpstreamTagPrefix;
+        // Só as estáveis, sem prefixo (o Darner): primeiro a página /releases/latest, sem cota, como os outros ports. A
+        // API (60 consultas por hora por internet) só quando a "Latest" é uma versão de teste. Antes ia direto à API, e
+        // com a cota gasta o Darner dizia "Não foi possível conectar ao GitHub" (02/12).
+        if (prefix.Length == 0 && src.StableOnly && await GitHub.LatestReleaseTagAsync(src.Owner, src.Repo, ct) is { Length: > 0 } pageTag
+            && !System.Text.RegularExpressions.Regex.IsMatch(pageTag, @"[-_.](test|pre|rc|beta|alpha)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        {
+            try
+            {
+                using var doc = await GitHub.GetJsonAsync($"https://api.github.com/repos/{src.Owner}/{src.Repo}/releases/latest", ct,
+                    r => GitHub.Str(r, "tag_name") == pageTag);
+                var info = FromRelease(doc.RootElement, tagPrefix: "", fromMirror: false);
+                if (info.Tag == pageTag && info.Asset is not null) return info;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { /* API no limite: o arquivo tem endereço fixo */ }
+            if (FixedUpstreamAsset(pageTag) is { } byPage) return byPage;
+        }
         JsonElement? latest;
         try { latest = await GitHub.LatestWithPrefixAsync(src.Owner, src.Repo, prefix, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
