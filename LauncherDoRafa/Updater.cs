@@ -214,6 +214,8 @@ public static class GitHub
             if (r.TryGetProperty("draft", out var d) && d.GetBoolean()) continue;
             if (!Str(r, "tag_name").StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
             if (stableOnly && IsPreview(r)) continue;
+            // só as estáveis (o Darner): uma release sem arquivo nenhum ainda não é instalável (publicada antes do upload)
+            if (stableOnly && r.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array && assets.GetArrayLength() == 0) continue;
             var date = DateTimeOffset.TryParse(Str(r, "published_at"), out var p) ? p : DateTimeOffset.MinValue;
             // pela versão; a data só desempata (os backups de várias versões saem juntos, fora de ordem)
             var cmp = best is null ? 1 : CompareVersions(Str(r, "tag_name")[prefix.Length..], Str(best.Value, "tag_name")[prefix.Length..]);
@@ -251,6 +253,24 @@ public static class GitHub
         var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LauncherDoRafa", AppInfo.Version.ToString(3)));
         return http;
+    }
+
+    /// <summary>
+    /// O arquivo de uma release está lá? Um HEAD no endereço fixo (sem a API): 302 para o armazenamento = sim, 404 = não.
+    /// null = não deu para saber (sem internet). O Darner publicou a v2026.12.02.01 sem o darner.exe, e o launcher
+    /// montava o endereço e dava 404 no download (02/12).
+    /// </summary>
+    public static async Task<bool?> AssetExistsAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Head, url);
+            using var resp = await Page.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            var code = (int)resp.StatusCode;
+            return code is >= 200 and < 400 ? true : code is 404 or 410 ? false : null;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return null; }
     }
 
     /// <summary>A tag da última release: github.com/dono/repo/releases/latest redireciona para .../releases/tag/&lt;tag&gt;. null = não deu.</summary>
@@ -586,19 +606,24 @@ public sealed class Updater(Config cfg, PortSource src)
                 if (info.Tag == pageTag && info.Asset is not null) return info;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch { /* API no limite: o arquivo tem endereço fixo */ }
-            if (FixedUpstreamAsset(pageTag) is { } byPage) return byPage;
+            catch { /* API no limite, ou a release ainda sem o arquivo: confere o endereço fixo */ }
+            // só se o arquivo estiver mesmo lá: senão segue para a lista (a mais nova com arquivo) ou para o backup
+            if (FixedUpstreamAsset(pageTag) is { } byPage && await GitHub.AssetExistsAsync(byPage.Asset.Url, ct) is true) return byPage;
         }
         JsonElement? latest;
         try { latest = await GitHub.LatestWithPrefixAsync(src.Owner, src.Repo, prefix, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch
         {
-            var newest = (await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct))
+            var tags = (await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct))
                 .Where(t => !src.StableOnly || !System.Text.RegularExpressions.Regex.IsMatch(t, @"[-_.](test|pre|rc|beta|alpha)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-                .Select(src.FromUpstreamTag).FirstOrDefault(t => t is { Length: > 0 });
-            if (newest is null) throw;
-            return FixedUpstreamAsset(newest) ?? throw new HttpRequestException("GitHub sem resposta");
+                .Select(src.FromUpstreamTag).Where(t => t is { Length: > 0 }).Select(t => t!).Take(5).ToList();
+            if (tags.Count == 0) throw;
+            // a mais nova que tem o arquivo de fato (uma release publicada antes do upload dava 404 no download)
+            foreach (var tag in tags)
+                if (FixedUpstreamAsset(tag) is { } byTag && (!src.StableOnly || await GitHub.AssetExistsAsync(byTag.Asset.Url, ct) is not false))
+                    return byTag;
+            throw new HttpRequestException("nenhuma versão recente com o arquivo");
         }
         if (latest is null) throw new NoReleaseYetException(Tr.F("O {0} ainda não tem versão publicada", src.Repo));
         return FromRelease(latest.Value, prefix, fromMirror: false);
