@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.82 · 02/12/2026
 - 🔧 Darner: a versão é encontrada mesmo com o GitHub no limite de consultas, e o launcher guarda um backup de cada versão (vindo da origem oficial). Antes aparecia "Não foi possível conectar ao GitHub".
 - 🎨 O botão principal se ajusta ao texto: "TENTAR NOVAMENTE" e os outros textos longos não passam mais da borda.
 - 💡 Port de NVIDIA numa placa AMD: o aviso agora recomenda (e troca para) o VIctory AMD, o port AMD que menos cai.
