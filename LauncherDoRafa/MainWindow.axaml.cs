@@ -1829,8 +1829,43 @@ public partial class MainWindow : Window
         Progress.IsVisible = loading;
         Progress.IsIndeterminate = true;
         ChangeFolderBtn.IsEnabled = !loading;
-        SetPrimary(loading ? T("CARREGANDO...") : T("JOGO ABERTO"), PlayIcon, null, enabled: false);
+        // aberto: o botão fecha o jogo (o Alt+F4 não fecha a janela do jogo em vários ports; pedido de 02/12)
+        if (loading) SetPrimary(T("CARREGANDO..."), PlayIcon, null, enabled: false);
+        else SetPrimary(T("FECHAR O JOGO"), StopIcon, CloseGameAsync);
         WatchGame(restart: false);
+    }
+
+    private const string StopIcon = "M3,3 H13 V13 H3 Z";
+    private DateTime _closeAskedAt = DateTime.MinValue;
+    /// <summary>A pessoa fechou o jogo pelo launcher: a partida não conta como queda.</summary>
+    private bool _userClosedGame;
+
+    /// <summary>
+    /// FECHAR O JOGO: o primeiro clique pede confirmação (o que não foi salvo se perde); o segundo, em até 5 s, fecha o
+    /// jogo e o que ele abriu, como a proteção de memória faz.
+    /// </summary>
+    private Task CloseGameAsync()
+    {
+        if (DateTime.Now - _closeAskedAt > TimeSpan.FromSeconds(5))
+        {
+            _closeAskedAt = DateTime.Now;
+            SetStatus(T("Clique de novo em FECHAR O JOGO para confirmar. O que não foi salvo no jogo se perde."), Yellow);
+            PrimaryText.Text = T("CONFIRMAR: FECHAR");
+            _ = Task.Delay(5000).ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_gameWatch is not null && _gameSeen && PrimaryText.Text == T("CONFIRMAR: FECHAR")) PrimaryText.Text = T("FECHAR O JOGO");
+            }));
+            return Task.CompletedTask;
+        }
+        _closeAskedAt = DateTime.MinValue;
+        _userClosedGame = true;
+        foreach (var id in GamePids().ToList())
+        {
+            try { using var p = System.Diagnostics.Process.GetProcessById(id); p.Kill(entireProcessTree: true); } catch { /* já fechou */ }
+        }
+        SetStatus(T("Fechando o jogo..."), Green);
+        PrimaryBtn.IsEnabled = false;
+        return Task.CompletedTask;
     }
 
     /// <summary>Confere a cada 2 s se o jogo ainda está aberto. O XEN demora uns segundos para o programa aparecer.</summary>
@@ -1866,6 +1901,7 @@ public partial class MainWindow : Window
         {
             _gameStarted = DateTime.Now;
             _gameExitCode = null;
+            _userClosedGame = false;
             _memoryGuardTripped = false;
             _memoryLowTicks = 0;
             _gameGoneSince = null;
@@ -2347,6 +2383,8 @@ public partial class MainWindow : Window
         var modTag = _settings.ModMenuTag;
         var exitCode = _gameExitCode;
         _gameExitCode = null;
+        // fechado pelo FECHAR O JOGO: saída normal, não queda
+        if (_userClosedGame) { exitCode = 0; _userClosedGame = false; }
         _ = Task.Run(async () =>
         {
             await Task.Delay(3000); // o port termina de escrever o log
@@ -3283,18 +3321,33 @@ public partial class MainWindow : Window
                                                       FontSize = 12, Foreground = Yellow, TextWrapping = TextWrapping.Wrap });
             return;
         }
-        ShowVersionList(list);
+        // A que o launcher instala sem nada fixado: a release marcada como "Latest" na origem. Nem sempre é a de
+        // número mais alto (o foxhound publicou a v0.8.3 sem a marca e a "Latest" continuou a v0.8.2): escolher na
+        // lista uma versão que não é ela fixa a versão, senão o clique voltava para a v0.8.2 (reports de 02/12).
+        string? latest = null;
+        if (PinnedTag is null && Installed?.Tag is { Length: > 0 } inst) latest = inst;
+        try
+        {
+            using var quick = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            quick.CancelAfter(TimeSpan.FromSeconds(8));
+            latest = (IsXmem ? await _xmem.GetLatestAsync(quick.Token) : IsAmd ? await _xen.GetLatestAsync(quick.Token) : await PortUpdater!.GetLatestAsync(quick.Token)).Tag;
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { return; }
+        catch { /* sem resposta: fica a instalada (sem nada fixado ela é a "Latest"), ou nenhuma */ }
+        ShowVersionList(list, latest);
     }
 
-    private void ShowVersionList(List<VersionChoice> list)
+    private void ShowVersionList(List<VersionChoice> list, string? latest = null)
     {
         VersionsList.Children.Clear();
         var installed = Installed?.Tag;
         var newest = list.FirstOrDefault(v => v.Official)?.Tag ?? list.FirstOrDefault()?.Tag;
+        latest ??= newest;
         foreach (var v in list.Take(40))
         {
             var tags = new List<string>();
             if (v.Tag == newest) tags.Add(T("a mais recente"));
+            if (v.Tag == latest && latest != newest) tags.Add(T("a marcada como estável pelo autor"));
             if (!v.Official && !IsAmd) tags.Add(T("só no backup (a origem apagou)")); // no XEN, as waves antigas só ficam no backup mesmo
             else if (v.Backup) tags.Add(T("com backup"));
             var mine = v.Tag == installed;
@@ -3318,7 +3371,8 @@ public partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
             };
             var tag = v.Tag;
-            btn.Click += async (_, _) => await ChooseVersionAsync(tag == newest ? null : tag);
+            // só a "Latest" da origem desfixa (volta ao "sempre a mais recente"); qualquer outra fica fixada
+            btn.Click += async (_, _) => await ChooseVersionAsync(tag == latest ? null : tag);
             Grid.SetColumn(btn, 1);
             row.Children.Add(btn);
             VersionsList.Children.Add(new Border
