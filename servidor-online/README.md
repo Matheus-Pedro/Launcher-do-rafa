@@ -130,6 +130,7 @@ E um proxy com HTTPS na frente (Caddy: `online.seudominio.com { reverse_proxy 12
 | `POST /bye` `{"id":"<32 hex>"}` | saiu do launcher |
 | `GET /online` | `{"online":248,"playing":97,"ports":{"nvidia":{"online":120,"playing":50},...},"peak":310,"stars":172}` |
 | `GET /extras` | os extras publicados pelo painel: `{"versao":3,"arquivos":[{"caminho":"pasta/x.dll","tamanho":123,"sha256":"..."}]}` |
+| `GET /v/<id>` | a página de um vídeo aprovado para compartilhar (no Discord vira um cartão com a capa, o PC e o vídeo tocando). O endereço do link vem de `PUBLIC_URL`, se definido (ex.: `https://online.seudominio.com`); senão, do domínio do pedido |
 | `GET /extras/arquivo/<sha256>` | um arquivo da lista publicada (com Range: o launcher continua um download parado) |
 | `GET /stream?id=<32 hex>` | `text/event-stream`: `data: <o mesmo JSON>` a cada mudança (e `: ka` a cada 15 s para manter viva) |
 

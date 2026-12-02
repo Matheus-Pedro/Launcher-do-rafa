@@ -264,6 +264,69 @@ def file_of(vid, admin=False):
     return p if os.path.isfile(p) else None
 
 
+def share_page(vid, base):
+    """
+    A página de um vídeo aprovado para mandar no Discord (/v/<id>): as etiquetas Open Graph que o Discord lê (título,
+    o PC, a miniatura e o próprio MP4, que ele toca ali mesmo) e, aberta no navegador, o player com o PC e o convite
+    para o launcher. None = não existe ou não está aprovado. `base` = o endereço público do servidor.
+    """
+    import html
+    try:
+        vid = int(vid)
+    except (TypeError, ValueError):
+        return None
+    with relatorios._db_lock:
+        r = _db().execute("SELECT id, port, nick, specs, ts, size, status FROM videos WHERE id=?", (vid,)).fetchone()
+    if not r or r["status"] != "aprovado" or not os.path.isfile(_path(vid)):
+        return None
+    specs = json.loads(r["specs"] or "{}")
+    port = relatorios.PORT_NAMES.get(r["port"], r["port"])
+    gpu = re.sub(r"^(NVIDIA GeForce|AMD Radeon|NVIDIA|AMD)\s+", "", str(specs.get("Placa", "")))
+    fps = specs.get("FPS médio")
+    title = f"{r['nick'] or 'Alguém'} jogando o {port}"
+    line = " · ".join(x for x in [gpu, str(specs.get("RAM", "")), f"{fps} FPS" if fps not in (None, "") else ""] if x)
+    desc = (line + " · " if line else "") + "Vídeo da comunidade do Launcher do Rafa"
+    e = lambda s: html.escape(str(s), quote=True)
+    video = f"{base}/videos/arquivo/{vid}"
+    thumb = f"{base}/videos/miniatura/{vid}"
+    has_thumb = os.path.isfile(_thumb(vid)) or make_thumb(vid)
+    rows = "".join(f"<tr><th>{e(k)}</th><td>{e(v)}</td></tr>" for k, v in specs.items())
+    og_img = (f'<meta property="og:image" content="{e(thumb)}">\n<meta property="og:image:width" content="1280">\n'
+              f'<meta property="og:image:height" content="720">\n') if has_thumb else ""
+    return f"""<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title>
+<meta name="description" content="{e(desc)}">
+<meta property="og:site_name" content="Launcher do Rafa">
+<meta property="og:type" content="video.other">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{e(base)}/v/{vid}">
+{og_img}<meta property="og:video" content="{e(video)}">
+<meta property="og:video:secure_url" content="{e(video)}">
+<meta property="og:video:type" content="video/mp4">
+<meta property="og:video:width" content="1280">
+<meta property="og:video:height" content="720">
+<meta name="twitter:card" content="player">
+<meta name="theme-color" content="#FF2A6D">
+<style>
+body{{margin:0;background:#0b0912;color:#eee;font-family:system-ui,Segoe UI,Roboto,sans-serif}}
+main{{max-width:960px;margin:0 auto;padding:20px 16px 40px}}
+h1{{font-style:italic;font-weight:900;font-size:26px;margin:6px 0 2px;background:linear-gradient(90deg,#ff6fa6,#ffa45c 55%,#ffd45c);-webkit-background-clip:text;background-clip:text;color:transparent}}
+.sub{{color:#b7afc6;font-size:14px;margin-bottom:14px}}
+video{{width:100%;border-radius:14px;background:#000;border:1px solid #2a2140}}
+table{{margin-top:14px;border-collapse:collapse;font-size:14px}}th{{text-align:left;color:#b7afc6;font-weight:600;padding:3px 14px 3px 0}}
+a.btn{{display:inline-block;margin-top:18px;padding:10px 18px;border-radius:10px;background:linear-gradient(90deg,#ff2a6d,#ff8a3d);color:#fff;font-weight:900;text-decoration:none;letter-spacing:.5px}}
+</style></head><body><main>
+<div class="sub">LAUNCHER DO RAFA · VÍDEOS DA COMUNIDADE</div>
+<h1>{e(title)}</h1>
+<div class="sub">{e(line)}</div>
+<video controls preload="metadata" playsinline src="{e(video)}"{f' poster="{e(thumb)}"' if has_thumb else ""}></video>
+<table>{rows}</table>
+<a class="btn" href="https://github.com/RParagon/Launcher-do-rafa/releases/latest">BAIXAR O LAUNCHER DO RAFA</a>
+</main></body></html>"""
+
+
 def thumb_of(vid):
     """A miniatura de um vídeo aprovado (feita na hora se ainda não existir). None se não tem."""
     p = file_of(vid)
