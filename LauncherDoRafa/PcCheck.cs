@@ -61,6 +61,20 @@ public static class PcCheck
         // memória: RAM + memória virtual
         items.Add(Memory());
 
+        // foxhound: a geração de quadros do DLSS só roda em RTX 40 ou mais nova (3x e 4x, RTX 50); fora disso ela fica
+        // marcada e não roda, sem aviso no jogo ("liguei e não mudou nada")
+        if (port == "foxhound" && FoxhoundSettings.DlssFrameGen(FoxhoundSettings.Current()["framegen"]) is var dlssFg && dlssFg)
+        {
+            var fg = FoxhoundSettings.Current()["framegen"];
+            var rtx = System.Text.RegularExpressions.Regex.Match(gpuName, @"RTX\s*(\d{2})\d{2}", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var series = rtx.Success ? int.Parse(rtx.Groups[1].Value) : 0;
+            if (gpuName.Length > 0 && (series < 40 || fg is "3" or "4" && series < 50))
+                items.Add(new PcItem("fg-placa", PcItem.Warn, Tr.T("Geração de quadros que a sua placa não faz"),
+                    fg is "3" or "4" && series >= 40
+                        ? Tr.F("A geração de quadros 3x e 4x do DLSS só roda nas RTX 50. Na {0} use a 2x (Ligada) em CONFIGURAR.", gpuName)
+                        : Tr.F("A geração de quadros do DLSS só roda em placas NVIDIA RTX 40 ou mais novas: na {0} ela fica desligada, mesmo marcada. Em CONFIGURAR, escolha AMD FSR 3, que roda em qualquer placa.", gpuName)));
+        }
+
         // o que o ReVIctory pede além dos outros (o README dele: 32 GB de RAM no mínimo, processador com AVX2, feito na RX 9070 XT)
         if (port == "revictory") items.AddRange(ReVictoryNeeds(gpuName, amdCard, nvCard));
 

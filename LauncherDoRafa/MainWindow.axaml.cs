@@ -3720,6 +3720,14 @@ public partial class MainWindow : Window
                 _settingsShown = selected;
                 SettingsNote.Foreground = Green;
                 SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
+                // foxhound: a geração de quadros do DLSS marcada com o DLSS desligado não rodava (sem aviso): acerta junto
+                if (IsFoxhound && FoxhoundSettings.Fix(selected, changed) is { } fix)
+                {
+                    FoxhoundSettings.Save(fix.Also);
+                    LoadSettingsIntoCombos(); // a tela mostra o que ficou valendo
+                    SettingsNote.Foreground = Yellow;
+                    SettingsNote.Text = "✓ " + fix.Why;
+                }
                 return;
             }
             if (IsMandy || IsScarlett || IsReVictory || IsXmem)

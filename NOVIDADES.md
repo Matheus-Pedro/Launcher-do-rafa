@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🛠️ foxhound: a geração de quadros "Ligada" não fazia nada com o DLSS desligado, ou em placas abaixo da RTX 40. Agora o CONFIGURAR liga o DLSS junto (e avisa), e o SEU PC ESTÁ PRONTO? avisa quando a sua placa não faz a do DLSS, sugerindo a do AMD FSR 3, que roda em qualquer placa.
 - 🩺 "Imagem Incorreta ... 0xc0e90002" ao abrir o jogo: é o Controle Inteligente de Aplicativos do Windows bloqueando os arquivos que o port prepara. Agora o SEU PC ESTÁ PRONTO? avisa antes de jogar quando ele está ligado, e o aviso de queda explica o erro, com o botão que abre a Segurança do Windows no lugar certo.
 - 🛠️ foxhound: o mod menu não ligava quando o jogo era aberto pela janela do foxhound que fica aberta depois de uma partida. Agora o JOGAR do launcher fecha essa janela antes e abre tudo de novo, já com o mod menu. E quando o jogo fecha, o launcher volta na hora, em vez de ficar em "JOGO ABERTO".
 - 🎬 Port ainda sem vídeo da comunidade: no lugar da galeria vazia, um convite para ser o primeiro a mostrar o port rodando, com o botão ENVIAR O PRIMEIRO VÍDEO.

@@ -107,4 +107,22 @@ public static class FoxhoundSettings
     public static void Save(IReadOnlyDictionary<string, string> changed) => Foxhound.SetValues(changed);
 
     public static void Reset() => Foxhound.SetValues(Defaults);
+
+    /// <summary>A geração de quadros do DLSS (1, 3x, 4x): só roda com o DLSS ligado (Launcher.cs do foxhound).</summary>
+    public static bool DlssFrameGen(string fg) => fg is "1" or "3" or "4";
+
+    /// <summary>
+    /// O que precisa mudar junto para a escolha valer (como a janela do foxhound faz): a geração de quadros do DLSS
+    /// com o DLSS desligado liga o DLSS (Equilibrado); desligar o DLSS com ela ligada a desliga (senão ela ficava
+    /// marcada e não rodava, sem aviso). null = nada a mudar; senão as mudanças e o porquê.
+    /// </summary>
+    public static (Dictionary<string, string> Also, string Why)? Fix(IReadOnlyDictionary<string, string> selected, IReadOnlyDictionary<string, string> changed)
+    {
+        var fg = selected.GetValueOrDefault("framegen", "0");
+        var dlss = selected.GetValueOrDefault("dlss", "balanced");
+        if (!DlssFrameGen(fg) || dlss != "off") return null;
+        return changed.ContainsKey("dlss")
+            ? (new() { ["framegen"] = "0" }, Tr.T("A geração de quadros do DLSS só roda com o DLSS ligado: ela foi desligada junto. Para gerar quadros sem DLSS, escolha AMD FSR 3."))
+            : (new() { ["dlss"] = "balanced" }, Tr.T("A geração de quadros do DLSS precisa do DLSS: ele foi ligado no Equilibrado."));
+    }
 }
