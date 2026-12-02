@@ -77,6 +77,10 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledScarlett { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledReVictory { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledXmem { get; set; } = new();
+    public Dictionary<string, InstallRecord> InstalledWhipAmd { get; set; } = new();
+    public Dictionary<string, InstallRecord> InstalledWhipNv { get; set; } = new();
+    /// <summary>Opções do Whiplash AMD escolhidas na ⚙ (WA_*, viram as VICTORY_* e o --console da partida; vazio = o padrão da equipe).</summary>
+    public Dictionary<string, string> WhipAmdOptions { get; set; } = new();
     /// <summary>Os extras do painel que o launcher pôs na pasta do jogo (caminho completo em minúsculas → SHA-256): só esses ele troca.</summary>
     public Dictionary<string, string> ServerExtrasInstalled { get; set; } = new();
     /// <summary>Opções do VIctory xmem escolhidas na ⚙ (viram VAR=valor no run.sh dele; vazio = o padrão dele).</summary>
@@ -249,7 +253,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, "xmem" => InstalledXmem, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));

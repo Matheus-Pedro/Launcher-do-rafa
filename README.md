@@ -15,6 +15,8 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **NVIDIA e AMD** (em teste) | [mandy (Leonida Continued)](https://github.com/ProjectLeonida/mandy) | compilado pelo launcher (o mandy não publica o programa pronto) |
 | **NVIDIA e AMD** (em teste) | [ScarlettPort](https://github.com/ZigZagBoi1/ScarlettPort) | releases do repositório oficial |
 | **AMD RX 9000** (em teste) | [ReVIctory](https://github.com/ReTerryDavis/ReVIctory) | compilado pelo launcher (o ReVIctory não publica o programa pronto) |
+| **AMD RDNA 3+** (em teste) | Whiplash AMD (time Whiplash, GPL-3.0) | compilado pelo launcher a partir do código-fonte do torrent oficial (`build-whiplash.yml`, veja `ports/whiplash`) |
+| **NVIDIA RTX** (em teste) | Whiplash NVIDIA (time Whiplash, GPL-3.0) | compilado pelo launcher a partir do código-fonte do torrent oficial |
 | **Linux, AMD** (em teste) | [VIctory xmem](https://github.com/lobomfz/VIctory-xmem) | branch `main`, preparado no seu PC pelo `setup.sh` dele |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.

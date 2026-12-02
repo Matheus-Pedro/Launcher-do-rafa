@@ -77,6 +77,7 @@ public static class PcCheck
 
         // o que o ReVIctory pede além dos outros (o README dele: 32 GB de RAM no mínimo, processador com AVX2, feito na RX 9070 XT)
         if (port == "revictory") items.AddRange(ReVictoryNeeds(gpuName, amdCard, nvCard));
+        if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
 
         // Frame Generation ligado: precisa do agendamento de GPU acelerado por hardware
         if (frameGen && HardwareScheduling() is false)
@@ -107,6 +108,8 @@ public static class PcCheck
 
         // arquivos do jogo (.rpf) cortados, zerados ou duplicados: o jogo para ao conferir os dados na abertura
         if (gameDir is not null && GameFiles(gameDir) is { } files) items.Add(files);
+        // o SHA-256 do jogo e das DLLs contra a versão 1.0.2.1 (a lista do Whiplash Launcher): outra versão ou dump corrompido
+        if (gameDir is not null && GameHashCheck.Item(gameDir) is { } hashes) items.Add(hashes);
 
         // onde está a pasta do jogo
         if (gameDir is not null)
@@ -211,6 +214,14 @@ public static class PcCheck
 
     // ------------------------------------------------------------------ ReVIctory
 
+    /// <summary>A RAM livre agora, em GB. null = não deu para saber.</summary>
+    public static double? FreeRamGb()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var st = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+        return GlobalMemoryStatusEx(ref st) ? st.AvailPhys / (double)GB : null;
+    }
+
     /// <summary>A RAM do PC em GB (arredondada). null = não deu para saber.</summary>
     public static ulong? RamGb()
     {
@@ -245,6 +256,56 @@ public static class PcCheck
         else if (amdCard && !System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*9\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             yield return new PcItem("rev-gpu", PcItem.Warn, Tr.T("Placa fora da que o ReVIctory mira"),
                 Tr.F("O ReVIctory é feito na RX 9070 XT. A {0} pode rodar, mas sem o FSR 4: em CONFIGURAR, use o FSR 3.1 (versão do FSR e geração de quadros). Para RX 6000 e 7000, o VIctory AMD costuma ir melhor.", gpuName));
+    }
+
+    // ------------------------------------------------------------------ Whiplash
+
+    /// <summary>
+    /// Os requisitos do Whiplash (README dos dois). AMD: RDNA 3 ou mais nova (a RX 6000 perde a placa), AVX2, 64 GB de
+    /// RAM recomendados (cada partida reserva uns 30 a 45 GB). NVIDIA: AVX2, 32 GB com a memória virtual ligada, e no
+    /// Windows 10 o D3D12 Agility (D3D12\D3D12Core.dll ao lado do programa: o pacote do launcher já traz).
+    /// </summary>
+    private static IEnumerable<PcItem> WhiplashNeeds(string port, string? game, string gpuName, bool amdCard, bool nvCard)
+    {
+        var nv = port == Whiplash.NvidiaKey;
+        var name = nv ? "Whiplash NVIDIA" : "Whiplash AMD";
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("whip-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", name));
+        if (RamGb() is { } ram)
+            yield return nv
+                ? ram < 31
+                    ? new PcItem("whip-ram", PcItem.Warn, Tr.T("Pouca RAM para o Whiplash NVIDIA"),
+                        Tr.F("{0} GB de RAM: o Whiplash NVIDIA é feito para 32 GB, com a memória virtual do Windows ligada. Com menos, ligue a memória virtual (tamanho gerenciado pelo sistema) e feche o navegador e o Discord antes de jogar.", ram))
+                    : new PcItem("whip-ram", PcItem.Ok, Tr.T("RAM para o Whiplash NVIDIA"), Tr.F("{0} GB de RAM (ele é feito para 32 GB, com a memória virtual ligada).", ram))
+                : ram < 31
+                    ? new PcItem("whip-ram", PcItem.Bad, Tr.T("Pouca RAM para o Whiplash AMD"),
+                        Tr.F("{0} GB de RAM: cada partida do Whiplash AMD reserva uns 30 a 45 GB (o time recomenda 64 GB). Com menos, o jogo cai por falta de memória. Use outro port da AMD (VIctory AMD ou RAZDA4A XEN).", ram),
+                        FixAction.ChangePort, Tr.T("TROCAR PARA AMD"))
+                    : ram < 62
+                        ? new PcItem("whip-ram", PcItem.Warn, Tr.T("RAM abaixo da recomendada pelo Whiplash"),
+                            Tr.F("{0} GB de RAM: o time do Whiplash recomenda 64 GB (cada partida reserva uns 30 a 45 GB). Feche o navegador, o Discord e gravadores de tela antes de jogar, e deixe a memória virtual ligada.", ram))
+                        : new PcItem("whip-ram", PcItem.Ok, Tr.T("RAM para o Whiplash AMD"), Tr.F("{0} GB de RAM (o time recomenda 64).", ram));
+        if (nv && amdCard && !nvCard)
+            yield return new PcItem("port", PcItem.Warn, Tr.T("Port feito para NVIDIA"),
+                Tr.T("O Whiplash NVIDIA usa o DLSS e é feito para placas GeForce RTX. Para placas AMD, use o Whiplash AMD."),
+                FixAction.ChangePort, Tr.T("TROCAR PARA AMD"));
+        if (!nv && nvCard && !amdCard)
+            yield return new PcItem("port", PcItem.Warn, Tr.T("Port feito para AMD"),
+                Tr.T("O Whiplash AMD é feito e medido em placas Radeon. Para NVIDIA, use o Whiplash NVIDIA."),
+                FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA"));
+        if (!nv && amdCard && System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*6\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            yield return new PcItem("whip-gpu", PcItem.Warn, Tr.T("Placa que o Whiplash AMD ainda não segura"),
+                Tr.F("O README do Whiplash AMD avisa que nas RX 6000 a placa ainda cai no meio do jogo. Na {0}, o VIctory AMD ou o RAZDA4A XEN costumam ir melhor.", gpuName));
+        // Windows 10: o Direct3D 12 dele não tem o shader model 6.6; o Whiplash NVIDIA traz o Agility SDK ao lado
+        if (nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000 && game is { Length: > 0 })
+        {
+            var root = Path.Combine(game, Whiplash.NvidiaFolder);
+            var hasAgility = Directory.Exists(root) && Directory.EnumerateFiles(root, "D3D12Core.dll", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3 }).Any();
+            if (Directory.Exists(root) && !hasAgility)
+                yield return new PcItem("whip-agility", PcItem.Bad, Tr.T("Falta o D3D12 Agility no Windows 10"),
+                    Tr.T("No Windows 10 o Whiplash NVIDIA precisa da pasta D3D12 (com o D3D12Core.dll) ao lado do programa, senão fecha ao abrir. Clique em VERSÕES e reinstale a versão: o pacote do launcher traz."));
+        }
     }
 
     // ------------------------------------------------------------------ memória

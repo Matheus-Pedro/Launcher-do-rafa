@@ -30,9 +30,9 @@ DISCORD_ALERTS_WEBHOOK = os.environ.get("DISCORD_ALERTS_WEBHOOK", "")
 LOGS_PER_ERROR = 5                                   # logs de exemplo guardados por tipo de erro (os mais novos)
 MAX_LOG = 600_000                                    # bytes de log aceitos por relatório
 KEEP_DAYS = 120                                      # depois disso, o detalhe sai (a conta do tipo de erro fica)
-PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", "xmem"}
+PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", "whipamd", "whipnv", "xmem"}
 PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "coolfox": "cool_fox", "foxhound": "foxhound",
-              "vamd": "VIctory AMD", "mandy": "mandy", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "xmem": "VIctory xmem"}
+              "vamd": "VIctory AMD", "mandy": "mandy", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "whipamd": "Whiplash AMD", "whipnv": "Whiplash NVIDIA", "xmem": "VIctory xmem"}
 RESULTS = {"ok", "caiu", "nao_abriu"}
 # O FPS só conta de partidas com pelo menos 45 leituras "em jogo" (3 minutos jogando de verdade: janela do jogo na
 # frente, a pessoa mexendo, o mundo na tela). Menos que isso, a partida ainda pegava menu e compilação de shaders.
@@ -401,6 +401,8 @@ MAIN_SETTINGS = {
     "mandy": [("MANDY_PROFILE", "perfil"), ("MANDY_RESOLUTION", "resolução"), ("MANDY_FRAMEGEN", "FG"), ("MANDY_RAYTRACING", "RT")],
     "xmem": [("CONSOLE", "console"), ("VICTORY_OUTPUT", "saída"), ("VICTORY_FSR_4K", "FSR 4"), ("VICTORY_BVH_BUILDER", "RT")],
     "revictory": [("REV_FSR", "FSR"), ("REV_FRAMEGEN", "FG"), ("REV_CAP", "FPS"), ("REV_SERIES_S", "Series S")],
+    "whipamd": [("WA_MODE", "modo"), ("WA_RT", "RT"), ("WA_RES", "resolução"), ("WA_CONSOLE", "Series S"), ("WA_FSR", "FSR 4K")],
+    "whipnv": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_MENU_FPS", "FPS")],
     "scarlett": [("SCARLETT_CONSOLE", "console"), ("SCARLETT_RES", "resolução"), ("SCARLETT_DLSS", "DLSS"), ("SCARLETT_FRAMEGEN", "FG")],
     "coolfox": [("COOLFOX_PROFILE_RESOLVED", "perfil"), ("VICTORY_FRAME_INTERVAL_MS", "limite (ms/quadro)"),
                 ("VICTORY_RENDER_SCALE", "escala"), ("VICTORY_OUTPUT", "saída")],
@@ -579,7 +581,7 @@ def _fail_upper(failed, sessions, z=1.96):
     return (c + m) / d
 
 
-MOD_PORTS = PORTS - {"revictory", "xmem"}  # os ports com mod menu: todos menos o ReVIctory (não conferido nele)
+MOD_PORTS = PORTS - {"revictory", "whipamd", "whipnv", "xmem"}  # os ports com mod menu: menos o ReVIctory e o Whiplash (não conferidos)
 
 
 def recommend(gpu, port, days=14):

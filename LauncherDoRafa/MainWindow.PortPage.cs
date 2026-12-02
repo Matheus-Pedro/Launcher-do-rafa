@@ -36,6 +36,10 @@ public partial class MainWindow
             T("O VIctory no Linux com placa AMD: um driver Mesa modificado põe a memória do jogo direto na placa, como o console. Roda pelo Wine ou pelo Proton. O launcher baixa e prepara tudo pelo setup.sh dele."), "#2EC4B6"),
         "revictory" => new("revictory", "ReVIctory", _cfg.ReVictoryOwner, _cfg.ReVictoryRepo, "GPL-3.0", ["AMD RX 9000", "FSR 4", "Frame Gen"],
             T("Fork do VIctory feito para placas AMD RX 9000 (RDNA 4), mirando 30 fps firmes, com FSR 4, geração de quadros e ray tracing. Pede 32 GB de RAM ou mais. Compilado pelo launcher a partir do código dele."), "#9B5CFF"),
+        Whiplash.AmdKey => new(Whiplash.AmdKey, "Whiplash AMD", _cfg.LauncherOwner, _cfg.LauncherRepo, "GPL-3.0", ["AMD RX 7000+", "Ray tracing", "FSR 4K", T("EM TESTE")],
+            T("Fork do VIctory do time Whiplash para placas AMD Radeon (RDNA 3 e mais novas), com o ray tracing do Series X e o FSR 4K. Pede muita RAM (64 GB recomendados). Compilado pelo launcher a partir do código deles."), "#F0532D"),
+        Whiplash.NvidiaKey => new(Whiplash.NvidiaKey, "Whiplash NVIDIA", _cfg.LauncherOwner, _cfg.LauncherRepo, "GPL-3.0", ["NVIDIA RTX", "DLSS", "Frame Gen", T("EM TESTE")],
+            T("Fork do VIctory do time Whiplash para placas NVIDIA RTX, com DLSS, geração de quadros até 6x (RTX 50) e o menu F1. 32 GB de RAM com memória virtual ligada. Compilado pelo launcher a partir do código deles."), "#5BC236"),
         "vamd" => new("vamd", "VIctory AMD", _cfg.VamdOwner, _cfg.VamdRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4"],
             T("Uma versão do RAZDA4A XEN com FSR 4 também nas RX 6000/7000, ajuste automático para a placa e mouse e teclado no carro. Desde 01/12/2026 se chama jaxe."), "#D8434F"),
         _ => new("nvidia", "Victory NVIDIA", _cfg.Owner, _cfg.Repo, "GPL-3.0", ["NVIDIA RTX", "GTX 16", "DLSS", "Frame Gen"],
@@ -44,7 +48,7 @@ public partial class MainWindow
 
     /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
     /// <summary>Os ports de Windows (no Linux não abrem: são programas de Windows).</summary>
-    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory"];
+    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", Whiplash.AmdKey, Whiplash.NvidiaKey];
 
     /// <summary>Os ports deste sistema: no Linux, só o VIctory xmem; no Windows, todos os outros.</summary>
     internal static string[] AllPorts => Xmem.Available && !PreviewMode ? ["xmem"] : WindowsPorts;
@@ -83,7 +87,7 @@ public partial class MainWindow
         var buttons = new (Button B, string Port)[]
         {
             (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorFoxhoundBtn, "foxhound"),
-            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorXmemBtn, "xmem"),
+            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorWhipAmdBtn, Whiplash.AmdKey), (VendorWhipNvBtn, Whiplash.NvidiaKey), (VendorXmemBtn, "xmem"),
         };
         foreach (var (b, port) in buttons)
         {
@@ -192,7 +196,7 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", "xmem"];
+    private static readonly string[] DefaultPortOrder = ["nvidia", "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo

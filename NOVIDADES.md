@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🆕 Ports novos (em teste): **Whiplash AMD** e **Whiplash NVIDIA**, do time Whiplash. Eles só publicam o código-fonte, num torrent: o launcher baixa esse código pelo GitHub, confere peça por peça, compila e instala como os outros. O AMD tem o ray tracing do Series X e o FSR 4K; o NVIDIA, DLSS, geração de quadros até 6x (RTX 50) e o menu F1 (o CONFIGURAR mexe no mesmo arquivo dele). Saves e cache ficam numa pasta só de cada um, sem misturar com os do Victory.
+- 🛡️ Do launcher do Whiplash: o SEU PC ESTÁ PRONTO? agora confere os arquivos do jogo pelo SHA-256 (avisa se o jogo não é a versão 1.0.2.1, se está corrompido ou se falta DLL), e nos ports do Whiplash o launcher fecha o jogo antes de o Windows travar quando a memória do PC acaba.
+- 🔒 Os logs que vão nos relatórios escondem o nome do usuário também nos caminhos escritos com / e em JSON.
 - 🎮 NOVO (em teste): o mod menu Z-ROX, como opção ao Menu do Rafa. No botão MOD MENU, clique no nome embaixo e escolha: o Z-ROX troca de personagem (Jason, Lucia, Mandy), mexe nas roupas, chama companheiro, coloca objetos, tira os NPCs, tem noclip e pula missão. É compilado pelo próprio launcher a partir do código dele e entra pelo Carregador do Rafa, sem o Z-ROX.exe que o Windows acusa como vírus.
 
 ## v3.0.73 · 02/12/2026

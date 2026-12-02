@@ -120,6 +120,7 @@ public partial class MainWindow
             "mandy" => System.IO.Path.Combine(game, Mandy.Folder),
             "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
             "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
+            Whiplash.AmdKey or Whiplash.NvidiaKey => System.IO.Path.Combine(game, Whiplash.Folder(port)),
             _ => null,
         };
     }

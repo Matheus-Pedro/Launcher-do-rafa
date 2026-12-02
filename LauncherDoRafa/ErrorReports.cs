@@ -285,8 +285,13 @@ public static class ErrorReports
     public static string Redact(string text)
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (profile.Length > 3) text = text.Replace(profile, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
-        foreach (var name in new[] { Environment.UserName, Environment.MachineName })
+        // a pasta do usuário escrita de três jeitos: C:\Users\nome, C:/Users/nome e C:\\Users\\nome (em JSON)
+        // (as regras do Bundle.ps1 do Whiplash Launcher)
+        if (profile.Length > 3)
+            foreach (var form in new[] { profile.Replace("\\", "\\\\"), profile, profile.Replace('\\', '/') })
+                text = text.Replace(form, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
+        // os nomes mais compridos primeiro: um nome que contém o outro não sobra pela metade
+        foreach (var name in new[] { Environment.UserName, Environment.MachineName }.OrderByDescending(n => n.Length))
             if (name.Length >= 3)
                 text = Regex.Replace(text, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])", "<oculto>", RegexOptions.IgnoreCase);
         return text;
