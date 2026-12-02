@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.78 · 02/12/2026
 - 🛠️ Com "Preparar sozinho antes de jogar" ligado, quem ainda não tinha jogado pelo port via o PRÉ-COMPILAR rodar de novo a cada JOGAR. Agora, com os shaders prontos, ele espera você jogar (os pipelines vêm depois da primeira partida).
 
 ## v3.0.77 · 02/12/2026
