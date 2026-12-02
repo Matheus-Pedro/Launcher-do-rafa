@@ -53,7 +53,7 @@ public static class PcCheck
                 Tr.T("O próprio autor avisa: a versão pronta do cool_fox só roda no Windows 11 (no 10, o Direct3D 12 recusa o jogo e ele fecha). No Windows 10, use outro port."),
                 FixAction.ChangePort, amdCard && !nvCard ? Tr.T("TROCAR PARA AMD") : Tr.T("TROCAR PARA NVIDIA")));
         else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" && amdCard && !nvCard)
-            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA. Com AMD, o recomendado é o AMD (RAZDA4A XEN) ou o COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
+            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA: numa placa AMD o driver dela costuma cair ao montar os shaders. Com AMD, o recomendado é o VIctory AMD (o port AMD que menos cai pelos dados do launcher)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
         // o Controle Inteligente de Aplicativos barra a cópia do jogo que todo port prepara (sem assinatura digital)
         if (SmartAppControl() is { } sac) items.Add(sac);

@@ -381,8 +381,9 @@ public partial class MainWindow
                 return;
             case FixAction.ChangePort:
                 PcCheckOverlay.IsVisible = false;
-                // do cool_fox: o port da marca da placa que menos cai (VIctory AMD nas AMD, Victory NVIDIA nas NVIDIA; painel de 02/12)
-                await SwitchVendorAsync(IsCoolFox ? (SuggestedGpu() == "amd" ? "vamd" : "nvidia") : PortVendor == "amd" ? "nvidia" : "amd");
+                // o port da marca da placa que menos cai: VIctory AMD nas AMD, Victory NVIDIA nas NVIDIA (painel de 02/12:
+                // 98% e 92% sem cair; o XEN tinha muitos "não abriu" e o cool_fox cai em quase metade das partidas)
+                await SwitchVendorAsync(IsCoolFox ? (SuggestedGpu() == "amd" ? "vamd" : "nvidia") : PortVendor == "amd" ? "nvidia" : "vamd");
                 break;
         }
         StatusActionBtn.IsVisible = false;
