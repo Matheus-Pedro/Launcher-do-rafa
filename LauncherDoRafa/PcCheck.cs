@@ -295,7 +295,8 @@ public static class PcCheck
                 Tr.T("O Whiplash NVIDIA usa o DLSS e é feito para placas GeForce RTX. Para placas AMD, use o Whiplash AMD."),
                 FixAction.ChangePort, Tr.T("TROCAR PARA AMD"));
         if (!nv && nvCard && !amdCard)
-            yield return new PcItem("port", PcItem.Warn, Tr.T("Port feito para AMD"),
+            // vermelho: numa NVIDIA ele cai logo ao abrir (report #12: GTX 1660 Ti, +0x2237320 em 4 s)
+            yield return new PcItem("port", PcItem.Bad, Tr.T("Port feito para AMD"),
                 Tr.T("O Whiplash AMD é feito e medido em placas Radeon. Para NVIDIA, use o Whiplash NVIDIA."),
                 FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA"));
         if (!nv && amdCard && System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*6\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))

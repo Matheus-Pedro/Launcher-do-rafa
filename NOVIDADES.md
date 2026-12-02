@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🩺 Quedas logo ao abrir que só apareciam no terminal do jogo agora entram como queda (antes contavam como partida normal), e o Whiplash AMD numa placa NVIDIA vira aviso vermelho antes de jogar.
 
 ## v3.0.83 · 02/12/2026
 - 🖼️ Biblioteca: com o Donnie, o "Continuar jogando" mostra o banner dele.
