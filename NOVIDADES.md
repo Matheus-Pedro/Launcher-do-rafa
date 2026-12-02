@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.84 · 02/12/2026
 - 📍 O Donnie, o port do próprio launcher, fica fixo no topo da lista de ports.
 - 🩺 Quedas logo ao abrir que só apareciam no terminal do jogo agora entram como queda (antes contavam como partida normal), e o Whiplash AMD numa placa NVIDIA vira aviso vermelho antes de jogar.
 
