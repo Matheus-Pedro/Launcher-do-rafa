@@ -18,3 +18,6 @@ LauncherDoRafa/Extras/
 # Python (servidor-online)
 __pycache__/
 *.pyc
+
+# a pasta do backup das versões (backup-versoes.ps1): só neste PC
+backup.local.txt

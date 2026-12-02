@@ -1,0 +1,10 @@
+#!/bin/sh
+# Depois de cada "git pull": atualiza a cópia das versões no seu PC (backup-versoes.ps1). Só faz algo depois que o
+# backup foi ligado uma vez (o backup-versoes.cmd cria o backup.local.txt e liga este gancho). Nunca atrapalha o pull.
+cd "$(git rev-parse --show-toplevel)" || exit 0
+[ -f backup.local.txt ] || exit 0
+if command -v powershell.exe >/dev/null 2>&1; then
+  echo "Atualizando o backup das versões..."
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File backup-versoes.ps1 -Silencioso || true
+fi
+exit 0

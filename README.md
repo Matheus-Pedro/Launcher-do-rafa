@@ -129,6 +129,14 @@ O Action **Release do launcher** ficou só como reserva, manual, e gera o `.exe`
 
 Os quatro podem ser disparados na aba Actions ("Run workflow") e nunca viram a "latest", que fica sempre com o launcher.
 
+### Backup das versões no seu PC
+
+As releases deste repositório (os backups dos ports, o mod menu e as últimas versões do launcher) também ficam guardadas no seu PC, para o caso de o repositório precisar mudar de lugar ou sair do ar.
+
+- Dê dois cliques no **`backup-versoes.cmd`**: na primeira vez ele pergunta a pasta (uns 3,5 GB hoje) e baixa tudo, com as notas de cada versão. Daí em diante, a cada `git pull` (e no fim do `publicar.cmd`) ele baixa só o que for novo, sozinho.
+- Uma versão que sumir do GitHub continua guardada.
+- Para publicar tudo num repositório novo: `.\restaurar-versoes.ps1 -Repo dono/repositorio`. Depois troque o repositório no `Config.cs` (LauncherOwner e LauncherRepo), no `publicar.ps1`, no `backup-versoes.ps1`, no `GITHUB_REPO` do servidor e nos links deste README.
+
 ### Compilar na sua máquina
 
 Precisa do [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) ou mais novo.

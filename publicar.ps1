@@ -307,5 +307,11 @@ if ($MudouMods) {
 # --- servidor
 if ($MudouServidor) { Deploy }
 
+# --- backup das versões no seu PC (se ligado pelo backup-versoes.cmd): já com a versão que acabou de sair
+if (Test-Path (Join-Path $Raiz "backup.local.txt")) {
+    Write-Host "Atualizando o backup das versões no seu PC..." -ForegroundColor Cyan
+    & (Join-Path $Raiz "backup-versoes.ps1") -Silencioso
+}
+
 Write-Host ""
 Write-Host "Pronto! Release $Tag publicada: https://github.com/$Repo/releases/tag/$Tag" -ForegroundColor Green
