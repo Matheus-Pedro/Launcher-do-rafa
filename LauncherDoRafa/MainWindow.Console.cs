@@ -353,6 +353,9 @@ public partial class MainWindow
             case Leila.Key: // o log da partida em %LOCALAPPDATA%\Leila\logs\game-<hora>.log (VICTORY_LOG_FILE)
                 dirs.Add((Leila.LogDir, "game-*.log"));
                 break;
+            case Darner.Key: // o play grava o log da partida em <pasta dele>\logs\darner-play-<data>-<hora>-<pid>.log
+                dirs.Add((Darner.LogDir, "darner-play-*.log"));
+                break;
             case Whiplash.NvidiaKey: // o play grava o log da partida em <pasta dele>\logs\whiplash-nvidia-play-<hora>.log
                 dirs.Add((Whiplash.LogDir(Whiplash.NvidiaKey), "whiplash-nvidia-play-*.log"));
                 break;

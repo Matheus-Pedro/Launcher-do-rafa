@@ -3,7 +3,7 @@ namespace LauncherDoRafa;
 /// <summary>
 /// A pasta de dados do Victory, do sixmoon e do Donnie (saves, configurações, logs e o cache de shaders, que passa de 10 GB):
 /// por padrão em %LOCALAPPDATA%\victory e \sixmoon, no disco do Windows. Os dois aceitam outra pasta pela variável
-/// VICTORY_HOME / SIXMOON_HOME / DONNIE_HOME (home() no play.rs de cada um). O launcher deixa escolher outra pasta (outro disco),
+/// VICTORY_HOME / SIXMOON_HOME / DONNIE_HOME / DARNER_HOME (home() no play.rs de cada um). O launcher deixa escolher outra pasta (outro disco),
 /// move o que já existe para lá e grava a variável:
 /// - no próprio processo, para tudo o que o launcher abre (JOGAR, pré-compilar) e para o que ele mesmo lê;
 /// - na conta do Windows (variável de usuário, como o README do sixmoon ensina com "setx"), para o port achar a pasta
@@ -16,14 +16,18 @@ public static class PortData
     /// "nvidia" (Victory), "sixmoon" ou "coolfox". O cool_fox não tem variável própria (VICTORY_DATA_DIR também valeria
     /// para o Victory e o XEN): a pasta dele fica só no launcher, que passa ao abrir (CoolFox.StartInfo).
     /// </summary>
-    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", Donnie.Key => "DONNIE_HOME", "coolfox" or "foxhound" or "vamd" or "mandy" or "scarlett" or "revictory" or Leila.Key or "xmem" or Whiplash.AmdKey or Whiplash.NvidiaKey => null, _ => "VICTORY_HOME" };
+    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", Donnie.Key => "DONNIE_HOME", Darner.Key => "DARNER_HOME", "coolfox" or "foxhound" or "vamd" or "mandy" or "scarlett" or "revictory" or Leila.Key or "xmem" or Whiplash.AmdKey or Whiplash.NvidiaKey => null, _ => "VICTORY_HOME" };
 
-    private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", Donnie.Key => Donnie.Folder, "coolfox" => CoolFox.Folder, "foxhound" => Foxhound.Folder, _ => "victory" };
+    private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", Donnie.Key => Donnie.Folder, Darner.Key => Darner.Folder, "coolfox" => CoolFox.Folder, "foxhound" => Foxhound.Folder, _ => "victory" };
 
-    public static string DefaultHome(string port) =>
+    /// <summary>
+    /// A pasta padrão (%LOCALAPPDATA%\&lt;port&gt;). O Darner fica em %LOCALAPPDATA%\darner-ldr, não na \darner dele: sem
+    /// DARNER_HOME, a primeira abertura dele leva a %LOCALAPPDATA%\victory do Victory NVIDIA embora (Darner.cs).
+    /// </summary>
+    public static string DefaultHome(string port) => port == Darner.Key ? Darner.DefaultHome :
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName(port));
 
-    public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, Donnie.Key => Donnie.Home, "coolfox" => CoolFox.Home, "foxhound" => Foxhound.Home, _ => VictorySettings.Home };
+    public static string Home(string port) => port switch { "sixmoon" => Sixmoon.Home, Donnie.Key => Donnie.Home, Darner.Key => Darner.Home, "coolfox" => CoolFox.Home, "foxhound" => Foxhound.Home, _ => VictorySettings.Home };
 
     /// <summary>
     /// Variáveis a mais, junto com a do port. O sixmoon apaga as SIXMOON_* que não estão na lista KEPT do play.rs

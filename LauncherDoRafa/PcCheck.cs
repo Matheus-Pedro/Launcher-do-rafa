@@ -21,7 +21,7 @@ public sealed record PcItem(string Code, int Level, string Title, string Detail,
 ///   espaço em disco          o cache de shaders passa de 10 GB
 ///   marcador .victory-root   um código-fonte de port extraído na pasta do jogo: os ports se recusam a gravar ali
 ///   pasta do jogo            dentro do OneDrive (sincroniza e trava arquivos) ou de Arquivos de Programas (permissão)
-///   port x placa             XEN é para AMD; Victory NVIDIA, sixmoon e Donnie, para NVIDIA
+///   port x placa             XEN é para AMD; Victory NVIDIA, sixmoon, Donnie e Darner, para NVIDIA
 ///   agendamento de GPU       com o Frame Generation ligado: ele precisa do "Agendamento de GPU acelerado por
 ///                            hardware" do Windows (HwSchMode = 2), senão a geração de quadros não liga
 /// </summary>
@@ -52,7 +52,7 @@ public static class PcCheck
             items.Add(new PcItem("win10", PcItem.Bad, Tr.T("O cool_fox não roda no Windows 10"),
                 Tr.T("O próprio autor avisa: a versão pronta do cool_fox só roda no Windows 11 (no 10, o Direct3D 12 recusa o jogo e ele fecha). No Windows 10, use outro port."),
                 FixAction.ChangePort, amdCard && !nvCard ? Tr.T("TROCAR PARA AMD") : Tr.T("TROCAR PARA NVIDIA")));
-        else if (port is "nvidia" or "sixmoon" or Donnie.Key or "foxhound" && amdCard && !nvCard)
+        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA. Com AMD, o recomendado é o AMD (RAZDA4A XEN) ou o COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
         // o Controle Inteligente de Aplicativos barra a cópia do jogo que todo port prepara (sem assinatura digital)
@@ -78,6 +78,10 @@ public static class PcCheck
         // o que o ReVIctory pede além dos outros (o README dele: 32 GB de RAM no mínimo, processador com AVX2, feito na RX 9070 XT)
         if (port == "revictory") items.AddRange(ReVictoryNeeds(gpuName, amdCard, nvCard));
         if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
+        // o Darner confere sozinho e não abre num processador sem AVX2 (README dele; as placas sem mesh shaders já estão acima)
+        if (port == Darner.Key && !System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            items.Add(new PcItem("darner-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", "Darner")));
 
         // Frame Generation ligado: precisa do agendamento de GPU acelerado por hardware
         if (frameGen && HardwareScheduling() is false)

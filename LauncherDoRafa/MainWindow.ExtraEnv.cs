@@ -9,7 +9,7 @@ namespace LauncherDoRafa;
 /// <summary>
 /// CONFIGURAR → AVANÇADO: variáveis extras do port (uma NOME=valor por linha), para quem sabe o que está fazendo (o
 /// autor do port pediu para testar uma, o README dele fala de outra). Vão em todo JOGAR e PRÉ-COMPILAR desse port.
-/// Só as do próprio port passam (VICTORY_ no Victory, SIXMOON_ no sixmoon, DONNIE_ no Donnie, LEONIDA_ no mandy, SCARLETT_ no
+/// Só as do próprio port passam (VICTORY_ no Victory, SIXMOON_ no sixmoon, DONNIE_ no Donnie, DARNER_ no Darner, LEONIDA_ no mandy, SCARLETT_ no
 /// ScarlettPort...): nada de mexer em variáveis do Windows. No foxhound é o mesmo campo "Further switches" da janela
 /// dele (o launcher.ini); o VIctory AMD tira as variáveis que herda, então lá não tem.
 /// </summary>
@@ -22,6 +22,7 @@ public partial class MainWindow
     {
         "sixmoon" => ["SIXMOON_", "MIMALLOC_"],
         Donnie.Key => ["DONNIE_", "MIMALLOC_"],
+        Darner.Key => ["DARNER_", "MIMALLOC_"],
         "mandy" => ["LEONIDA_", "MIMALLOC_"],
         "scarlett" => ["SCARLETT_", "MIMALLOC_"],
         "vamd" => null,
@@ -81,7 +82,13 @@ public partial class MainWindow
     private void ApplyExtraEnv(ProcessStartInfo psi, string port)
     {
         if (port is "foxhound" or "vamd" || psi.UseShellExecute) return;
-        foreach (var (k, v) in ParseExtraEnv(port, ExtraEnvText(port)).Ok) psi.Environment[k] = v;
+        // o "play" do Darner apaga as DARNER_* do ambiente (menos as de pasta, placa, log e mouse): nele elas vão pelo --set
+        var darnerPlay = port == Darner.Key && psi.ArgumentList.FirstOrDefault() == "play";
+        foreach (var (k, v) in ParseExtraEnv(port, ExtraEnvText(port)).Ok)
+        {
+            if (darnerPlay && k.StartsWith("DARNER_", StringComparison.OrdinalIgnoreCase)) { psi.ArgumentList.Add("--set"); psi.ArgumentList.Add($"{k}={v}"); }
+            else psi.Environment[k] = v;
+        }
     }
 
     private bool HasExtraEnv(string port) => port is not ("foxhound" or "vamd") && ParseExtraEnv(port, ExtraEnvText(port)).Ok.Count > 0;

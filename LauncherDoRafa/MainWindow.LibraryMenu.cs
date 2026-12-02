@@ -115,6 +115,7 @@ public partial class MainWindow
             "amd" => Xen.Dir(game),
             "sixmoon" => System.IO.Path.Combine(game, "sixmoon"),
             Donnie.Key => System.IO.Path.Combine(game, Donnie.Folder),
+            Darner.Key => System.IO.Path.Combine(game, Darner.Folder),
             "coolfox" => System.IO.Path.Combine(game, CoolFox.Folder),
             "foxhound" => Foxhound.InstallDir(game),
             "vamd" => System.IO.Path.Combine(game, VictoryAmd.Folder),

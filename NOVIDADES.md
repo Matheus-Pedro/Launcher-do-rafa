@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🆕 Port novo: Darner, o VIctory NVIDIA com o nome novo e o trabalho mais recente, para placas NVIDIA RTX. Fica numa pasta só dele (não mexe nos saves nem no cache do Victory NVIDIA): escolha DARNER na lista de ports.
 - 🆕 Port novo: Donnie (beta), o port do próprio Launcher do Rafa. Nasceu do sixmoon, é para placas NVIDIA RTX e tem o menu F1 dele: escolha DONNIE na lista de ports.
 - 🎮 LDR Menu: quando o personagem aparece, o jogo mostra "LDR Menu pronto: aperte F4 para abrir" e, se ninguém abriu em 4 minutos, lembra uma vez.
 

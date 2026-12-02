@@ -424,6 +424,18 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// </summary>
     public string UpstreamTagPrefix { get; init; } = "";
 
+    /// <summary>
+    /// Só versões estáveis da origem: pela lista de releases, sem as de teste ("-test", "-rc"... ou pré-lançamento), em vez
+    /// do "latest" do GitHub (o Darner publicou "v2026.12.01.01-test" sem marcar como pré-lançamento).
+    /// </summary>
+    public bool StableOnly { get; init; }
+
+    /// <summary>
+    /// A release é um .exe solto e o port fica numa pasta dele (SubDir): o .exe vai para lá, com o nome de ExeName (o
+    /// Darner publica só o darner.exe, que mora em &lt;jogo&gt;\darner). Sem isso, um .exe solto vai para a pasta do jogo.
+    /// </summary>
+    public bool BareExeIntoSubDir { get; init; }
+
     /// <summary>A tag na origem para a versão que o launcher mostra.</summary>
     public string UpstreamTag(string tag) => UpstreamTagPrefix + tag;
 
@@ -489,6 +501,14 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource Donnie(Config c) =>
         new(c.DonnieOwner, c.DonnieRepo, c.DonnieAssetName, LauncherDoRafa.Donnie.ExeName, c.DonnieMirrorTagPrefix, LauncherDoRafa.Donnie.Folder)
         { AssetFile = "donnie-{version}-windows.zip", UpstreamTagPrefix = c.DonnieTagPrefix };
+
+    /// <summary>
+    /// O Darner (o VIctory NVIDIA com o nome novo) fica em &lt;pasta do jogo&gt;\darner. A release traz só o darner.exe
+    /// (um zip com ele também serve); as versões de teste ficam de fora.
+    /// </summary>
+    public static PortSource Darner(Config c) =>
+        new(c.DarnerOwner, c.DarnerRepo, c.DarnerAssetName, LauncherDoRafa.Darner.ExeName, c.DarnerMirrorTagPrefix, LauncherDoRafa.Darner.Folder)
+        { AssetFile = "darner.exe", StableOnly = true, BareExeIntoSubDir = true };
 }
 
 /// <summary>A origem existe, mas ainda não publicou nenhuma versão (o Donnie antes da primeira release).</summary>
@@ -522,7 +542,7 @@ public sealed class Updater(Config cfg, PortSource src)
 
     private async Task<ReleaseInfo> GetUpstreamAsync(CancellationToken ct)
     {
-        if (src.UpstreamTagPrefix.Length > 0) return await GetUpstreamWithPrefixAsync(ct);
+        if (src.UpstreamTagPrefix.Length > 0 || src.StableOnly) return await GetUpstreamWithPrefixAsync(ct);
         // A página do GitHub (sem cota) diz a tag da última release; a API (60 por hora) só se mudou.
         var tag = await GitHub.LatestReleaseTagAsync(src.Owner, src.Repo, ct);
         try
@@ -544,8 +564,9 @@ public sealed class Updater(Config cfg, PortSource src)
     }
 
     /// <summary>
-    /// A origem com prefixo nas tags (o Donnie): a release mais nova com o prefixo. Com a API no limite e nada guardado,
-    /// a tag mais nova da página de releases (sem cota) e o arquivo pelo endereço fixo. Sem nenhuma release ainda:
+    /// A origem com prefixo nas tags (o Donnie), ou só as versões estáveis (o Darner, prefixo vazio): a release mais nova
+    /// com o prefixo. Com a API no limite e nada guardado, a tag mais nova da página de releases (sem cota) e o arquivo
+    /// pelo endereço fixo. Sem nenhuma release ainda:
     /// NoReleaseYetException (a tela diz que ainda não saiu, e não que falta internet).
     /// </summary>
     private async Task<ReleaseInfo> GetUpstreamWithPrefixAsync(CancellationToken ct)
@@ -556,7 +577,9 @@ public sealed class Updater(Config cfg, PortSource src)
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch
         {
-            var newest = (await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct)).Select(src.FromUpstreamTag).FirstOrDefault(t => t is { Length: > 0 });
+            var newest = (await GitHub.ReleaseTagsAsync(src.Owner, src.Repo, ct))
+                .Where(t => !src.StableOnly || !System.Text.RegularExpressions.Regex.IsMatch(t, @"[-_.](test|pre|rc|beta|alpha)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                .Select(src.FromUpstreamTag).FirstOrDefault(t => t is { Length: > 0 });
             if (newest is null) throw;
             return FixedUpstreamAsset(newest) ?? throw new HttpRequestException("GitHub sem resposta");
         }
@@ -735,6 +758,17 @@ public sealed class Updater(Config cfg, PortSource src)
                 return mainExe is null ? "" : src.SubDir.Length > 0 ? Path.Combine(src.SubDir, mainExe) : mainExe;
             }
 
+            if (src.BareExeIntoSubDir && src.SubDir.Length > 0)
+            {
+                // o .exe solto na pasta do port, com o nome que o launcher procura (a release pode chamar diferente)
+                var name = src.ExeName.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? rel.Asset.Name;
+                var dir = Path.Combine(gameDir, src.SubDir);
+                Directory.CreateDirectory(dir);
+                var into = Path.Combine(dir, name);
+                if (File.Exists(into)) File.Copy(into, into + ".bak", overwrite: true);
+                File.Copy(tmp, into, overwrite: true);
+                return Path.Combine(src.SubDir, name);
+            }
             var target = Path.Combine(gameDir, rel.Asset.Name);
             // Guarda a versão anterior como .bak: se a nova der problema, dá pra voltar na mão.
             if (File.Exists(target)) File.Copy(target, target + ".bak", overwrite: true);

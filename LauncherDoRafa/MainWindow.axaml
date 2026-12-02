@@ -724,6 +724,7 @@
                 <Button x:Name="VendorNvidiaBtn" Classes="vendor portrow" Content="NVIDIA"/>
                 <Button x:Name="VendorSixmoonBtn" Classes="vendor portrow" Content="SIXMOON"/>
                 <Button x:Name="VendorDonnieBtn" Classes="vendor portrow" Content="DONNIE BETA"/>
+                <Button x:Name="VendorDarnerBtn" Classes="vendor portrow" Content="DARNER"/>
                 <Button x:Name="VendorFoxhoundBtn" Classes="vendor portrow" Content="FOXHOUND"/>
                 <Button x:Name="VendorAmdBtn" Classes="vendor portrow" Content="AMD (XEN)"/>
                 <Button x:Name="VendorVamdBtn" Classes="vendor portrow" Content="VICTORY AMD"/>

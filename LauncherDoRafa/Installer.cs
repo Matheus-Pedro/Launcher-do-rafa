@@ -9,9 +9,9 @@ public sealed record DriveChoice(string Root, string Label, long Free, long Tota
 /// "Instalar" o Launcher do Rafa numa pasta escolhida (de preferência num disco com espaço): tudo o que é dele e
 /// dos ports fica junto em &lt;pasta&gt;:
 ///   LauncherDoRafa.exe      o próprio launcher (copiado de onde a pessoa baixou)
-///   victory\  sixmoon\  donnie\   os dados dos ports (saves, configurações, logs e o cache de shaders, o que pesa)
+///   victory\  sixmoon\  donnie\  darner\   os dados dos ports (saves, configurações, logs e o cache de shaders, o que pesa)
 ///   Backups de saves\       os zips do botão de backup
-/// Os dados dos ports vão pela mesma mudança do PASTAS (PortData: VICTORY_HOME / SIXMOON_HOME / DONNIE_HOME). O RAZDA4A XEN fica
+/// Os dados dos ports vão pela mesma mudança do PASTAS (PortData: VICTORY_HOME / SIXMOON_HOME / DONNIE_HOME / DARNER_HOME). O RAZDA4A XEN fica
 /// na pasta do jogo, como sempre. As preferências continuam em %APPDATA%\LauncherDoRafa (são pequenas e é onde o
 /// launcher procura ao abrir).
 /// </summary>
@@ -76,7 +76,7 @@ public static class Installer
 
         // 1. dados dos ports (o que pesa)
         // (o foxhound e o VIctory AMD ficam onde estão: as pastas deles são fixas no launcher de cada um)
-        foreach (var (port, name) in new[] { ("nvidia", "Victory"), ("sixmoon", "sixmoon"), (Donnie.Key, "Donnie"), ("coolfox", "cool_fox") })
+        foreach (var (port, name) in new[] { ("nvidia", "Victory"), ("sixmoon", "sixmoon"), (Donnie.Key, "Donnie"), (Darner.Key, "Darner"), ("coolfox", "cool_fox") })
         {
             var target = PortData.TargetFor(port, baseDir);
             if (string.Equals(Path.GetFullPath(PortData.Home(port)).TrimEnd('\\', '/'), target, StringComparison.OrdinalIgnoreCase)) continue;

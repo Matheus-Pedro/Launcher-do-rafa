@@ -74,6 +74,15 @@ public sealed class Config
     /// <summary>Prefixo de um backup do Donnie no repositório do launcher, se um dia tiver (ex.: donnie-v0.1.0).</summary>
     public string DonnieMirrorTagPrefix { get; set; } = "donnie-";
 
+    // ---- Darner: o VIctory NVIDIA com o nome novo (do trustno1-coder), no espelho do GitHub (a origem é o Codeberg).
+    // A release traz um darner.exe só (o launcher aceita também um zip com ele); as tags "-test" ficam de fora.
+    public string DarnerOwner { get; set; } = "tyr0nsur";
+    public string DarnerRepo { get; set; } = "Darner";
+    /// <summary>O arquivo da release (v2026.12.01.02: só o darner.exe, 19 MB).</summary>
+    public string DarnerAssetName { get; set; } = "darner.exe";
+    /// <summary>Prefixo de um backup do Darner no repositório do launcher, se um dia tiver (ex.: darner-v2026.12.01.02).</summary>
+    public string DarnerMirrorTagPrefix { get; set; } = "darner-";
+
     // ---- cool_fox: releases do repositório oficial, um zip com o victory.exe e os scripts dos perfis
     public string CoolFoxOwner { get; set; } = "DoubleGhosty";
     public string CoolFoxRepo { get; set; } = "cool_fox";

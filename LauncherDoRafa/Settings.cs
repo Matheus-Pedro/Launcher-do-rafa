@@ -76,6 +76,8 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledSixmoon { get; set; } = new();
     /// <summary>Donnie instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\donnie).</summary>
     public Dictionary<string, InstallRecord> InstalledDonnie { get; set; } = new();
+    /// <summary>Darner instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\darner).</summary>
+    public Dictionary<string, InstallRecord> InstalledDarner { get; set; } = new();
     /// <summary>cool_fox instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\cool_fox).</summary>
     public Dictionary<string, InstallRecord> InstalledCoolFox { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledFoxhound { get; set; } = new();
@@ -269,7 +271,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, Darner.Key => InstalledDarner, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));
