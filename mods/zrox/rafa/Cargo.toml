@@ -26,7 +26,7 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [features]
-# leva o LRafa Menu (mods/zrox/lrafa-menu) no lugar do trainer: compile com ZROX_DEFAULT_MOD apontando para a
+# leva o LDR Menu (mods/zrox/lrafa-menu) no lugar do trainer: compile com ZROX_DEFAULT_MOD apontando para a
 # lrafa_menu.dll e ZROX_DEFAULT_CONFIG para o zrox.toml dele (veja .github/workflows/mod-menu.yml)
 lrafa = []
 

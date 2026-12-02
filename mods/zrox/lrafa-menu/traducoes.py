@@ -1,4 +1,4 @@
-# As traduções do LRafa Menu: cada frase em inglês (como está no código) -> português, espanhol, russo.
+# As traduções do LDR Menu: cada frase em inglês (como está no código) -> português, espanhol, russo.
 # `python3 traducoes.py` gera src/i18n_table.rs e confere se toda frase do código (t("...") e tf("...")) tem
 # tradução aqui, e se os {} batem. Rode depois de mudar um texto do menu.
 T = {
@@ -17,7 +17,7 @@ T = {
 "The game has no such model": ("O jogo não tem esse modelo", "El juego no tiene ese modelo", "В игре нет такой модели"),
 "The game has no such weapon": ("O jogo não tem essa arma", "El juego no tiene esa arma", "В игре нет такого оружия"),
 "Not ready yet: try again in a moment": ("Ainda não está pronto: tente daqui a pouco", "Aún no está listo: inténtalo en un momento", "Ещё не готово: попробуйте чуть позже"),
-"LRafa Menu": ("LRafa Menu", "LRafa Menu", "LRafa Menu"),
+"LDR Menu": ("LDR Menu", "LDR Menu", "LDR Menu"),
 "God mode": ("Modo Deus", "Modo Dios", "Режим бога"),
 "Invincible, infinite ammo and stamina, never wanted, no ragdoll and every proof, in one click.": ("Invencível, munição e fôlego infinitos, nunca procurado, sem ragdoll e todas as proteções, num clique.", "Invencible, munición y aguante infinitos, nunca buscado, sin ragdoll y todas las protecciones, en un clic.", "Бессмертие, бесконечные патроны и выносливость, без розыска, без падений и вся защита — одним нажатием."),
 "Player": ("Jogador", "Jugador", "Игрок"),
@@ -34,7 +34,7 @@ T = {
 "Time, weather, slow motion, missions and cutscenes.": ("Hora, clima, câmera lenta, missões e cenas.", "Hora, clima, cámara lenta, misiones y cinemáticas.", "Время, погода, замедление, миссии и катсцены."),
 "Settings": ("Configurações", "Ajustes", "Настройки"),
 "Menu language (follows the Launcher do Rafa).": ("Idioma do menu (segue o Launcher do Rafa).", "Idioma del menú (sigue al Launcher do Rafa).", "Язык меню (как в Launcher do Rafa)."),
-"Turn off LRafa Menu": ("Desligar o LRafa Menu", "Apagar LRafa Menu", "Выключить LRafa Menu"),
+"Turn off LDR Menu": ("Desligar o LDR Menu", "Apagar LDR Menu", "Выключить LDR Menu"),
 "Switches everything off and stops the menu until the game is opened again.": ("Desliga tudo e para o menu até o jogo ser aberto de novo.", "Apaga todo y detiene el menú hasta que vuelvas a abrir el juego.", "Выключает всё и останавливает меню до следующего запуска игры."),
 "recent": ("recente", "reciente", "недавний"),
 "One of the last vehicles you spawned.": ("Um dos últimos veículos que você criou.", "Uno de los últimos vehículos que creaste.", "Один из последних созданных вами транспортов."),
@@ -143,7 +143,7 @@ T = {
 "Made on the Z-ROX SDK (GPL-3.0). F4 opens and closes the menu.": ("Feito no SDK do Z-ROX (GPL-3.0). F4 abre e fecha o menu.", "Hecho con el SDK de Z-ROX (GPL-3.0). F4 abre y cierra el menú.", "Сделано на SDK Z-ROX (GPL-3.0). F4 открывает и закрывает меню."),
 "Automatic": ("Automático", "Automático", "Автоматически"),
 "The language chosen in the Launcher do Rafa.": ("O idioma escolhido no Launcher do Rafa.", "El idioma elegido en el Launcher do Rafa.", "Язык, выбранный в Launcher do Rafa."),
-"LRafa Menu turned off: it comes back the next time you open the game": ("LRafa Menu desligado: ele volta da próxima vez que você abrir o jogo", "LRafa Menu apagado: vuelve la próxima vez que abras el juego", "LRafa Menu выключен: он вернётся при следующем запуске игры"),
+"LDR Menu turned off: it comes back the next time you open the game": ("LDR Menu desligado: ele volta da próxima vez que você abrir o jogo", "LDR Menu apagado: vuelve la próxima vez que abras el juego", "LDR Menu выключен: он вернётся при следующем запуске игры"),
 "Language: {}": ("Idioma: {}", "Idioma: {}", "Язык: {}"),
 "Teleporting to the waypoint": ("Teleportando para o waypoint", "Teletransportando al waypoint", "Телепорт к метке"),
 "No teleport to undo yet": ("Ainda não teve teleporte para desfazer", "Aún no hay teletransporte que deshacer", "Пока нечего отменять"),

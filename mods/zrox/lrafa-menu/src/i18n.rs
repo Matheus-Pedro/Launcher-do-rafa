@@ -1,4 +1,4 @@
-//! O idioma do LRafa Menu: português, inglês, espanhol ou russo.
+//! O idioma do LDR Menu: português, inglês, espanhol ou russo.
 //!
 //! O código escreve as frases em inglês (`t("Heal")`); a tabela (`i18n_table.rs`, gerada por `traducoes.py`)
 //! dá o português, o espanhol e o russo. O idioma vem do Launcher do Rafa (`idioma` em `[mod]` no zrox.toml do
@@ -116,7 +116,7 @@ pub fn tf(en: &str, args: &[&dyn core::fmt::Display]) -> String {
     out
 }
 
-/// O título de uma página, traduzido, com a marca do idioma na frente para o visual do LRafa Menu
+/// O título de uma página, traduzido, com a marca do idioma na frente para o visual do LDR Menu
 /// (menu/Menu.hx tira a marca e traduz os textos fixos dele: MENU PRINCIPAL, BUSCA, LIGADO...).
 pub fn title(en: &str) -> String {
     let mut s = String::from("\u{1}");

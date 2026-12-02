@@ -1,4 +1,4 @@
-//! LRafa Menu: o mod menu do Launcher do Rafa, feito no SDK do Z-ROX (GPL-3.0) a partir do trainer de exemplo
+//! LDR Menu: o mod menu do Launcher do Rafa, feito no SDK do Z-ROX (GPL-3.0) a partir do trainer de exemplo
 //! dele, com tudo o que ele tem e mais:
 //!
 //! * **Idioma**: português, inglês, espanhol ou russo, o mesmo que a pessoa escolheu no Launcher do Rafa (o
@@ -223,7 +223,7 @@ pub(crate) fn say(g: &Game<'_>, msg: &str) {
     let _ = g.notify(msg);
 }
 
-/// Uma página com o título traduzido e a marca do idioma que o visual do LRafa Menu lê ("\u{1}pt\u{1}...").
+/// Uma página com o título traduzido e a marca do idioma que o visual do LDR Menu lê ("\u{1}pt\u{1}...").
 fn page(id: u32, title: &str, rows: Vec<Row>) -> Page {
     Page::new(id, i18n::title(title), rows)
 }
@@ -378,7 +378,7 @@ pub(crate) const CHARACTERS: [(&str, Model); 3] = [
 /// The sprint multiplier of "Fast run".
 const FAST_RUN: f32 = 1.5;
 
-/// O LRafa Menu: o estado do que está ligado e das listas na tela.
+/// O LDR Menu: o estado do que está ligado e das listas na tela.
 #[derive(Default)]
 struct LRafaMenu {
     /// Every vehicle model, read when the picker first opens.
@@ -529,7 +529,7 @@ impl LRafaMenu {
     fn main_page(&self) -> Page {
         page(
             MAIN,
-            "LRafa Menu",
+            "LDR Menu",
             alloc::vec![
                 Row::toggle(t("God mode"), self.god)
                     .description(t("Invincible, infinite ammo and stamina, never wanted, no ragdoll and every proof, in one click.")),
@@ -540,7 +540,7 @@ impl LRafaMenu {
                 Row::submenu(t("Weapons")).description(t("Every weapon, full ammo, or pick one to carry.")),
                 Row::submenu(t("World")).description(t("Time, weather, slow motion, missions and cutscenes.")),
                 Row::submenu(t("Settings")).detail(i18n::name()).description(t("Menu language (follows the Launcher do Rafa).")),
-                Row::action(t("Turn off LRafa Menu"))
+                Row::action(t("Turn off LDR Menu"))
                     .description(t("Switches everything off and stops the menu until the game is opened again.")),
             ],
         )
@@ -784,7 +784,7 @@ impl LRafaMenu {
                 } else {
                     t("Chosen here in the game (Automatic follows the launcher again).")
                 }),
-                Row::action(alloc::format!("LRafa Menu {VERSION}"))
+                Row::action(alloc::format!("LDR Menu {VERSION}"))
                     .detail("Launcher do Rafa")
                     .description(t("Made on the Z-ROX SDK (GPL-3.0). F4 opens and closes the menu.")),
             ],
@@ -912,7 +912,7 @@ impl LRafaMenu {
             Event::Selected { page: MAIN, row: MAIN_WORLD } => menu.push(self.world_page(g)),
             Event::Selected { page: MAIN, row: MAIN_SETTINGS } => menu.push(Self::settings_page()),
             Event::Selected { page: MAIN, row: MAIN_UNLOAD } => {
-                say(g, t("LRafa Menu turned off: it comes back the next time you open the game"));
+                say(g, t("LDR Menu turned off: it comes back the next time you open the game"));
                 g.unload_mod();
             }
 

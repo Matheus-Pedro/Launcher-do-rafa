@@ -1,4 +1,4 @@
-//! As funções auxiliares do trainer de exemplo do Z-ROX (GPL-3.0), que o LRafa Menu reaproveita: inspecionar,
+//! As funções auxiliares do trainer de exemplo do Z-ROX (GPL-3.0), que o LDR Menu reaproveita: inspecionar,
 //! olhar, criar veículo, roupas e personagens, noclip. Os textos que aparecem na tela passam pela tradução.
 
 use super::*;

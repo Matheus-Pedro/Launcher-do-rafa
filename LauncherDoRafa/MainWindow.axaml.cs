@@ -960,7 +960,7 @@ public partial class MainWindow : Window
         {
             // o port herda a variável do launcher na hora em que abre: "1" só durante esse Start
             ModMenu.SetForNextLaunch(withMods && ModMenu.Supported(PortKey), ModMenuEngine);
-            // o LRafa Menu no idioma do launcher (zrox.toml ao lado do .exe do port)
+            // o LDR Menu no idioma do launcher (zrox.toml ao lado do .exe do port)
             if (withMods && ModMenuEngine == ModMenu.EngineLrafa) ModMenu.WriteLanguage(PortKey, _settings.GamePath, Tr.Lang);
             _gameWithMods = withMods && ModMenu.Supported(PortKey);
             _gameModEngine = ModMenuEngine;

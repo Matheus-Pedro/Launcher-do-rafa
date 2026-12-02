@@ -40,7 +40,7 @@ use zrox_patch::pe::Pe;
 
 const SECTION: &str = ".zrox";
 
-/// O nome no log e o arquivo do log: com a feature `lrafa` esta DLL leva o LRafa Menu (lrafa_menu.dll) em vez do
+/// O nome no log e o arquivo do log: com a feature `lrafa` esta DLL leva o LDR Menu (lrafa_menu.dll) em vez do
 /// trainer do Z-ROX (zrox_rafa.dll); o resto é igual.
 #[cfg(not(feature = "lrafa"))]
 const NAME: &str = "Z-ROX";

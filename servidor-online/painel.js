@@ -750,7 +750,7 @@ function viewModMenu(groups, faults, extra) {
   t.pcs = extra.pcs ?? 0;
   const kpi = (label, value, sub) => el("div", { class: "card kpi" }, el("div", { class: "v", text: value }), el("div", { class: "l", text: label }), sub ? el("div", { class: "d muted", text: sub }) : null);
   const top = el("div", { class: "card" }, el("h2", { text: "MOD MENU (EM TESTE)" }),
-    el("p", { class: "sub", text: "Partidas abertas pelo botão MOD MENU do launcher, com o LRafa Menu (o nosso, no SDK do Z-ROX), o Menu do Rafa (ScriptHook VI) ou o Z-ROX. LIGOU: o mod entrou no jogo. ABRIU O MENU: a pessoa abriu o menu pelo menos uma vez. COM ERRO: alguma opção falhou dentro do jogo (lista embaixo). DIAGNÓSTICO: rodaram o teste automático do menu." }));
+    el("p", { class: "sub", text: "Partidas abertas pelo botão MOD MENU do launcher, com o LDR Menu (o nosso, no SDK do Z-ROX), o Menu do Rafa (ScriptHook VI) ou o Z-ROX. LIGOU: o mod entrou no jogo. ABRIU O MENU: a pessoa abriu o menu pelo menos uma vez. COM ERRO: alguma opção falhou dentro do jogo (lista embaixo). DIAGNÓSTICO: rodaram o teste automático do menu." }));
   if (!groups.length) { top.append(el("div", { class: "empty", text: "Ninguém jogou com o mod menu nesse filtro ainda (só partidas da versão nova do launcher)." })); return top; }
   const kpis = el("div", { class: "grid kpis" },
     kpi("partidas com o mod menu", fmt(t.sessions), `${fmt(t.pcs)} PCs`),
@@ -759,8 +759,8 @@ function viewModMenu(groups, faults, extra) {
     kpi("abriram o menu", `${pct(t.opened, t.sessions)}%`, `${fmt(t.opened)} partidas`),
     kpi("caíram", `${pct(t.crashed, t.sessions)}%`, `${fmt(t.crashed)} partidas`),
     kpi("rodaram o diagnóstico", fmt(t.diag)));
-  // LRafa Menu x Menu do Rafa x Z-ROX: o mesmo filtro, lado a lado (para decidir com o tempo qual fica como o padrão)
-  const ENGINE = { lrafa: "LRAFA MENU", shvi: "MENU DO RAFA", zrox: "Z-ROX" };
+  // LDR Menu x Menu do Rafa x Z-ROX: o mesmo filtro, lado a lado (para decidir com o tempo qual fica como o padrão)
+  const ENGINE = { lrafa: "LDR MENU", shvi: "MENU DO RAFA", zrox: "Z-ROX" };
   const byEngine = {};
   for (const g of groups) {
     const e = byEngine[g.engine || "shvi"] ||= { sessions: 0, started: 0, opened: 0, crashed: 0, failed: 0, used: 0, invisible: 0, with_faults: 0 };
@@ -773,7 +773,7 @@ function viewModMenu(groups, faults, extra) {
       `${fmt(e.sessions)} partidas · ligou ${pct(e.started, e.sessions)}% · caiu ${pct(e.crashed, e.sessions)}%` +
       (e.invisible ? ` · menu invisível ${fmt(e.invisible)}` : "") + ` · ${fmt(e.used)} opções usadas`);
   }));
-  top.append(el("h2", { text: "LRAFA MENU x MENU DO RAFA x Z-ROX", style: "margin-top:12px" }), cmp);
+  top.append(el("h2", { text: "LDR MENU x MENU DO RAFA x Z-ROX", style: "margin-top:12px" }), cmp);
   top.append(sortTable("modmenu", [
     { key: "port", title: "PORT", cell: r => portCell(r.port) },
     { key: "engine", title: "MOD MENU", cell: r => el("b", { text: ENGINE[r.engine] || "MENU DO RAFA" }) },

@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Recompila o visual do LRafa Menu (menu.gfx) a partir do Menu.hx (precisa do Haxe 4). O menu.gfx vai no
-# repositório, então compilar o LRafa Menu em si não precisa do Haxe. Igual ao build.sh do menu do Z-ROX.
+# Recompila o visual do LDR Menu (menu.gfx) a partir do Menu.hx (precisa do Haxe 4). O menu.gfx vai no
+# repositório, então compilar o LDR Menu em si não precisa do Haxe. Igual ao build.sh do menu do Z-ROX.
 set -eu
 cd "$(dirname "$0")"
 haxe -cp . -main Menu -swf menu.swf -swf-version 10 -D swf-header=1920:1080:30:000000 -D no-swf-compress \
