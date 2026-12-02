@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.79 · 02/12/2026
 - 🎮 LDR Menu e Z-ROX: se o jogo não desenhar o menu depois do F4, ele fecha sozinho em 5 segundos (antes ficava aberto invisível segurando o teclado) e o próximo F4 tenta de novo.
 
 ## v3.0.78 · 02/12/2026
