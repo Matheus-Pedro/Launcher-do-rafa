@@ -83,7 +83,12 @@ PORTS = {"nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "sc
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 TRUST_PROXY = os.environ.get("TRUST_PROXY") == "1"
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "RParagon/Launcher-do-rafa")  # de onde vêm as estrelas
-GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")  # opcional: com ele, 5000 consultas por hora em vez de 60
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
+# chave só de leitura do painel (opcional): no cabeçalho "Authorization: Bearer <chave>", abre só as leituras da API
+# (resumo, reports com prints e logs, logs de erro). Não responde, não apaga, não publica nem dispara nada. Serve para
+# um assistente (ou outra ferramenta) ler os reports sem a senha do painel. Vazio = desligada.
+READ_KEY = os.environ.get("PAINEL_LEITURA_KEY", "")
+READ_ONLY_PATHS = {"/api/resumo", "/api/logs", "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/whiplash"}  # opcional: com ele, 5000 consultas por hora em vez de 60
 STARS_EVERY = 120
 
 lock = threading.Lock()
@@ -422,6 +427,13 @@ class Handler(BaseHTTPRequestHandler):
                 return True
         return False
 
+    def read_key_ok(self):
+        """O pedido traz a chave só de leitura (Authorization: Bearer)."""
+        if len(READ_KEY) < 16:  # curta demais: desligada (não vale abrir o painel por uma chave fraca)
+            return False
+        auth = self.headers.get("Authorization", "")
+        return auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip().encode(), READ_KEY.encode())
+
     def public_base(self):
         """O endereço público do servidor (os links da página de vídeo): PUBLIC_URL, ou o domínio que o pedido usou."""
         env = os.environ.get("PUBLIC_URL", "").rstrip("/")
@@ -516,6 +528,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_page(200, painel_file("painel.html"))
             return
+        if not ok and path in READ_ONLY_PATHS and self.read_key_ok():
+            ok = True  # a chave só de leitura: só os caminhos de leitura
         if not ok:
             self.reply(403, {"erro": "senha errada"})
             return

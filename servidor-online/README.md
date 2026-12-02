@@ -88,6 +88,10 @@ No app `online`:
      launcher. Este fica só aqui.
    - (opcional) `DISCORD_ALERTS_WEBHOOK` = o webhook de um canal só da equipe, para os alertas de erro novo.
    - (opcional) `BOLETIM_HORA` = a hora do boletim, de 0 a 23, horário de Brasília (padrão 21).
+   - (opcional) `PAINEL_LEITURA_KEY` = uma chave só de leitura do painel (16 caracteres ou mais, ex.: gerada num
+     gerador de senhas). Com ela no cabeçalho `Authorization: Bearer <chave>`, dá para ler o resumo, os reports (com
+     os prints e os logs), os logs de erro e a aba WHIPLASH, e mais nada: não responde, não apaga, não publica. Serve
+     para o Claude analisar os reports sem a senha do painel. Sem ela (ou mais curta que 16), fica desligada.
    - (recomendado) `GITHUB_TOKEN` = um token **fine-grained** do GitHub só para o repositório Launcher-do-rafa, com a
      permissão **Actions: Read and write** (GitHub → Settings → Developer settings → Fine-grained tokens). Com ele:
      as estrelas nunca batem no limite do GitHub e o servidor confere a cada 20 minutos se o mandy tem commit novo e,
