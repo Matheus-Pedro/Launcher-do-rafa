@@ -121,6 +121,26 @@ public static class Foxhound
         File.WriteAllLines(IniPath, ini.Select(p => $"{p.Key}={Escape(p.Value)}"), new UTF8Encoding(false));
     }
 
+    /// <summary>
+    /// O Streamline da NVIDIA que o launcher baixou (&lt;foxhound&gt;\streamline) no "streamline_dir" do launcher.ini dele.
+    /// O foxhound só liga o DLSS e a geração de quadros com essa pasta marcada (Settings.StreamlineDir do Launcher.cs:
+    /// a pasta com o sl.interposer.dll); sem ela, a janela dele mostra "not set: no DLSS" e qualquer multiplicador de
+    /// geração de quadros é ignorado. Antes o launcher baixava os arquivos e não marcava a pasta (Discord, 02/12: RTX 5070,
+    /// "o frame gen não muda os fps"). Não mexe numa pasta que a pessoa escolheu e que ainda tem os arquivos.
+    /// </summary>
+    public static bool EnsureStreamlineDir(string game)
+    {
+        try
+        {
+            if (Streamline.TargetDir(game) is not { } ours || !Streamline.InstalledIn(ours)) return false;
+            var now = ReadIni().GetValueOrDefault("streamline_dir", "");
+            if (now.Length > 0 && File.Exists(Path.Combine(now, "sl.interposer.dll"))) return false; // a dela vale
+            SetValues(new Dictionary<string, string> { ["streamline_dir"] = ours });
+            return true;
+        }
+        catch { return false; } // sem o launcher.ini, o foxhound pede a pasta na janela dele
+    }
+
     /// <summary>Grava opções no launcher.ini dele (o mesmo formato do Store do Launcher.cs), sem mexer nas outras.</summary>
     public static void SetValues(IReadOnlyDictionary<string, string> values)
     {
