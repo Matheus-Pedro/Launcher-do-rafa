@@ -98,6 +98,7 @@ public sealed class ShaderPreload
         }
         catch { log = null; }
         using var _log = log;
+        Embedded(psi); // o progresso vem pela saída do programa: sem pedir, ler dava "StandardOut has not been redirected"
         _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
         PreloadGuard.TieToLauncher(_proc); // nada da pré-compilação continua rodando escondido se o launcher fechar
         _proc.StandardInput.Close();
@@ -165,6 +166,9 @@ public sealed class ShaderPreload
             foreach (var psi in steps)
             {
                 log?.WriteLine("> " + Path.GetFileName(psi.FileName) + " " + string.Join(' ', psi.ArgumentList.Count > 0 ? psi.ArgumentList : [psi.Arguments]));
+                // cada etapa precisa da saída e da entrada redirecionadas (o progresso vem pela saída): o run.sh do VIctory
+                // xmem chegava aqui sem isso e a pré-compilação parava com "StandardOut has not been redirected"
+                Embedded(psi);
                 _proc = Process.Start(psi) ?? throw new InvalidOperationException($"{Path.GetFileName(psi.FileName)} não abriu");
                 PreloadGuard.TieToLauncher(_proc); // nada da pré-compilação continua rodando escondido se o launcher fechar
                 try { _proc.StandardInput.Close(); } catch { /* sem entrada */ }
