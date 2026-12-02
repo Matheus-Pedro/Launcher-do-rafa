@@ -127,6 +127,9 @@ fn read(_: &str, _: &str) -> Option<Vec<u8>> {
 fn write(package: &str, rel: &str, data: &[u8]) -> Result<()> {
     use zrox_rt::sys;
     let dir = sys::exe_dir();
+    // Launcher do Rafa: `mods` first. CreateDirectoryW makes one folder at a time, so `mods\<package>` failed whenever
+    // `mods` itself didn't exist yet ("can't create the mod's folder", seen on the first runs in a port's folder).
+    let _ = sys::create_dir(&sys::WidePath::join(&[&dir], "mods"));
     let mut sub = alloc::format!("mods\\{package}");
     if !sys::create_dir(&sys::WidePath::join(&[&dir], &sub)) {
         return Err(Error::Io("can't create the mod's folder"));
