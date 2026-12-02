@@ -296,6 +296,8 @@ def _mod_menu_json(v):
     diag = v.get("diag") if isinstance(v.get("diag"), dict) else {}
     clean = {"tag": _s(v.get("tag"), 40), "started": bool(v.get("started")), "opened": bool(v.get("opened")),
              "used": int(_f(v.get("used"), 0, 100000) or 0), "faults": faults,
+             # quantas vezes a pessoa abriu o menu (F4 / RB + seta esquerda), do zrox.log: com "opened" diz se ele aparece
+             "tries": int(_f(v.get("tries"), 0, 100000) or 0),
              "diag_ran": int(_f(diag.get("ran"), 0, 1000) or 0), "diag_refused": int(_f(diag.get("refused"), 0, 1000) or 0),
              "loader": _s(v.get("loader"), 24), "shvi": _s(v.get("shvi"), 24), "note": _s(v.get("note"), 100),
              "hint": bool(v.get("hint")),
@@ -321,7 +323,7 @@ def mod_menu_summary(c, since):
         engine = m.get("engine") or "shvi"
         g = groups.setdefault((r["port"], engine, m.get("tag") or "?"), {"port": r["port"], "engine": engine, "tag": m.get("tag") or "?", "pcs": set(),
                               "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
-                              "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0})
+                              "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0, "tried": 0})
         g["pcs"].add(r["pc"])
         pcs_all.add(r["pc"])
         pcs_port.setdefault(r["port"], set()).add(r["pc"])
@@ -341,6 +343,12 @@ def mod_menu_summary(c, since):
             if m.get("note"):
                 n = notes.setdefault((r["port"], m["note"]), {"port": r["port"], "engine": engine, "note": m["note"], "count": 0})
                 n["count"] += 1
+        # LDR Menu e Z-ROX (o launcher novo manda "tries"): partidas em que a pessoa abriu o menu, e as em que ele não
+        # apareceu na tela mesmo assim (o "menu invisível" deles)
+        if (m.get("tries") or 0) > 0:
+            g["tried"] += 1
+            if engine != "shvi" and not m.get("opened"):
+                g["invisible"] += 1
         if engine == "shvi" and m.get("started") and m.get("overlay") and m["overlay"] != "desenhando":
             # ligou, mas o menu não apareceu na tela: conta no grupo e entra em "por que não ligou" com o motivo
             g["invisible"] += 1

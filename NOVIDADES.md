@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 LDR Menu e Z-ROX: se o jogo não desenhar o menu depois do F4, ele fecha sozinho em 5 segundos (antes ficava aberto invisível segurando o teclado) e o próximo F4 tenta de novo.
 
 ## v3.0.78 · 02/12/2026
 - 🛠️ Com "Preparar sozinho antes de jogar" ligado, quem ainda não tinha jogado pelo port via o PRÉ-COMPILAR rodar de novo a cada JOGAR. Agora, com os shaders prontos, ele espera você jogar (os pipelines vêm depois da primeira partida).
