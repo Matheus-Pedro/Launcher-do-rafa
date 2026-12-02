@@ -401,6 +401,8 @@ MAIN_SETTINGS = {
     "mandy": [("MANDY_PROFILE", "perfil"), ("MANDY_RESOLUTION", "resolução"), ("MANDY_FRAMEGEN", "FG"), ("MANDY_RAYTRACING", "RT")],
     "xmem": [("CONSOLE", "console"), ("VICTORY_OUTPUT", "saída"), ("VICTORY_FSR_4K", "FSR 4"), ("VICTORY_BVH_BUILDER", "RT")],
     "revictory": [("REV_FSR", "FSR"), ("REV_FRAMEGEN", "FG"), ("REV_CAP", "FPS"), ("REV_SERIES_S", "Series S")],
+    "whipamd": [("WA_MODE", "modo"), ("WA_RT", "RT"), ("WA_RES", "resolução"), ("WA_CONSOLE", "Series S"), ("WA_FSR", "FSR 4K")],
+    "whipnv": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_MENU_FPS", "FPS")],
     "scarlett": [("SCARLETT_CONSOLE", "console"), ("SCARLETT_RES", "resolução"), ("SCARLETT_DLSS", "DLSS"), ("SCARLETT_FRAMEGEN", "FG")],
     "coolfox": [("COOLFOX_PROFILE_RESOLVED", "perfil"), ("VICTORY_FRAME_INTERVAL_MS", "limite (ms/quadro)"),
                 ("VICTORY_RENDER_SCALE", "escala"), ("VICTORY_OUTPUT", "saída")],
