@@ -768,9 +768,13 @@ public partial class MainWindow : Window
         HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : don ? "DONNIE" : fox ? "COOL FOX" : hound ? "FOXHOUND" : mandy ? "MANDY" : scarlett ? "SCARLETT" : rev ? "REVICTORY" : leila ? "LEILA" : whip ? "WHIPLASH" : "VICTORY";
         HeroLogo.Source = mandy ? MandyLogo() : null;
         HeroLogo.IsVisible = mandy && HeroLogo.Source is not null;
+        // o Donnie com a arte dele no banner (o nome já está na arte: o título some e fica só o BETA)
+        _sceneDefault ??= SceneArt.Source;
+        SceneArt.Source = don && DonnieBanner() is { } donnieArt ? donnieArt : _sceneDefault;
+        HeroTitle.IsVisible = !(don && DonnieBanner() is not null);
         HeroTitle.FontSize = hound || vamd || scarlett || rev || whip ? 52 : amd || fox ? 56 : 64;
         HeroSub.Text = amd ? "XEN" : vamd ? "AMD" : don ? "BETA" : scarlett ? "PORT" : xmem ? "XMEM" : whip ? (whipNv ? "NVIDIA" : "AMD") : "";
-        HeroSub.IsVisible = amd || vamd || don || scarlett || xmem || whip;
+        HeroSub.IsVisible = amd || vamd || (don && DonnieBanner() is null) || scarlett || xmem || whip; // Donnie: a etiqueta BETA basta
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : don ? "DONNIE" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : mandy ? "MANDY" : scarlett ? "SCARLETTPORT" : rev ? "REVICTORY" : leila ? "LEILA" : whip ? (whipNv ? "WHIPLASH NVIDIA" : "WHIPLASH AMD") : xmem ? "VICTORY XMEM" : "VICTORY";
         SettingsHintText.Text = amd || vamd ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
@@ -1499,7 +1503,7 @@ public partial class MainWindow : Window
         [
             new("Victory NVIDIA", PortData.Home("nvidia"), Pink, P(PortData.Home("nvidia"), "cache"), "nvidia"),
             new("sixmoon", PortData.Home("sixmoon"), new SolidColorBrush(Color.Parse("#B07CFF")), P(PortData.Home("sixmoon"), "cache"), "sixmoon"),
-            new("Donnie", PortData.Home(Donnie.Key), new SolidColorBrush(Color.Parse("#F2994A")), P(PortData.Home(Donnie.Key), "cache"), Donnie.Key),
+            new("Donnie", PortData.Home(Donnie.Key), new SolidColorBrush(Color.Parse("#FF2F93")), P(PortData.Home(Donnie.Key), "cache"), Donnie.Key),
             new("cool_fox", CoolFox.Home, new SolidColorBrush(Color.Parse("#3DB5FF")), CoolFox.CacheDir, "coolfox"),
             new("foxhound", Foxhound.Home, new SolidColorBrush(Color.Parse("#FFD166")), Foxhound.CacheDir, "foxhound"),
             new("VIctory AMD", HasFolder ? VamdDir : null, new SolidColorBrush(Color.Parse("#D8434F")), HasFolder ? VictoryAmd.CacheDir(VamdDir) : null, "vamd"),
@@ -5875,6 +5879,8 @@ public partial class MainWindow : Window
 
     /// <summary>O zoom da cena (o banner).</summary>
     private ScaleTransform SceneZoom => (ScaleTransform)SceneArt.RenderTransform!;
+    /// <summary>A arte do banner de todos os ports (Assets/banner.jpg), para voltar a ela depois do Donnie.</summary>
+    private Avalonia.Media.IImage? _sceneDefault;
 
     private static double EaseOutQuint(double v) => 1 - Math.Pow(1 - Clamp01(v), 5);
 

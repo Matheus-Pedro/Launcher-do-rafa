@@ -25,7 +25,7 @@ public partial class MainWindow
         "sixmoon" => new("sixmoon", "sixmoon", _cfg.SixmoonOwner, _cfg.SixmoonRepo, "GPL-3.0-or-later", ["NVIDIA RTX", T("Menu F1")],
             T("Outro port para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#00A888"),
         Donnie.Key => new(Donnie.Key, "Donnie", _cfg.DonnieOwner, _cfg.DonnieRepo, "GPL-3.0", ["NVIDIA RTX", T("Menu F1"), "BETA"],
-            T("O port do próprio Launcher do Rafa (em beta): nasceu do sixmoon 1.1.7, para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#F2994A"),
+            T("O port do próprio Launcher do Rafa (em beta): nasceu do sixmoon 1.1.7, para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#FF2F93"), // o rosa da marca do Donnie
         "coolfox" => new("coolfox", "cool_fox", _cfg.CoolFoxOwner, _cfg.CoolFoxRepo, "GPL-3.0-or-later", ["NVIDIA", "AMD", T("Perfis")],
             T("Da família do Victory, para NVIDIA e AMD, com perfis prontos para placas de 4 GB, 8 GB e AMD."), "#D28E05"),
         "foxhound" => new("foxhound", "foxhound", _cfg.FoxhoundOwner, _cfg.FoxhoundRepo, null, ["NVIDIA RTX", "DLSS", "Frame Gen", T("EM TESTE")],
@@ -65,6 +65,21 @@ public partial class MainWindow
         try { _mandyLogo = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/mandy-logo.png"))); } catch { }
         return _mandyLogo;
     }
+
+    private static readonly Dictionary<string, Bitmap?> Brand = [];
+    /// <summary>Uma imagem de Assets (a marca do Donnie: banner, ícone, logo), carregada uma vez.</summary>
+    private static Bitmap? Asset(string file)
+    {
+        if (Brand.TryGetValue(file, out var b)) return b;
+        try { b = new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://LauncherDoRafa/Assets/" + file))); } catch { b = null; }
+        return Brand[file] = b;
+    }
+    /// <summary>A arte do Donnie (a marca dele): o banner da página, o ícone da lista e a logo da biblioteca.</summary>
+    private static Bitmap? DonnieBanner() => Asset("donnie-banner.jpg");
+    private static Bitmap? DonnieIcon() => Asset("donnie-icon.png");
+    private static Bitmap? DonnieLogo() => Asset("donnie-logo.png");
+    /// <summary>A capa em pé da biblioteca: o recorte do banner com o personagem (o logo vai embaixo, inteiro).</summary>
+    private static Bitmap? DonnieCover() => Asset("donnie-capa.jpg");
 
     private sealed record PortCard(Button Button, Image Cover, Ellipse Dot);
     private readonly Dictionary<string, PortCard> _cards = [];
@@ -112,6 +127,13 @@ public partial class MainWindow
                 RenderOptions.SetBitmapInterpolationMode(logoImg, BitmapInterpolationMode.HighQuality);
                 thumb.Child = new Grid { Children = { cover, new Border { Background = new SolidColorBrush(Color.Parse("#8C0B0912")) }, logoImg } };
             }
+            else if (port == Donnie.Key && DonnieIcon() is { } icon)
+            {
+                // o Donnie com o ícone dele (a marca), no lugar da capa do jogo
+                cover.Source = icon;
+                cover.Opacity = 1;
+                thumb.Child = cover;
+            }
             else thumb.Child = cover;
             grid.Children.Add(thumb);
             var name = new TextBlock
@@ -125,7 +147,7 @@ public partial class MainWindow
                 // o Donnie em beta: a marca ao lado do nome, no laranja do título do jogo
                 name.Text = null;
                 name.Inlines = [new Avalonia.Controls.Documents.Run(info.Name),
-                    new Avalonia.Controls.Documents.Run("  BETA") { FontSize = 9, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#FFA45C")) }];
+                    new Avalonia.Controls.Documents.Run("  BETA") { FontSize = 9, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#24D6C5")) }]; // verde-água da marca
             }
             Grid.SetColumn(name, 1);
             grid.Children.Add(name);
