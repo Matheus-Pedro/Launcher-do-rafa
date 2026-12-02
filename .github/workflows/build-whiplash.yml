@@ -193,6 +193,20 @@ jobs:
           key: whiplash-${{ matrix.port }}-${{ hashFiles(format('src/{0}/Cargo.lock', matrix.dir), format('src/{0}/rust-toolchain.toml', matrix.dir)) }}
           restore-keys: whiplash-${{ matrix.port }}-
 
+      # O nome no título da janela do jogo: o código deles escreve "VIctory" (AMD) e "VIctory-NVIDIA" (NVIDIA), e quem
+      # jogava achava que o launcher tinha aberto o port errado ("o Whiplash AMD abre como Victory", 02/12). Só o texto do
+      # título muda (o launcher lê o FPS de lá pelo "N fps", que continua igual); o resto do código fica como veio.
+      - name: Nome do Whiplash no título da janela
+        shell: pwsh
+        working-directory: src/${{ matrix.dir }}
+        run: |
+          $f = "crates\victory-gpu\src\host.rs"
+          $t = Get-Content $f -Raw
+          $name = if ("${{ matrix.port }}" -eq "nvidia") { "Whiplash NVIDIA" } else { "Whiplash AMD" }
+          $t2 = [regex]::Replace($t, '(" ?\| )VIctory(-NVIDIA)?( \{fps)', "`${1}$name`${3}")
+          if ($t2 -eq $t) { Write-Host "::warning::o título da janela não foi encontrado em $f (o código mudou); fica como veio" }
+          else { [IO.File]::WriteAllText((Resolve-Path $f), $t2); Write-Host "título da janela: $name" }
+
       - name: Compilar
         shell: pwsh
         working-directory: src/${{ matrix.dir }}
