@@ -80,7 +80,7 @@ public partial class MainWindow
     private static Bitmap? DonnieBanner() => Asset("donnie-banner.jpg");
     private static Bitmap? DonnieIcon() => Asset("donnie-icon.png");
     private static Bitmap? DonnieLogo() => Asset("donnie-logo.png");
-    /// <summary>A capa em pé da biblioteca: o recorte do banner com o personagem (o logo vai embaixo, inteiro).</summary>
+    /// <summary>A capa da biblioteca: a arte de capa do Donnie (já traz o nome).</summary>
     private static Bitmap? DonnieCover() => Asset("donnie-capa.jpg");
 
     private sealed record PortCard(Button Button, Image Cover, Ellipse Dot);
