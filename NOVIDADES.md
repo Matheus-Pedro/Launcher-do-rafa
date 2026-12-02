@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.77 · 02/12/2026
 - ⚡ Leila: na primeira vez de cada versão nova, o jogo faz o "aquecimento" do launcher do Leila (fecha uma vez e abre de novo sozinho). Sem isso, a primeira partida de uma versão nova podia ficar em uns 14 FPS com o DLSS e a geração de quadros.
 - 🛠️ Quando o jogo se reinicia sozinho (o aquecimento da primeira abertura de uma versão nova, ou uma opção do F1 que pede reiniciar), o launcher espera ele voltar: antes ele achava que o jogo tinha fechado, parava de acompanhar a partida e não avisava se ela caísse depois.
 - 🩺 Quando o jogo não abre, o launcher agora mostra o motivo de verdade (antes, no RAZDA4A XEN, o aviso era só "Pressione qualquer tecla"): DLL do FSR apagada pelo antivírus, arquivo do jogo corrompido ou faltando, ou placa sem Direct3D 12, cada um com o que fazer.
