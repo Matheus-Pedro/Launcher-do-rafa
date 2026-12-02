@@ -7,15 +7,16 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using QRCoder;
 
 namespace LauncherDoRafa;
 
 /// <summary>
 /// VÍDEOS DA COMUNIDADE na página do port (embaixo dos cartões, como nas lojas de jogos): vídeos de quem joga (com o áudio do jogo e o launcher aparecendo), com as especificações
-/// do PC de quem gravou, aprovados no painel (servidor-online/videos.py). Assistir abre o vídeo no navegador.
-/// Mandar: um por PC por port, até 300 MB (MP4), com um Pix de R$ 1 (contra spam); o dono troca a cada 2 dias (o novo
-/// passa por aprovação). Com 3 aprovados o port fecha e o launcher manda para o canal de specs e prints do Discord.
+/// do PC de quem gravou, aprovados no painel (servidor-online/videos.py). Assistir: no próprio launcher (VideoPlayerHost),
+/// ou no navegador sem o WebView2. Mandar: um por PC por port, até 300 MB (MP4), com um Pix de R$ 1 (contra spam); o dono
+/// troca quando quiser (o novo passa por aprovação; o servidor pode pôr uma espera, VIDEO_REPLACE_DAYS). Com 3 aprovados o port fecha e o launcher manda para o canal de specs e prints do Discord.
 /// O Pix só é pedido depois de o servidor dizer que o envio vai ser aceito.
 /// </summary>
 public partial class MainWindow
@@ -35,6 +36,11 @@ public partial class MainWindow
         // o selo VÍDEOS ao lado das etiquetas leva até a galeria, embaixo dos cartões
         VideosBtn.Click += (_, _) => ScrollToVideos();
         VideosDiscordBtn.Click += (_, _) => OpenUrl(_cfg.DiscordInvite);
+        VideoPlayerCloseBtn.Click += (_, _) => CloseVideoPlayer();
+        VideoPlayerBrowserBtn.Click += (_, _) => { if (_playing is { } p) { CloseVideoPlayer(); OpenUrl(VideoLink(p.Id)); } };
+        VideoPlayerShareBtn.Click += async (_, _) => { if (_playing is { } p) await CopyVideoLinkAsync(p.Id, VideoPlayerShareBtn, T("🔗 COPIAR LINK")); };
+        KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape && VideoPlayerOverlay.IsVisible) { CloseVideoPlayer(); e.Handled = true; } };
+        SizeChanged += (_, _) => { if (VideoPlayerOverlay.IsVisible) FitVideoPlayer(); };
         VideosShareBtn.Click += async (_, _) => { if (_myVideoId is { } id) await CopyVideoLinkAsync(id, VideosShareBtn, T("COPIAR O LINK DO MEU VÍDEO")); };
         VideosSendBtn.Click += (_, _) =>
         {
@@ -77,6 +83,123 @@ public partial class MainWindow
 
     /// <summary>O vídeo aprovado desta pessoa no port aberto (para o COPIAR O LINK DO MEU VÍDEO). null = não tem.</summary>
     private long? _myVideoId;
+
+    /// <summary>O vídeo tocando no player do launcher (null = fechado).</summary>
+    private VideoItem? _playing;
+    /// <summary>A miniatura clicada (para o player crescer a partir dela e voltar para ela ao fechar).</summary>
+    private Control? _playingFrom;
+    private int _playerAnim; // cada animação nova cancela a anterior
+
+    /// <summary>
+    /// Assiste no próprio launcher: o cartão do player sai da miniatura clicada e cresce, fluido, até cobrir a área do
+    /// port; aí o vídeo começa. Sem o WebView2 neste PC, abre no navegador, como antes.
+    /// </summary>
+    private void PlayVideo(VideoItem it, Control from, IImage? poster)
+    {
+        if (!VideoPlayerHost.Available) { OpenUrl(VideoLink(it.Id)); return; }
+        _playing = it;
+        _playingFrom = from;
+        string Spec(string key) => it.Specs.FirstOrDefault(s => s.Key == key).Value ?? "";
+        VideoPlayerTitle.Text = F("{0} jogando o {1}", it.Nick, PortName(PortKey));
+        VideoPlayerSub.Text = string.Join(" · ", new[] { Spec("Placa"), Spec("Processador"), Spec("RAM"),
+            Spec("FPS médio") is { Length: > 0 } f ? F("{0} FPS", f) : "" }.Where(x => x.Length > 0));
+        VideoPlayerPoster.Source = poster;
+        VideoPlayerPoster.IsVisible = true;
+        VideoPlayerHostBox.Content = null;
+        VideoPlayerOverlay.IsVisible = true;
+
+        var start = RectOf(from) ?? PlayerTarget();
+        AnimatePlayer(start, PlayerTarget(), 0, 1, open: true, done: () =>
+        {
+            if (_playing != it) return;
+            var host = new VideoPlayerHost();
+            host.CloseRequested += () => Avalonia.Threading.Dispatcher.UIThread.Post(CloseVideoPlayer);
+            host.Play($"{VideosBase}/arquivo/{it.Id}");
+            VideoPlayerHostBox.Content = host;
+        });
+    }
+
+    /// <summary>Onde está este controle, nas coordenadas do player (null = fora da tela).</summary>
+    private Rect? RectOf(Control c)
+    {
+        if (!c.IsEffectivelyVisible || c.TranslatePoint(new Point(0, 0), VideoPlayerOverlay) is not { } p) return null;
+        // a miniatura (16:9) mais a margem do cartão do player, para a imagem casar com a miniatura no começo
+        return new Rect(p.X - 12, p.Y - 12, c.Bounds.Width + 24, c.Bounds.Height + 24);
+    }
+
+    /// <summary>O tamanho final: a área do port (embaixo do topo do launcher), com uma pequena margem.</summary>
+    private Rect PlayerTarget()
+    {
+        if (PortScroll.IsEffectivelyVisible && PortScroll.TranslatePoint(new Point(0, 0), VideoPlayerOverlay) is { } p
+            && PortScroll.Bounds.Width > 200 && PortScroll.Bounds.Height > 150)
+            return new Rect(p.X, p.Y, PortScroll.Bounds.Width, PortScroll.Bounds.Height);
+        var b = VideoPlayerOverlay.Bounds;
+        return new Rect(24, 52, Math.Max(320, b.Width - 48), Math.Max(240, b.Height - 72));
+    }
+
+    private void PlaceCard(Rect r)
+    {
+        VideoPlayerCard.Margin = new Thickness(r.X, r.Y, 0, 0);
+        VideoPlayerCard.Width = Math.Max(40, r.Width);
+        VideoPlayerCard.Height = Math.Max(30, r.Height);
+    }
+
+    /// <summary>
+    /// Leva o cartão de um retângulo a outro, quadro a quadro (o ritmo da tela), com a curva que desacelera no fim.
+    /// O fundo escurece junto e o título aparece no fim (open) ou some no começo (fechando).
+    /// </summary>
+    private void AnimatePlayer(Rect from, Rect to, double backFrom, double backTo, bool open, Action done)
+    {
+        var id = ++_playerAnim;
+        var ms = open ? 380.0 : 300.0;
+        TimeSpan? t0 = null;
+        void Frame(TimeSpan now)
+        {
+            if (id != _playerAnim) return;
+            t0 ??= now;
+            var t = Math.Clamp((now - t0.Value).TotalMilliseconds / ms, 0, 1);
+            PlayerFrame(from, to, backFrom, backTo, open, t);
+            if (t < 1) RequestAnimationFrame(Frame);
+            else done();
+        }
+        PlayerFrame(from, to, backFrom, backTo, open, 0);
+        RequestAnimationFrame(Frame);
+    }
+
+    /// <summary>Um quadro da animação: t de 0 a 1.</summary>
+    private void PlayerFrame(Rect from, Rect to, double backFrom, double backTo, bool open, double t)
+    {
+        static double Lerp(double a, double b, double t) => a + (b - a) * t;
+        var e = 1 - Math.Pow(1 - t, 4); // desacelera suave no fim (quartic out)
+        PlaceCard(new Rect(Lerp(from.X, to.X, e), Lerp(from.Y, to.Y, e), Lerp(from.Width, to.Width, e), Lerp(from.Height, to.Height, e)));
+        VideoPlayerBackdrop.Opacity = Lerp(backFrom, backTo, e);
+        VideoPlayerCard.Opacity = open ? Math.Min(1, 0.6 + t * 2) : 1 - Math.Max(0, t - 0.6) * 2.5;
+        VideoPlayerHeader.Opacity = open ? Math.Max(0, (t - 0.55) / 0.45) : Math.Max(0, 1 - t * 3);
+    }
+
+    private void FitVideoPlayer()
+    {
+        if (_playing is null) return;
+        _playerAnim++; // redimensionou no meio da animação: vai direto para o tamanho certo
+        PlaceCard(PlayerTarget());
+        VideoPlayerHeader.Opacity = VideoPlayerCard.Opacity = VideoPlayerBackdrop.Opacity = 1;
+    }
+
+    private void CloseVideoPlayer()
+    {
+        if (!VideoPlayerOverlay.IsVisible || _playing is null) return;
+        _playing = null;
+        VideoPlayerHostBox.Content = null; // fecha o WebView2 (o som para na hora); a capa fica no lugar durante a volta
+        var from = new Rect(VideoPlayerCard.Margin.Left, VideoPlayerCard.Margin.Top, VideoPlayerCard.Bounds.Width, VideoPlayerCard.Bounds.Height);
+        var back = _playingFrom is { } c ? RectOf(c) : null;
+        var to = back ?? new Rect(from.Center.X - from.Width * 0.4, from.Center.Y - from.Height * 0.4, from.Width * 0.8, from.Height * 0.8);
+        AnimatePlayer(from, to, VideoPlayerBackdrop.Opacity, 0, open: false, done: () =>
+        {
+            if (_playing is not null) return; // abriram outro no meio da volta
+            VideoPlayerOverlay.IsVisible = false;
+            VideoPlayerPoster.Source = null;
+        });
+    }
 
     /// <summary>O link para mandar no Discord: a página /v/&lt;id&gt; do servidor (com a capa, o PC e o vídeo tocando lá).</summary>
     private string VideoLink(long id) => $"{_cfg.OnlineUrl.TrimEnd('/')}/v/{id}";
@@ -254,10 +377,10 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 12, 4), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand), Background = Brushes.Transparent,
             Child = new StackPanel { Children = { thumb, info } },
         };
-        ToolTip.SetTip(tile, (tip.Length > 0 ? tip + "\n\n" : "") + T("Clique para assistir (abre no navegador)"));
+        ToolTip.SetTip(tile, (tip.Length > 0 ? tip + "\n\n" : "") + (VideoPlayerHost.Available ? T("Clique para assistir") : T("Clique para assistir (abre no navegador)")));
         tile.PointerEntered += (_, _) => { play.Background = new SolidColorBrush(Color.Parse("#FF2A6D")); image.Opacity = it.Thumb && image.Source != SceneArt.Source ? 1 : 0.7; };
         tile.PointerExited += (_, _) => { play.Background = new SolidColorBrush(Color.Parse("#CCFF2A6D")); image.Opacity = it.Thumb && image.Source != SceneArt.Source ? 0.9 : 0.55; };
-        tile.PointerReleased += (_, _) => OpenUrl($"{VideosBase}/arquivo/{it.Id}");
+        tile.PointerReleased += (_, _) => PlayVideo(it, thumb, image.Source);
         return tile;
     }
 
@@ -390,7 +513,7 @@ public partial class MainWindow
         var pix = _videosInfo is { } j && j.TryGetProperty("pix", out var p) && p.GetBoolean();
         VideosRules.Text = F("Um vídeo seu jogando o {0}, MP4 de até {1} MB, de preferência com o áudio do jogo e o launcher aparecendo no começo (Win + Alt + R grava a tela com o som pela Game Bar do Windows). Vão junto, para dar credibilidade: a sua placa, o processador, a RAM, o Windows, a versão do port e o seu FPS médio.",
             InfoOf(PortKey).Name, maxMb)
-            + (pix ? " " + T("Custa R$ 1 por Pix, para evitar spam. Você pode trocar o seu vídeo a cada 2 dias.") : " " + T("Você pode trocar o seu vídeo a cada 2 dias."));
+            + (pix ? " " + T("Custa R$ 1 por Pix, para evitar spam. Você pode trocar o seu vídeo quando quiser.") : " " + T("Você pode trocar o seu vídeo quando quiser."));
         VideosFileText.Text = T("Nenhum vídeo escolhido.");
         VideosPixPanel.IsVisible = false;
         VideosProgress.IsVisible = false;
@@ -592,13 +715,27 @@ public partial class MainWindow
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    /// <summary>Para as prévias: o player aberto (t = 1) ou no meio da animação, a partir do primeiro vídeo.</summary>
+    internal void DemoVideoPlayer(double t)
+    {
+        if (VideosList.Children.OfType<Control>().FirstOrDefault() is not { } tile) return;
+        var thumb = tile.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.CornerRadius.TopLeft == 12) ?? tile;
+        _playing = new VideoItem(1, "Juvitando", 0, 212.4, [("Placa", "NVIDIA GeForce RTX 4070"), ("Processador", "AMD Ryzen 7 5700X3D"), ("RAM", "32 GB"), ("FPS médio", "31.4")], false);
+        _playingFrom = thumb;
+        VideoPlayerTitle.Text = F("{0} jogando o {1}", "Juvitando", PortName(PortKey));
+        VideoPlayerSub.Text = "NVIDIA GeForce RTX 4070 · AMD Ryzen 7 5700X3D · 32 GB · 31.4 FPS";
+        VideoPlayerPoster.Source = SceneArt.Source;
+        VideoPlayerOverlay.IsVisible = true;
+        PlayerFrame(RectOf(thumb) ?? PlayerTarget(), PlayerTarget(), 0, 1, true, t);
+    }
+
     /// <summary>Para as prévias: a página com dois vídeos de exemplo e o envio aberto.</summary>
     internal void DemoVideos(bool sendOpen = false, bool empty = false)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (empty)
         {
-            _videosInfo = JsonDocument.Parse("""{"videos":[],"aberto":true,"motivo":"","codigo":"","meu":null,"pix":true,"preco":1.0,"max_mb":300,"max":3,"troca_dias":2.0}""").RootElement.Clone();
+            _videosInfo = JsonDocument.Parse("""{"videos":[],"aberto":true,"motivo":"","codigo":"","meu":null,"pix":true,"preco":1.0,"max_mb":300,"max":3,"troca_dias":0.0}""").RootElement.Clone();
             _videosPort = PortKey;
             ShowVideos();
             VideosSendPanel.IsVisible = false;
@@ -608,7 +745,7 @@ public partial class MainWindow
         var json = """
         {"videos":[{"id":1,"nick":"Juvitando","ts":T1,"mb":212.4,"specs":{"Placa":"NVIDIA GeForce RTX 4070","Processador":"AMD Ryzen 7 5700X3D","RAM":"32 GB","Windows":"11","Port":"Victory NVIDIA v2026.11.30.02","FPS médio":31.4}},
                      {"id":2,"nick":"Kaique","ts":T2,"mb":148.0,"specs":{"Placa":"NVIDIA GeForce RTX 3060","Processador":"Intel Core i5-12400F","RAM":"16 GB","Windows":"10","Port":"Victory NVIDIA v2026.11.29.05","FPS médio":24.8}}],
-         "aberto":true,"motivo":"","codigo":"","meu":null,"pix":true,"preco":1.0,"max_mb":300,"max":3,"troca_dias":2.0}
+         "aberto":true,"motivo":"","codigo":"","meu":null,"pix":true,"preco":1.0,"max_mb":300,"max":3,"troca_dias":0.0}
         """.Replace("T1", (now - 3600).ToString()).Replace("T2", (now - 90000).ToString());
         _videosInfo = JsonDocument.Parse(json).RootElement.Clone();
         _videosPort = PortKey;

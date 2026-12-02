@@ -69,7 +69,7 @@ No app `online`:
      se tiver, dispara a compilação (o agendamento do próprio GitHub atrasa e pula horários). Sem ele, só o agendamento.
    - (opcional) Vídeos dos ports (`videos.py`, aba VÍDEOS do painel). Os padrões já servem: `VIDEO_MAX_MB` (300),
      `VIDEO_MAX_APPROVED` (3 por port), `VIDEO_MAX_PENDING` (10 esperando aprovação, somando todos os ports),
-     `VIDEO_REPLACE_DAYS` (2) e `VIDEO_PIX` (1 = Pix de R$ 1 por envio, com o `MP_ACCESS_TOKEN`; 0 = sem Pix). Os
+     `VIDEO_REPLACE_DAYS` (0 = troca o vídeo quando quiser; ex.: 2 = só a cada 2 dias) e `VIDEO_PIX` (1 = Pix de R$ 1 por envio, com o `MP_ACCESS_TOKEN`; 0 = sem Pix). Os
      arquivos ficam em `/data/videos`: no pior caso, uns 10 GB (24 aprovados + 10 na fila, de 300 MB cada).
    - (opcional) Extras pelo painel (`extras.py`, aba EXTRAS): `EXTRAS_MAX_MB` (2048) por arquivo. Ficam em
      `/data/extras`: o que sobe vai para o rascunho (nenhum launcher vê) e só vai para os launchers ao clicar em

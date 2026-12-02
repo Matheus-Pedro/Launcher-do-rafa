@@ -40,5 +40,13 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
     <PackageReference Include="MonoTorrent" Version="3.0.3-alpha.unstable.rev0049" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <!-- o player dos vídeos da comunidade (WebView2, o Edge que já vem no Windows): só o Core e o WebView2Loader.dll
+         nativo (que vai dentro do .exe); sem as partes de WPF e WinForms -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" ExcludeAssets="compile;runtime;build;buildTransitive" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>$(PkgMicrosoft_Web_WebView2)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.Core.dll</HintPath>
+    </Reference>
   </ItemGroup>
 </Project>

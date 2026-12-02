@@ -4,8 +4,8 @@ Vídeos dos ports: quem joga manda um vídeo seu jogando (com o áudio do jogo e
 
 Regras (para não lotar o servidor):
   - até VIDEO_MAX_MB (300) MB, MP4;
-  - um vídeo por PC por port (o código anônimo do launcher, guardado só como hash). O dono pode trocar a cada
-    VIDEO_REPLACE_DAYS (2) dias: o novo passa por aprovação de novo, e o antigo continua no ar até lá;
+  - um vídeo por PC por port (o código anônimo do launcher, guardado só como hash). O dono pode trocar quando quiser
+    (VIDEO_REPLACE_DAYS, 0 = sem espera; o padrão): o novo passa por aprovação de novo, e o antigo continua no ar até lá;
   - no máximo VIDEO_MAX_APPROVED (3) aprovados por port: com 3, o port fecha para quem ainda não tem vídeo nele
     (o launcher manda para o canal de specs e prints do Discord);
   - no máximo VIDEO_MAX_PENDING (10) esperando aprovação, somando todos os ports;
@@ -41,7 +41,7 @@ MAX_MB = int(os.environ.get("VIDEO_MAX_MB", "300"))
 MAX_BYTES = MAX_MB * 1024 * 1024
 MAX_APPROVED = int(os.environ.get("VIDEO_MAX_APPROVED", "3"))
 MAX_PENDING = int(os.environ.get("VIDEO_MAX_PENDING", "10"))
-REPLACE_DAYS = float(os.environ.get("VIDEO_REPLACE_DAYS", "2"))
+REPLACE_DAYS = float(os.environ.get("VIDEO_REPLACE_DAYS", "0"))
 PIX_ON = os.environ.get("VIDEO_PIX", "1") != "0"
 PRICE = 1.0
 DESCRIPTION = "Video do port - Launcher do Rafa"
@@ -129,7 +129,7 @@ def _check(c, port, me):
     mine = c.execute("SELECT status, ts FROM videos WHERE port=? AND uid=? ORDER BY ts DESC", (port, me)).fetchall()
     if any(r["status"] == "pendente" for r in mine):
         return False, "o seu vídeo está esperando aprovação", "pendente"
-    if mine and time.time() - mine[0]["ts"] < REPLACE_DAYS * 86400:
+    if REPLACE_DAYS > 0 and mine and time.time() - mine[0]["ts"] < REPLACE_DAYS * 86400:
         return False, f"dá para trocar o seu vídeo a cada {REPLACE_DAYS:g} dias", "espera"
     has_approved = any(r["status"] == "aprovado" for r in mine)
     approved = c.execute("SELECT COUNT(*) FROM videos WHERE port=? AND status='aprovado'", (port,)).fetchone()[0]
