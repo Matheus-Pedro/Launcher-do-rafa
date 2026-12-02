@@ -51,7 +51,9 @@ public static class ModMenu
     /// LoadLibraryExW, que o carregador troca. O cool_fox, o foxhound, o VIctory AMD e o mandy abrem pelo launcher ou
     /// script deles, que passa a variável LAUNCHERDORAFA_MODS para o jogo.
     /// </summary>
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett"];
+    /// Whiplash AMD e NVIDIA (02/12/2026): os dois .exe compilados pelo launcher importam o d3dcompiler_47.dll e carregam
+    /// o jogo como "victory-image-..." pelo LoadLibraryExW (conferido nos pacotes publicados).
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -68,6 +70,7 @@ public static class ModMenu
         "vamd" => VictoryAmd.Dir(game, null),                                                          // jaxe.exe (ou o victory.exe das versões antigas)
         "mandy" => ExeDir(Path.Combine(Mandy.Dir(game), "d3d12", "target", "diag"), Mandy.ExeName), // o leonida.exe compilado
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
+        Whiplash.AmdKey or Whiplash.NvidiaKey => ExeDir(Path.Combine(game, Whiplash.Folder(port)), Whiplash.ExeName(port)), // o .exe do Whiplash
         _ => null,
     };
 

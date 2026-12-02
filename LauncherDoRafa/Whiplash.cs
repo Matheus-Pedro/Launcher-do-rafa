@@ -260,6 +260,8 @@ public static class Whiplash
     {
         var jobs = Math.Min(Math.Max(1, Environment.ProcessorCount / 2), PreloadGuard.Jobs()).ToString(); // pela RAM também
         var o = port == AmdKey ? AmdCurrent(s) : null;
+        // a pasta dos pipelines antes do "warm" (num PC que nunca jogou ela não existe: o ReVIctory parava com "os error 3")
+        if (port == AmdKey) try { Directory.CreateDirectory(Path.Combine(CacheDir(port), "pipelines")); } catch { }
         ProcessStartInfo Step(params string[] args)
         {
             var psi = ShaderPreload.Embedded(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)! });

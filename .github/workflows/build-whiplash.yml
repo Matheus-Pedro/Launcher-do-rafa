@@ -13,6 +13,7 @@
 #
 # Versão nova: Run workflow com o magnet em "fonte" e a versão em "versao" (ports/whiplash/LEIA-ME.md).
 name: Compilar o Whiplash
+run-name: "Whiplash ${{ inputs.versao || '(teste)' }}"
 
 on:
   # mudou o workflow ou um .torrent num branch: só baixa e compila (teste); publicar, só rodado à mão
@@ -102,11 +103,14 @@ jobs:
               trackers="udp://tracker.opentrackr.org:1337/announce,udp://open.stealth.si:80/announce,udp://tracker.torrent.eu.org:451/announce,udp://exodus.desync.com:6969/announce,https://tracker.gbitt.info:443/announce"
               if [ -n "$meta" ]; then
                 echo "Metadado: $meta"
+                cp "$meta" "whiplash-$VERSAO.torrent"
                 aria2c --dir=dl --seed-time=0 --bt-tracker="$trackers" --enable-dht=true --bt-stop-timeout=1800 \
                        --check-integrity=true --summary-interval=60 --console-log-level=warn "$meta"
               else
                 aria2c --dir=dl --seed-time=0 --bt-tracker="$trackers" --enable-dht=true --bt-stop-timeout=1800 \
-                       --check-integrity=true --summary-interval=60 --console-log-level=warn "$FONTE"
+                       --bt-save-metadata=true --check-integrity=true --summary-interval=60 --console-log-level=warn "$FONTE"
+                # o metadado que veio dos pares: guardado na release (de onde a versão veio)
+                if [ -f "dl/$hash.torrent" ]; then mv "dl/$hash.torrent" "whiplash-$VERSAO.torrent"; fi
               fi
               ;;
             https://*)
@@ -131,7 +135,9 @@ jobs:
         if: steps.check.outputs.build == '1'
         with:
           name: whiplash-source
-          path: whiplash-*-source.zip
+          path: |
+            whiplash-*-source.zip
+            whiplash-*.torrent
           retention-days: 3
 
   # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
@@ -253,11 +259,12 @@ jobs:
         run: |
           set -euo pipefail
           src="whiplash-$VERSAO-source.zip"
+          tor=""; [ -f "whiplash-$VERSAO.torrent" ] && tor="whiplash-$VERSAO.torrent"
           for port in amd nvidia; do
             tag="whiplash-$port-v$VERSAO"
             pkg="whiplash-$port-win64.zip"
             name=$([ "$port" = amd ] && echo "Whiplash AMD" || echo "Whiplash NVIDIA")
-            sha256sum "$pkg" "$src" > SHA256SUMS.txt
+            sha256sum "$pkg" "$src" $tor > SHA256SUMS.txt
             {
               echo "## $name $VERSAO"
               echo
@@ -267,9 +274,9 @@ jobs:
               echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
             } > notes.md
             if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release upload "$tag" "$pkg" "$src" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+              gh release upload "$tag" "$pkg" "$src" $tor SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
             else
-              gh release create "$tag" "$pkg" "$src" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              gh release create "$tag" "$pkg" "$src" $tor SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
                 --title "$name $VERSAO" --notes-file notes.md --latest=false
             fi
           done

@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎮 MOD MENU no Whiplash AMD e no Whiplash NVIDIA (o Menu do Rafa e o Z-ROX): os dois carregam o mod menu como os outros ports da família.
+- 🛠️ ReVIctory: o PRÉ-COMPILAR parava com "os error 3" num PC que nunca tinha jogado, depois de traduzir todos os shaders (a pasta dos pipelines ainda não existia). Agora o launcher cria a pasta antes, e ele vai até o fim.
+- 🛠️ Painel: aba WHIPLASH. Cola o magnet da build nova e clica em COMPILAR E PUBLICAR: o GitHub baixa, confere, compila os dois Whiplash e publica, com o código-fonte e o .torrent guardados como backup.
 
 ## v3.0.74 · 02/12/2026
 - 🆕 Ports novos (em teste): **Whiplash AMD** e **Whiplash NVIDIA**, do time Whiplash. Eles só publicam o código-fonte, num torrent: o launcher baixa esse código pelo GitHub, confere peça por peça, compila e instala como os outros. O AMD tem o ray tracing do Series X e o FSR 4K; o NVIDIA, DLSS, geração de quadros até 6x (RTX 50) e o menu F1 (o CONFIGURAR mexe no mesmo arquivo dele). Saves e cache ficam numa pasta só de cada um, sem misturar com os do Victory.

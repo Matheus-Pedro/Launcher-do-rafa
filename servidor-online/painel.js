@@ -192,8 +192,77 @@ function render() {
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
                   modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural(), videos: () => viewVideos(), extras: () => viewExtras(),
-                  reports: () => viewReports() };
+                  reports: () => viewReports(), whiplash: () => viewWhiplash() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
+}
+
+/** Whiplash: colar o magnet da build nova e compilar (o GitHub baixa, compila e publica), e o que já saiu. */
+function viewWhiplash() {
+  const card = el("section", { class: "card" }, el("h2", { text: "WHIPLASH" }),
+    el("p", { class: "small muted", text: "O time do Whiplash publica cada build só como código-fonte, num torrent. Cole aqui o magnet da build nova (do Discord deles) e clique em COMPILAR E PUBLICAR: o GitHub baixa pelo torrent conferindo peça por peça, compila o AMD e o NVIDIA e publica as duas releases, com o código-fonte e o .torrent junto (o backup). Os launchers acham a versão nova sozinhos, como nos outros ports. Leva uns 30 a 60 minutos." }));
+  const fonte = el("input", { type: "text", placeholder: "magnet:?xt=urn:btih:... (ou um link https de um .zip)" });
+  const versao = el("input", { type: "text", placeholder: "ex.: 2026.12.05-b1" });
+  const sha = el("input", { type: "text", placeholder: "só com link .zip: o SHA-256" });
+  const forcar = el("input", { type: "checkbox" });
+  const go = el("button", { type: "button", class: "copybtn", text: "COMPILAR E PUBLICAR" });
+  const note = el("p", { class: "small muted" });
+  // a versão a partir do nome do torrent ("Whiplash 2026 - 11 - 29 BUILD #1" vira 2026.11.29-b1)
+  const suggest = () => {
+    const dn = (fonte.value.match(/[?&]dn=([^&]+)/) || [])[1];
+    if (!dn || versao.value.trim()) return;
+    const t = decodeURIComponent(dn.replace(/\+/g, " "));
+    const m = t.match(/(20\d\d)\D{0,3}(\d{1,2})\D{0,3}(\d{1,2}).*?(?:build|b)\s*#?\s*(\d+)/i);
+    if (m) versao.value = `${m[1]}.${m[2].padStart(2, "0")}.${m[3].padStart(2, "0")}-b${m[4]}`;
+  };
+  fonte.addEventListener("input", suggest);
+  card.append(el("div", { class: "wl-form" },
+    el("div", {}, el("label", { text: "MAGNET (OU LINK .ZIP)" }), fonte),
+    el("div", {}, el("label", { text: "VERSÃO" }), versao),
+    el("div", {}, el("label", { text: "SHA-256 (SÓ COM LINK .ZIP)" }), sha),
+    el("div", { style: "display:flex;align-items:flex-end;gap:8px" }, el("label", { style: "display:flex;gap:6px;align-items:center;margin:0 0 10px" }, forcar, "compilar de novo"))),
+    go, note);
+  const runs = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
+  const vers = el("div", {});
+  card.append(el("h2", { text: "COMPILAÇÕES", style: "margin-top:16px" }), runs, el("h2", { text: "VERSÕES PUBLICADAS", style: "margin-top:16px" }), vers);
+  const color = r => r.status !== "completed" ? "#ffd166" : r.conclusion === "success" ? "#3ddc97" : r.conclusion === "skipped" || r.conclusion === "cancelled" ? "#8a8399" : "#ff5a7a";
+  const label = r => r.status !== "completed" ? "rodando" : r.conclusion === "success" ? "ok" : r.conclusion === "cancelled" ? "cancelada" : "falhou";
+  const draw = d => {
+    if (!d.token) {
+      note.textContent = "O servidor está sem o GITHUB_TOKEN (fine-grained, só este repositório, Actions: leitura e escrita). Sem ele, rode pelo GitHub: Actions > Compilar o Whiplash.";
+      go.disabled = true;
+    }
+    if (d.error) note.textContent = d.error;
+    const busy = (d.runs || []).some(r => r.status !== "completed");
+    document.getElementById("c-whiplash").textContent = busy ? "…" : "";
+    runs.replaceChildren(...((d.runs || []).length ? d.runs.map(r => el("div", { class: "wl-run" },
+      el("span", { class: "wl-dot", style: `background:${color(r)}` }),
+      el("b", { text: r.title || "Whiplash" }),
+      el("span", { class: "small muted", text: `${label(r)} · ${r.event === "push" ? "teste" : "painel/GitHub"} · ${ago(Date.parse(r.created) / 1000)}` }),
+      el("a", { href: r.url, target: "_blank", rel: "noopener", class: "small", style: "margin-left:auto", text: "ABRIR NO GITHUB" })))
+      : [el("p", { class: "small muted", text: "Nenhuma compilação ainda." })]));
+    vers.replaceChildren(...((d.versions || []).length ? d.versions.map(v => el("div", { class: "wl-run" },
+      el("b", { text: v.version }),
+      ...["amd", "nvidia"].map(p => v.ports[p]
+        ? el("a", { href: v.ports[p].url, target: "_blank", rel: "noopener", class: "small", text: `${p === "amd" ? "AMD" : "NVIDIA"} · ${v.ports[p].mb} MB${v.ports[p].torrent ? " · .torrent" : ""}` })
+        : el("span", { class: "small muted", text: `${p === "amd" ? "AMD" : "NVIDIA"}: falta` })),
+      el("span", { class: "small muted", style: "margin-left:auto", text: ago(Date.parse(v.published) / 1000) })))
+      : [el("p", { class: "small muted", text: "Nenhuma versão publicada ainda." })]));
+  };
+  const refresh = () => fetch("/api/whiplash", { credentials: "same-origin", cache: "no-store" }).then(r => r.json()).then(draw)
+    .catch(() => runs.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar." })));
+  go.addEventListener("click", async () => {
+    go.disabled = true; note.textContent = "Mandando para o GitHub…";
+    try {
+      const r = await fetch("/api/whiplash/compilar", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fonte: fonte.value.trim(), versao: versao.value.trim(), sha256: sha.value.trim(), forcar: forcar.checked }) });
+      const d = await r.json().catch(() => ({}));
+      note.textContent = r.ok ? `✓ Compilação da ${d.versao} começou. Acompanhe aqui embaixo (leva uns 30 a 60 minutos).` : (d.erro || "Não deu.");
+      if (r.ok) { fonte.value = ""; versao.value = ""; sha.value = ""; forcar.checked = false; setTimeout(refresh, 4000); }
+    } finally { go.disabled = false; }
+  });
+  refresh();
+  const timer = setInterval(() => { if (state.tab !== "whiplash") clearInterval(timer); else refresh(); }, 30000);
+  return card;
 }
 
 /** Reports do launcher (REPORTAR UM PROBLEMA): o texto, os prints, o PC, o contexto e o log; responder e resolver. */
@@ -212,9 +281,11 @@ function viewReports() {
   };
   const kv = o => Object.entries(o || {}).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join("\n");
   const draw = d => {
-    const reps = d.reportes || [];
+    // o port escolhido no alto do painel (Todos = todos): os reports de outros ports saem da lista
+    const reps = (d.reportes || []).filter(r => state.port === "all" || r.port === state.port);
+    const open = reps.filter(r => r.status === "aberto").length;
     document.getElementById("c-reports").textContent = d.abertos || "";
-    filt.replaceChildren(...[["aberto", `ABERTOS (${d.abertos})`], ["resolvido", "RESOLVIDOS"], ["todos", "TODOS"]].map(([k, label]) => {
+    filt.replaceChildren(...[["aberto", `ABERTOS (${open})`], ["resolvido", `RESOLVIDOS (${reps.length - open})`], ["todos", `TODOS (${reps.length})`]].map(([k, label]) => {
       const b = el("button", { type: "button", class: "copybtn", style: state.repFilter === k ? "" : "background:#3a3550", text: label });
       b.addEventListener("click", () => { state.repFilter = k; draw(d); });
       return b;
@@ -257,7 +328,8 @@ function viewReports() {
         mk("APAGAR", async () => { if (confirm(`Apagar o report #${r.id} (com os prints e o log)?`) && await call(`/api/reportes/apagar?id=${r.id}`)) refresh(); }, true));
       box.append(ta, btns);
       return box;
-    }) : [el("p", { class: "small muted", text: state.repFilter === "aberto" ? "Nenhum report aberto. 🎉" : "Nada aqui." })]));
+    }) : [el("p", { class: "small muted", text: (state.repFilter === "aberto" ? "Nenhum report aberto" : "Nada aqui") +
+      (state.port === "all" ? "" : ` no ${PORTS.find(p => p.key === state.port)?.name || state.port}`) + (state.repFilter === "aberto" ? ". 🎉" : ".") })]));
     if ((d.bloqueados || []).length) list.append(el("details", { style: "margin-top:14px" },
       el("summary", { class: "small", text: `PCs bloqueados (${d.bloqueados.length})` }),
       ...d.bloqueados.map(b => {
