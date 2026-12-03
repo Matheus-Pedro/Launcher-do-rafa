@@ -365,7 +365,7 @@ class Handler(BaseHTTPRequestHandler):
                 goal = max(1, int(os.environ.get("DONATION_GOAL", "5000")))
             except ValueError:
                 goal = 5000
-            self.reply(200, {"pcs_30d": relatorios.players(30), "meta": goal, "ativo": doacao.active()})
+            self.reply(200, {"pcs_30d": relatorios.players(30), "meta": goal, "ativo": doacao.active(), **doacao.totals()})
         elif url.path == "/doar/mural":
             self.reply(200, {"mensagens": doacao.mural(uid=(parse_qs(url.query).get("uid") or [""])[0]),
                              "reacoes": doacao.REACTIONS})

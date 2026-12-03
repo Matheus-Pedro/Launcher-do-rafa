@@ -114,6 +114,7 @@ def status(pid):
         return 404, {"erro": "não existe"}
     try:
         r = _call("GET", f"{API}/{pid}")
+        _record(r)
         return 200, {"status": r.get("status", "")}
     except Exception:
         return 502, {"erro": "sem resposta do Mercado Pago"}
@@ -166,6 +167,7 @@ def post_message(pid, nick, msg):
         return 502, {"erro": "sem resposta do Mercado Pago"}
     if r.get("status") != "approved" or not str(r.get("description", "")).startswith("Caixinha de Natal"):
         return 403, {"erro": "só quem fez o Pix pela caixinha"}
+    _record(r)
     with relatorios._db_lock:
         c = _mural_db()
         c.execute("INSERT OR IGNORE INTO mural (pid, ts, nick, msg) VALUES (?,?,?,?)", (pid, time.time(), nick, msg))
@@ -234,3 +236,68 @@ def hide(pid, hidden):
         c.execute("UPDATE mural SET hidden=? WHERE pid=?", (1 if hidden else 0, str(pid)[:30]))
         c.commit()
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ quanto a caixinha já arrecadou
+#
+# O total aparece no MURAL do launcher (e no painel). Só os Pix pagos da caixinha (a descrição começa com "Caixinha de
+# Natal"; os do vídeo dos ports ficam de fora). Cada um é guardado uma vez (pelo id do Pix) quando o servidor o vê pago:
+# no /doar/status que o launcher consulta, no recado do mural e numa busca no Mercado Pago a cada 10 minutos (que pega
+# também quem fechou o launcher antes de o Pix cair). Só o valor e a hora: nada de quem pagou.
+
+CAIXINHA = "Caixinha de Natal"
+_SYNC_EVERY = 600
+_synced = 0.0
+_syncing = threading.Lock()
+
+
+def _donations_db():
+    c = relatorios.db()
+    c.execute("CREATE TABLE IF NOT EXISTS doacoes (pid TEXT PRIMARY KEY, valor REAL, ts REAL)")
+    return c
+
+
+def _record(r):
+    """Guarda um pagamento da caixinha que está pago (dict do Mercado Pago). Nada se não for."""
+    try:
+        if r.get("status") != "approved" or not str(r.get("description", "")).startswith(CAIXINHA):
+            return
+        pid, valor = str(r["id"])[:30], float(r.get("transaction_amount") or 0)
+    except (KeyError, TypeError, ValueError):
+        return
+    if valor <= 0:
+        return
+    with relatorios._db_lock:
+        c = _donations_db()
+        c.execute("INSERT OR IGNORE INTO doacoes (pid, valor, ts) VALUES (?,?,?)", (pid, valor, time.time()))
+        c.commit()
+
+
+def _sync():
+    """Busca no Mercado Pago os Pix pagos (os mais novos primeiro, até 2.000) e guarda os da caixinha."""
+    global _synced
+    if not TOKEN or not _syncing.acquire(blocking=False):
+        return
+    try:
+        for offset in range(0, 2000, 100):
+            r = _call("GET", f"{API}/search?status=approved&sort=date_created&criteria=desc&limit=100&offset={offset}")
+            results = r.get("results") or []
+            for p in results:
+                _record(p)
+            if len(results) < 100:
+                break
+        _synced = time.time()
+    except Exception as e:  # sem rede ou sem permissão de busca: fica o que já foi visto pelo /status e pelo mural
+        print(f"[doacao] busca dos Pix: {e}", flush=True)
+        _synced = time.time()  # tenta de novo só daqui a 10 minutos
+    finally:
+        _syncing.release()
+
+
+def totals():
+    """{"arrecadado": reais, "doacoes": quantos Pix}. Dispara a busca no Mercado Pago em segundo plano se passou do tempo."""
+    if TOKEN and time.time() - _synced > _SYNC_EVERY:
+        threading.Thread(target=_sync, daemon=True).start()
+    with relatorios._db_lock:
+        row = _donations_db().execute("SELECT COALESCE(SUM(valor), 0), COUNT(*) FROM doacoes").fetchone()
+    return {"arrecadado": round(float(row[0]), 2), "doacoes": int(row[1])}

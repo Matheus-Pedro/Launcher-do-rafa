@@ -35,6 +35,9 @@ public partial class MainWindow
         NavMuralBtn.Click += (_, _) => OpenPage(MuralOverlay, OpenMural);
         MuralCloseBtn.Click += (_, _) => MuralOverlay.IsVisible = false;
         MuralLeaveBtn.Click += (_, _) => OpenDonate();
+        MuralScroll.ScrollChanged += (_, _) => UpdateMuralFade();
+        // depois de cada arranjo da lista (os recados chegaram, a janela mudou): a conta é só uma subtração
+        MuralScroll.LayoutUpdated += (_, _) => { if (MuralOverlay.IsVisible) UpdateMuralFade(); };
         Opened += (_, _) => _ = RefreshMuralNavAsync();
         // recado novo chega com o launcher aberto: confere de 10 em 10 minutos (nada com a janela escondida ou no jogo)
         _muralTimer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMinutes(10), Avalonia.Threading.DispatcherPriority.Background, async (_, _) =>
@@ -121,6 +124,45 @@ public partial class MainWindow
         catch { /* sem mural agora: fica o que já tinha */ }
     }
 
+    /// <summary>Quanto a caixinha já arrecadou (null = o servidor ainda não diz), quantos Pix e a meta em reais.</summary>
+    private double? _muralRaised;
+    private int _muralDonations, _muralGoal = 5000;
+
+    private async Task LoadMuralRaisedAsync()
+    {
+        if (_muralDemo || !Online.Enabled(_cfg)) return;
+        try
+        {
+            using var doc = await GitHub.Http.GetFromJsonAsync<JsonDocument>($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/meta", _cts.Token);
+            if (doc is null) return;
+            var root = doc.RootElement;
+            if (root.TryGetProperty("meta", out var g) && g.TryGetInt32(out var goal) && goal > 0) _muralGoal = goal;
+            if (root.TryGetProperty("arrecadado", out var a) && a.TryGetDouble(out var raised)) _muralRaised = raised;
+            if (root.TryGetProperty("doacoes", out var n) && n.TryGetInt32(out var count)) _muralDonations = count;
+        }
+        catch { /* sem o total agora: o quadro fica escondido */ }
+    }
+
+    /// <summary>O quadro do topo: "R$ 1.234 arrecadados de R$ 5.000", quantas doações e a barra até a meta.</summary>
+    private void ShowMuralRaised()
+    {
+        if (_muralRaised is not { } raised || raised <= 0) { MuralRaisedBox.IsVisible = false; return; }
+        var money = Tr.Culture.Name.StartsWith("pt") ? new System.Globalization.CultureInfo("pt-BR") : Tr.Culture;
+        MuralRaisedText.Text = "R$ " + raised.ToString(raised >= 100 ? "N0" : "N2", money);
+        MuralRaisedGoal.Text = F("arrecadados de R$ {0}", _muralGoal.ToString("N0", money));
+        MuralRaisedCount.Text = _muralDonations == 1 ? T("1 doação") : F("{0} doações", _muralDonations.ToString("N0", Tr.Culture));
+        MuralRaisedBar.Value = Math.Clamp(raised * 100 / _muralGoal, 2, 100);
+        ToolTip.SetTip(MuralRaisedBox, T("O que já chegou pela caixinha de Natal. Obrigado a todo mundo que ajudou! 💜"));
+        MuralRaisedBox.IsVisible = true;
+    }
+
+    /// <summary>A sombra de baixo: aparece enquanto tem recado para baixo e some ao chegar no fim.</summary>
+    private void UpdateMuralFade()
+    {
+        var max = MuralScroll.Extent.Height - MuralScroll.Viewport.Height;
+        MuralFadeBottom.Opacity = max > 1 ? Math.Clamp((max - MuralScroll.Offset.Y) / 40, 0, 1) : 0;
+    }
+
     private void OpenMural()
     {
         MuralOverlay.IsVisible = true;
@@ -130,6 +172,7 @@ public partial class MainWindow
         MarkMuralSeen();
         UpdateMuralBadge();
         ShowMural();
+        if (!_muralDemo) _ = LoadMuralRaisedAsync().ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(ShowMuralRaised));
         if (!_muralDemo) _ = LoadMuralItemsAsync().ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             _muralNew.UnionWith(_mural.Where(m => m.Ts > _settings.MuralSeenTs + 0.001).Select(m => m.Id));
@@ -139,6 +182,8 @@ public partial class MainWindow
 
     private void ShowMural()
     {
+        ShowMuralRaised();
+        Avalonia.Threading.Dispatcher.UIThread.Post(UpdateMuralFade, Avalonia.Threading.DispatcherPriority.Background);
         MuralList.Children.Clear();
         MuralNote.Text = _mural.Count == 0 ? "" : F("{0} recados", _mural.Count);
         if (_mural.Count == 0)
@@ -259,7 +304,11 @@ public partial class MainWindow
             new() { Id = 1, Nick = "Juvitando", Msg = "Bora tropa! Launcher brabo demais, valeu Rafa!", Ts = now - 600, Counts = new() { ["❤️"] = 24, ["🔥"] = 11 }, Mine = ["❤️"] },
             new() { Id = 2, Nick = "Anônimo", Msg = "Feliz Natal pra galera dos ports", Ts = now - 7200, Counts = new() { ["🙏"] = 6, ["👏"] = 3 } },
             new() { Id = 3, Nick = "Kaique", Msg = "Rodando liso no sixmoon com o controle, top demais", Ts = now - 90000, Counts = new() { ["🔥"] = 8, ["😂"] = 1 } },
+            new() { Id = 4, Nick = "Bia", Msg = "Meu primeiro Pix pra um projeto de jogo, obrigado por tudo! Joguei a noite inteira com o Donnie", Ts = now - 120000, Counts = new() { ["❤️"] = 15 } },
+            new() { Id = 5, Nick = "Leo", Msg = "Valeu Rafa, o mod menu ficou muito bom", Ts = now - 160000, Counts = new() { ["👏"] = 4 } },
         ];
+        _muralRaised = 1847.5;
+        _muralDonations = 212;
         NavMuralBtn.IsVisible = true;
         _settings.MuralSeenTs = now - 3600; // o primeiro é novo
         OpenPage(MuralOverlay, OpenMural);
