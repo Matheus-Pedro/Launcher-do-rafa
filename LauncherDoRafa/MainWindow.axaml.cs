@@ -6556,11 +6556,17 @@ public partial class MainWindow : Window
         var amd = IsAmd;
         // XEN, cool_fox, VIctory AMD, mandy, foxhound e sixmoon: as teclas deles, só para ver (o Victory troca aqui)
         // o ScarlettPort, o Leila e o Darner usam o mesmo bindings.ini do Victory, na pasta deles
-        var fixedKeys = !IsVictory && !IsScarlett && !IsLeila && !IsDarner;
-        Bindings.DirOverride = IsScarlett ? Scarlett.Home : IsLeila ? Leila.Home : IsDarner ? Darner.Home : null;
-        BindingsResetBtn.Content = IsScarlett || IsLeila || IsDarner ? T("PADRÃO") : T("PADRÃO DO VICTORY");
+        // o Donnie também: o mesmo bindings.ini do Victory, na pasta dele, com as teclas padrão dele (antes as teclas só
+        // se trocavam no F1 dentro do jogo; jogadores pediram no launcher, 03/12)
+        var fixedKeys = !IsVictory && !IsScarlett && !IsLeila && !IsDarner && !IsDonnie;
+        Bindings.DirOverride = IsScarlett ? Scarlett.Home : IsLeila ? Leila.Home : IsDarner ? Darner.Home : IsDonnie ? Donnie.Home : null;
+        Bindings.DefaultsOverride = IsDonnie ? Bindings.DonnieDefaults : null;
+        Bindings.DefaultOther = IsDonnie ? Bindings.DonnieOther : [];
+        Bindings.AllowWheel = IsDonnie;
+        BindingsResetBtn.Content = IsScarlett || IsLeila || IsDarner || IsDonnie ? T("PADRÃO") : T("PADRÃO DO VICTORY");
         BindingsPortBtn.IsVisible = IsFoxhound;
-        SensitivityRow.IsVisible = !fixedKeys;
+        // a sensibilidade do mouse do Donnie é a do CONFIGURAR / F1 (o mouse nativo), não a linha do bindings.ini
+        SensitivityRow.IsVisible = !fixedKeys && !IsDonnie;
         BindingsResetBtn.IsVisible = !fixedKeys;
         BindingsIntro.Text = amd
             ? T("No RAZDA4A XEN as teclas são fixas (ele não tem arquivo de teclas). A sensibilidade do mouse e o eixo Y ficam em CONFIGURAR. O controle funciona junto com o teclado.")
@@ -6573,7 +6579,7 @@ public partial class MainWindow : Window
             : IsReVictory ? T("No ReVIctory as teclas são fixas e seguem o GTA V de PC, com o \"Mouse e teclado\" ligado em CONFIGURAR (desligado, só o controle mexe no jogo).")
             : IsFoxhound ? T("As teclas do foxhound agora (o teclado vira um controle de Xbox). Para trocar, use o botão TROCAR NA JANELA DO FOXHOUND: a mudança vale até com o jogo aberto.")
             : IsSixmoon ? T("No sixmoon as teclas se trocam no F1 dentro do jogo (CONTROLES). O controle funciona junto com o teclado.")
-            : IsDonnie ? T("No Donnie as teclas se trocam no F1 dentro do jogo (CONTROLES). O controle funciona junto com o teclado.")
+            : IsDonnie ? T("Clique numa tecla e aperte a nova (ou clique com o mouse). Valem com \"Teclado e mouse\" ligado (CONFIGURAR ou F1 > CONTROLES); a sensibilidade do mouse fica no CONFIGURAR. Dirigindo, W acelera e S freia. O controle funciona junto com o teclado.")
             : T("Clique numa tecla e aperte a nova (ou clique com o mouse). + adiciona mais uma tecla para o mesmo botão. Cada mudança já fica salva e vale ao clicar em JOGAR.");
         if (fixedKeys)
         {
@@ -6593,7 +6599,8 @@ public partial class MainWindow : Window
         BindingsNote.Text = "";
         BindingsMnkOff.IsVisible = IsScarlett ? _settings.ScarlettOptions.GetValueOrDefault("SCARLETT_MNK") == "0"
             : IsLeila ? _settings.LeilaOptions.GetValueOrDefault("LEILA_MNK") == "0"
-            : IsDarner ? DarnerSettings.Current().GetValueOrDefault("DARNER_MNK") != "1" : !MnkWanted;
+            : IsDarner ? DarnerSettings.Current().GetValueOrDefault("DARNER_MNK") != "1"
+            : IsDonnie ? DonnieSettings.Current().GetValueOrDefault("DONNIE_MNK") != "1" : !MnkWanted;
         BuildBindingsList();
         BindingsOverlay.IsVisible = true;
     }
@@ -6796,7 +6803,7 @@ public partial class MainWindow : Window
             Bindings.Reset();
             OpenBindings();
             BindingsNote.Foreground = Green;
-            BindingsNote.Text = T("Teclas de volta ao padrão do Victory.");
+            BindingsNote.Text = IsDonnie ? T("Teclas de volta ao padrão do Donnie.") : T("Teclas de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
@@ -6812,6 +6819,7 @@ public partial class MainWindow : Window
         {
             if (IsScarlett) { _settings.ScarlettOptions.Remove("SCARLETT_MNK"); _settings.Save(); } // volta ao Automático
             else if (IsDarner) DarnerSettings.Save(new Dictionary<string, string> { ["DARNER_MNK"] = "1" });
+            else if (IsDonnie) DonnieSettings.Save(new Dictionary<string, string> { ["DONNIE_MNK"] = "1" });
             else VictorySettings.Save(new Dictionary<string, string> { ["VICTORY_MNK"] = "1" });
             BindingsMnkOff.IsVisible = false;
             if (!File.Exists(Bindings.FilePath)) Bindings.Save(_binds); // já deixa o arquivo com as teclas da tela
