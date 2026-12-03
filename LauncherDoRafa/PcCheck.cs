@@ -4,7 +4,7 @@ using Microsoft.Win32;
 namespace LauncherDoRafa;
 
 /// <summary>O que dá para fazer sobre um aviso (um botão no aviso e no status).</summary>
-public enum FixAction { None, VirtualMemory, Antivirus, Driver, Versions, RemoveSourceMarker, ChangeFolder, ChangePort, SmartAppControl, Hags, SkipSaveBackup, Rollback, PresetPerformance, ShowPreload }
+public enum FixAction { None, VirtualMemory, Antivirus, Driver, Versions, RemoveSourceMarker, ChangeFolder, ChangePort, SmartAppControl, Hags, SkipSaveBackup, Rollback, PresetPerformance, ShowPreload, SceneSize }
 
 /// <summary>Um item da checagem: verde (ok), amarelo (atenção) ou vermelho (o jogo provavelmente não roda assim).</summary>
 public sealed record PcItem(string Code, int Level, string Title, string Detail, FixAction Fix = FixAction.None, string FixLabel = "")
