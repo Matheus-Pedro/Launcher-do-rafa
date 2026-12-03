@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.87 · 02/12/2026
 - 💜 De vez em quando (no máximo uma vez a cada 3 dias, nunca nas primeiras aberturas), um cartãozinho no canto lembra da caixinha com a conta real: quantos PCs jogaram pelo launcher nos últimos 30 dias e quanto isso daria de um PC de testes se cada um mandasse R$ 1. "Agora não" fecha, e o launcher continua grátis.
 - 🩹 Jogo que parava na abertura a toda partida depois de mudar a imagem (perfil Series S com DLAA, queda em +0x2219650): o launcher reconhece e um botão CORRIGIR A IMAGEM volta a imagem do Series S para 720p (ou as configurações do port ao padrão).
 - ⚙️ CONFIGURAR do Donnie completo: agora mostra todas as opções do F1 do jogo, nas mesmas abas (IMAGEM, LUZ, VELOCIDADE, CONTROLES, SISTEMA), com os mesmos nomes e explicações. A lista vem do próprio Donnie, então launcher e jogo sempre batem. Uma opção sem escolha mostra "Padrão do Donnie" (antes mostrava a primeira da lista como se fosse a escolhida), e mudar uma opção com o Modo do F1 ativo volta o modo para Personalizado, como no jogo.
