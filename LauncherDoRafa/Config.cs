@@ -113,6 +113,12 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do VIctory AMD no repositório do launcher (ex.: vamd-v2026.11.30.5).</summary>
     public string VamdMirrorTagPrefix { get; set; } = "vamd-";
 
+    // ---- jaxe NVIDIA: o mesmo repositório e as mesmas releases do jaxe (VIctory AMD), o outro zip (jaxe-nvidia-<tag>.zip,
+    // desde a v2026.12.03.1; a parte NVIDIA é do "toto"). O backup também é o mesmo: as releases "vamd-<tag>" aqui
+    // guardam os dois zips (o backup-vamd.yml copia todos os arquivos da release).
+    /// <summary>Parte do nome do zip NVIDIA da release. Sem ele a versão não serve (nunca cai no zip AMD).</summary>
+    public string JaxeNvAssetName { get; set; } = "jaxe-nvidia";
+
     // ---- ScarlettPort: releases do repositório oficial (um zip com o ScarlettPort.exe e a pasta runtime)
     public string ScarlettOwner { get; set; } = "ZigZagBoi1";
     public string ScarlettRepo { get; set; } = "ScarlettPort";

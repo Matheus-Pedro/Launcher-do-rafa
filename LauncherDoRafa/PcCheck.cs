@@ -56,7 +56,7 @@ public static class PcCheck
             items.Add(new PcItem("win10", PcItem.Bad, Tr.T("O cool_fox não roda no Windows 10"),
                 Tr.T("O próprio autor avisa: a versão pronta do cool_fox só roda no Windows 11 (no 10, o Direct3D 12 recusa o jogo e ele fecha). No Windows 10, use outro port."),
                 FixAction.ChangePort, amdCard && !nvCard ? Tr.T("TROCAR PARA AMD") : Tr.T("TROCAR PARA NVIDIA")));
-        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" && amdCard && !nvCard)
+        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" or JaxeNvidia.Key && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA: numa placa AMD o driver dela costuma cair ao montar os shaders. Com AMD, o recomendado é o VIctory AMD (o port AMD que menos cai pelos dados do launcher)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
         // o Controle Inteligente de Aplicativos barra a cópia do jogo que todo port prepara (sem assinatura digital)
@@ -77,6 +77,18 @@ public static class PcCheck
                     fg is "3" or "4" && series >= 40
                         ? Tr.F("A geração de quadros 3x e 4x do DLSS só roda nas RTX 50. Na {0} use a 2x (Ligada) em CONFIGURAR.", gpuName)
                         : Tr.F("A geração de quadros do DLSS só roda em placas NVIDIA RTX 40 ou mais novas: na {0} ela fica desligada, mesmo marcada. Em CONFIGURAR, escolha AMD FSR 3, que roda em qualquer placa.", gpuName)));
+        }
+
+        // jaxe NVIDIA: 3x e 4x da geração de quadros só nas RTX 50; 2x nas RTX 40. A automática já liga só onde a placa faz.
+        if (port == JaxeNvidia.Key && nvCard && Settings.Load().JaxeNvOptions.GetValueOrDefault("JNV_FRAMEGEN", "") is var jfg && jfg is "2" or "3" or "4")
+        {
+            var rtx = System.Text.RegularExpressions.Regex.Match(gpuName, @"RTX\s*(\d{2})\d{2}", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var series = rtx.Success ? int.Parse(rtx.Groups[1].Value) : 0;
+            if (series < 40 || jfg != "2" && series < 50)
+                items.Add(new PcItem("fg-placa", PcItem.Warn, Tr.T("Geração de quadros que a sua placa não faz"),
+                    jfg != "2" && series >= 40
+                        ? Tr.F("A geração de quadros 3x e 4x do DLSS só roda nas RTX 50. Na {0} use a 2x (Ligada) em CONFIGURAR.", gpuName)
+                        : Tr.F("A geração de quadros do DLSS só roda nas NVIDIA RTX 40 e 50: na {0} ela não liga. Em CONFIGURAR, deixe a geração de quadros em Automática ou Desligada.", gpuName)));
         }
 
         // o que o ReVIctory pede além dos outros (o README dele: 32 GB de RAM no mínimo, processador com AVX2, feito na RX 9070 XT)

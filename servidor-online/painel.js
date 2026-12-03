@@ -14,6 +14,7 @@ const PORTS = [
   { key: "foxhound", name: "foxhound", color: "var(--p-foxhound)" },
   { key: "vamd", name: "VIctory AMD", color: "var(--p-vamd)" },
   { key: "mandy", name: "mandy", color: "var(--p-mandy)" },
+  { key: "jaxenv", name: "jaxe NVIDIA", color: "var(--p-jaxenv)" },
   { key: "scarlett", name: "ScarlettPort", color: "var(--p-scarlett)" },
   { key: "revictory", name: "ReVIctory", color: "var(--p-revictory)" },
   { key: "leila", name: "Leila", color: "var(--p-leila)" },

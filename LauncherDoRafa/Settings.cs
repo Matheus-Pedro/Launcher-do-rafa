@@ -85,6 +85,8 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledFoxhound { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledVamd { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledMandy { get; set; } = new();
+    /// <summary>jaxe NVIDIA (JaxeNvidia.Key) instalado em cada pasta do jogo (fica em &lt;pasta do jogo&gt;\jaxe-nvidia).</summary>
+    public Dictionary<string, InstallRecord> InstalledJaxeNv { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledScarlett { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledReVictory { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledLeila { get; set; } = new();
@@ -105,6 +107,8 @@ public sealed class Settings
     public Dictionary<string, string> ScarlettOptions { get; set; } = new();
     /// <summary>Opções do mandy escolhidas na ⚙ (MANDY_*, viram parâmetros do script dele; vazio = o padrão).</summary>
     public Dictionary<string, string> MandyOptions { get; set; } = new();
+    /// <summary>Opções do jaxe NVIDIA escolhidas na ⚙ (JNV_*, viram parâmetros e variáveis do play-nvidia.ps1; vazio = o padrão).</summary>
+    public Dictionary<string, string> JaxeNvOptions { get; set; } = new();
     /// <summary>Perfil do cool_fox: "auto" (pela placa), "default", "amd", "4gb" ou "16gb" (o "rtx5070ti" antigo vale como "16gb").</summary>
     public string CoolFoxProfile { get; set; } = "auto";
     /// <summary>Opções do cool_fox escolhidas na ⚙ (VICTORY_*; vazio = a do perfil).</summary>
@@ -288,7 +292,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, Donnie.AmdKey => InstalledDonnieAmd, Darner.Key => InstalledDarner, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, Donnie.AmdKey => InstalledDonnieAmd, Darner.Key => InstalledDarner, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, JaxeNvidia.Key => InstalledJaxeNv, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));

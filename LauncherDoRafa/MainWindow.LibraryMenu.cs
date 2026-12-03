@@ -121,6 +121,7 @@ public partial class MainWindow
             "vamd" => System.IO.Path.Combine(game, VictoryAmd.Folder),
             Donnie.AmdKey => System.IO.Path.Combine(game, Donnie.AmdFolder),
             "mandy" => System.IO.Path.Combine(game, Mandy.Folder),
+            JaxeNvidia.Key => System.IO.Path.Combine(game, JaxeNvidia.Folder),
             "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
             "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
             Leila.Key => System.IO.Path.Combine(game, Leila.Folder),
@@ -152,10 +153,11 @@ public partial class MainWindow
                     if (!full.StartsWith(game + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException(T("A pasta do port não está dentro da pasta do jogo."));
                     if (!Directory.Exists(full)) { }
-                    else if (port is "amd" or "vamd" or Donnie.AmdKey)
+                    else if (port is "amd" or "vamd" or Donnie.AmdKey or JaxeNvidia.Key)
                     {
                         // o XEN e o VIctory AMD guardam saves, cache, logs e opções dentro da própria pasta: só o programa sai
-                        Func<string, bool> keep = port == "amd" ? Xen.KeepOnUpdate : VictoryAmd.KeepOnUninstall;
+                        // (o jaxe NVIDIA, os saves e o arquivo do F1)
+                        Func<string, bool> keep = port == "amd" ? Xen.KeepOnUpdate : port == JaxeNvidia.Key ? JaxeNvidia.KeepOnUninstall : VictoryAmd.KeepOnUninstall;
                         foreach (var entry in Directory.EnumerateFileSystemEntries(full).ToList())
                         {
                             if (keep(System.IO.Path.GetFileName(entry))) continue;

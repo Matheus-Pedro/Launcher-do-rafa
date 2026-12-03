@@ -52,7 +52,8 @@ public static class PrepLog
             if ((m = PipesEnd.Match(line)).Success) return new(2, 1, 1, Ended: true);
             if ((m = PipesAt.Match(line)).Success) return new(2, long.Parse(m.Groups[1].Value), long.Parse(m.Groups[2].Value));
             if ((m = PipesStart.Match(line)).Success) return new(2, 0, long.Parse(m.Groups[2].Value));
-            if (line.StartsWith("> victory.exe warm", StringComparison.Ordinal) || line.StartsWith("Precompiling the pipelines", StringComparison.Ordinal))
+            if (line.StartsWith("> victory.exe warm", StringComparison.Ordinal) || line.StartsWith("Precompiling the pipelines", StringComparison.Ordinal)
+                || line.StartsWith("Precompiling every", StringComparison.Ordinal)) // o play-nvidia.ps1 do jaxe NVIDIA (o completo)
                 return new(2, 0, 0);
             if ((m = ShadersFile.Match(line)).Success) return new(1, long.Parse(m.Groups[2].Value), 100);
             if ((m = ShadersAt.Match(line)).Success)
