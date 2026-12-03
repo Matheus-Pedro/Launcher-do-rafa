@@ -972,7 +972,22 @@ public partial class MainWindow : Window
         if (!_settings.PreloadBeforePlayOn || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
         // feito sem pipelines para montar ainda (nunca jogou por ele): não força de novo; o jogo anota, e o próximo
         // PRÉ-COMPILAR (ou a próxima versão) monta. Antes, sem registro, o preparar rodava a cada JOGAR (report #3, 02/12).
-        return PreloadRec is null || PreloadStaleReason() is not null;
+        if (PreloadRec is not null && PreloadStaleReason() is null) return false;
+        // Uma vez só por versão do port e driver: se o preparar deu erro ou foi parado, não fica registro de feito, e
+        // ele voltava a cada JOGAR ("toda hora pede para fazer os shaders"). Depois da primeira tentativa o JOGAR abre
+        // o jogo; a linha SHADERS continua dizendo que falta, e o PRÉ-COMPILAR segue à mão.
+        if (_settings.PreloadAsked.GetValueOrDefault(PreloadRecKey) is { } asked)
+        {
+            var at = asked.IndexOf('|'); // a versão não tem '|'; a lista de placas tem
+            if (at >= 0 && asked[..at] == (Installed?.Tag ?? "") && (GpuInfo.Current.Length == 0 || GpuInfo.SameDrivers(asked[(at + 1)..], GpuInfo.Current)))
+                return false;
+        }
+        if (HasFolder)
+        {
+            _settings.PreloadAsked[PreloadRecKey] = $"{Installed?.Tag}|{GpuInfo.Current}";
+            _settings.Save();
+        }
+        return true;
     }
 
     /// <param name="withMods">JOGAR COM MOD MENU: instala o mod menu se faltar (ou se tem um mais novo) e liga o carregador.</param>
@@ -4778,7 +4793,7 @@ public partial class MainWindow : Window
         var rec = PreloadRec;
         if (rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null;
         if (rec.Tag != tag) return "victory";
-        if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && rec.Gpu != GpuInfo.Current) return "gpu";
+        if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && !GpuInfo.SameDrivers(rec.Gpu, GpuInfo.Current)) return "gpu";
         return null;
     }
 

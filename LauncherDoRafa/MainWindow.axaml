@@ -1026,8 +1026,16 @@
                       </ScrollViewer>
                     </DockPanel>
                   </Border>
-                  <Grid x:Name="HeroButtons" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="0,6,0,0">
-                    <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D">
+                  <!-- os botões quebram para a linha de baixo numa janela estreita (o Donnie tem uma caixa a mais: o CONFIGURAR ficava cortado) -->
+                  <DockPanel x:Name="HeroButtons" Margin="0,6,0,-6">
+                    <Border DockPanel.Dock="Right" x:Name="PortPageHealthBox" CornerRadius="10" Padding="10,5" Margin="0,0,0,6" VerticalAlignment="Center" Background="#1A3DDC97" IsVisible="False">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse x:Name="PortPageHealthDot" Width="8" Height="8" Fill="#3DDC97" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PortPageHealth" FontSize="11" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Border>
+                    <WrapPanel Orientation="Horizontal">
+                    <Border CornerRadius="12" BoxShadow="0 12 36 0 #73FF2A6D" Margin="0,0,10,6">
                       <Button x:Name="PrimaryBtn" Classes="primary" Height="50" MinWidth="200">
                         <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
                           <Path x:Name="PrimaryIcon" Width="14" Height="16" Stretch="Uniform" Fill="White" Data="M0,0 L14,8 L0,16 Z" VerticalAlignment="Center"/>
@@ -1036,7 +1044,7 @@
                       </Button>
                     </Border>
                     <!-- MOD MENU: a chavinha (bolinha à esquerda desligado, à direita ligado); ligada, o JOGAR abre com o mod menu -->
-                    <Border x:Name="ModPlayBtn" Grid.Column="1" IsVisible="False" Margin="10,0,0,0" Height="50" Padding="14,0,6,0" CornerRadius="12"
+                    <Border x:Name="ModPlayBtn" IsVisible="False" Margin="0,0,10,6" Height="50" Padding="14,0,6,0" CornerRadius="12"
                             Background="#1FFFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1"
                             ToolTip.Tip="Ligado, o JOGAR abre com o mod menu (EM TESTE, modo história): no jogo, F4 ou RB + seta esquerda no controle abre o menu. Pode travar o jogo: se acontecer, conte no Discord.">
                       <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
@@ -1060,7 +1068,7 @@
                       </StackPanel>
                     </Border>
                     <!-- o Donnie: a placa de vídeo, NVIDIA ou AMD (o pacote que o JOGAR usa), ao lado do MOD MENU (MainWindow.DonnieFlavor) -->
-                    <Border x:Name="DonnieFlavorBar" Grid.Column="2" IsVisible="False" Margin="10,0,0,0" Height="50" Padding="12,0,8,0" CornerRadius="12"
+                    <Border x:Name="DonnieFlavorBar" IsVisible="False" Margin="0,0,10,6" Height="50" Padding="12,0,8,0" CornerRadius="12"
                             Background="#1FFFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1"
                             ToolTip.Tip="O Donnie tem um pacote para cada marca de placa de vídeo: escolha a do seu PC">
                       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -1078,20 +1086,15 @@
                         </Border>
                       </StackPanel>
                     </Border>
-                    <Button Grid.Column="3" x:Name="SettingsHintBtn" Classes="ghost herobtn" Margin="10,0,0,0"
+                    <Button x:Name="SettingsHintBtn" Classes="ghost herobtn" Margin="0,0,10,6"
                             ToolTip.Tip="Abre as mesmas opções do F1 (também na engrenagem lá em cima)">
                       <StackPanel Orientation="Horizontal" Spacing="7">
                         <Path x:Name="SettingsHintIcon" Width="12" Height="12" Stretch="Uniform" Fill="#FF7AA2"/>
                         <TextBlock Text="CONFIGURAR" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                       </StackPanel>
                     </Button>
-                    <Border Grid.Column="5" x:Name="PortPageHealthBox" CornerRadius="10" Padding="10,5" VerticalAlignment="Center" Background="#1A3DDC97" IsVisible="False">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Ellipse x:Name="PortPageHealthDot" Width="8" Height="8" Fill="#3DDC97" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="PortPageHealth" FontSize="11" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Border>
-                  </Grid>
+                  </WrapPanel>
+                  </DockPanel>
                   <!-- status -->
                   <StackPanel Spacing="8">
                     <StackPanel Orientation="Horizontal" Spacing="8">

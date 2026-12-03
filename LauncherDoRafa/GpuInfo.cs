@@ -19,6 +19,20 @@ public static class GpuInfo
     /// <summary>Ex.: "NVIDIA GeForce RTX 4070 32.0.15.6094". Vazio se não deu para ler.</summary>
     public static string Current => Cached.Value;
 
+    /// <summary>
+    /// Se duas leituras (a de uma pré-compilação e a de agora) são dos mesmos drivers. Uma placa a mais ou a menos na
+    /// lista não é driver novo: num notebook com duas placas, a dedicada some do DXGI quando está desligada, e a lista
+    /// mudava de uma abertura para a outra (o launcher pedia para refazer os shaders toda hora). Só conta como driver
+    /// novo quando cada lado tem uma placa que o outro não tem igual (a mesma placa com outra versão).
+    /// </summary>
+    public static bool SameDrivers(string a, string b)
+    {
+        if (a == b) return true;
+        var x = a.Split(" | ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var y = b.Split(" | ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return x.IsSubsetOf(y) || y.IsSubsetOf(x);
+    }
+
     private static ulong _vram;
 
     /// <summary>A maior memória de vídeo dedicada entre as placas (bytes; 0 = não deu para saber).</summary>

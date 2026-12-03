@@ -177,6 +177,11 @@ public sealed class Settings
     public string DonnieFlavor { get; set; } = "";
     /// <summary>Pré-compilação de shaders: pasta do jogo -> com qual versão do Victory foi feita.</summary>
     public Dictionary<string, PreloadRecord> Preloads { get; set; } = new();
+    /// <summary>
+    /// O "preparar antes de jogar" já foi pedido para esta pasta e port ("versão|placas e drivers"): uma vez só por
+    /// versão e driver, mesmo que tenha dado erro ou sido parado (sem isso, voltava a cada JOGAR).
+    /// </summary>
+    public Dictionary<string, string> PreloadAsked { get; set; } = new();
     /// <summary>Torrents da pasta Extras: infohash -> onde salvou e o que baixou.</summary>
     public Dictionary<string, TorrentRecord> Torrents { get; set; } = new();
     /// <summary>Torrents que a pessoa marcou "não perguntar de novo" (continua dando para baixar pelo botão lá em cima).</summary>
