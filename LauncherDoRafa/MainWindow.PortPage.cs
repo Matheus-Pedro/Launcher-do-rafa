@@ -215,7 +215,34 @@ public partial class MainWindow
                 Child = new TextBlock { Text = t, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(test ? "#FFD166" : "White")) },
             });
         }
-        if (_portHealth.TryGetValue(PortKey, out var health))
+        // o Donnie tem a caixa PLACA DE VÍDEO ao lado do MOD MENU, e a estabilidade não cabe mais ao lado dos botões:
+        // vai para a linha das etiquetas, com a mesma cor e o mesmo texto (no Donnie AMD sem partidas ainda, "NOVO")
+        if (IsDonnieAny)
+        {
+            PortPageHealthBox.IsVisible = false;
+            var known = _portHealth.TryGetValue(PortKey, out var dh) && dh.Sessions > 0;
+            var (dcolor, dlabel) = known ? HealthLook(dh.Rate, dh.Sessions) : ("#24D6C5", T("NOVO · juntando dados"));
+            var pill = new Border
+            {
+                Background = new SolidColorBrush(Color.Parse(dcolor)) { Opacity = 0.18 }, CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(8, 2), Margin = new Thickness(4, 0, 6, 2),
+                Child = new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6,
+                    Children =
+                    {
+                        new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Color.Parse(dcolor)), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center },
+                        new TextBlock { Text = dlabel, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center },
+                    },
+                },
+            };
+            ToolTip.SetTip(pill, known
+                ? F("Nos últimos 14 dias, de quem joga pelo launcher: {0} partidas, {1}% caíram ou não abriram (fechar o jogo cedo não conta).",
+                    dh.Sessions.ToString("N0", Tr.Culture), Math.Round(100 * dh.Rate))
+                : T("Ainda não há partidas suficientes deste pacote no painel do launcher: a estabilidade aparece aqui assim que chegarem."));
+            PortPageTags.Children.Add(pill);
+        }
+        else if (_portHealth.TryGetValue(PortKey, out var health))
         {
             var (color, label) = HealthLook(health.Rate, health.Sessions);
             PortPageHealth.Text = label;

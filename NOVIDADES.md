@@ -8,7 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
-- 🎛️ Donnie: a escolha NVIDIA / AMD agora fica numa caixa PLACA DE VÍDEO ao lado do MOD MENU, bem à vista, e avisa se a escolhida não é a do seu PC.
+- 🎛️ Donnie: a escolha NVIDIA / AMD agora fica numa caixa PLACA DE VÍDEO ao lado do MOD MENU, bem à vista, e avisa se a escolhida não é a do seu PC. A estabilidade ("Estável · 97% sem cair") passa para a linha das etiquetas do Donnie, onde cabe inteira; no Donnie AMD, enquanto não tem partidas, aparece "NOVO · juntando dados".
 
 ## v3.0.87 · 02/12/2026
 - 💜 De vez em quando (no máximo uma vez a cada 3 dias, nunca nas primeiras aberturas), um cartãozinho no canto lembra da caixinha com a conta real: quantos PCs jogaram pelo launcher nos últimos 30 dias e quanto isso daria de um PC de testes se cada um mandasse R$ 1. "Agora não" fecha, e o launcher continua grátis.
