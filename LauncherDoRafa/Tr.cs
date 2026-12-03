@@ -204,7 +204,7 @@ public static class Tr
         ["arrecadados de R$ {0}"] = ("raised of R$ {0} goal", "recaudados de R$ {0}", "собрано из R$ {0}"),
         ["1 doação"] = ("1 donation", "1 donación", "1 пожертвование"),
         ["{0} doações"] = ("{0} donations", "{0} donaciones", "{0} пожертвований"),
-        ["O que já chegou pela caixinha de Natal. Obrigado a todo mundo que ajudou! 💜"] = ("What has come in through the Christmas box so far. Thanks to everyone who helped! 💜", "Lo que ya llegó por la cajita de Navidad. ¡Gracias a todos los que ayudaron! 💜", "Сколько уже пришло в рождественскую копилку. Спасибо всем, кто помог! 💜"),
+        ["O que já chegou pela caixinha de Natal e pelos vídeos dos ports. Obrigado a todo mundo que ajudou! 💜"] = ("What has come in through the Christmas box and the port videos so far. Thanks to everyone who helped! 💜", "Lo que ya llegó por la cajita de Navidad y por los videos de los ports. ¡Gracias a todos los que ayudaron! 💜", "Сколько уже пришло через рождественскую копилку и видео портов. Спасибо всем, кто помог! 💜"),
         ["Não deu para reagir agora. Tente de novo daqui a pouco."] = ("Couldn't react right now. Try again in a bit.", "No se pudo reaccionar ahora. Inténtalo de nuevo en un rato.", "Сейчас не получилось отреагировать. Попробуй чуть позже."),
         ["MURAL"] = ("WALL", "MURAL", "СТЕНА"),
         ["Placas de 16 GB ou mais"] = ("Cards with 16 GB or more", "Tarjetas de 16 GB o más", "Видеокарты от 16 ГБ"),
