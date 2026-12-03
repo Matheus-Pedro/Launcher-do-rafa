@@ -1016,6 +1016,10 @@ public partial class MainWindow : Window
         if (IsFoxhound && !PreviewMode) await Task.Run(Foxhound.CloseIdleLauncher);
         if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
         if (PcBlockers().Count > 0) { OpenPcCheck(beforePlay: true); return; } // algo vermelho: avisa antes (dá para jogar mesmo assim)
+        // VIctory AMD, Donnie AMD e jaxe NVIDIA leem o executável do jogo no MicrosoftGame.Config da pasta do jogo: vazio
+        // ou sem a linha do executável, o script deles quebrava com "Exceção ao chamar Match ... Valor não pode ser nulo"
+        // (report #26, 03/12). Aqui o aviso diz o que fazer.
+        if ((IsVamdLike || IsJaxeNv) && GameConfigProblem(_settings.GamePath) is { } why) { SetError(why, () => LaunchAsync(withMods, skipVersionCheck)); return; }
         if (withMods && !skipVersionCheck && ShowModVersionAdvice()) return; // tem uma versão mais estável para o mod menu
         if (NeedsPreloadBeforePlay())
         {
@@ -1902,6 +1906,31 @@ public partial class MainWindow : Window
     }
 
     private const string StopIcon = "M3,3 H13 V13 H3 Z";
+
+    private int _hiddenTick;
+    private DateTime? _noWindowSince;
+    private bool _noWindowShown;
+
+    /// <summary>
+    /// O port rodando sem janela nenhuma (Discord, 03/12: "O jogo está aberto" com o Donnie sumido do Gerenciador de
+    /// Tarefas na lista de aplicativos; report #17, Donnie AMD "funciona em segundo plano"). Depois de 2 minutos aberto e 1
+    /// minuto sem janela, o status diz isso e lembra do FECHAR O JOGO; a janela voltando, volta ao normal. A cada 10 s.
+    /// </summary>
+    private void CheckHiddenGame()
+    {
+        if (++_hiddenTick % 5 != 0 || !_gameSeen || DateTime.Now - _gameSeenAt < TimeSpan.FromMinutes(2) || _portLoadingShown) return;
+        if (GameSplash.HasGameWindow(GamePids()))
+        {
+            _noWindowSince = null;
+            if (_noWindowShown) { _noWindowShown = false; SetGameRunning(); }
+            return;
+        }
+        _noWindowSince ??= DateTime.Now;
+        if (_noWindowShown || DateTime.Now - _noWindowSince < TimeSpan.FromMinutes(1)) return;
+        _noWindowShown = true;
+        SetGameRunning(F("O {0} está aberto, mas sem janela: pode ter travado ao abrir. Clique em FECHAR O JOGO para encerrar e depois abra de novo.", EngineName));
+        StatusDot.Fill = Yellow;
+    }
     private DateTime _closeAskedAt = DateTime.MinValue;
     /// <summary>A pessoa fechou o jogo pelo launcher: a partida não conta como queda.</summary>
     private bool _userClosedGame;
@@ -1973,7 +2002,7 @@ public partial class MainWindow : Window
             _gameGoneSince = null;
             _gameSeen = GameRunningCheap();
             // o programa do port já abre no JOGAR (Victory, sixmoon): a partida começa agora, não "quando aparecer"
-            if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); }
+            if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); _noWindowSince = null; _noWindowShown = false; }
         }
         if (_gameWatch is not null) return;
         _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
@@ -1990,7 +2019,7 @@ public partial class MainWindow : Window
             _gameSeen |= running;
             if (running)
             {
-                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); } // a partida começa no jogo de verdade
+                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); _noWindowSince = null; _noWindowShown = false; } // a partida começa no jogo de verdade
                 _gameGap = false;
                 _gameGoneSince = null; // voltou (um reinício dele mesmo): a mesma partida continua
                 // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
@@ -2006,6 +2035,7 @@ public partial class MainWindow : Window
                         _fpsSamples.Add(cap);
                 }
                 GameUsage.Tick(GamePids()); // RAM e memória de vídeo do jogo, a cada 10 s, fora desta thread
+                CheckHiddenGame();
                 if (IsWhiplash) MemoryGuardTick(); // o Whiplash reserva 30 a 45 GB: fecha antes de o Windows travar
                 if (IsMandy || IsJaxeNv) UpdatePortLoading(); // o "warm" do mandy (e o do jaxe NVIDIA) aparece como jogo: mostra a preparação dele
                 if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
@@ -2632,6 +2662,22 @@ public partial class MainWindow : Window
     /// O launcher do VIctory AMD (jaxe.ps1, ou VIctory.ps1 nas versões antigas): "-NoGui" abre o jogo, "-Warm" só
     /// pré-compila, "" abre a janela de opções dele. Antes, põe a pasta do jogo no jaxe.ini (victory.ini) dele.
     /// </summary>
+    /// <summary>O MicrosoftGame.Config da pasta do jogo falta, está vazio ou não diz qual é o executável (null = tudo certo).</summary>
+    private static string? GameConfigProblem(string game)
+    {
+        try
+        {
+            var cfg = System.IO.Path.Combine(game, "MicrosoftGame.Config");
+            if (!File.Exists(cfg))
+                return T("Falta o arquivo MicrosoftGame.Config na pasta do jogo. Ele vem com o jogo: confira se a pasta escolhida é a do jogo (a que tem o game_scarlett_master.exe) ou copie o jogo de novo.");
+            var text = File.ReadAllText(cfg);
+            if (!System.Text.RegularExpressions.Regex.IsMatch(text, @"<Executable\s+Name=""[^""]+"""))
+                return T("O arquivo MicrosoftGame.Config da pasta do jogo está vazio ou estragado (sem o nome do executável). Copie esse arquivo de novo do jogo original e clique em JOGAR.");
+            return null;
+        }
+        catch { return null; } // sem conseguir ler: o port tenta como antes
+    }
+
     private Process? StartVamd(string mode)
     {
         var dir = VamdDir;

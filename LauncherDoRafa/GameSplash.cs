@@ -133,6 +133,33 @@ public static class GameSplash
     public static double? ReadFps(IEnumerable<int> gamePids) => ReadCaption(gamePids)?.Fps;
 
     /// <summary>
+    /// Algum programa do jogo tem uma janela visível de tamanho de jogo (minimizada também conta)? Sem janela nenhuma, o
+    /// port está rodando escondido: travou ao abrir, ou a janela nunca apareceu. Só lê a lista de janelas do Windows.
+    /// </summary>
+    public static bool HasGameWindow(IEnumerable<int> gamePids)
+    {
+        if (!OperatingSystem.IsWindows()) return true;
+        try
+        {
+            var pids = gamePids.Select(p => (uint)p).ToHashSet();
+            if (pids.Count == 0) return true; // sem os processos (o launcher abriu depois do jogo): não dá para saber
+            var found = false;
+            EnumWindows((hwnd, _) =>
+            {
+                GetWindowThreadProcessId(hwnd, out var pid);
+                if (!pids.Contains(pid) || !IsWindowVisible(hwnd)) return true;
+                var cls = new StringBuilder(64);
+                GetClassName(hwnd, cls, cls.Capacity);
+                if (cls.ToString() is "ConsoleWindowClass" or "PseudoConsoleWindow") return true; // a janela preta do port não é o jogo
+                found = true;
+                return false;
+            }, IntPtr.Zero);
+            return found;
+        }
+        catch { return true; }
+    }
+
+    /// <summary>
     /// O FPS e quantos desenhos por quadro ("... 45 fps 22.1 ms/frame 1830 draws/frame") do título da janela do jogo.
     /// Os desenhos dizem se o mundo está na tela: menu e tela de carregamento desenham bem menos. Com a geração de
     /// quadros ligada o port escreve as duas: "13 fps (frame gen 39 fps)". Fps é sempre o do jogo (o primeiro número);
@@ -372,8 +399,8 @@ public static class GameSplash
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
