@@ -820,6 +820,11 @@ function viewVersions(rows) {
     { key: "short", title: "FECHOU CEDO", num: true, cell: r => el("span", { class: "muted", text: fmt(r.short) }) },
     { key: "crashed", title: "CAIU", num: true },
     { key: "failed", title: "NÃO ABRIU", num: true },
+    { key: "fps", title: "FPS EM JOGO", num: true, cell: r => r.fps == null ? el("span", { class: "muted", text: "–" }) : el("b", { text: fmt(Math.round(r.fps)) }) },
+    { key: "fps_fg", title: "COM FRAME GEN", num: true, cell: fgCell },
+    { key: "minutes", title: "MIN JOGANDO", num: true },
+    { key: "ram_game", title: "RAM DO JOGO", num: true, cell: r => gbCell(r.ram_game) },
+    { key: "vram_game", title: "VRAM USADA", num: true, cell: r => gbCell(r.vram_game) },
     { key: "last", title: "ÚLTIMA", num: true, cell: r => el("span", { class: "muted", text: ago(r.last) }) },
   ], rows, { key: "sessions", dir: "desc" }));
   return card;

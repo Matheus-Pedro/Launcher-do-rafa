@@ -724,7 +724,7 @@ def summary(days=30, limit=60):
                    COUNT(*) AS sessions, SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashes,
                    ROUND(AVG(vram), 0) AS vram, ROUND(AVG(ram), 0) AS ram
             FROM sessions WHERE ts>=? GROUP BY gpu_key, port ORDER BY pcs DESC, sessions DESC LIMIT 400""", (since,))]
-        played = c.execute("""SELECT gpu, gpu_key, port, pc, fps_avg, fps_low, fps_fg, minutes, samples, active_minutes, settings,
+        played = c.execute("""SELECT gpu, gpu_key, port, version, pc, fps_avg, fps_low, fps_fg, minutes, samples, active_minutes, settings,
                                      ram_game, commit_game, vram_game, ram_free_min, commit_free_min FROM sessions
                               WHERE ts>=? AND result IN ('ok','caiu')""", (since,)).fetchall()
         # FPS, FPS mínimo e minutos: média de cada PC, depois entre os PCs (abrir o jogo muitas vezes não pesa mais)
@@ -779,6 +779,17 @@ def summary(days=30, limit=60):
                    MAX(ts) AS last
             FROM sessions WHERE ts>=? AND version != '' GROUP BY port, version
             ORDER BY sessions DESC LIMIT 60""", (since,))]
+        # o desempenho de cada versão (as partidas que jogaram): FPS em jogo e com geração de quadros por PC, minutos
+        # jogados e a memória que o jogo usou. Para comparar uma versão nova com as anteriores do mesmo port pelo que
+        # não depende de como as quedas são contadas.
+        by_ver = {}
+        for p in played:
+            by_ver.setdefault((p["port"], p["version"]), []).append(p)
+        for v in versions:
+            rows = by_ver.get((v["port"], v["version"]), [])
+            v["fps"], v["fps_low"], v["minutes"], v["fps_pcs"] = _per_pc(rows)
+            v["fps_fg"] = _per_pc_fg(rows)
+            v.update(_usage(rows))
         # por dia (horário de Brasília): PCs diferentes e partidas
         daily = [dict(r) for r in c.execute("""
             SELECT date(ts, 'unixepoch', '-3 hours') AS day, COUNT(DISTINCT pc) AS pcs, COUNT(*) AS sessions,
