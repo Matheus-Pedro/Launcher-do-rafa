@@ -620,6 +620,7 @@ public partial class MainWindow : Window
             }, port);
             _settings.Save();
             ApplyDefaultPreset(); // port novo: já com o preset de todos os ports
+            if (IsDonnie) _ = RefreshDonnieMenuAsync(); // as opções do F1 da versão instalada
             SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
         }
         catch (OperationCanceledException) { }

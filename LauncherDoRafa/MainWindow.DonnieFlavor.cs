@@ -36,9 +36,30 @@ public partial class MainWindow
         ShowDonnieFlavor();
     }
 
+    /// <summary>
+    /// O CONFIGURAR do Donnie NVIDIA com as opções do F1 do donnie.exe instalado (DonnieMenu): pede a lista quando o
+    /// .exe mudou e refaz o painel se ela mudou.
+    /// </summary>
+    private async Task RefreshDonnieMenuAsync()
+    {
+        if (!IsDonnie || PreviewMode) return;
+        try
+        {
+            if (ResolveLaunchExe() is not { } exe) return;
+            if (await DonnieMenu.RefreshAsync(exe, _cts.Token) && IsDonnie)
+            {
+                BuildSettingsPanel();
+                LoadSettingsIntoCombos();
+                UpdateSettingsVisibility();
+            }
+        }
+        catch { /* fica a lista que já tinha */ }
+    }
+
     /// <summary>A troca aparece só no Donnie, com o pacote aberto em rosa (a cor da marca).</summary>
     private void ShowDonnieFlavor()
     {
+        if (IsDonnie) _ = RefreshDonnieMenuAsync();
         DonnieFlavorBar.IsVisible = IsDonnieAny;
         if (!IsDonnieAny) return;
         DonnieFlavorLabel.Text = T("Donnie para:");

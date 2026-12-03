@@ -53,8 +53,8 @@ public static class Donnie
 
 /// <summary>
 /// Lê e grava o mesmo arquivo que o menu F1 do Donnie usa: donnie-settings.txt na pasta do Donnie. As opções e os
-/// valores são os do F1 (os mesmos do sixmoon, com DONNIE_ no lugar de SIXMOON_); o primeiro valor de cada uma é o
-/// padrão dele. As outras (luz, velocidade, teclas) continuam só no F1, dentro do jogo.
+/// valores são os do F1: a lista vem do próprio donnie.exe (DonnieMenu), com todas as abas do F1; a lista fixa abaixo
+/// só vale enquanto o Donnie não deu a dele (ainda não instalado, ou uma versão antiga).
 /// </summary>
 public static class DonnieSettings
 {
@@ -64,7 +64,10 @@ public static class DonnieSettings
 
     private static readonly SettingsFile File = new(() => FilePath, "DONNIE_");
 
-    public static readonly VictoryOption[] Options =
+    /// <summary>As opções do CONFIGURAR: as do F1 do donnie.exe instalado, ou a lista fixa.</summary>
+    public static VictoryOption[] Options => DonnieMenu.Options ?? Fixed;
+
+    private static readonly VictoryOption[] Fixed =
     [
         new("DONNIE_MENU_DLSS", "DLSS", "Qualidade do upscaling da NVIDIA. OFF usa o do próprio jogo.",
             [("quality", "Quality"), ("balanced", "Balanced"), ("performance", "Performance"), ("ultraperformance", "Ultra Performance"),
@@ -87,7 +90,7 @@ public static class DonnieSettings
             OffOn, Section: "DESEMPENHO"),
         new("DONNIE_MOUSE_LOOK", "Mouse na câmera", "O mouse gira a câmera; botão esquerdo atira e o direito mira. As teclas mudam no F1, CONTROLES.",
             [("", "Desligado"), ("1", "Normal"), ("0.5", "Lento"), ("2", "Rápido")], Section: "CONTROLES"),
-        new("DONNIE_MNK", "Mouse e teclado", "Com ele ligado, o controle só funciona no F1. Com um controle de Xbox conectado, o launcher desliga sozinho.", OffOn),
+        new("DONNIE_MNK", "Mouse e teclado", "O jogo também aceita mouse e teclado; o controle continua funcionando junto.", OffOn),
         new("DONNIE_MOUSE_CAPTURE", "Prender o mouse na janela", "", OffOn),
         new("DONNIE_FULLSCREEN", "Tela cheia (sem borda)", "", OffOn, Section: "SISTEMA"),
         new("DONNIE_FPS_LINE", "FPS no topo da tela", "", [("0", "Desligado"), ("1", "Ligado")]),
@@ -105,8 +108,17 @@ public static class DonnieSettings
             o => file.TryGetValue(o.Var, out var v) && o.Values.Any(x => x.Value == v) ? v : o.Values[0].Value);
     }
 
-    /// <summary>Grava só o que mudou, mantendo as opções avançadas do F1.</summary>
-    public static void Save(IReadOnlyDictionary<string, string> changed) => File.Save(changed);
+    /// <summary>
+    /// Grava só o que mudou, mantendo as opções avançadas do F1. Uma opção das abas que o modo do F1 trava (imagem,
+    /// luz, velocidade) mudada aqui volta o modo a Personalizado, como no F1: senão o F1 seguiria dizendo
+    /// "Equilibrado" com valores que não são os dele.
+    /// </summary>
+    public static void Save(IReadOnlyDictionary<string, string> changed)
+    {
+        if (changed.Keys.Any(DonnieMenu.LockedByMode) && File.Read().LastOrDefault(p => p.Key == DonnieMenu.ModeVar).Value is { Length: > 0 })
+            changed = new Dictionary<string, string>(changed) { [DonnieMenu.ModeVar] = "" };
+        File.Save(changed);
+    }
 
     /// <summary>Volta tudo ao padrão do Donnie (apaga o arquivo; a configuração recomendada dele pergunta de novo).</summary>
     public static void Reset() => File.Reset();
