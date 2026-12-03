@@ -1468,6 +1468,23 @@
         </Border>
       </Border>
       <!-- ===================== BACKUP DOS SAVES ===================== -->
+      <!-- ===================== AVISO DA CAIXINHA (de vez em quando, no canto; não trava nada: MainWindow.DonateNudge) ===================== -->
+      <Border x:Name="DonateNudge" IsVisible="False" ZIndex="25" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,22"
+              Width="390" Background="#F50E0620" BorderBrush="#66FF2F93" BorderThickness="1" CornerRadius="14" Padding="16,12,16,14">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="DonateNudgeTitle" Text="Uma ajudinha?" FontWeight="Bold" FontSize="13" Foreground="#FF7AA2" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" x:Name="DonateNudgeCloseBtn" Classes="ghost" Content="✕" FontSize="11" Padding="7,2"/>
+          </Grid>
+          <TextBlock x:Name="DonateNudgeText" TextWrapping="Wrap" FontSize="12" LineHeight="17" Foreground="#E6FFFFFF"/>
+          <ProgressBar x:Name="DonateNudgeBar" Height="6" Minimum="0" Maximum="100" Foreground="#FF2F93" Background="#26FFFFFF"/>
+          <TextBlock x:Name="DonateNudgeNote" FontSize="10.5" Foreground="#99FFFFFF" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="DonateNudgeLaterBtn" Classes="ghost" Content="AGORA NÃO" FontSize="11" Padding="12,5"/>
+            <Button x:Name="DonateNudgeGoBtn" Classes="ghost" Content="QUERO AJUDAR" FontSize="11" FontWeight="Bold" Padding="14,5" Background="#FF2F93"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
       <!-- ===================== CAIXINHA DE NATAL (Pix com o valor escolhido; ninguém é obrigado) ===================== -->
       <Border x:Name="DonateOverlay" IsVisible="False" Background="#CC05010C" ZIndex="30">
         <Border Width="640" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#FA0E0620" BorderBrush="#55FF6B9D"

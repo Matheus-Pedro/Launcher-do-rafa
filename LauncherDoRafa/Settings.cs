@@ -241,6 +241,10 @@ public sealed class Settings
     /// <summary>A barra lateral recolhida (só os ícones).</summary>
     public bool SidebarCollapsed { get; set; }
     public DateTime? StarsNagLast { get; set; }
+
+    /// <summary>O aviso da caixinha (MainWindow.DonateNudge): quando apareceu por último e quantas vezes o launcher abriu.</summary>
+    public DateTime? DonateNudgeLast { get; set; }
+    public int DonateNudgeOpens { get; set; }
     /// <summary>Quantas vezes o alerta já apareceu depois do "JÁ DEI ESTRELA" (os lembretes de agradecimento).</summary>
     public int StarsNagAfterDone { get; set; }
     /// <summary>Depois do "JÁ DEI ESTRELA": quantas vezes o launcher abriu desde o último alerta (volta a cada 5).</summary>
