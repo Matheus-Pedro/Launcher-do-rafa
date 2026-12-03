@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🛠️ VIctory AMD, Donnie AMD e jaxe NVIDIA: com o arquivo MicrosoftGame.Config da pasta do jogo faltando ou vazio, o launcher agora explica o que fazer, em vez de o port abrir uma janela de erro em inglês.
+
 - 👻 Quando o port fica aberto escondido, sem janela (travou ao abrir), o launcher agora avisa e lembra do botão FECHAR O JOGO, em vez de só dizer "O jogo está aberto".
 
 ## v3.0.97 · 03/12/2026

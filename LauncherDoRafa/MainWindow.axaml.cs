@@ -1016,6 +1016,10 @@ public partial class MainWindow : Window
         if (IsFoxhound && !PreviewMode) await Task.Run(Foxhound.CloseIdleLauncher);
         if (SaveBackups.GameRunning()) { SetGameRunning(); return; }
         if (PcBlockers().Count > 0) { OpenPcCheck(beforePlay: true); return; } // algo vermelho: avisa antes (dá para jogar mesmo assim)
+        // VIctory AMD, Donnie AMD e jaxe NVIDIA leem o executável do jogo no MicrosoftGame.Config da pasta do jogo: vazio
+        // ou sem a linha do executável, o script deles quebrava com "Exceção ao chamar Match ... Valor não pode ser nulo"
+        // (report #26, 03/12). Aqui o aviso diz o que fazer.
+        if ((IsVamdLike || IsJaxeNv) && GameConfigProblem(_settings.GamePath) is { } why) { SetError(why, () => LaunchAsync(withMods, skipVersionCheck)); return; }
         if (withMods && !skipVersionCheck && ShowModVersionAdvice()) return; // tem uma versão mais estável para o mod menu
         if (NeedsPreloadBeforePlay())
         {
@@ -2658,6 +2662,22 @@ public partial class MainWindow : Window
     /// O launcher do VIctory AMD (jaxe.ps1, ou VIctory.ps1 nas versões antigas): "-NoGui" abre o jogo, "-Warm" só
     /// pré-compila, "" abre a janela de opções dele. Antes, põe a pasta do jogo no jaxe.ini (victory.ini) dele.
     /// </summary>
+    /// <summary>O MicrosoftGame.Config da pasta do jogo falta, está vazio ou não diz qual é o executável (null = tudo certo).</summary>
+    private static string? GameConfigProblem(string game)
+    {
+        try
+        {
+            var cfg = System.IO.Path.Combine(game, "MicrosoftGame.Config");
+            if (!File.Exists(cfg))
+                return T("Falta o arquivo MicrosoftGame.Config na pasta do jogo. Ele vem com o jogo: confira se a pasta escolhida é a do jogo (a que tem o game_scarlett_master.exe) ou copie o jogo de novo.");
+            var text = File.ReadAllText(cfg);
+            if (!System.Text.RegularExpressions.Regex.IsMatch(text, @"<Executable\s+Name=""[^""]+"""))
+                return T("O arquivo MicrosoftGame.Config da pasta do jogo está vazio ou estragado (sem o nome do executável). Copie esse arquivo de novo do jogo original e clique em JOGAR.");
+            return null;
+        }
+        catch { return null; } // sem conseguir ler: o port tenta como antes
+    }
+
     private Process? StartVamd(string mode)
     {
         var dir = VamdDir;
