@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🔤 Donnie: os acentos do CONFIGURAR voltaram ao normal ("Geração", não "GeraÃ§Ã£o"). O launcher lia as opções do Donnie na codificação errada.
+
 ## v3.0.92 · 03/12/2026
 
 - 🧾 REPORTAR: o report agora leva também o log da última partida que o port grava na pasta dele. No VIctory AMD, no Donnie e no Donnie AMD o report chegava só com o começo da abertura, sem o motivo de o jogo ter fechado.

@@ -20,9 +20,17 @@ public static class DonnieMenu
 
     private static string CachePath => Path.Combine(Donnie.Home, "launcher-menu.json");
 
+    /// <summary>
+    /// O começo do "stamp" das listas lidas em UTF-8. As de antes (launcher 3.0.92 e anteriores) foram lidas na página de
+    /// código do Windows e ficaram com "GeraÃ§Ã£o" no lugar de "Geração" (report #23 do painel, 03/12): sem ele, a
+    /// lista guardada não vale e é pedida de novo ao donnie.exe.
+    /// </summary>
+    private const string Utf8Stamp = "u8:";
+
     private static VictoryOption[]? _options;
     private static HashSet<string> _locked = [];
     private static string _lang = "";
+    private static DateTime _staleCache;
 
     /// <summary>As opções do F1 no idioma do launcher, ou null sem a lista (aí vale a fixa).</summary>
     public static VictoryOption[]? Options
@@ -32,7 +40,11 @@ public static class DonnieMenu
             if (_options is not null && _lang == Tr.Lang) return _options;
             try
             {
-                if (File.Exists(CachePath)) Parse(File.ReadAllText(CachePath));
+                if (!File.Exists(CachePath)) return null;
+                var when = File.GetLastWriteTimeUtc(CachePath);
+                if (when == _staleCache) return null; // a guardada é da leitura antiga: não lê de novo a cada opção
+                Parse(File.ReadAllText(CachePath));
+                if (_options is null) _staleCache = when;
             }
             catch { _options = null; }
             return _options;
@@ -50,7 +62,7 @@ public static class DonnieMenu
     {
         if (!OperatingSystem.IsWindows() || !File.Exists(exe)) return false;
         var info = new FileInfo(exe);
-        var stamp = $"{info.Length}:{info.LastWriteTimeUtc.Ticks}";
+        var stamp = $"{Utf8Stamp}{info.Length}:{info.LastWriteTimeUtc.Ticks}";
         try
         {
             if (File.Exists(CachePath) && JsonDocument.Parse(File.ReadAllText(CachePath)).RootElement.TryGetProperty("stamp", out var s) && s.GetString() == stamp)
@@ -60,6 +72,8 @@ public static class DonnieMenu
         var psi = new ProcessStartInfo(exe, "launcher-data")
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            // o donnie.exe escreve em UTF-8; sem isso o .NET lê na página de código do Windows e os acentos viram "Ã§"
+            StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8,
             WorkingDirectory = Path.GetDirectoryName(exe)!,
         };
         PortEnv.Clean(psi, Donnie.Key);
@@ -100,6 +114,12 @@ public static class DonnieMenu
     private static void Parse(string text)
     {
         using var doc = JsonDocument.Parse(text);
+        // uma lista guardada antes da leitura em UTF-8 tem os acentos estragados: vale a lista fixa até a nova chegar
+        if (!doc.RootElement.TryGetProperty("stamp", out var st) || st.GetString()?.StartsWith(Utf8Stamp) != true)
+        {
+            _options = null;
+            return;
+        }
         var menu = doc.RootElement.GetProperty("menu");
         var tabs = menu.GetProperty("tabs").EnumerateArray().Select(Pick).ToArray();
         var items = new List<(int Tab, int Order, VictoryOption Option)>();
