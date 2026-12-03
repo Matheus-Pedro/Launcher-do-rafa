@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.93 · 03/12/2026
+
 - 🔤 Donnie: os acentos do CONFIGURAR voltaram ao normal ("Geração", não "GeraÃ§Ã£o"). O launcher lia as opções do Donnie na codificação errada.
 
 ## v3.0.92 · 03/12/2026
