@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.88 · 03/12/2026
 - 🛠️ LDR Menu, pelos erros que o painel registrou: as opções de VEÍCULO funcionam no veículo do seu lado (antes só dentro dele: o erro mais comum do menu), o teleporte para o marcador leva o veículo junto (antes pedia para sair dele), criar um veículo estando dentro de outro passa você para o novo, "Eu mesmo" sem ter trocado de personagem avisa em vez de dar erro, e uma arma que o jogo não deixa carregar dá um aviso. Vale a partir da próxima versão do mod menu.
 - 🎛️ Donnie: a escolha NVIDIA / AMD agora fica numa caixa PLACA DE VÍDEO ao lado do MOD MENU, bem à vista, e avisa se a escolhida não é a do seu PC. A estabilidade ("Estável · 97% sem cair") passa para a linha das etiquetas do Donnie, onde cabe inteira; no Donnie AMD, enquanto não tem partidas, aparece "NOVO · juntando dados".
 
