@@ -9,6 +9,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧰 LDR Menu e Z-ROX mais firmes: os arquivos do menu (lugares salvos, idioma, registro) agora ficam ao lado do .exe do port, gravados direto pelo Windows. No Whiplash NVIDIA, que não deixa o jogo gravar na pasta dele, o menu não guardava nada e não dava para saber se tinha ligado; nos ports em subpasta, o idioma escolhido no launcher não chegava ao menu. Os lugares que você já salvou são levados para o lugar novo.
+- 🧰 LDR Menu e Z-ROX: em alguns PCs o menu não ligava por "sem memória livre perto do jogo" ou "não deu para reservar a memória". Agora ele procura num espaço maior e tenta o trecho seguinte antes de desistir. Vale a partir da próxima versão do mod menu.
+
 ## v3.0.89 · 03/12/2026
 - 🖼️ Donnie AMD com a arte do Donnie também na biblioteca: a capa e o banner do cartão "Continuar" (antes só o Donnie NVIDIA tinha).
 

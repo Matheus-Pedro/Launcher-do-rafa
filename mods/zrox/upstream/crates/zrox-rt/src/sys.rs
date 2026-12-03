@@ -25,6 +25,44 @@ macro_rules! imp {
     }};
 }
 
+/// A file function of the HOST's own kernel32, not the game's import of it (Launcher do Rafa, 03/12/2026).
+///
+/// Inside a compatibility layer the game's imports are the layer's own versions: its `GetModuleFileNameW(NULL)`
+/// answers the GAME's path (not the running program's) and its file functions may refuse writes under the game's
+/// folder (Whiplash NVIDIA makes the whole package read-only to the title: the mod ran without `zrox.log`, saved
+/// places or a chosen language, and the launcher's panel counted it as not running in 82% of the long sessions).
+/// The mod's own files (log, `zrox.toml`, `mods\<name>\store.txt`) are not the game's: they go through Windows
+/// itself, beside the program that is really running (the port's .exe, where the launcher writes `zrox.toml`).
+/// Resolved once from the loaded kernelbase/kernel32 ([`crate::win32`]); where that is not possible (a host test,
+/// another platform) the game's import is used, as before.
+macro_rules! host_or {
+    ($name:literal, $fallback:expr, fn($($a:ty),*) $(-> $r:ty)?) => {{
+        use core::sync::atomic::{AtomicUsize, Ordering};
+        static CACHE: AtomicUsize = AtomicUsize::new(0);
+        let mut f = CACHE.load(Ordering::Relaxed);
+        if f == 0 {
+            f = host_proc($name).unwrap_or(1);
+            CACHE.store(f, Ordering::Relaxed);
+        }
+        if f > 1 {
+            // SAFETY: the host's export of this name; the signature is the documented one.
+            #[allow(unused_unsafe)]
+            Some(unsafe { core::mem::transmute::<usize, unsafe extern "system" fn($($a),*) $(-> $r)?>(f) })
+        } else {
+            $fallback
+        }
+    }};
+}
+
+/// `name` in the host's kernelbase.dll, else kernel32.dll (the address, never 0 or 1).
+fn host_proc(name: &str) -> Option<usize> {
+    // SAFETY: a walk of this process's own loaded modules; `None` off Windows x64.
+    let p = unsafe {
+        crate::win32::resolve_proc("kernelbase.dll", name).or_else(|| crate::win32::resolve_proc("kernel32.dll", name))
+    }?;
+    Some(p as usize).filter(|&a| a > 1)
+}
+
 // --- CRT -------------------------------------------------------------------------------------------
 
 /// Ends the process through the CRT's `abort`.
@@ -269,7 +307,7 @@ unsafe impl Send for File {}
 impl File {
     fn open(path: &WidePath, access: u32, disposition: u32) -> Option<Self> {
         let h = unsafe {
-            imp!(CREATE_FILE_W: fn(*const u16, u32, u32, *mut c_void, u32, u32, Handle) -> Handle)(
+            host_or!("CreateFileW", Some(imp!(CREATE_FILE_W: fn(*const u16, u32, u32, *mut c_void, u32, u32, Handle) -> Handle)), fn(*const u16, u32, u32, *mut c_void, u32, u32, Handle) -> Handle).unwrap()(
                 path.0.as_ptr(),
                 access,
                 FILE_SHARE_ALL,
@@ -291,7 +329,7 @@ impl File {
     pub fn write(&mut self, data: &[u8]) -> bool {
         let mut written = 0u32;
         let ok = unsafe {
-            imp!(WRITE_FILE: fn(Handle, *const u8, u32, *mut u32, *mut c_void) -> i32)(
+            host_or!("WriteFile", Some(imp!(WRITE_FILE: fn(Handle, *const u8, u32, *mut u32, *mut c_void) -> i32)), fn(Handle, *const u8, u32, *mut u32, *mut c_void) -> i32).unwrap()(
                 self.0,
                 data.as_ptr(),
                 data.len() as u32,
@@ -303,13 +341,13 @@ impl File {
     }
 
     pub fn flush(&mut self) {
-        unsafe { imp!(FLUSH_FILE_BUFFERS: fn(Handle) -> i32)(self.0) };
+        unsafe { host_or!("FlushFileBuffers", Some(imp!(FLUSH_FILE_BUFFERS: fn(Handle) -> i32)), fn(Handle) -> i32).unwrap()(self.0) };
     }
 }
 
 impl Drop for File {
     fn drop(&mut self) {
-        unsafe { imp!(CLOSE_HANDLE: fn(Handle) -> i32)(self.0) };
+        unsafe { host_or!("CloseHandle", Some(imp!(CLOSE_HANDLE: fn(Handle) -> i32)), fn(Handle) -> i32).unwrap()(self.0) };
     }
 }
 
@@ -321,7 +359,7 @@ pub fn read_file(path: &WidePath, max: usize) -> Option<Vec<u8>> {
     loop {
         let mut n = 0u32;
         let ok = unsafe {
-            imp!(READ_FILE: fn(Handle, *mut u8, u32, *mut u32, *mut c_void) -> i32)(
+            host_or!("ReadFile", Some(imp!(READ_FILE: fn(Handle, *mut u8, u32, *mut u32, *mut c_void) -> i32)), fn(Handle, *mut u8, u32, *mut u32, *mut c_void) -> i32).unwrap()(
                 f.0,
                 buf.as_mut_ptr(),
                 buf.len() as u32,
@@ -338,11 +376,13 @@ pub fn read_file(path: &WidePath, max: usize) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The game executable's folder, UTF-16 with a trailing separator (empty if unknown).
+/// The folder of the program that is really running (the port's .exe; a patched game's own folder), UTF-16 with a
+/// trailing separator (empty if unknown). Asked of Windows itself ([`host_or`]): the layer's version answers the
+/// game's folder, where the launcher does not write `zrox.toml` and the mod may not be allowed to write.
 pub fn exe_dir() -> Vec<u16> {
     let mut buf = [0u16; 520];
     let n = unsafe {
-        imp!(GET_MODULE_FILE_NAME_W: fn(*mut c_void, *mut u16, u32) -> u32)(core::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32)
+        host_or!("GetModuleFileNameW", Some(imp!(GET_MODULE_FILE_NAME_W: fn(*mut c_void, *mut u16, u32) -> u32)), fn(*mut c_void, *mut u16, u32) -> u32).unwrap()(core::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32)
     } as usize;
     if n == 0 || n >= buf.len() {
         return Vec::new();
@@ -381,7 +421,7 @@ const ATTRIBUTE_DIRECTORY: u32 = 0x10;
 
 /// The file's attributes, `None` if it doesn't exist (or the game imports no `GetFileAttributesW`).
 pub fn file_attributes(path: &WidePath) -> Option<u32> {
-    let f = opt_imp!("GetFileAttributesW": fn(*const u16) -> u32)?;
+    let f = host_or!("GetFileAttributesW", opt_imp!("GetFileAttributesW": fn(*const u16) -> u32), fn(*const u16) -> u32)?;
     let a = unsafe { f(path.0.as_ptr()) };
     (a != INVALID_ATTRIBUTES).then_some(a)
 }
@@ -396,14 +436,14 @@ pub fn create_dir(path: &WidePath) -> bool {
     if is_dir(path) {
         return true;
     }
-    let Some(f) = opt_imp!("CreateDirectoryW": fn(*const u16, *mut c_void) -> i32) else { return false };
+    let Some(f) = host_or!("CreateDirectoryW", opt_imp!("CreateDirectoryW": fn(*const u16, *mut c_void) -> i32), fn(*const u16, *mut c_void) -> i32) else { return false };
     unsafe { f(path.0.as_ptr(), core::ptr::null_mut()) };
     is_dir(path)
 }
 
 /// Deletes a file. True if it is gone afterwards.
 pub fn delete_file(path: &WidePath) -> bool {
-    if let Some(f) = opt_imp!("DeleteFileW": fn(*const u16) -> i32) {
+    if let Some(f) = host_or!("DeleteFileW", opt_imp!("DeleteFileW": fn(*const u16) -> i32), fn(*const u16) -> i32) {
         unsafe { f(path.0.as_ptr()) };
     }
     file_attributes(path).is_none()
@@ -413,7 +453,7 @@ pub fn delete_file(path: &WidePath) -> bool {
 pub fn rename_replace(from: &WidePath, to: &WidePath) -> bool {
     const REPLACE_EXISTING: u32 = 1;
     const WRITE_THROUGH: u32 = 8;
-    let Some(f) = opt_imp!("MoveFileExW": fn(*const u16, *const u16, u32) -> i32) else { return false };
+    let Some(f) = host_or!("MoveFileExW", opt_imp!("MoveFileExW": fn(*const u16, *const u16, u32) -> i32), fn(*const u16, *const u16, u32) -> i32) else { return false };
     unsafe { f(from.0.as_ptr(), to.0.as_ptr(), REPLACE_EXISTING | WRITE_THROUGH) != 0 }
 }
 
@@ -450,9 +490,9 @@ pub struct DirEntry {
 
 /// The entries of the folder `dir` (`.` and `..` left out). `None` if it can't be listed.
 pub fn list_dir(dir: &WidePath) -> Option<Vec<DirEntry>> {
-    let first = opt_imp!("FindFirstFileW": fn(*const u16, *mut u8) -> Handle)?;
-    let next = opt_imp!("FindNextFileW": fn(Handle, *mut u8) -> i32)?;
-    let close = opt_imp!("FindClose": fn(Handle) -> i32)?;
+    let first = host_or!("FindFirstFileW", opt_imp!("FindFirstFileW": fn(*const u16, *mut u8) -> Handle), fn(*const u16, *mut u8) -> Handle)?;
+    let next = host_or!("FindNextFileW", opt_imp!("FindNextFileW": fn(Handle, *mut u8) -> i32), fn(Handle, *mut u8) -> i32)?;
+    let close = host_or!("FindClose", opt_imp!("FindClose": fn(Handle) -> i32), fn(Handle) -> i32)?;
     let mut pattern: Vec<u16> = dir.units().to_vec();
     if !matches!(pattern.last(), Some(&c) if c == b'\\' as u16 || c == b'/' as u16) {
         pattern.push(b'\\' as u16);
@@ -492,8 +532,8 @@ pub fn list_dir(dir: &WidePath) -> Option<Vec<DirEntry>> {
 
 /// `(size, last-write time)` of the file at `path` (no wildcards), `None` if it doesn't exist.
 pub fn file_stamp(path: &WidePath) -> Option<(u64, u64)> {
-    let first = opt_imp!("FindFirstFileW": fn(*const u16, *mut u8) -> Handle)?;
-    let close = opt_imp!("FindClose": fn(Handle) -> i32)?;
+    let first = host_or!("FindFirstFileW", opt_imp!("FindFirstFileW": fn(*const u16, *mut u8) -> Handle), fn(*const u16, *mut u8) -> Handle)?;
+    let close = host_or!("FindClose", opt_imp!("FindClose": fn(Handle) -> i32), fn(Handle) -> i32)?;
     let mut data = [0u8; 640];
     let h = unsafe { first(path.0.as_ptr(), data.as_mut_ptr()) };
     if h as isize == INVALID_HANDLE || h.is_null() {

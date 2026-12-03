@@ -39,6 +39,10 @@ use zrox_layout::game::SUPPORTED;
 use zrox_patch::pe::Pe;
 
 const SECTION: &str = ".zrox";
+/// Os blocos em que o Windows reserva memória (64 KiB).
+const GRAIN: usize = 0x1_0000;
+/// O começo do erro de uma reserva recusada (o launcher e o painel leem este texto).
+const RESERVE_FAILED: &str = "não deu para reservar a memória";
 
 /// O nome no log e o arquivo do log: com a feature `lrafa` esta DLL leva o LDR Menu (lrafa_menu.dll) em vez do
 /// trainer do Z-ROX (zrox_rafa.dll); o resto é igual.
@@ -136,6 +140,18 @@ unsafe fn start(info: *const TitleInfo) -> Result<(), String> {
         if let Err(e) = std::fs::create_dir_all(&store) {
             log(&format!("não deu para criar a pasta do mod ({e}): o que ele guarda não vai ficar salvo"));
         }
+        // Até 03/12/2026 o mod perguntava a pasta ao jogo e guardava o store.txt (lugares salvos, idioma escolhido,
+        // roupas) em <pasta do jogo>\mods\<mod>; agora é ao lado do .exe do port. O que já estava salvo vem junto,
+        // uma vez (só se aqui ainda não tem nenhum).
+        if let Some(old) = game.parent().map(|g| g.join("mods").join(MOD_NAME).join("store.txt")) {
+            let new = store.join("store.txt");
+            if old != new && old.is_file() && !new.exists() {
+                match std::fs::copy(&old, &new) {
+                    Ok(_) => log("o store.txt de antes (na pasta do jogo) veio para a pasta do port"),
+                    Err(e) => log(&format!("não deu para trazer o store.txt de antes ({e})")),
+                }
+            }
+        }
     }
 
     let base = info.image_base as usize;
@@ -148,10 +164,31 @@ unsafe fn start(info: *const TitleInfo) -> Result<(), String> {
     }
     let t = Instant::now();
     let first = link(&game, None)?;
-    let at = place(base, &first)?;
-    let rva = (at - base) as u32;
-    let link = if rva == first.section_rva { first } else { link(&game, Some(rva))? };
-    inject(base, &link)?;
+    // O lugar da seção: o primeiro trecho livre depois do jogo. Se o Windows recusar a reserva ali (outra thread do
+    // port pegou o trecho entre a consulta e a reserva: "não deu para reservar a memória", visto no painel), tenta o
+    // trecho livre seguinte, até 4 vezes, em vez de desistir do menu na primeira.
+    let mut from = (base + first.section_rva as usize).next_multiple_of(GRAIN);
+    let mut first = Some(first);
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        let size = first.as_ref().map_or(0, |l| l.section.len());
+        let at = place(base, from, size)?;
+        let rva = (at - base) as u32;
+        let linked = match first.take() {
+            Some(l) if rva == l.section_rva => l,
+            _ => link(&game, Some(rva))?,
+        };
+        match inject(base, &linked) {
+            Ok(()) => break,
+            Err(e) if tries < 4 && e.starts_with(RESERVE_FAILED) => {
+                log(&format!("{e}: tentando o trecho livre seguinte"));
+                from = at + GRAIN;
+                first = Some(linked);
+            }
+            Err(e) => return Err(e),
+        }
+    }
     log(&format!("{NAME} ligado em {:.1} s: F4 (ou RB + seta para a esquerda) abre o menu", t.elapsed().as_secs_f32()));
     Ok(())
 }
@@ -221,11 +258,11 @@ fn query(at: usize) -> Option<MEMORY_BASIC_INFORMATION> {
 
 /// O primeiro trecho livre (em blocos de 64 KiB) depois da imagem do jogo que cabe a seção, perto o bastante para os
 /// saltos de 32 bits do jogo alcançarem.
-fn place(base: usize, link: &Link) -> Result<usize, String> {
-    const GRAIN: usize = 0x1_0000;
-    let size = link.section.len();
-    let mut at = (base + link.section_rva as usize).next_multiple_of(GRAIN);
-    let limit = base + 0x6000_0000;
+fn place(base: usize, from: usize, size: usize) -> Result<usize, String> {
+    let mut at = from.next_multiple_of(GRAIN);
+    // Até onde os saltos de 32 bits alcançam nos dois sentidos (do jogo para a seção e de volta): 2 GiB menos uma
+    // folga. Era 1,5 GiB, e em alguns PCs não sobrava um trecho livre nesse espaço ("sem memória livre perto do jogo").
+    let limit = base + 0x7C00_0000;
     while at + size < limit {
         let Some(m) = query(at) else { break };
         let end = m.BaseAddress as usize + m.RegionSize;
@@ -260,7 +297,7 @@ fn inject(base: usize, link: &Link) -> Result<(), String> {
     // SAFETY: um trecho novo, exatamente em `at`, neste processo.
     let got = unsafe { VirtualAlloc(at as *const c_void, section.len(), MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE) };
     if got as usize != at {
-        return Err(format!("não deu para reservar a memória em {at:#x}; nada foi mudado"));
+        return Err(format!("{RESERVE_FAILED} em {at:#x}; nada foi mudado"));
     }
     // SAFETY: a memória que acabamos de reservar, do tamanho da seção.
     unsafe { std::ptr::copy_nonoverlapping(section.as_ptr(), at as *mut u8, section.len()) };
