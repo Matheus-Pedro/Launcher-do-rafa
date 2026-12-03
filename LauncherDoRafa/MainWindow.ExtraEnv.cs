@@ -25,7 +25,7 @@ public partial class MainWindow
         Darner.Key => ["DARNER_", "MIMALLOC_"],
         "mandy" => ["LEONIDA_", "MIMALLOC_"],
         "scarlett" => ["SCARLETT_", "MIMALLOC_"],
-        "vamd" => null,
+        "vamd" or Donnie.AmdKey => null, // o script deles tira as variáveis que herda
         "xmem" => null, // o run.sh dele tira as VICTORY_* que herda: as opções vão pelo CONFIGURAR (VAR=valor)
         _ => ["VICTORY_", "MIMALLOC_"], // Victory NVIDIA, XEN, cool_fox, foxhound (no foxhound sem o prefixo também vale)
     };
@@ -81,7 +81,7 @@ public partial class MainWindow
     /// <summary>Põe as variáveis extras do port no programa que vai abrir (o foxhound lê do launcher.ini dele).</summary>
     private void ApplyExtraEnv(ProcessStartInfo psi, string port)
     {
-        if (port is "foxhound" or "vamd" || psi.UseShellExecute) return;
+        if (port is "foxhound" or "vamd" or Donnie.AmdKey || psi.UseShellExecute) return;
         // o "play" do Darner apaga as DARNER_* do ambiente (menos as de pasta, placa, log e mouse): nele elas vão pelo --set
         var darnerPlay = port == Darner.Key && psi.ArgumentList.FirstOrDefault() == "play";
         foreach (var (k, v) in ParseExtraEnv(port, ExtraEnvText(port)).Ok)
@@ -91,7 +91,7 @@ public partial class MainWindow
         }
     }
 
-    private bool HasExtraEnv(string port) => port is not ("foxhound" or "vamd") && ParseExtraEnv(port, ExtraEnvText(port)).Ok.Count > 0;
+    private bool HasExtraEnv(string port) => port is not ("foxhound" or "vamd" or Donnie.AmdKey) && ParseExtraEnv(port, ExtraEnvText(port)).Ok.Count > 0;
 
     /// <summary>A seção AVANÇADO no fim do CONFIGURAR (fechada; abre num clique).</summary>
     private Control? BuildExtraEnvRow()

@@ -309,6 +309,12 @@ public static class ErrorReports
         if (t.Contains("+0x1ce6e13") || t.Contains("+0x29defb1"))
             return new KnownProblem("arquivos_jogo", Tr.T("O jogo parou ao conferir os próprios arquivos: algum arquivo .rpf da pasta do jogo está incompleto, zerado ou é de outra cópia. Baixe a pasta do jogo de novo (de uma cópia só, completa) ou troque os arquivos com defeito. Em SEU PC ESTÁ PRONTO? o launcher aponta quais."),
                 FixAction.None, "");
+        // 0x80000003 em +0x2219650 na abertura, a toda partida desde uma mudança de configuração: o perfil de console não
+        // aguenta o tamanho de imagem escolhido (no Series S, a imagem de 1920x1080 do DLAA; docs/crash-addresses.md do
+        // Victory e do Donnie). Report #14 do painel (Leila, 03/12): não abria mais desde o Alt+F4.
+        if (t.Contains("+0x2219650"))
+            return new KnownProblem("tamanho_imagem", Tr.T("O jogo parou na abertura porque o perfil de console não aguenta o tamanho de imagem escolhido (no Series S, a imagem 1920x1080 do DLAA). O launcher volta essa opção para 720p (ou as configurações do port para o padrão) e é só jogar de novo."),
+                FixAction.SceneSize, Tr.T("CORRIGIR A IMAGEM"));
         // cool_fox: cai 2 a 3 s depois de abrir, logo depois de a placa recusar pipelines do jogo ("host pipeline refused ...
         // 0x80070057"), lendo um ponteiro nulo em +0xb5a5f8. Painel, 25/11 a 02/12: 73 quedas em 34 PCs, quase todas em
         // placas mais antigas ou mais fracas (GTX 1650/1660/1080 Ti, RX 580/5600 XT/6600M). É do port: o que resolve é outro port.

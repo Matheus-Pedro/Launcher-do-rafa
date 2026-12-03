@@ -1172,6 +1172,12 @@
                     <Button Grid.Column="1" x:Name="PcCheckBtn" IsVisible="False" Classes="ghost" FontSize="9.5" Padding="8,2" Margin="8,0,0,0"
                             VerticalAlignment="Center" ToolTip.Tip="Seu PC está pronto? O que mais derruba o jogo, conferido no seu PC"/>
                   </Grid>
+                  <!-- o Donnie: a troca entre o pacote NVIDIA e o AMD (MainWindow.DonnieFlavor) -->
+                  <StackPanel x:Name="DonnieFlavorBar" IsVisible="False" Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                    <TextBlock x:Name="DonnieFlavorLabel" Text="Donnie para:" FontSize="11" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
+                    <Button x:Name="DonnieNvidiaBtn" Content="NVIDIA" Classes="ghost" FontSize="10" FontWeight="Bold" Padding="10,3"/>
+                    <Button x:Name="DonnieAmdBtn" Content="AMD" Classes="ghost" FontSize="10" FontWeight="Bold" Padding="10,3"/>
+                  </StackPanel>
                   <TextBlock x:Name="CompatHint" IsVisible="False" FontSize="10.5" Margin="0" TextWrapping="Wrap"/>
                   <TextBlock x:Name="PortPageStats" FontSize="11" Foreground="#B3FFFFFF" TextWrapping="Wrap"/>
                   <!-- a última partida neste port (fica só no PC): MainWindow.AfterGame -->

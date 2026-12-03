@@ -41,7 +41,7 @@ public partial class MainWindow
         _pcItems.Where(i => i.Level == PcItem.Bad && !_settings.PcCheckIgnored.Contains(PcIgnoreKey(i.Code))).ToList();
 
     /// <summary>A pasta onde o port escolhido grava (shaders, saves): é o disco que precisa de espaço.</summary>
-    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamd ? VamdDir : IsMandy ? Mandy.Home : IsScarlett ? Scarlett.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
+    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamdLike ? VamdDir : IsMandy ? Mandy.Home : IsScarlett ? Scarlett.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
 
     /// <summary>RAM e memória da placa de quem joga bem cada port (do servidor; uma vez por port nesta abertura).</summary>
     private readonly Dictionary<string, (double? RamLow, double? RamMid, double? VramLow, double? VramMid, int Pcs)?> _requirements = new();
@@ -371,6 +371,10 @@ public partial class MainWindow
             case FixAction.Rollback:
                 await RollbackAsync(PortKey);
                 return;
+            case FixAction.SceneSize:
+                PcCheckOverlay.IsVisible = false;
+                FixSceneSize();
+                return;
             case FixAction.PresetPerformance:
                 PcCheckOverlay.IsVisible = false;
                 ApplyLightPreset();
@@ -392,13 +396,48 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// A queda de +0x2219650 (o perfil de console não aguenta o tamanho de imagem): no arquivo do menu F1 do port, a
+    /// imagem do Series S de 1080 (DLAA) volta a 720, que é o que o docs/crash-addresses.md manda; sem essa linha, as
+    /// configurações do port voltam ao padrão.
+    /// </summary>
+    private void FixSceneSize()
+    {
+        var file = IsSixmoon ? SixmoonSettings.FilePath : IsDonnie ? DonnieSettings.FilePath : IsDarner ? DarnerSettings.FilePath
+            : IsLeila ? System.IO.Path.Combine(Leila.VictoryHome, "victory-settings.txt") : IsVictory ? VictorySettings.FilePath : null;
+        var changed = false;
+        try
+        {
+            if (file is not null && File.Exists(file))
+            {
+                var lines = File.ReadAllLines(file);
+                for (var i = 0; i < lines.Length; i++)
+                    if (System.Text.RegularExpressions.Regex.IsMatch(lines[i], @"^[A-Z]+_MENU_S_RES=1080\s*$"))
+                    {
+                        lines[i] = lines[i][..lines[i].IndexOf('=')] + "=720";
+                        changed = true;
+                    }
+                if (changed) File.WriteAllLines(file, lines);
+            }
+        }
+        catch { /* sem acesso: vai para o padrão */ }
+        if (!changed)
+        {
+            if (IsLeila && file is not null) try { File.Delete(file); } catch { /* fica o do launcher */ }
+            ResetSettings();
+            SettingsOverlay.IsVisible = false;
+        }
+        SetStatus(changed ? T("Pronto: a imagem do Series S voltou para 720p. Pode jogar.") : F("Pronto: as configurações do {0} voltaram ao padrão. Pode jogar.", EngineName), Green);
+    }
+
+    /// <summary>
     /// Para onde o "TROCAR" de um aviso leva: o port que menos cai na marca da placa do PC (VIctory AMD nas AMD, Victory
     /// NVIDIA nas NVIDIA). Sem saber a placa, o da outra marca do port escolhido.
     /// </summary>
     private string ChangePortTarget() => SuggestedGpu() switch
     {
-        "amd" => PortKey == "vamd" ? "amd" : "vamd",
-        "nvidia" => PortKey == "nvidia" ? Donnie.Key : "nvidia",
+        // o Donnie troca de pacote (NVIDIA <-> AMD), os outros vão para o port da marca que menos cai
+        "amd" => PortKey == Donnie.Key ? Donnie.AmdKey : PortKey == "vamd" ? "amd" : "vamd",
+        "nvidia" => PortKey == Donnie.AmdKey ? Donnie.Key : PortKey == "nvidia" ? Donnie.Key : "nvidia",
         _ => PortVendor == "amd" ? "nvidia" : "vamd",
     };
 

@@ -522,6 +522,11 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
         new(c.DonnieOwner, c.DonnieRepo, c.DonnieAssetName, LauncherDoRafa.Donnie.ExeName, c.DonnieMirrorTagPrefix, LauncherDoRafa.Donnie.Folder)
         { AssetFile = "donnie-{version}-windows.zip", UpstreamTagPrefix = c.DonnieTagPrefix };
 
+    /// <summary>O Donnie AMD fica em &lt;pasta do jogo&gt;\donnie-amd (o donnie.ps1, o donnie.exe, o FidelityFX e o D3D12).</summary>
+    public static PortSource DonnieAmd(Config c) =>
+        new(c.DonnieOwner, c.DonnieRepo, c.DonnieAssetName, LauncherDoRafa.VictoryAmd.DonnieExe, c.DonnieAmdMirrorTagPrefix, LauncherDoRafa.Donnie.AmdFolder)
+        { AssetFile = "donnie-amd-{version}-windows.zip", UpstreamTagPrefix = c.DonnieAmdTagPrefix };
+
     /// <summary>
     /// O Darner (o VIctory NVIDIA com o nome novo) fica em &lt;pasta do jogo&gt;\darner. A release traz só o darner.exe
     /// (um zip com ele também serve); as versões de teste ficam de fora.

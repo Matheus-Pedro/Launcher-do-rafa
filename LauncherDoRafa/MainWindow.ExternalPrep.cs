@@ -144,7 +144,7 @@ public partial class MainWindow
         _prepProc = null;
         // foxhound e VIctory AMD fecham sozinhos quando terminam: código 0 = pronto. mandy e ScarlettPort esperam o
         // Enter da pessoa (a janela deles já disse se ficou pronto); fechar a janela só encerra o acompanhamento.
-        var closesItself = port is "foxhound" or "vamd";
+        var closesItself = port is "foxhound" or "vamd" or Donnie.AmdKey;
         var ok = code == 0;
         if (closesItself && ok && _prepKey.Length > 0 && _prepTag.Length > 0)
         {

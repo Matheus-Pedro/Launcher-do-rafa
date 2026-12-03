@@ -340,9 +340,9 @@ public partial class MainWindow
                 files = [Foxhound.PrepareLog];
                 dirs.Add((Foxhound.LogDir, "foxhound-*.log"));
                 break;
-            case "vamd": // a preparação e o jogo (saída e erros) e o log do jogo em logs\run-<hora>.log
-                files = [GameLogFile("vamd-preparo"), GameLogFile("vamd-preparo-erros"), GameLogFile("vamd"), GameLogFile("vamd-erros")];
-                if (PortLogDir("vamd") is { } vl) dirs.Add((vl, "run-*.log"));
+            case "vamd" or Donnie.AmdKey: // a preparação e o jogo (saída e erros) e o log do jogo em logs\run-<hora>.log
+                files = [GameLogFile(port + "-preparo"), GameLogFile(port + "-preparo-erros"), GameLogFile(port), GameLogFile(port + "-erros")];
+                if (PortLogDir(port) is { } vl) dirs.Add((vl, "run-*.log"));
                 break;
             case "xmem": // o run.sh grava cada partida em local\run\<modo>-<hora>.log
                 dirs.Add((Xmem.LogDir, "*.log"));

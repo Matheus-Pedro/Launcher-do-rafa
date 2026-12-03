@@ -119,6 +119,7 @@ public partial class MainWindow
             "coolfox" => System.IO.Path.Combine(game, CoolFox.Folder),
             "foxhound" => Foxhound.InstallDir(game),
             "vamd" => System.IO.Path.Combine(game, VictoryAmd.Folder),
+            Donnie.AmdKey => System.IO.Path.Combine(game, Donnie.AmdFolder),
             "mandy" => System.IO.Path.Combine(game, Mandy.Folder),
             "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
             "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
@@ -151,7 +152,7 @@ public partial class MainWindow
                     if (!full.StartsWith(game + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException(T("A pasta do port não está dentro da pasta do jogo."));
                     if (!Directory.Exists(full)) { }
-                    else if (port is "amd" or "vamd")
+                    else if (port is "amd" or "vamd" or Donnie.AmdKey)
                     {
                         // o XEN e o VIctory AMD guardam saves, cache, logs e opções dentro da própria pasta: só o programa sai
                         Func<string, bool> keep = port == "amd" ? Xen.KeepOnUpdate : VictoryAmd.KeepOnUninstall;

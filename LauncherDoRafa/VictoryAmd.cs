@@ -33,26 +33,36 @@ public static class VictoryAmd
     /// <summary>Os .exe do port, o novo primeiro (a instalação aceita qualquer um dos dois).</summary>
     public const string ExeNames = Exe + "|" + LegacyExe;
 
-    /// <summary>A pasta tem a versão nova (jaxe) instalada?</summary>
-    public static bool IsJaxe(string dir) => File.Exists(Path.Combine(dir, Script)) || !File.Exists(Path.Combine(dir, LegacyScript));
+    // O Donnie AMD (Donnie.AmdKey) é o jaxe AMD com o nome do Donnie: donnie.ps1, donnie.exe e donnie.ini, na pasta
+    // donnie-amd. Tudo aqui decide pelos arquivos da pasta, então serve para os dois.
+    public const string DonnieScript = "donnie.ps1";
+    public const string DonnieExe = "donnie.exe";
+    private const string DonnieIni = "donnie.ini";
 
-    /// <summary>O script que abre o port nesta pasta (jaxe.ps1, ou o VIctory.ps1 das versões antigas).</summary>
-    public static string ScriptPath(string dir) => Path.Combine(dir, IsJaxe(dir) ? Script : LegacyScript);
+    /// <summary>A pasta é a do Donnie AMD (tem o donnie.ps1)?</summary>
+    public static bool IsDonnie(string dir) => File.Exists(Path.Combine(dir, DonnieScript));
+
+    /// <summary>A pasta tem a versão nova (jaxe, ou o Donnie AMD, que vem dele) instalada?</summary>
+    public static bool IsJaxe(string dir) => IsDonnie(dir) || File.Exists(Path.Combine(dir, Script)) || !File.Exists(Path.Combine(dir, LegacyScript));
+
+    /// <summary>O script que abre o port nesta pasta (donnie.ps1, jaxe.ps1, ou o VIctory.ps1 das versões antigas).</summary>
+    public static string ScriptPath(string dir) => Path.Combine(dir, IsDonnie(dir) ? DonnieScript : IsJaxe(dir) ? Script : LegacyScript);
 
     /// <summary>A pasta onde ficou o script (o zip pode ter uma pasta dentro): a do .exe instalado.</summary>
-    public static string Dir(string game, string? installedExe)
+    public static string Dir(string game, string? installedExe, string folder = Folder)
     {
-        static bool HasScript(string d) => File.Exists(Path.Combine(d, Script)) || File.Exists(Path.Combine(d, LegacyScript));
+        var scripts = folder == Folder ? new[] { Script, LegacyScript } : new[] { DonnieScript };
+        bool HasScript(string d) => scripts.Any(n => File.Exists(Path.Combine(d, n)));
         if (installedExe is { Length: > 0 })
         {
             var d = Path.GetDirectoryName(Path.Combine(game, installedExe));
             if (d is not null && HasScript(d)) return d;
         }
-        var root = Path.Combine(game, Folder);
+        var root = Path.Combine(game, folder);
         try
         {
             if (HasScript(root)) return root;
-            foreach (var name in new[] { Script, LegacyScript })
+            foreach (var name in scripts)
                 if (Directory.EnumerateFiles(root, name, SearchOption.AllDirectories).FirstOrDefault() is { } found)
                     return Path.GetDirectoryName(found)!;
         }
@@ -66,6 +76,7 @@ public static class VictoryAmd
     /// </summary>
     public static void RemoveOtherGeneration(string dir, string installedExe)
     {
+        if (IsDonnie(dir)) return; // o Donnie AMD tem uma geração só
         var jaxe = Path.GetFileName(installedExe).Equals(Exe, StringComparison.OrdinalIgnoreCase);
         var stale = jaxe ? new[] { LegacyExe, LegacyScript, "VIctory Launcher.cmd" } : new[] { Exe, Script, "jaxe Launcher.cmd" };
         foreach (var f in stale)
@@ -82,7 +93,7 @@ public static class VictoryAmd
 
     /// <summary>O que fica na pasta ao desinstalar: saves (data), cache de shaders, logs e as opções.</summary>
     public static bool KeepOnUninstall(string name) =>
-        new[] { "data", "cache", "logs", Ini, LegacyIni }.Any(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
+        new[] { "data", "cache", "logs", Ini, LegacyIni, DonnieIni }.Any(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     public static string DataDir(string dir) => Path.Combine(dir, "data");
     public static string CacheDir(string dir) => Path.Combine(dir, "cache");
@@ -91,6 +102,7 @@ public static class VictoryAmd
     /// <summary>O arquivo de opções para ler: o jaxe.ini; no jaxe ainda sem ele, o victory.ini (que o jaxe.ps1 copia).</summary>
     private static string IniPath(string dir)
     {
+        if (IsDonnie(dir)) return Path.Combine(dir, DonnieIni);
         if (!IsJaxe(dir)) return Path.Combine(dir, LegacyIni);
         var ini = Path.Combine(dir, Ini);
         var legacy = Path.Combine(dir, LegacyIni);
@@ -103,6 +115,7 @@ public static class VictoryAmd
     /// </summary>
     private static string IniPathForWrite(string dir)
     {
+        if (IsDonnie(dir)) return Path.Combine(dir, DonnieIni);
         if (!IsJaxe(dir)) return Path.Combine(dir, LegacyIni);
         var ini = Path.Combine(dir, Ini);
         var legacy = Path.Combine(dir, LegacyIni);
@@ -161,7 +174,7 @@ public static class VictoryAmd
     {
         var psi = ShaderPreload.Embedded(new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir });
         foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ScriptPath(dir), "-Warm" }) psi.ArgumentList.Add(a);
-        PortEnv.Clean(psi, "vamd");
+        CleanEnv(psi, dir);
         return psi;
     }
 
@@ -175,10 +188,10 @@ public static class VictoryAmd
         static string Q(string v) => "'" + v.Replace("'", "''") + "'";
         var psi = new ProcessStartInfo("powershell.exe") { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-                     HiddenRun.PowerShellStartProcessOverride(("jaxe*.exe", gameOut, gameErr), ("victory*.exe", gameOut, gameErr), ("*.cmd", prepOut, prepErr))
+                     HiddenRun.PowerShellStartProcessOverride(("jaxe*.exe", gameOut, gameErr), ("victory*.exe", gameOut, gameErr), ("donnie*.exe", gameOut, gameErr), ("*.cmd", prepOut, prepErr))
                      + $"& {Q(ScriptPath(dir))} -NoGui; exit $LASTEXITCODE" })
             psi.ArgumentList.Add(a);
-        PortEnv.Clean(psi, "vamd");
+        CleanEnv(psi, dir);
         return psi;
     }
 
@@ -193,8 +206,20 @@ public static class VictoryAmd
             UseShellExecute = false,
             CreateNoWindow = !gui && mode == "-NoGui", // jogar: sem console; pré-compilar mostra a janela de progresso dele
         };
-        PortEnv.Clean(psi, "vamd"); // nada dos outros ports (o script também tira as VICTORY_* que herda)
+        CleanEnv(psi, dir); // nada dos outros ports (o script também tira as VICTORY_* que herda)
         return psi;
+    }
+
+    /// <summary>
+    /// As variáveis dos outros ports saem. No Donnie AMD também todas as DONNIE_* que vieram do Windows ou do launcher
+    /// (a DONNIE_HOME do Donnie NVIDIA mandaria os saves para outro lugar): só valem as que o donnie.ps1 põe. E a
+    /// LAUNCHERDORAFA_DONNIE, sem a qual o donnie.exe não abre.
+    /// </summary>
+    private static void CleanEnv(ProcessStartInfo psi, string dir)
+    {
+        if (!IsDonnie(dir)) { PortEnv.Clean(psi, "vamd"); return; }
+        PortEnv.Clean(psi, Donnie.AmdKey);
+        Donnie.Allow(psi);
     }
 
     /// <summary>As opções principais salvas no victory.ini (para o painel ligar FPS e configuração).</summary>
@@ -202,8 +227,9 @@ public static class VictoryAmd
     {
         var ini = ReadIni(dir);
         var s = new Dictionary<string, string>();
-        foreach (var (key, name) in new[] { ("Quality", "VAMD_QUALITY"), ("Console", "VAMD_CONSOLE"), ("Upscaler", "VAMD_UPSCALER"), ("FrameGen", "VAMD_FRAMEGEN") })
-            s[name] = ini.TryGetValue(key, out var v) && v.Length is > 0 and <= 30 ? v : "Auto";
+        var prefix = IsDonnie(dir) ? "DONNIEAMD_" : "VAMD_";
+        foreach (var (key, name) in new[] { ("Quality", "QUALITY"), ("Console", "CONSOLE"), ("Upscaler", "UPSCALER"), ("FrameGen", "FRAMEGEN") })
+            s[prefix + name] = ini.TryGetValue(key, out var v) && v.Length is > 0 and <= 30 ? v : "Auto";
         return s;
     }
 }

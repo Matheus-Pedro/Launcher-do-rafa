@@ -73,6 +73,9 @@ public sealed class Config
     public string DonnieTagPrefix { get; set; } = "donnie-";
     /// <summary>Prefixo de um backup do Donnie no repositório do launcher, se um dia tiver (ex.: donnie-v0.1.0).</summary>
     public string DonnieMirrorTagPrefix { get; set; } = "donnie-";
+    /// <summary>Donnie AMD: as releases "donnieamd-v&lt;versão&gt;" no mesmo repositório (Donnie.AmdKey).</summary>
+    public string DonnieAmdTagPrefix { get; set; } = "donnieamd-";
+    public string DonnieAmdMirrorTagPrefix { get; set; } = "donnieamd-";
 
     // ---- Darner: o VIctory NVIDIA com o nome novo (do trustno1-coder), no espelho do GitHub (a origem é o Codeberg).
     // A release traz um darner.exe só (o launcher aceita também um zip com ele); as tags "-test" ficam de fora.

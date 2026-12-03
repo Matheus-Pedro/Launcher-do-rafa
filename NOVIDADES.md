@@ -8,6 +8,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🩹 Jogo que parava na abertura a toda partida depois de mudar a imagem (perfil Series S com DLAA, queda em +0x2219650): o launcher reconhece e um botão CORRIGIR A IMAGEM volta a imagem do Series S para 720p (ou as configurações do port ao padrão).
+- ⚙️ CONFIGURAR do Donnie completo: agora mostra todas as opções do F1 do jogo, nas mesmas abas (IMAGEM, LUZ, VELOCIDADE, CONTROLES, SISTEMA), com os mesmos nomes e explicações. A lista vem do próprio Donnie, então launcher e jogo sempre batem. Uma opção sem escolha mostra "Padrão do Donnie" (antes mostrava a primeira da lista como se fosse a escolhida), e mudar uma opção com o Modo do F1 ativo volta o modo para Personalizado, como no jogo.
+- 🔴 Donnie AMD: o Donnie agora tem um pacote para placas AMD (RX 6000 ou mais nova). Continua um port só na lista: na página do Donnie, o cartão "NA SUA PLACA" tem a troca NVIDIA / AMD, que já vem marcada pela placa do PC. A base do AMD é o jaxe AMD, o port que mais funciona nas AMD pelos dados do launcher, com a marca do Donnie.
 
 ## v3.0.86 · 02/12/2026
 - ⌨️ LDR Menu e Z-ROX no Donnie: o F4 (e as outras teclas do menu) agora funcionam. No modo de controle, que é o padrão, o Donnie não passa as teclas para o jogo, e o menu só lia as teclas pelo jogo; agora ele também lê direto do Windows quando a janela do jogo está em foco. Vale a partir da próxima versão do mod menu.
