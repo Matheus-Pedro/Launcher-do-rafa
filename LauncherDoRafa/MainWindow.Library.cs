@@ -152,7 +152,7 @@ public partial class MainWindow
         var mandy = PortKey == "mandy";
         ContinueTitle.Text = HeroTitle.Text + (HeroSub.IsVisible ? " " + HeroSub.Text : "");
         // o Donnie com o banner dele de fundo (o nome já está na arte: sem o título e a logo por cima)
-        var donnieArt = PortKey == Donnie.Key ? DonnieBanner() : null;
+        var donnieArt = IsDonnieAny ? DonnieBanner() : null; // NVIDIA e AMD: a mesma marca
         _continueDefault ??= ContinueArt.Source;
         ContinueArt.Source = donnieArt ?? _continueDefault;
         ContinueLogo.Source = mandy ? MandyLogo() : null;
@@ -161,7 +161,7 @@ public partial class MainWindow
         ContinueMeta.Text = info.Name + "  ·  " + F("por {0}", info.Owner) + (Installed?.Tag is { Length: > 0 } tag ? "  ·  " + tag : "  ·  " + T("ainda não instalado"));
         ContinueText.Text = PrimaryText.Text;
         // texto longo ("ESCOLHER PASTA", "TENTAR NOVAMENTE"): letra e espaçamento menores, como no botão do port
-        var longText = ContinueText.Text.Length > 10;
+        var longText = (ContinueText.Text ?? "").Length > 10;
         ContinueText.FontSize = longText ? 13 : 16;
         ContinueText.LetterSpacing = longText ? 1.5 : 3;
         ContinueIcon.Data = PrimaryIcon.Data;
@@ -261,7 +261,7 @@ public partial class MainWindow
             BoxShadow = BoxShadows.Parse("0 10 26 0 #8C000000"),
         };
         var layers = new Grid();
-        var img = new Image { Source = port == Donnie.Key ? DonnieCover() ?? Cover() : Cover(), Stretch = Stretch.UniformToFill };
+        var img = new Image { Source = port is Donnie.Key or Donnie.AmdKey ? DonnieCover() ?? Cover() : Cover(), Stretch = Stretch.UniformToFill };
         RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
         layers.Children.Add(img);
         layers.Children.Add(new Border { Background = new SolidColorBrush(Color.Parse(info.Color)) { Opacity = 0.22 } }); // a cor do port, de leve
