@@ -243,7 +243,8 @@ def hide(pid, hidden):
 # O total aparece no MURAL do launcher (e no painel). Só os Pix pagos da caixinha (a descrição começa com "Caixinha de
 # Natal"; os do vídeo dos ports ficam de fora). Cada um é guardado uma vez (pelo id do Pix) quando o servidor o vê pago:
 # no /doar/status que o launcher consulta, no recado do mural e numa busca no Mercado Pago a cada 10 minutos (que pega
-# também quem fechou o launcher antes de o Pix cair). Só o valor e a hora: nada de quem pagou.
+# também quem fechou o launcher antes de o Pix cair). Só o valor doado, o que chegou na conta (o líquido, depois da
+# taxa do Mercado Pago) e a hora em que foi aprovado: nada de quem pagou.
 
 CAIXINHA = "Caixinha de Natal"
 _SYNC_EVERY = 600
@@ -254,7 +255,18 @@ _syncing = threading.Lock()
 def _donations_db():
     c = relatorios.db()
     c.execute("CREATE TABLE IF NOT EXISTS doacoes (pid TEXT PRIMARY KEY, valor REAL, ts REAL)")
+    if "liquido" not in {r[1] for r in c.execute("PRAGMA table_info(doacoes)")}:
+        c.execute("ALTER TABLE doacoes ADD COLUMN liquido REAL")  # o que chegou na conta, depois da taxa
     return c
+
+
+def _approved_ts(r):
+    """A hora em que o Pix foi aprovado (date_approved do Mercado Pago), ou agora."""
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(r.get("date_approved") or "").replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return time.time()
 
 
 def _record(r):
@@ -263,13 +275,16 @@ def _record(r):
         if r.get("status") != "approved" or not str(r.get("description", "")).startswith(CAIXINHA):
             return
         pid, valor = str(r["id"])[:30], float(r.get("transaction_amount") or 0)
+        liquido = float((r.get("transaction_details") or {}).get("net_received_amount") or 0) or None
     except (KeyError, TypeError, ValueError):
         return
     if valor <= 0:
         return
     with relatorios._db_lock:
         c = _donations_db()
-        c.execute("INSERT OR IGNORE INTO doacoes (pid, valor, ts) VALUES (?,?,?)", (pid, valor, time.time()))
+        c.execute("INSERT OR IGNORE INTO doacoes (pid, valor, ts, liquido) VALUES (?,?,?,?)", (pid, valor, _approved_ts(r), liquido))
+        if liquido:  # visto antes sem o líquido (o Mercado Pago às vezes manda depois): completa
+            c.execute("UPDATE doacoes SET liquido=? WHERE pid=? AND liquido IS NULL", (liquido, pid))
         c.commit()
 
 
@@ -295,9 +310,24 @@ def _sync():
 
 
 def totals():
-    """{"arrecadado": reais, "doacoes": quantos Pix}. Dispara a busca no Mercado Pago em segundo plano se passou do tempo."""
+    """{"arrecadado": reais doados, "doacoes": quantos Pix}. Dispara a busca no Mercado Pago em segundo plano se passou do
+    tempo. É o que aparece no launcher (o valor que as pessoas doaram)."""
     if TOKEN and time.time() - _synced > _SYNC_EVERY:
         threading.Thread(target=_sync, daemon=True).start()
     with relatorios._db_lock:
         row = _donations_db().execute("SELECT COALESCE(SUM(valor), 0), COUNT(*) FROM doacoes").fetchone()
     return {"arrecadado": round(float(row[0]), 2), "doacoes": int(row[1])}
+
+
+def receipts(limit=500):
+    """Para o painel: cada Pix pago da caixinha (hora, valor doado, o que chegou na conta) e os totais, com o recebido
+    de verdade (a soma dos líquidos; um Pix ainda sem o líquido conta pelo valor doado)."""
+    t = totals()
+    with relatorios._db_lock:
+        _mural_db()  # a tabela do mural existe (o LEFT JOIN usa)
+        c = _donations_db()
+        rows = c.execute("""SELECT d.ts, d.valor, d.liquido, (m.pid IS NOT NULL) AS recado FROM doacoes d
+                            LEFT JOIN mural m ON m.pid = d.pid ORDER BY d.ts DESC LIMIT ?""", (limit,)).fetchall()
+        net = c.execute("SELECT COALESCE(SUM(COALESCE(liquido, valor)), 0) FROM doacoes").fetchone()[0]
+    return {**t, "recebido": round(float(net), 2), "taxas": round(t["arrecadado"] - float(net), 2),
+            "lista": [{"ts": r["ts"], "valor": r["valor"], "liquido": r["liquido"], "recado": bool(r["recado"])} for r in rows]}

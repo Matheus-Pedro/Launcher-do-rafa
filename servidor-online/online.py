@@ -408,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, reportes.mine(parse_qs(url.query).get("uid", [""])[0]))
         elif url.path.startswith("/extras/arquivo/"):
             self.send_video(extras.file_of(url.path.rsplit("/", 1)[-1]), "application/octet-stream")
-        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar",
+        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar", "/api/doacoes",
                           "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover",
                           "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar",
                           "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/reportes/status", "/api/reportes/lido",
@@ -548,7 +548,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/resumo":
             self.reply(200, relatorios.summary(days))
         elif path == "/api/mural":
-            self.reply(200, {"mensagens": doacao.mural(200, admin=True)})
+            self.reply(200, {"mensagens": doacao.mural(200, admin=True), **doacao.totals()})
+        elif path == "/api/doacoes":
+            self.reply(200, doacao.receipts())
         elif path == "/api/mural/ocultar":
             self.reply(200, doacao.hide(q.get("pid", [""])[0], q.get("oculto", ["1"])[0] == "1"))
         elif path == "/api/videos":
