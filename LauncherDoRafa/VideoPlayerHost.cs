@@ -21,6 +21,8 @@ public sealed class VideoPlayerHost : NativeControlHost
     private bool _closed;
 
     public event Action? CloseRequested;
+    /// <summary>O player já está desenhando (a capa por trás pode sair: com ela à vista, sobrava uma faixa dela).</summary>
+    public event Action? Ready;
 
     private static bool? _available;
     /// <summary>Tem o WebView2 neste PC? (conferido uma vez)</summary>
@@ -97,6 +99,7 @@ public sealed class VideoPlayerHost : NativeControlHost
             controller.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
             Fit();
             Navigate();
+            Ready?.Invoke();
         }
         catch
         {
@@ -105,18 +108,29 @@ public sealed class VideoPlayerHost : NativeControlHost
         }
     }
 
-    /// <summary>O WebView2 ocupa a janela filha toda (em pixels de verdade, com a escala do Windows).</summary>
+    /// <summary>
+    /// O WebView2 ocupa o espaço do player todo, em pixels de verdade (o tamanho do controle vezes a escala do Windows).
+    /// Antes ele lia o tamanho da janela filha, que o Avalonia só muda depois: ao maximizar ou pôr o launcher em tela
+    /// cheia, ficava com o tamanho velho e sobrava uma faixa à direita e embaixo (o vídeo não preenchia o espaço).
+    /// </summary>
     private void Fit()
     {
         if (_controller is null || _hwnd == IntPtr.Zero) return;
-        if (GetClientRect(_hwnd, out var r))
-            _controller.Bounds = new System.Drawing.Rectangle(0, 0, Math.Max(1, r.Right - r.Left), Math.Max(1, r.Bottom - r.Top));
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var w = (int)Math.Ceiling(Bounds.Width * scale);
+        var h = (int)Math.Ceiling(Bounds.Height * scale);
+        if (GetClientRect(_hwnd, out var r)) { w = Math.Max(w, r.Right - r.Left); h = Math.Max(h, r.Bottom - r.Top); }
+        try { _controller.Bounds = new System.Drawing.Rectangle(0, 0, Math.Max(1, w), Math.Max(1, h)); }
+        catch { /* fechando */ }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == BoundsProperty) Avalonia.Threading.Dispatcher.UIThread.Post(Fit, Avalonia.Threading.DispatcherPriority.Background);
+        if (change.Property != BoundsProperty) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(Fit, Avalonia.Threading.DispatcherPriority.Background);
+        // e de novo um pouco depois: a janela filha chega ao tamanho novo depois do arranjo
+        Avalonia.Threading.DispatcherTimer.RunOnce(Fit, TimeSpan.FromMilliseconds(120));
     }
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)

@@ -114,6 +114,7 @@ public partial class MainWindow
             if (_playing != it) return;
             var host = new VideoPlayerHost();
             host.CloseRequested += () => Avalonia.Threading.Dispatcher.UIThread.Post(CloseVideoPlayer);
+            host.Ready += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => VideoPlayerPoster.IsVisible = false);
             host.Play($"{VideosBase}/arquivo/{it.Id}");
             VideoPlayerHostBox.Content = host;
         });
@@ -189,6 +190,7 @@ public partial class MainWindow
     {
         if (!VideoPlayerOverlay.IsVisible || _playing is null) return;
         _playing = null;
+        VideoPlayerPoster.IsVisible = true; // a capa volta para a animação de fechar
         VideoPlayerHostBox.Content = null; // fecha o WebView2 (o som para na hora); a capa fica no lugar durante a volta
         var from = new Rect(VideoPlayerCard.Margin.Left, VideoPlayerCard.Margin.Top, VideoPlayerCard.Bounds.Width, VideoPlayerCard.Bounds.Height);
         var back = _playingFrom is { } c ? RectOf(c) : null;
