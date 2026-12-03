@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🔧 VIctory AMD: desde a versão de 03/12 o autor publica dois pacotes, um AMD e um NVIDIA. O launcher agora pega sempre o pacote AMD (antes pegava o primeiro da lista, que podia ser o NVIDIA).
+
 ## v3.0.90 · 03/12/2026
 
 - 📊 Dados melhores para otimizar os ports: junto de cada partida (para quem deixa o envio ligado) o launcher passa a mandar quanto o jogo usou de RAM e de memória de vídeo e quanto sobrou livre no Windows, em todos os ports. Medido de fora do jogo, a cada 10 segundos: não custa FPS.

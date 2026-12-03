@@ -104,7 +104,12 @@ public sealed class Config
     public string VamdOwner { get; set; } = "eikkapine";
     public string VamdRepo { get; set; } = "jaxe"; // era "victory-amd" (o GitHub ainda redireciona o nome antigo)
     /// <summary>Parte do nome do zip da release (o primeiro .zip que não é o código-fonte, se não achar).</summary>
-    public string VamdAssetName { get; set; } = ".zip";
+    /// <summary>
+    /// O zip do pacote AMD. Desde a v2026.12.03 a release do jaxe traz dois: jaxe-amd-....zip e jaxe-nvidia-....zip (o jaxe
+    /// ganhou uma versão NVIDIA, de outro autor). Com ".zip" o launcher pegava o primeiro da lista, que podia ser o NVIDIA.
+    /// "-amd-" acha o jaxe-amd e também o VIctory-AMD-....zip das versões antigas (o código-fonte fica de fora sempre).
+    /// </summary>
+    public string VamdAssetName { get; set; } = "-amd-";
     /// <summary>Prefixo das tags de backup do VIctory AMD no repositório do launcher (ex.: vamd-v2026.11.30.5).</summary>
     public string VamdMirrorTagPrefix { get; set; } = "vamd-";
 
