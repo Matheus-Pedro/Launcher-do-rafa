@@ -8,6 +8,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+- 🎛️ Donnie: a escolha NVIDIA / AMD agora fica numa caixa PLACA DE VÍDEO ao lado do MOD MENU, bem à vista, e avisa se a escolhida não é a do seu PC.
 
 ## v3.0.87 · 02/12/2026
 - 💜 De vez em quando (no máximo uma vez a cada 3 dias, nunca nas primeiras aberturas), um cartãozinho no canto lembra da caixinha com a conta real: quantos PCs jogaram pelo launcher nos últimos 30 dias e quanto isso daria de um PC de testes se cada um mandasse R$ 1. "Agora não" fecha, e o launcher continua grátis.
