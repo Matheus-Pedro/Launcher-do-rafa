@@ -322,10 +322,12 @@ public partial class MainWindow
             : wrongCard ? (vendor == "amd" ? T("Para placas AMD") : T("Para placas NVIDIA"), "#FFD166")
             : installed ? (T("Pronto para jogar"), "#7EF0BD")
             : (T("Instalar"), "#B7AFC6");
-        var small = hasHealth && h.Sessions >= 20 ? F("{0}% sem cair", Math.Round(100 * (1 - h.Rate))) : T("Poucos dados ainda");
+        // a mesma saúde da bolinha (verde, amarelo ou vermelho) e o mesmo texto da lista de ports e da página do port
+        var (healthColor, healthLabel) = hasHealth && h.Sessions >= 20 ? HealthLook(h.Rate, h.Sessions) : ("#99B0A8C0", T("Poucos dados ainda"));
+        var small = healthLabel;
         var lines = new StackPanel { Spacing = 0 };
         lines.Children.Add(new TextBlock { Text = status, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(color)), TextTrimming = TextTrimming.CharacterEllipsis });
-        lines.Children.Add(new TextBlock { Text = small, FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#99B0A8C0")), TextTrimming = TextTrimming.CharacterEllipsis });
+        lines.Children.Add(new TextBlock { Text = small, FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse(healthColor)) { Opacity = 0.85 }, TextTrimming = TextTrimming.CharacterEllipsis });
         var meta = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(4, 8, 0, 0) };
         meta.Children.Add(lines);
         var more = BuildCardMenuButton(port); // o ⋯: atualizar sozinho, versão, pasta, desinstalar

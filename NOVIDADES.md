@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🟢 A saúde dos ports agora aparece igual na lista da esquerda e na biblioteca: a mesma cor e o mesmo texto ("Estável · 90% sem cair"). Antes a lista mostrava quase todos em amarelo enquanto a biblioteca dizia "Pronto para jogar"; o amarelo agora começa em 15% de quedas, e o vermelho em 25%.
+
 ## v3.0.95 · 03/12/2026
 
 - 🟩 Port novo: jaxe NVIDIA (em teste). O jaxe agora sai também para placas NVIDIA RTX, com DLSS, geração de quadros e NVIDIA Reflex (a parte NVIDIA é do toto). Fica numa pasta só dele, com os saves separados dos do VIctory AMD. No primeiro JOGAR o launcher baixa os arquivos do DLSS da NVIDIA (uns 70 MB) e, no Windows 10, o Direct3D 12 novo da Microsoft. Antes de abrir, ele monta só os pipelines que as partidas anteriores usaram (segundos depois da primeira vez); a preparação completa do jaxe, que pode passar de uma hora, fica como opção em CONFIGURAR.

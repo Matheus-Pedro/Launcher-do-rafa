@@ -167,9 +167,16 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// A saúde de um port, igual em todo lugar (a bolinha da lista de ports, a da capa na biblioteca, a linha embaixo da
+    /// capa e a da página do port). Verde até 15% de quedas: com os ports gravando o motivo das quedas no log, o launcher
+    /// passou a ver quedas que antes não via, e com o limite de 10% quase todos ficavam amarelos ("Com problemas") ao
+    /// lado de "Pronto para jogar · 90% sem cair" na biblioteca (Discord, 03/12). Vermelho a partir de 25%, o mesmo
+    /// "Instável agora" da biblioteca.
+    /// </summary>
     private static (string Color, string Label) HealthLook(double rate, int sessions) =>
         sessions < 20 ? ("#99FFFFFF", T("Poucos dados ainda"))
-        : rate < 0.10 ? ("#3DDC97", F("Estável · {0}% sem cair", Math.Round(100 * (1 - rate))))
+        : rate < 0.15 ? ("#3DDC97", F("Estável · {0}% sem cair", Math.Round(100 * (1 - rate))))
         : rate < 0.25 ? ("#FFC857", F("Com problemas · cai em {0}%", Math.Round(100 * rate)))
         : ("#FF5A6A", F("Instável · cai em {0}%", Math.Round(100 * rate)));
 
