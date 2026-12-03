@@ -972,7 +972,22 @@ public partial class MainWindow : Window
         if (!_settings.PreloadBeforePlayOn || PortPreparesOnPlay || PreviewMode || ResolveLaunchExe() is null) return false;
         // feito sem pipelines para montar ainda (nunca jogou por ele): não força de novo; o jogo anota, e o próximo
         // PRÉ-COMPILAR (ou a próxima versão) monta. Antes, sem registro, o preparar rodava a cada JOGAR (report #3, 02/12).
-        return PreloadRec is null || PreloadStaleReason() is not null;
+        if (PreloadRec is not null && PreloadStaleReason() is null) return false;
+        // Uma vez só por versão do port e driver: se o preparar deu erro ou foi parado, não fica registro de feito, e
+        // ele voltava a cada JOGAR ("toda hora pede para fazer os shaders"). Depois da primeira tentativa o JOGAR abre
+        // o jogo; a linha SHADERS continua dizendo que falta, e o PRÉ-COMPILAR segue à mão.
+        if (_settings.PreloadAsked.GetValueOrDefault(PreloadRecKey) is { } asked)
+        {
+            var at = asked.IndexOf('|'); // a versão não tem '|'; a lista de placas tem
+            if (at >= 0 && asked[..at] == (Installed?.Tag ?? "") && (GpuInfo.Current.Length == 0 || GpuInfo.SameDrivers(asked[(at + 1)..], GpuInfo.Current)))
+                return false;
+        }
+        if (HasFolder)
+        {
+            _settings.PreloadAsked[PreloadRecKey] = $"{Installed?.Tag}|{GpuInfo.Current}";
+            _settings.Save();
+        }
+        return true;
     }
 
     /// <param name="withMods">JOGAR COM MOD MENU: instala o mod menu se faltar (ou se tem um mais novo) e liga o carregador.</param>
@@ -1931,7 +1946,7 @@ public partial class MainWindow : Window
             _gameGoneSince = null;
             _gameSeen = GameRunningCheap();
             // o programa do port já abre no JOGAR (Victory, sixmoon): a partida começa agora, não "quando aparecer"
-            if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
+            if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); }
         }
         if (_gameWatch is not null) return;
         _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
@@ -1948,7 +1963,7 @@ public partial class MainWindow : Window
             _gameSeen |= running;
             if (running)
             {
-                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); } // a partida começa no jogo de verdade
+                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); } // a partida começa no jogo de verdade
                 _gameGap = false;
                 _gameGoneSince = null; // voltou (um reinício dele mesmo): a mesma partida continua
                 // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
@@ -1963,6 +1978,7 @@ public partial class MainWindow : Window
                         && GameSplash.ReadCaption(pids) is { } cap)
                         _fpsSamples.Add(cap);
                 }
+                GameUsage.Tick(GamePids()); // RAM e memória de vídeo do jogo, a cada 10 s, fora desta thread
                 if (IsWhiplash) MemoryGuardTick(); // o Whiplash reserva 30 a 45 GB: fecha antes de o Windows travar
                 if (IsMandy) UpdatePortLoading(); // o "warm" do mandy aparece como jogo: mostra a preparação dele
                 if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
@@ -2401,6 +2417,7 @@ public partial class MainWindow : Window
         var settingsNow = PortSettingsNow(); // as do arquivo do port: inclui o que mudaram no F1 durante o jogo
         var samples = _fpsSamples.ToList();
         _fpsSamples.Clear();
+        var usage = GameUsage.Take();
         var withMods = _gameWithMods;
         _gameWithMods = false;
         var gameDir = _settings.GamePath;
@@ -2465,7 +2482,7 @@ public partial class MainWindow : Window
                 : ModMenu.ZroxFamily(_gameModEngine) ? ModMenu.ReportZrox(port, gameDir, modTag, started, _gameModEngine)
                 : ModMenu.Report(gameDir, modTag, started);
             _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
-                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg, ModMenu = modReport });
+                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg, ModMenu = modReport, Usage = seen ? usage : null });
             var menuInvisible = ModMenu.MenuInvisible(modReport);
 
             ErrorReport? r =
@@ -4778,7 +4795,7 @@ public partial class MainWindow : Window
         var rec = PreloadRec;
         if (rec is null || !HasGame || Installed?.Tag is not { Length: > 0 } tag) return null;
         if (rec.Tag != tag) return "victory";
-        if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && rec.Gpu != GpuInfo.Current) return "gpu";
+        if (rec.Gpu.Length > 0 && GpuInfo.Current.Length > 0 && !GpuInfo.SameDrivers(rec.Gpu, GpuInfo.Current)) return "gpu";
         return null;
     }
 

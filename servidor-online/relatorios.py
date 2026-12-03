@@ -74,7 +74,10 @@ def db():
         # coluna nova (as configurações da partida): bancos criados antes dela ganham agora
         have = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
         for col, kind in (("settings", "TEXT"), ("samples", "INTEGER"), ("active_minutes", "REAL"), ("fps_fg", "REAL"),
-                          ("mod_menu", "TEXT")):
+                          ("mod_menu", "TEXT"),
+                          # o que o jogo usou do PC na partida (launcher 3.0.90+): picos e o mínimo livre, em GB
+                          ("ram_game", "REAL"), ("commit_game", "REAL"), ("vram_game", "REAL"),
+                          ("ram_free_min", "REAL"), ("commit_free_min", "REAL")):
             if col not in have:
                 conn.execute(f"ALTER TABLE sessions ADD COLUMN {col} {kind}")
         # os detalhes para o autor do port (driver, Windows, opções da partida...): em cada log guardado e o driver
@@ -266,6 +269,24 @@ def add_error(d):
     return new
 
 
+USAGE_COLS = ("ram_game", "commit_game", "vram_game", "ram_free_min", "commit_free_min")
+
+
+def _usage(rows):
+    """O que o jogo usou do PC nas partidas de 3 minutos ou mais (launcher novo): a média, entre os PCs, do pico de cada
+    um (RAM do jogo, memória reservada, memória de vídeo) e do mínimo que sobrou no Windows. None sem medida."""
+    out = {}
+    for col in USAGE_COLS:
+        by_pc = {}
+        for r in rows:
+            if r[col] is not None and r[col] > 0 and (r["minutes"] or 0) >= 3:
+                by_pc.setdefault(r["pc"], []).append(r[col])
+        # o pior de cada PC (o maior pico, o menor livre), depois a média entre os PCs
+        worst = [min(v) if col.endswith("_min") else max(v) for v in by_pc.values()]
+        out[col] = round(sum(worst) / len(worst), 1) if worst else None
+    return out
+
+
 def add_session(d):
     """Uma partida: funcionou (ok), caiu no meio (caiu) ou não abriu (nao_abriu), com o desempenho."""
     result = d.get("result") if d.get("result") in RESULTS else "ok"
@@ -273,14 +294,17 @@ def add_session(d):
     with _db_lock:
         c = db()
         c.execute("""INSERT INTO sessions (ts, pc, port, version, launcher, gpu, gpu_key, vram, ram, cpu, os, result, minutes,
-                     fps_avg, fps_low, known, settings, samples, active_minutes, fps_fg, mod_menu)
-                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
+                     fps_avg, fps_low, known, settings, samples, active_minutes, fps_fg, mod_menu,
+                     ram_game, commit_game, vram_game, ram_free_min, commit_free_min)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (
             time.time(), pc_hash(_s(d.get("pc"), 64)), port_of(d.get("port")), _s(d.get("version"), 60), _s(d.get("launcher"), 20),
             gpu, gpu_key(gpu), _f(d.get("vram"), 0, 512), _f(d.get("ram"), 0, 4096), _s(d.get("cpu"), 120), _s(d.get("os"), 120),
             result, _f(d.get("minutes"), 0, 100000), _f(d.get("fps_avg"), 0, 1000), _f(d.get("fps_low"), 0, 1000),
             _s(d.get("known"), 40) or None, _settings_json(d.get("settings")),
             int(_f(d.get("samples"), 0, 1e6) or 0) if d.get("samples") is not None else None, _f(d.get("active_minutes"), 0, 100000),
-            _f(d.get("fps_fg"), 0, 1000), _mod_menu_json(d.get("mod_menu"))))
+            _f(d.get("fps_fg"), 0, 1000), _mod_menu_json(d.get("mod_menu")),
+            _f(d.get("ram_game"), 0, 4096), _f(d.get("commit_game"), 0, 4096), _f(d.get("vram_game"), 0, 512),
+            _f(d.get("ram_free_min"), 0, 4096), _f(d.get("commit_free_min"), 0, 4096)))
         c.commit()
 
 
@@ -700,7 +724,8 @@ def summary(days=30, limit=60):
                    COUNT(*) AS sessions, SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashes,
                    ROUND(AVG(vram), 0) AS vram, ROUND(AVG(ram), 0) AS ram
             FROM sessions WHERE ts>=? GROUP BY gpu_key, port ORDER BY pcs DESC, sessions DESC LIMIT 400""", (since,))]
-        played = c.execute("""SELECT gpu, gpu_key, port, pc, fps_avg, fps_low, fps_fg, minutes, samples, active_minutes, settings FROM sessions
+        played = c.execute("""SELECT gpu, gpu_key, port, pc, fps_avg, fps_low, fps_fg, minutes, samples, active_minutes, settings,
+                                     ram_game, commit_game, vram_game, ram_free_min, commit_free_min FROM sessions
                               WHERE ts>=? AND result IN ('ok','caiu')""", (since,)).fetchall()
         # FPS, FPS mínimo e minutos: média de cada PC, depois entre os PCs (abrir o jogo muitas vezes não pesa mais)
         by_combo = {}
@@ -709,6 +734,7 @@ def summary(days=30, limit=60):
         for r in comp:
             r["fps"], r["fps_low"], r["minutes"], _ = _per_pc(by_combo.get((r["gpu_key"], r["port"]), []))
             r["fps_fg"] = _per_pc_fg(by_combo.get((r["gpu_key"], r["port"]), []))
+            r.update(_usage(by_combo.get((r["gpu_key"], r["port"]), [])))
         # as configurações: por placa, port e opções principais, com o FPS (também por PC)
         by_cfg = {}
         for p in played:

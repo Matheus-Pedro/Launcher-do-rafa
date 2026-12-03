@@ -315,8 +315,32 @@ public partial class MainWindow
     /// Abre o programa do port: sem janela preta, com a saída no arquivo do TERMINAL (o padrão), ou do jeito antigo, com
     /// a janela de console dele (PASTAS → "Abrir os ports sem janela preta" desligado), se algum port não se der bem.
     /// </summary>
+    /// <summary>
+    /// Os ports da família do Victory (sixmoon, Donnie, Darner, Whiplash NVIDIA) perguntam dentro do jogo se é para
+    /// pré-compilar, e voltam a perguntar quando a lista de pipelines dobra, mesmo com tudo já feito pelo launcher
+    /// ("pede para fazer de novo"). Com a pré-compilação completa feita pelo launcher para esta versão e este driver
+    /// (pipelines montados, não só os shaders), a pergunta do jogo fica desligada ("--set X_PRELOAD_ASK=0"). Só se o
+    /// .exe conhece a opção e o "--set"; versão nova do port ou driver novo: a pergunta volta.
+    /// </summary>
+    private void QuietPreloadQuestion(ProcessStartInfo psi, string port)
+    {
+        if (psi.UseShellExecute || psi.ArgumentList.FirstOrDefault() != "play") return;
+        var prefix = port switch { "sixmoon" => "SIXMOON_", Donnie.Key => "DONNIE_", Darner.Key => "DARNER_", Whiplash.NvidiaKey => "VICTORY_", _ => null };
+        if (prefix is null || PreloadRec is not { PipelinesPending: false } || PreloadStaleReason() is not null) return;
+        var name = prefix + "PRELOAD_ASK";
+        try
+        {
+            if (!PreloadGuard.ExeMentions(psi.FileName, name) || !PreloadGuard.ExeMentions(psi.FileName, "NAME=VALUE")) return;
+            if (psi.ArgumentList.Any(x => x.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))) return; // já veio do AVANÇADO
+            psi.ArgumentList.Add("--set");
+            psi.ArgumentList.Add(name + "=0");
+        }
+        catch { /* sem conseguir ler o .exe: o jogo pergunta como antes */ }
+    }
+
     private Process? StartPort(ProcessStartInfo psi, string port)
     {
+        QuietPreloadQuestion(psi, port);
         if (!_settings.HideConsoleWindows) return Process.Start(psi);
         // filho direto do launcher, sem janela, saída no arquivo (o Windows deixa o jogo ficar na frente com o foco);
         // se o Windows recusar esse jeito, o cmd escondido (a janela do jogo é posta na frente depois, de qualquer forma)

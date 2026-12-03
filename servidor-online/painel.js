@@ -675,9 +675,21 @@ function viewCompat(rows) {
     { key: "minutes", title: "MIN JOGANDO", num: true },
     { key: "vram", title: "VRAM", num: true, cell: r => r.vram ? `${r.vram} GB` : "–" },
     { key: "ram", title: "RAM", num: true, cell: r => r.ram ? `${r.ram} GB` : "–" },
+    { key: "vram_game", title: "VRAM USADA", num: true, cell: r => gbCell(r.vram_game, r.vram) },
+    { key: "ram_game", title: "RAM DO JOGO", num: true, cell: r => gbCell(r.ram_game, r.ram) },
+    { key: "commit_game", title: "RESERVADA", num: true, cell: r => gbCell(r.commit_game) },
+    { key: "ram_free_min", title: "RAM LIVRE (MÍN)", num: true, cell: r => freeCell(r.ram_free_min) },
+    { key: "commit_free_min", title: "VIRTUAL LIVRE (MÍN)", num: true, cell: r => freeCell(r.commit_free_min) },
   ], rows, { key: "pcs", dir: "desc" }));
   return card;
 }
+
+// o pico que o jogo usou (GB), em vermelho quando passa de 90% do que o PC tem; "–" nas partidas do launcher antigo
+const gbCell = (v, total) => v == null ? el("span", { class: "muted", text: "–" })
+  : el("span", { class: total && v >= total * 0.9 ? "rate-bad" : "", text: `${v} GB` });
+// o mínimo que sobrou no Windows (GB): vermelho abaixo de 1 GB, amarelo abaixo de 2
+const freeCell = v => v == null ? el("span", { class: "muted", text: "–" })
+  : el("span", { class: v < 1 ? "rate-bad" : v < 2 ? "rate-warn" : "", text: `${v} GB` });
 
 // o FPS na tela com a geração de quadros (o "FPS EM JOGO" é sempre o do jogo, sem os quadros gerados)
 const fgCell = r => r.fps_fg == null ? el("span", { class: "muted", text: "–" }) : el("span", { class: "fg", text: fmt(Math.round(r.fps_fg)) });

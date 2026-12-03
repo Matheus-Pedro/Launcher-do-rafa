@@ -9,6 +9,15 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 📊 Dados melhores para otimizar os ports: junto de cada partida (para quem deixa o envio ligado) o launcher passa a mandar quanto o jogo usou de RAM e de memória de vídeo e quanto sobrou livre no Windows, em todos os ports. Medido de fora do jogo, a cada 10 segundos: não custa FPS.
+
+- ⚡ PRÉ-COMPILAR sem pedir toda hora: o "preparar antes de jogar" agora roda uma vez só por versão do port e driver de vídeo. Antes, se ele dava erro ou era parado, voltava a cada JOGAR; e em notebooks com duas placas de vídeo o launcher achava que o driver tinha mudado quando a placa dedicada estava desligada, e pedia para refazer.
+- ⚡ sixmoon, Donnie e Whiplash NVIDIA: com a pré-compilação completa já feita pelo launcher, o jogo não pergunta de novo dentro da partida se é para pré-compilar (só com versão nova do port ou driver novo).
+- 🖼️ Donnie na janela pequena: os botões (JOGAR, MOD MENU, PLACA DE VÍDEO, CONFIGURAR) passam para a linha de baixo quando não cabem; antes o CONFIGURAR ficava cortado.
+
+- 🧰 LDR Menu e Z-ROX mais firmes: os arquivos do menu (lugares salvos, idioma, registro) agora ficam ao lado do .exe do port, gravados direto pelo Windows. No Whiplash NVIDIA, que não deixa o jogo gravar na pasta dele, o menu não guardava nada e não dava para saber se tinha ligado; nos ports em subpasta, o idioma escolhido no launcher não chegava ao menu. Os lugares que você já salvou são levados para o lugar novo.
+- 🧰 LDR Menu e Z-ROX: em alguns PCs o menu não ligava por "sem memória livre perto do jogo" ou "não deu para reservar a memória". Agora ele procura num espaço maior e tenta o trecho seguinte antes de desistir. Vale a partir da próxima versão do mod menu.
+
 ## v3.0.89 · 03/12/2026
 - 🖼️ Donnie AMD com a arte do Donnie também na biblioteca: a capa e o banner do cartão "Continuar" (antes só o Donnie NVIDIA tinha).
 

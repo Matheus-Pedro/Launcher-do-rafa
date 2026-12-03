@@ -43,6 +43,8 @@ public sealed record SessionReport(string Result, string PortKey, string Version
     public double ActiveMinutes { get; init; }
     /// <summary>O FPS na tela com a geração de quadros ligada (o FpsAvg é sempre o do jogo, sem os quadros gerados).</summary>
     public double? FpsFrameGen { get; init; }
+    /// <summary>O que o jogo usou do PC na partida (RAM, memória de vídeo, o que sobrou): GameUsage. null = não medido.</summary>
+    public GameUsage.Result? Usage { get; init; }
     /// <summary>Partida aberta pelo botão MOD MENU: o resumo do que o menu fez (ModMenu.Report). null = sem mod menu.</summary>
     public IReadOnlyDictionary<string, object?>? ModMenu { get; init; }
 }
@@ -132,6 +134,12 @@ public static class ErrorReports
                 ["fps_low"] = s.FpsLow is { } l ? Math.Round(l, 1) : null,
                 ["fps_fg"] = s.FpsFrameGen is { } g ? Math.Round(g, 1) : null,
                 ["mod_menu"] = s.ModMenu,
+                // o pico de RAM, de memória reservada e de memória de vídeo do jogo, e o mínimo livre no Windows (GB)
+                ["ram_game"] = s.Usage?.RamGb,
+                ["commit_game"] = s.Usage?.CommitGb,
+                ["vram_game"] = s.Usage?.VramGb,
+                ["ram_free_min"] = s.Usage?.RamFreeMinGb,
+                ["commit_free_min"] = s.Usage?.CommitFreeMinGb,
                 ["known"] = s.Known,
                 ["samples"] = s.Samples,
                 ["active_minutes"] = Math.Round(s.ActiveMinutes, 1),
