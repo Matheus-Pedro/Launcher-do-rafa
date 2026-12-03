@@ -1764,6 +1764,28 @@
               </Grid>
               <TextBlock FontSize="11" Foreground="#A6FFFFFF" TextWrapping="Wrap"
                          Text="Recados de quem ajudou o projeto pela caixinha. Gostou de algum? Reaja com um clique."/>
+              <!-- quanto a caixinha já arrecadou (do servidor: só os Pix pagos da caixinha), com a barra até a meta -->
+              <Border x:Name="MuralRaisedBox" IsVisible="False" Margin="0,10,0,0" CornerRadius="12" Padding="14,10"
+                      BorderBrush="#55FFD166" BorderThickness="1">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Offset="0" Color="#33FF2A6D"/>
+                    <GradientStop Offset="1" Color="#22FFD166"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Text="💜" FontSize="16" VerticalAlignment="Center" FontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji"/>
+                      <TextBlock x:Name="MuralRaisedText" FontSize="18" FontWeight="Black" Foreground="#FFD166" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="MuralRaisedGoal" FontSize="11.5" Foreground="#B3FFFFFF" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" x:Name="MuralRaisedCount" FontSize="11" FontWeight="Bold" Foreground="#FF7AA2" VerticalAlignment="Center"/>
+                  </Grid>
+                  <ProgressBar x:Name="MuralRaisedBar" Height="6" MinHeight="6" CornerRadius="3" Minimum="0" Maximum="100"
+                               Background="#1FFFFFFF" Foreground="#FF7AA2"/>
+                </StackPanel>
+              </Border>
             </StackPanel>
             <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
               <TextBlock x:Name="MuralNote" FontSize="11" Foreground="#80FFFFFF" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
@@ -1776,9 +1798,21 @@
                 </StackPanel>
               </Button>
             </Grid>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <StackPanel x:Name="MuralList" Spacing="8" Margin="0,0,12,0"/>
-            </ScrollViewer>
+            <!-- a sombra embaixo (como na página dos vídeos): mostra que tem mais recado e some quando chega ao fim -->
+            <Panel>
+              <ScrollViewer x:Name="MuralScroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="MuralList" Spacing="8" Margin="0,0,12,24"/>
+              </ScrollViewer>
+              <Border x:Name="MuralFadeBottom" Height="84" VerticalAlignment="Bottom" IsHitTestVisible="False" Opacity="0" Margin="0,0,12,0">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,100%" EndPoint="0%,0%">
+                    <GradientStop Offset="0" Color="#FF0E0620"/>
+                    <GradientStop Offset="0.35" Color="#D90E0620"/>
+                    <GradientStop Offset="1" Color="#000E0620"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+            </Panel>
           </DockPanel>
         </Border>
       </Border>

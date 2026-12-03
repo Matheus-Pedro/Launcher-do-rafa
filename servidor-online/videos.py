@@ -179,6 +179,8 @@ def _paid(pid):
     if not str(pid or "").isdigit():
         return False
     r = doacao.payment(pid)
+    if r:
+        doacao._record(r)  # o Pix do vídeo também entra nos recebimentos do painel
     return bool(r) and r.get("status") == "approved" and str(r.get("description", "")) == DESCRIPTION \
         and float(r.get("transaction_amount") or 0) >= PRICE
 
