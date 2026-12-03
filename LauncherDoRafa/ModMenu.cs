@@ -67,7 +67,7 @@ public static class ModMenu
     /// carregador, o LDR Menu e o Z-ROX ficam ao lado do darner.exe, em &lt;jogo&gt;\darner.
     /// Whiplash AMD e NVIDIA (02/12/2026): os dois .exe compilados pelo launcher importam o d3dcompiler_47.dll e carregam
     /// o jogo como "victory-image-..." pelo LoadLibraryExW (conferido nos pacotes publicados).
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -83,7 +83,8 @@ public static class ModMenu
         Darner.Key => ExeDir(Path.Combine(game, Darner.Folder), Darner.ExeName),
         "coolfox" => ExeDir(Path.Combine(game, CoolFox.Folder), "victory.exe"),
         "foxhound" => ExeDir(Path.Combine(game, Foxhound.Folder), "victory.exe"),
-        "vamd" => VictoryAmd.Dir(game, null),                                                          // jaxe.exe (ou o victory.exe das versões antigas)
+        "vamd" => VictoryAmd.Dir(game, null),
+        Donnie.AmdKey => VictoryAmd.Dir(game, null, Donnie.AmdFolder),                                // o donnie.exe do Donnie AMD                                                          // jaxe.exe (ou o victory.exe das versões antigas)
         "mandy" => ExeDir(Path.Combine(Mandy.Dir(game), "d3d12", "target", "diag"), Mandy.ExeName), // o leonida.exe compilado
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         Whiplash.AmdKey or Whiplash.NvidiaKey => ExeDir(Path.Combine(game, Whiplash.Folder(port)), Whiplash.ExeName(port)), // o .exe do Whiplash

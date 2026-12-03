@@ -17,6 +17,16 @@ public static class Donnie
     public const string Folder = "donnie";
     public const string ExeName = "donnie.exe";
 
+    /// <summary>
+    /// Donnie AMD (03/12/2026): o pacote do Donnie para placas AMD (a pasta amd/ do repositório: o jaxe AMD com o nome
+    /// do Donnie). Para quem joga é o mesmo port Donnie, com a escolha NVIDIA ou AMD; por dentro funciona como o
+    /// VIctory AMD (o donnie.ps1 com -NoGui e -Warm, o donnie.ini e as pastas data, cache e logs ao lado dele, em
+    /// &lt;pasta do jogo&gt;\donnie-amd). As releases são "donnieamd-v&lt;versão&gt;" (sem o "donnie-" do começo das do
+    /// NVIDIA, para uma nunca aparecer como versão da outra).
+    /// </summary>
+    public const string AmdKey = "donnieamd";
+    public const string AmdFolder = "donnie-amd";
+
     /// <summary>A variável que deixa o donnie.exe abrir: o launcher põe em tudo o que abre com ele (JOGAR, pré-compilar).</summary>
     public const string Gate = "LAUNCHERDORAFA_DONNIE";
 

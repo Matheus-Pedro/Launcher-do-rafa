@@ -41,7 +41,7 @@ public partial class MainWindow
         _pcItems.Where(i => i.Level == PcItem.Bad && !_settings.PcCheckIgnored.Contains(PcIgnoreKey(i.Code))).ToList();
 
     /// <summary>A pasta onde o port escolhido grava (shaders, saves): é o disco que precisa de espaço.</summary>
-    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamd ? VamdDir : IsMandy ? Mandy.Home : IsScarlett ? Scarlett.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
+    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamdLike ? VamdDir : IsMandy ? Mandy.Home : IsScarlett ? Scarlett.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
 
     /// <summary>RAM e memória da placa de quem joga bem cada port (do servidor; uma vez por port nesta abertura).</summary>
     private readonly Dictionary<string, (double? RamLow, double? RamMid, double? VramLow, double? VramMid, int Pcs)?> _requirements = new();
@@ -397,8 +397,9 @@ public partial class MainWindow
     /// </summary>
     private string ChangePortTarget() => SuggestedGpu() switch
     {
-        "amd" => PortKey == "vamd" ? "amd" : "vamd",
-        "nvidia" => PortKey == "nvidia" ? Donnie.Key : "nvidia",
+        // o Donnie troca de pacote (NVIDIA <-> AMD), os outros vão para o port da marca que menos cai
+        "amd" => PortKey == Donnie.Key ? Donnie.AmdKey : PortKey == "vamd" ? "amd" : "vamd",
+        "nvidia" => PortKey == Donnie.AmdKey ? Donnie.Key : PortKey == "nvidia" ? Donnie.Key : "nvidia",
         _ => PortVendor == "amd" ? "nvidia" : "vamd",
     };
 

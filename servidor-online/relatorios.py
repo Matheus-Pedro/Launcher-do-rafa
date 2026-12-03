@@ -30,8 +30,8 @@ DISCORD_ALERTS_WEBHOOK = os.environ.get("DISCORD_ALERTS_WEBHOOK", "")
 LOGS_PER_ERROR = 5                                   # logs de exemplo guardados por tipo de erro (os mais novos)
 MAX_LOG = 600_000                                    # bytes de log aceitos por relatório
 KEEP_DAYS = 120                                      # depois disso, o detalhe sai (a conta do tipo de erro fica)
-PORTS = {"nvidia", "amd", "sixmoon", "donnie", "darner", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", "leila", "whipamd", "whipnv", "xmem"}
-PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "donnie": "Donnie", "darner": "Darner", "coolfox": "cool_fox", "foxhound": "foxhound",
+PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", "leila", "whipamd", "whipnv", "xmem"}
+PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "donnie": "Donnie", "donnieamd": "Donnie AMD", "darner": "Darner", "coolfox": "cool_fox", "foxhound": "foxhound",
               "vamd": "VIctory AMD", "mandy": "mandy", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "leila": "Leila", "whipamd": "Whiplash AMD", "whipnv": "Whiplash NVIDIA", "xmem": "VIctory xmem"}
 RESULTS = {"ok", "caiu", "nao_abriu"}
 # O FPS só conta de partidas com pelo menos 45 leituras "em jogo" (3 minutos jogando de verdade: janela do jogo na
@@ -412,6 +412,7 @@ MAIN_SETTINGS = {
     "amd": [("XEN_PROFILE", "perfil"), ("XEN_FRAMEGEN", "FSR FG")],
     "foxhound": [("FOXHOUND_RES", "resolução"), ("FOXHOUND_DLSS", "DLSS"), ("FOXHOUND_FRAMEGEN", "FG"), ("FOXHOUND_FPS", "FPS alvo")],
     "vamd": [("VAMD_QUALITY", "qualidade"), ("VAMD_CONSOLE", "console"), ("VAMD_UPSCALER", "upscaler"), ("VAMD_FRAMEGEN", "FG")],
+    "donnieamd": [("DONNIEAMD_QUALITY", "qualidade"), ("DONNIEAMD_CONSOLE", "console"), ("DONNIEAMD_UPSCALER", "upscaler"), ("DONNIEAMD_FRAMEGEN", "FG")],
     "mandy": [("MANDY_PROFILE", "perfil"), ("MANDY_RESOLUTION", "resolução"), ("MANDY_FRAMEGEN", "FG"), ("MANDY_RAYTRACING", "RT")],
     "xmem": [("CONSOLE", "console"), ("VICTORY_OUTPUT", "saída"), ("VICTORY_FSR_4K", "FSR 4"), ("VICTORY_BVH_BUILDER", "RT")],
     "revictory": [("REV_FSR", "FSR"), ("REV_FRAMEGEN", "FG"), ("REV_CAP", "FPS"), ("REV_SERIES_S", "Series S")],

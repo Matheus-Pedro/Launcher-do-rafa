@@ -26,6 +26,8 @@ public partial class MainWindow
             T("Outro port para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#00A888"),
         Donnie.Key => new(Donnie.Key, "Donnie", _cfg.DonnieOwner, _cfg.DonnieRepo, "GPL-3.0", ["NVIDIA RTX", T("Menu F1"), "BETA"],
             T("O port do próprio Launcher do Rafa (em beta): nasceu do sixmoon 1.1.7, para placas NVIDIA RTX, com menu F1 próprio e a pré-tradução dos shaders no launcher."), "#FF2F93"), // o rosa da marca do Donnie
+        Donnie.AmdKey => new(Donnie.AmdKey, "Donnie AMD", _cfg.DonnieOwner, _cfg.DonnieRepo, "GPL-3.0", ["AMD RX 6000+", "FSR 4", "BETA"],
+            T("O Donnie para placas AMD Radeon RX 6000 ou mais nova (em beta): a base é o jaxe AMD, o port que mais funciona nas AMD pelos dados do launcher, com a marca do Donnie, FSR 4 e ajuste automático pela placa."), "#FF2F93"),
         Darner.Key => new(Darner.Key, "Darner", _cfg.DarnerOwner, _cfg.DarnerRepo, "GPL-3.0", ["NVIDIA RTX", "DLSS", "Frame Gen", T("Menu F1"), T("NOVO")],
             T("O VIctory NVIDIA com o nome novo (do mesmo autor), com o trabalho mais recente: para placas NVIDIA RTX, com DLSS, geração de quadros, ray tracing e o menu F1 completo. Fica numa pasta só dele: não mexe nos saves nem no cache do Victory NVIDIA."), "#5CEBFF"), // o ciano da marca do Darner (theme::CYAN no menu dele)
         "coolfox" => new("coolfox", "cool_fox", _cfg.CoolFoxOwner, _cfg.CoolFoxRepo, "GPL-3.0-or-later", ["NVIDIA", "AMD", T("Perfis")],
@@ -54,7 +56,7 @@ public partial class MainWindow
 
     /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
     /// <summary>Os ports de Windows (no Linux não abrem: são programas de Windows).</summary>
-    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
+    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
 
     /// <summary>Os ports deste sistema: no Linux, só o VIctory xmem; no Windows, todos os outros.</summary>
     internal static string[] AllPorts => Xmem.Available && !PreviewMode ? ["xmem"] : WindowsPorts;
@@ -231,7 +233,7 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = [Donnie.Key, "nvidia", Darner.Key, "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
+    private static readonly string[] DefaultPortOrder = [Donnie.Key, Donnie.AmdKey, "nvidia", Darner.Key, "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo
@@ -241,7 +243,7 @@ public partial class MainWindow
     private string[] RankedPorts() =>
         DefaultPortOrder.Where(AllPorts.Contains)
             .Select((p, i) => (p, i, h: _portHealth.TryGetValue(p, out var h) && h.Sessions >= 20 ? h.Rate : double.MaxValue))
-            .OrderBy(x => x.p != Donnie.Key) // o Donnie fixo no topo
+            .OrderBy(x => x.p is not (Donnie.Key or Donnie.AmdKey)) // o Donnie (NVIDIA e AMD) fixo no topo
             .ThenBy(x => OnlyBackup(x.p)) // os que perderam o repositório oficial (só pelo backup) depois dos que continuam
             .ThenBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
 

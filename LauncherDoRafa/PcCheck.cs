@@ -45,7 +45,11 @@ public static class PcCheck
         });
 
         // port certo para a placa
-        if (port is "amd" or "vamd" && nvCard && !amdCard)
+        if (port == Donnie.AmdKey && nvCard && !amdCard)
+            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este é o Donnie para placas AMD. Com NVIDIA, use o Donnie NVIDIA (a troca NVIDIA / AMD na página do Donnie)."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
+        else if (port == Donnie.Key && amdCard && !nvCard)
+            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este é o Donnie para placas NVIDIA. Com AMD, use o Donnie AMD (a troca NVIDIA / AMD na página do Donnie)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
+        else if (port is "amd" or "vamd" && nvCard && !amdCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("O RAZDA4A XEN é para placas AMD. Com NVIDIA, escolha NVIDIA (Victory), SIXMOON ou COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
         else if (port == "coolfox" && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000)
             // o README do cool_fox: "On Windows 10 the prebuilt release does not run" (0x80070057 nas root signatures)
