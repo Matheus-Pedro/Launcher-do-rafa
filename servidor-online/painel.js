@@ -33,11 +33,27 @@ const store = {
   get(k, d) { try { return localStorage.getItem("painel." + k) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem("painel." + k, v); } catch { /* sem armazenamento: só não lembra */ } },
 };
+// as seções do menu: o título da página e o grupo; quais filtros valem em cada uma (os outros somem, para não enganar)
+const TABS = {
+  geral: { title: "Visão geral", group: "DESEMPENHO", port: true },
+  compat: { title: "Compatibilidade", group: "DESEMPENHO", port: true, search: true },
+  configs: { title: "Configurações", group: "DESEMPENHO", port: true, search: true },
+  versoes: { title: "Versões", group: "DESEMPENHO", port: true },
+  reports: { title: "Reports", group: "PROBLEMAS", port: true },
+  erros: { title: "Erros", group: "PROBLEMAS", port: true },
+  modmenu: { title: "Mod menu", group: "MOD MENU", port: true },
+  mural: { title: "Mural da caixinha", group: "COMUNIDADE" },
+  videos: { title: "Vídeos dos ports", group: "COMUNIDADE" },
+  extras: { title: "Extras", group: "FERRAMENTAS" },
+  whiplash: { title: "Whiplash", group: "FERRAMENTAS" },
+};
+const tabFrom = h => { const t = String(h || "").replace(/^#/, ""); return TABS[t] ? t : null; };
 const state = {
   days: Number(store.get("days", "7")),
-  port: store.get("port", "all"),
+  port: PORTS.some(p => p.key === store.get("port", "all")) ? store.get("port", "all") : "all",
   q: "",
-  tab: (location.hash || "#geral").slice(1),
+  // a aba vem do endereço (#compat); sem ela, a última que estava aberta neste navegador
+  tab: tabFrom(location.hash) || tabFrom(store.get("tab", "")) || "geral",
   data: null,
   sort: {},
   showKnown: store.get("showKnown", "1") === "1",
@@ -73,7 +89,7 @@ function ago(ts) {
 }
 function portCell(key) {
   const p = PORT[key] || { name: key, color: "#888" };
-  return el("span", {}, el("span", { class: "portdot", style: `background:${p.color}` }), p.name);
+  return el("span", { class: "port" }, el("span", { class: "portdot", style: `background:${p.color}` }), p.name);
 }
 function rateClass(okRate) { return okRate >= 75 ? "rate-good" : okRate >= 50 ? "rate-warn" : "rate-bad"; }
 
@@ -122,14 +138,17 @@ function sortTable(id, columns, rows, defaultSort) {
     return el("th", {
       class: (c.num ? "n " : "") + (c.sortable === false ? "" : "sort"), scope: "col",
       "aria-sort": active ? (s.dir === "asc" ? "ascending" : "descending") : null,
+      tabindex: c.sortable === false ? null : 0,
+      title: c.sortable === false ? null : "Clique para ordenar",
       onclick: c.sortable === false ? null : () => {
         state.sort[id] = { key: c.key, dir: active && s.dir === "desc" ? "asc" : "desc" };
         render();
       },
+      onkeydown: c.sortable === false ? null : ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.currentTarget.click(); } },
     }, c.title, active ? el("span", { class: "arrow", text: s.dir === "asc" ? "▲" : "▼" }) : null);
   }));
   const body = el("tbody", {}, sorted.map(r => el("tr", {}, columns.map(c => el("td", { class: c.num ? "n" : null }, c.cell ? c.cell(r) : fmt(r[c.key]))))));
-  return el("div", { class: "tablewrap" }, el("table", {}, el("thead", {}, head), body));
+  return el("div", { class: "tablewrap" }, el("table", { class: "zebra" }, el("thead", {}, head), body));
 }
 
 // ------------------------------------------------------------------ dados
@@ -137,6 +156,7 @@ function sortTable(id, columns, rows, defaultSort) {
 async function load() {
   const main = document.getElementById("main");
   main.classList.add("loading"); // mantém o que estava, mais apagado, enquanto recarrega
+  document.getElementById("refresh").classList.add("spin");
   try {
     const r = await fetch(`/api/resumo?dias=${state.days}`, { credentials: "same-origin", cache: "no-store" });
     if (r.status === 403) { location.href = "/painel"; return; }
@@ -149,6 +169,7 @@ async function load() {
     document.getElementById("updated").textContent = "sem conexão com o servidor";
   } finally {
     main.classList.remove("loading");
+    document.getElementById("refresh").classList.remove("spin");
   }
 }
 
@@ -176,9 +197,7 @@ function live() {
 function render() {
   const d = state.data;
   if (!d) return;
-  document.querySelectorAll("#period button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === state.days)));
-  document.querySelectorAll("#ports button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.port === state.port)));
-  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
+  renderShell();
   document.getElementById("updated").textContent = `atualizado ${ago(d.generated)}`;
 
   const compat = d.compat.filter(inPort).filter(matchGpu);
@@ -197,9 +216,32 @@ function render() {
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
-                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => viewMural(), videos: () => viewVideos(), extras: () => viewExtras(),
+                  modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => [viewReceipts(), viewMural()], videos: () => viewVideos(), extras: () => viewExtras(),
                   reports: () => viewReports(), whiplash: () => viewWhiplash() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
+}
+
+// o que fica em volta das abas: período, port escolhido, item do menu aceso, título da página, filtros que valem aqui
+function renderShell() {
+  if (!TABS[state.tab]) state.tab = "geral";
+  const meta = TABS[state.tab];
+  document.querySelectorAll("#period button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === state.days)));
+  document.querySelectorAll("#ports button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.port === state.port)));
+  document.querySelectorAll("#nav [data-tab]").forEach(b => {
+    if (b.dataset.tab === state.tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  document.getElementById("pageTitle").textContent = meta.title;
+  document.getElementById("pageGroup").textContent = meta.group;
+  document.title = `${meta.title} · Painel · Launcher do Rafa`;
+  const p = PORT[state.port] || PORTS[0];
+  const btn = document.getElementById("portBtn");
+  btn.classList.toggle("on", state.port !== "all");
+  btn.style.setProperty("--pc", p.color || "");
+  btn.replaceChildren(el("span", { class: "sw" + (p.color ? "" : " all"), style: p.color ? `background:${p.color}` : null }),
+    el("span", { class: "nm", text: state.port === "all" ? "Todos os ports" : p.name }), el("span", { class: "caret", "aria-hidden": "true", text: "▼" }));
+  btn.setAttribute("aria-label", `Port: ${state.port === "all" ? "todos" : p.name} (trocar)`);
+  document.getElementById("portPick").hidden = !meta.port;
+  document.getElementById("search").hidden = !meta.search;
 }
 
 /** Whiplash: colar o magnet da build nova e compilar (o GitHub baixa, compila e publica), e o que já saiu. */
@@ -348,6 +390,42 @@ function viewReports() {
   const refresh = () => fetch("/api/reportes", { credentials: "same-origin", cache: "no-store" }).then(r => r.json()).then(draw)
     .catch(() => list.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar os reports." })));
   refresh();
+  return card;
+}
+
+const brl = n => n == null ? "–" : "R$ " + Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ORIGEM = { caixinha: "Caixinha", video: "Vídeo" };
+
+/**
+ * Recebimentos: cada Pix pago (caixinha de Natal e vídeos dos ports), com o valor doado, o que chegou na conta depois
+ * da taxa do Mercado Pago e a hora da aprovação (/api/doacoes). Nada de quem pagou.
+ */
+function viewReceipts() {
+  const card = el("section", { class: "card" }, el("h2", { text: "RECEBIMENTOS" }),
+    el("p", { class: "sub", text: "Os Pix pagos da caixinha e dos vídeos. Doado é o que a pessoa mandou; recebido é o que chegou na conta, depois da taxa do Mercado Pago. O launcher mostra no MURAL o total doado, somado na meta." }));
+  const body = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
+  card.append(body);
+  fetch("/api/doacoes", { credentials: "same-origin", cache: "no-store" }).then(r => r.json()).then(d => {
+    const kpi = (label, value, sub, tone) => el("div", { class: "card kpi t-" + (tone || "plain") },
+      el("div", { class: "l", text: label }), el("div", { class: "v", text: value }), sub ? el("div", { class: "d muted", text: sub }) : null);
+    const by = d.por_origem || {};
+    const part = o => by[o] ? `${ORIGEM[o]}: ${brl(by[o].recebido)} em ${fmt(by[o].pix)} Pix` : null;
+    const kpis = el("div", { class: "grid kpis", style: "margin-bottom:14px" },
+      kpi("RECEBIDO", brl(d.recebido), [part("caixinha"), part("video")].filter(Boolean).join(" · ") || "ainda nenhum Pix", "good"),
+      kpi("DOADO", brl(d.arrecadado), `${fmt(d.doacoes)} Pix pagos`),
+      kpi("TAXAS", brl(d.taxas), "o que o Mercado Pago ficou"));
+    const lista = d.lista || [];
+    const rows = lista.map(r => el("tr", {},
+      el("td", { text: new Date(r.ts * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) }),
+      el("td", {}, el("span", { class: "tag", text: ORIGEM[r.origem] || r.origem }), r.recado ? el("span", { class: "small muted", text: " · deixou recado" }) : null),
+      el("td", { class: "n", text: brl(r.valor) }),
+      el("td", { class: "n", text: r.liquido == null ? "–" : brl(r.liquido) })));
+    body.replaceChildren(kpis, lista.length
+      ? el("div", { class: "tablewrap" }, el("table", {},
+          el("thead", {}, el("tr", {}, el("th", { text: "QUANDO" }), el("th", { text: "DE ONDE" }), el("th", { class: "n", text: "DOADO" }), el("th", { class: "n", text: "RECEBIDO" }))),
+          el("tbody", {}, rows)))
+      : el("p", { class: "small muted", text: "Nenhum Pix pago registrado ainda. O servidor busca no Mercado Pago a cada 10 minutos." }));
+  }).catch(() => body.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar os recebimentos." })));
   return card;
 }
 
@@ -520,14 +598,16 @@ function viewGeral(d, versions, errors) {
   const pcs = state.port === "all" ? d.totals.pcs : d.compat.filter(inPort).reduce((a, r) => a + r.pcs, 0);
   const sessions = state.port === "all" ? d.totals.sessions : t.sessions;
   const okRate = pct(t.ok + t.short, t.sessions); // funcionou = abriu e rodou sem erro
-  const kpi = (v, l, extra, cls) => el("div", { class: "card kpi" }, el("div", { class: "v " + (cls || ""), text: v }), el("div", { class: "l", text: l }), extra ? el("div", { class: "d muted", text: extra }) : null);
+  // tom da faixa no alto do cartão (o texto sempre traz o ícone ✓ ◦ ✕ junto)
+  const kpi = (v, l, extra, cls, tone) => el("div", { class: "card kpi t-" + (tone || "plain") }, el("div", { class: "v " + (cls || ""), text: v }), el("div", { class: "l", text: l }), extra ? el("div", { class: "d muted", text: extra }) : null);
+  const okTone = { "rate-good": "good", "rate-warn": "warn", "rate-bad": "bad" }[rateClass(okRate)];
   const kpis = el("div", { class: "grid kpis" },
-    kpi(fmt(pcs), "PCs"),
-    kpi(fmt(sessions), "partidas"),
-    kpi(`${okRate}%`, "funcionaram", `✓ abriram e rodaram sem erro (${fmt(t.ok)} jogaram 3 min ou mais)`, rateClass(okRate)),
-    kpi(fmt(t.short), "fecharam cedo", "◦ menos de 3 min, sem erro: não conta como falha"),
-    kpi(fmt(t.crashed), "caíram", "✕ no meio da partida"),
-    kpi(fmt(t.failed), "não abriram", "✕ o jogo não apareceu"));
+    kpi(fmt(pcs), "PCs", null, null, "brand"),
+    kpi(fmt(sessions), "partidas", null, null, "brand"),
+    kpi(`${okRate}%`, "funcionaram", `✓ abriram e rodaram sem erro (${fmt(t.ok)} jogaram 3 min ou mais)`, rateClass(okRate), okTone),
+    kpi(fmt(t.short), "fecharam cedo", "◦ menos de 3 min, sem erro: não conta como falha", null, "neutral"),
+    kpi(fmt(t.crashed), "caíram", "✕ no meio da partida", null, t.crashed ? "bad" : "plain"),
+    kpi(fmt(t.failed), "não abriram", "✕ o jogo não apareceu", null, t.failed ? "bad" : "plain"));
 
   // saúde por port
   const byPort = PORTS.slice(1).map(p => ({ p, t: totalsOf((d.versions || []).filter(v => v.port === p.key)) })).filter(x => x.t.sessions && (state.port === "all" || x.p.key === state.port));
@@ -560,7 +640,8 @@ function viewGeral(d, versions, errors) {
   // erros mais comuns
   const topErr = errors.filter(e => !e.known).slice(0, 5);
   const errCard = el("div", { class: "card" }, el("h2", { text: "ERROS MAIS COMUNS" }), el("p", { class: "sub", text: "Os que o launcher ainda não reconhece. Todos na aba ERROS." }),
-    topErr.length ? topErr.map(e => el("div", { class: "err" }, el("div", { class: "err-head", onclick: () => { state.tab = "erros"; state.open.add(e.sig); location.hash = "erros"; render(); } },
+    topErr.length ? topErr.map(e => el("div", { class: "err" }, el("div", { class: "err-head", role: "button", tabindex: 0, onclick: () => { state.open.add(e.sig); goTab("erros"); },
+      onkeydown: ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); state.open.add(e.sig); goTab("erros"); } } },
       el("div", { class: "err-count" }, el("b", { text: fmt(e.recent) }), el("span", { class: "small muted", text: `${fmt(e.pcs)} PCs` })),
       el("div", { class: "err-main" }, el("div", { class: "err-kind", text: e.kind }), el("div", { class: "err-msg", text: firstLine(e.message) }))))) : el("div", { class: "empty", text: "Nenhum erro desconhecido no período. 🎉" }));
 
@@ -681,6 +762,7 @@ function viewCompat(rows) {
     { key: "ram_free_min", title: "RAM LIVRE (MÍN)", num: true, cell: r => freeCell(r.ram_free_min) },
     { key: "commit_free_min", title: "VIRTUAL LIVRE (MÍN)", num: true, cell: r => freeCell(r.commit_free_min) },
   ], rows, { key: "pcs", dir: "desc" }));
+  card.lastChild.classList.add("sticky-col"); // a placa fica à vista ao rolar a tabela para o lado
   return card;
 }
 
@@ -709,7 +791,7 @@ function viewConfigs(rows) {
   const body = el("tbody", {});
   for (const g of sorted) {
     g.sort((a, b) => (b.fps || 0) - (a.fps || 0));
-    body.append(el("tr", {}, el("td", { colspan: 7, style: "padding-top:14px" }, el("span", { class: "gpu", text: g[0].gpu || "?" }), "  ", portCell(g[0].port))));
+    body.append(el("tr", { class: "grp" }, el("td", { colspan: 7, style: "padding-top:12px" }, el("span", { class: "gpu", text: g[0].gpu || "?" }), "  ", portCell(g[0].port))));
     g.forEach((r, i) => body.append(el("tr", {},
       el("td", { style: "padding-left:18px" }, i === 0 && g.length > 1 ? el("span", { class: "tag known", text: "melhor" }) : null, " ",
         ...r.config.split(" · ").map(part => el("span", { class: "tag", style: "margin:2px 4px 2px 0", text: part }))),
@@ -766,16 +848,16 @@ function viewModMenu(groups, faults, extra) {
     crashed: a.crashed + g.crashed, diag: a.diag + g.diag, long: a.long + (g.long || 0), startedLong: a.startedLong + (g.started_long || 0) }),
     { sessions: 0, started: 0, opened: 0, crashed: 0, diag: 0, long: 0, startedLong: 0 });
   t.pcs = extra.pcs ?? 0;
-  const kpi = (label, value, sub) => el("div", { class: "card kpi" }, el("div", { class: "v", text: value }), el("div", { class: "l", text: label }), sub ? el("div", { class: "d muted", text: sub }) : null);
+  const kpi = (label, value, sub, tone) => el("div", { class: "card kpi t-" + (tone || "plain") }, el("div", { class: "v", text: value }), el("div", { class: "l", text: label }), sub ? el("div", { class: "d muted", text: sub }) : null);
   const top = el("div", { class: "card" }, el("h2", { text: "MOD MENU (EM TESTE)" }),
     el("p", { class: "sub", text: "Partidas abertas pelo botão MOD MENU do launcher, com o LDR Menu (o nosso, no SDK do Z-ROX), o Menu do Rafa (ScriptHook VI) ou o Z-ROX. LIGOU: o mod entrou no jogo. ABRIU O MENU: a pessoa abriu o menu pelo menos uma vez. COM ERRO: alguma opção falhou dentro do jogo (lista embaixo). DIAGNÓSTICO: rodaram o teste automático do menu." }));
   if (!groups.length) { top.append(el("div", { class: "empty", text: "Ninguém jogou com o mod menu nesse filtro ainda (só partidas da versão nova do launcher)." })); return top; }
   const kpis = el("div", { class: "grid kpis" },
-    kpi("partidas com o mod menu", fmt(t.sessions), `${fmt(t.pcs)} PCs`),
+    kpi("partidas com o mod menu", fmt(t.sessions), `${fmt(t.pcs)} PCs`, "brand"),
     kpi("ligou no jogo", `${pct(t.started, t.sessions)}%`, `${fmt(t.started)} de ${fmt(t.sessions)}` +
       (t.long ? ` · ${pct(t.startedLong, t.long)}% nas de 3 min ou mais` : "")),
     kpi("abriram o menu", `${pct(t.opened, t.sessions)}%`, `${fmt(t.opened)} partidas`),
-    kpi("caíram", `${pct(t.crashed, t.sessions)}%`, `${fmt(t.crashed)} partidas`),
+    kpi("caíram", `${pct(t.crashed, t.sessions)}%`, `✕ ${fmt(t.crashed)} partidas`, t.crashed ? "bad" : "plain"),
     kpi("rodaram o diagnóstico", fmt(t.diag)));
   // LDR Menu x Menu do Rafa x Z-ROX: o mesmo filtro, lado a lado (para decidir com o tempo qual fica como o padrão)
   const ENGINE = { lrafa: "LDR MENU", shvi: "MENU DO RAFA", zrox: "Z-ROX" };
@@ -961,15 +1043,81 @@ async function fillError(body, e) {
 
 // ------------------------------------------------------------------ começo
 
-document.getElementById("ports").append(...PORTS.map(p => el("button", { type: "button", "data-port": p.key, onclick: () => { state.port = p.key; store.set("port", p.key); render(); } },
-  p.color ? el("span", { class: "sw", style: `background:${p.color}` }) : null, p.name)));
-document.querySelectorAll("#period button").forEach(b => b.addEventListener("click", () => { state.days = Number(b.dataset.days); store.set("days", String(state.days)); load(); }));
-document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => { state.tab = b.dataset.tab; history.replaceState(null, "", "#" + state.tab); render(); }));
+// filtro de port: um botão que abre a lista (com a cor de cada port)
+const portBtn = document.getElementById("portBtn"), portList = document.getElementById("ports");
+const setPortsOpen = open => {
+  portList.hidden = !open;
+  portBtn.setAttribute("aria-expanded", String(open));
+  if (open) (portList.querySelector('[aria-pressed="true"]') || portList.firstChild)?.focus();
+};
+portList.append(...PORTS.map(p => el("button", { type: "button", "data-port": p.key, onclick: () => {
+  state.port = p.key; store.set("port", p.key); setPortsOpen(false); portBtn.focus(); render();
+} }, el("span", { class: "sw" + (p.color ? "" : " all"), style: p.color ? `background:${p.color}` : null }), p.key === "all" ? "Todos os ports" : p.name)));
+portBtn.addEventListener("click", () => setPortsOpen(portList.hidden));
+portList.addEventListener("keydown", ev => {
+  const items = [...portList.children], i = items.indexOf(document.activeElement);
+  const go = n => { ev.preventDefault(); items[(i + n + items.length) % items.length].focus(); };
+  if (ev.key === "ArrowDown") go(1); else if (ev.key === "ArrowUp") go(-1);
+  else if (ev.key === "ArrowRight") go(i === 0 ? 1 : 2); else if (ev.key === "ArrowLeft") go(-2);
+});
+document.addEventListener("click", ev => { if (!portList.hidden && !document.getElementById("portPick").contains(ev.target)) setPortsOpen(false); });
+
+// menu de seções: no computador fica do lado; no celular e no tablet vira uma gaveta (botão ☰ no topo)
+const navToggle = document.getElementById("navToggle");
+const setNavOpen = open => {
+  document.body.classList.toggle("nav-open", open);
+  navToggle.setAttribute("aria-expanded", String(open));
+  if (open) document.querySelector('#nav [aria-current="page"]')?.focus();
+};
+navToggle.addEventListener("click", () => setNavOpen(!document.body.classList.contains("nav-open")));
+document.getElementById("navShade").addEventListener("click", () => setNavOpen(false));
+addEventListener("keydown", ev => {
+  if (ev.key !== "Escape") return;
+  if (!portList.hidden) { setPortsOpen(false); portBtn.focus(); }
+  else if (document.body.classList.contains("nav-open")) { setNavOpen(false); navToggle.focus(); }
+});
+const goTab = tab => {
+  const changed = tab !== state.tab;
+  state.tab = tab; store.set("tab", tab);
+  history.replaceState(null, "", "#" + tab);
+  setNavOpen(false);
+  hideTip();
+  if (changed) scrollTo(0, 0);
+  if (state.data) render(); else renderShell();
+};
+document.querySelectorAll("#nav [data-tab]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.tab)));
+
+// no celular o período sai do topo (não cabe) e vai para a linha dos filtros; volta ao alargar
+const period = document.getElementById("period"), narrowQ = matchMedia("(max-width: 640px)");
+const placePeriod = () => {
+  if (narrowQ.matches) document.getElementById("tools").prepend(period);
+  else document.getElementById("refresh").before(period);
+};
+narrowQ.addEventListener("change", placePeriod);
+placePeriod();
+period.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { state.days = Number(b.dataset.days); store.set("days", String(state.days)); renderShell(); load(); }));
+
+// voltar ao topo (aparece depois de descer um pouco)
+const toTop = document.getElementById("toTop");
+let scrollQueued = false;
+addEventListener("scroll", () => {
+  if (scrollQueued) return;
+  scrollQueued = true;
+  requestAnimationFrame(() => { scrollQueued = false; toTop.classList.toggle("show", scrollY > 700); });
+}, { passive: true });
+toTop.addEventListener("click", () => {
+  scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  document.getElementById("pageTitle").focus({ preventScroll: true });
+});
+document.getElementById("pageTitle").setAttribute("tabindex", "-1");
+
 let typing;
 document.getElementById("search").addEventListener("input", ev => { clearTimeout(typing); typing = setTimeout(() => { state.q = ev.target.value; render(); }, 150); });
 document.getElementById("refresh").addEventListener("click", load);
-addEventListener("hashchange", () => { state.tab = (location.hash || "#geral").slice(1); render(); });
+addEventListener("hashchange", () => { const t = tabFrom(location.hash); if (t) { state.tab = t; store.set("tab", t); render(); } });
+if (location.hash.slice(1) !== state.tab) history.replaceState(null, "", "#" + state.tab);
 setInterval(load, 60000); // a cada minuto, sozinho
 setInterval(() => { if (state.data) document.getElementById("updated").textContent = `atualizado ${ago(state.data.generated)}`; }, 15000);
+renderShell();
 live();
 load();
