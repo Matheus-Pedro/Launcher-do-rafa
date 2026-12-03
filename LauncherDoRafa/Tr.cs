@@ -201,6 +201,7 @@ public static class Tr
         ["Ainda não tem recado no mural."] = ("No notes on the wall yet.", "Todavía no hay mensajes en el mural.", "На стене пока нет сообщений."),
         ["Tirar a sua reação"] = ("Remove your reaction", "Quitar tu reacción", "Убрать свою реакцию"),
         ["Reagir"] = ("React", "Reaccionar", "Отреагировать"),
+        ["O jogo parou porque ficou sem memória para o tamanho de imagem escolhido (Series X em 4K ou DLAA). O launcher volta as configurações do port para o padrão e é só jogar de novo; depois, prefira 1440p ou o DLSS em Qualidade."] = ("The game stopped because it ran out of memory for the chosen picture size (Series X at 4K or DLAA). The launcher puts the port's settings back to default and you can play again; then prefer 1440p or DLSS Quality.", "El juego se detuvo porque se quedó sin memoria para el tamaño de imagen elegido (Series X en 4K o DLAA). El launcher vuelve los ajustes del port a los predeterminados y ya puedes jugar; después, mejor 1440p o DLSS en Calidad.", "Игра остановилась: ей не хватило памяти для выбранного размера картинки (Series X в 4K или DLAA). Лаунчер вернёт настройки порта по умолчанию, и можно играть снова; потом лучше 1440p или DLSS «Качество»."),
         ["O log da última partida"] = ("The last session's log", "El log de la última partida", "Лог последней игры"),
         ["arrecadados de R$ {0}"] = ("raised of R$ {0} goal", "recaudados de R$ {0}", "собрано из R$ {0}"),
         ["1 doação"] = ("1 donation", "1 donación", "1 пожертвование"),
