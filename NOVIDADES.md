@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.97 · 03/12/2026
+
 - ⌨️ Donnie: as teclas do teclado e mouse agora se trocam no launcher também (TECLAS, na página do Donnie), além do F1 dentro do jogo. O botão PADRÃO volta para as teclas do Donnie.
 
 - 🎬 VÍDEOS DA COMUNIDADE: o player agora ocupa o quadro todo também em telas com escala do Windows acima de 100% (110%, 125%, 150%). Antes, nesses PCs, o vídeo ficava menor e sobrava uma faixa preta à direita e embaixo.
