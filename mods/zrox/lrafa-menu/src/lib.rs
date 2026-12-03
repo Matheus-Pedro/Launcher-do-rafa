@@ -684,10 +684,10 @@ impl LRafaMenu {
             VEHICLE,
             "Vehicle",
             alloc::vec![
-                Row::action(t("Repair & clean")).description(t("Fixes and washes the vehicle you're in.")),
+                Row::action(t("Repair & clean")).description(t("Fixes and washes the vehicle you're in (or the one next to you).")),
                 Row::action(t("Flip upright")).description(t("Puts it back on its wheels.")),
                 Row::action(t("Boost")).description(t("Shoots it forward.")),
-                Row::toggle(t("Invincible vehicle"), invincible).description(t("The vehicle you're in takes no damage.")),
+                Row::toggle(t("Invincible vehicle"), invincible).description(t("The vehicle you're in (or the one next to you) takes no damage.")),
                 Row::toggle(t("Engine"), engine).description(t("Starts or stops the engine; a stopped engine stays off.")),
                 Row::toggle(t("More power"), power).description(t("Half again the top speed and pull.")),
             ],
@@ -840,10 +840,19 @@ fn stars(n: u32) -> String {
     s
 }
 
-/// Runs `f` on the vehicle the player is in.
+/// How close a vehicle has to be for the Vehicle page to work on it with the player on foot.
+const NEAR_VEHICLE_M: f32 = 10.0;
+
+/// Runs `f` on the vehicle the player is in or, on foot, the closest one within
+/// [`NEAR_VEHICLE_M`]. The panel showed "you're not in a vehicle" as the menu's most common error
+/// (02-03/12: repair, flip, boost... picked right after getting out): now they work on the one
+/// beside you. With none near, the same refusal.
 fn with_vehicle<T>(g: &Game<'_>, f: impl FnOnce(&zrox::Vehicle<'_>) -> Result<T>) -> Result<T> {
     let me = g.player()?;
-    let v = me.vehicle()?.ok_or(Error::Refused("you're not in a vehicle"))?;
+    if let Some(v) = me.vehicle()? {
+        return f(&v);
+    }
+    let v = g.closest_vehicle(NEAR_VEHICLE_M).map_err(|_| Error::Refused("you're not in a vehicle"))?;
     f(&v)
 }
 
@@ -974,6 +983,20 @@ impl LRafaMenu {
                 }
                 let me = g.player()?;
                 let from = (me.position()?, me.heading()?);
+                // Dentro de um veículo o jogo recusava ("get out of the vehicle first": o segundo erro mais comum
+                // do menu no painel): o veículo vai junto, pousado no chão do marcador pela altura do terreno.
+                if let Some(v) = me.vehicle()? {
+                    let Some((x, y)) = g.waypoint() else { return Ok(()) };
+                    let Some(h) = g.terrain_height(x, y) else {
+                        say(g, t("The ground at the waypoint hasn't loaded yet: get out of the vehicle to go there"));
+                        return Ok(());
+                    };
+                    v.set_position(Vec3::new(x, y, h + 2.0))?;
+                    let _ = v.set_velocity(Vec3::new(0.0, 0.0, 0.0));
+                    self.back = Some(from);
+                    say(g, t("Teleporting to the waypoint"));
+                    return Ok(());
+                }
                 me.teleport_to_waypoint()?;
                 self.back = Some(from);
                 say(g, t("Teleporting to the waypoint"));
@@ -1169,9 +1192,13 @@ impl LRafaMenu {
             }
             Event::Selected { page: WEAPONS, row } => {
                 if let Some(&w) = self.weapons.get(row - WEAPONS_FIRST) {
-                    g.player()?.give_weapon(w, MENU_AMMO)?;
                     let name = menu.page().and_then(|p| p.rows.get(row)).map(|r| r.label.clone()).unwrap_or_default();
-                    say(g, &tf("{}: {} rounds", &[&name, &MENU_AMMO]));
+                    // algumas da lista o jogo não deixa carregar (o inventário recusa): um aviso, e não um erro
+                    match g.player()?.give_weapon(w, MENU_AMMO) {
+                        Ok(()) => say(g, &tf("{}: {} rounds", &[&name, &MENU_AMMO])),
+                        Err(Error::Refused(_)) => say(g, &tf("{} can't be carried right now", &[&name])),
+                        Err(e) => return Err(e),
+                    }
                 }
             }
 
@@ -1214,9 +1241,6 @@ impl LRafaMenu {
             Event::Selected { page: SPAWN, row } => {
                 if let Some(&model) = self.listed.get(row) {
                     let name = menu.page().and_then(|p| p.rows.get(row)).map(|r| r.label.clone()).unwrap_or_default();
-                    if g.player()?.vehicle()?.is_some() {
-                        return Err(Error::Refused("already in a vehicle"));
-                    }
                     remember_vehicle(g, model);
                     zrox::log!("lrafa: veiculo {:016x}", model.hash());
                     // A timer step: if the model has to stream in first, it runs again until it is.
@@ -1459,6 +1483,11 @@ impl LRafaMenu {
                     });
                 }
                 None => {
+                    // sem ter trocado de personagem, o jogo respondia "nada encontrado" (o 3º erro mais comum)
+                    if !g.player_model_changed() {
+                        say(g, t("You're already playing as yourself"));
+                        return Ok(());
+                    }
                     g.restore_player_model()?;
                     say(g, t("Back to yourself"));
                 }
