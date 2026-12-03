@@ -41,6 +41,7 @@ public partial class MainWindow
         VideoPlayerShareBtn.Click += async (_, _) => { if (_playing is { } p) await CopyVideoLinkAsync(p.Id, VideoPlayerShareBtn, T("🔗 COPIAR LINK")); };
         KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape && VideoPlayerOverlay.IsVisible) { CloseVideoPlayer(); e.Handled = true; } };
         SizeChanged += (_, _) => { if (VideoPlayerOverlay.IsVisible) FitVideoPlayer(); };
+        VideoPlayerSlot.SizeChanged += (_, e) => { if (VideoPlayerHostBox.Content is VideoPlayerHost h) h.Fill(e.NewSize); };
         VideosShareBtn.Click += async (_, _) => { if (_myVideoId is { } id) await CopyVideoLinkAsync(id, VideosShareBtn, T("COPIAR O LINK DO MEU VÍDEO")); };
         VideosSendBtn.Click += (_, _) =>
         {
@@ -117,6 +118,9 @@ public partial class MainWindow
             host.Ready += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => VideoPlayerPoster.IsVisible = false);
             host.Play($"{VideosBase}/arquivo/{it.Id}");
             VideoPlayerHostBox.Content = host;
+            // o player do tamanho do quadro preto, agora e a cada mudança de tamanho (maximizar, tela cheia)
+            host.Fill(VideoPlayerSlot.Bounds.Size);
+            Avalonia.Threading.DispatcherTimer.RunOnce(() => host.Fill(VideoPlayerSlot.Bounds.Size), TimeSpan.FromMilliseconds(300));
         });
     }
 

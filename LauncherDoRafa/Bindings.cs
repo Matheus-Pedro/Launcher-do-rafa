@@ -49,6 +49,29 @@ public static class Bindings
     };
     public const double DefaultSensitivity = 0.135;
 
+    /// <summary>
+    /// As teclas padrão do port aberto, quando não são as do Victory (o Donnie grava as dele no bindings.ini da primeira
+    /// vez: o mesmo formato, outros botões). null = as do Victory.
+    /// </summary>
+    public static Dictionary<string, string[]>? DefaultsOverride { get; set; }
+    /// <summary>Linhas que o padrão do port tem além das ações daqui (no Donnie: a câmera pelo teclado, LookUp = I...).</summary>
+    public static string[] DefaultOther { get; set; } = [];
+    /// <summary>O port aceita a rodinha do mouse como tecla (WheelUp / WheelDown: o Donnie aceita, o Victory não).</summary>
+    public static bool AllowWheel { get; set; }
+
+    private static Dictionary<string, string[]> CurrentDefaults => DefaultsOverride ?? Defaults;
+
+    /// <summary>O bindings.ini que o Donnie grava na primeira vez (bindings.ini do repositório dele).</summary>
+    public static readonly Dictionary<string, string[]> DonnieDefaults = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["MoveUp"] = ["W"], ["MoveDown"] = ["S"], ["MoveLeft"] = ["A"], ["MoveRight"] = ["D"],
+        ["RT"] = ["Mouse1"], ["LT"] = ["Mouse2"], ["A"] = ["Space", "Enter"], ["B"] = ["C", "Backspace"],
+        ["X"] = ["R"], ["Y"] = ["F", "E"], ["LB"] = ["Tab"], ["RB"] = ["Q"], ["LS"] = ["Shift"], ["RS"] = ["Mouse3", "X"],
+        ["Menu"] = ["Esc", "P"], ["View"] = ["M"], ["DpadUp"] = ["Up"], ["DpadDown"] = ["Down"],
+        ["DpadLeft"] = ["Left"], ["DpadRight"] = ["Right"],
+    };
+    public static readonly string[] DonnieOther = ["LookUp = I", "LookDown = K", "LookLeft = J", "LookRight = L"];
+
     /// <summary>Nomes que o Victory aceita além de A-Z, 0-9 e códigos 0xNN (key() em mnk.rs).</summary>
     private static readonly string[] Named =
         ["Mouse1", "Mouse2", "Mouse3", "Mouse4", "Mouse5", "Backspace", "Tab", "Enter", "Shift", "Ctrl", "Alt",
@@ -80,6 +103,7 @@ public static class Bindings
         if (n.Length == 1 && char.IsAsciiLetterOrDigit(n[0])) return true;
         if (n.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             return int.TryParse(n[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v) && v is > 0 and < 255;
+        if (AllowWheel && (n.Equals("WheelUp", StringComparison.OrdinalIgnoreCase) || n.Equals("WheelDown", StringComparison.OrdinalIgnoreCase))) return true;
         return Named.Any(k => k.Equals(n, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -97,6 +121,8 @@ public static class Bindings
             "mouse3" => "Clique do meio",
             "mouse4" => "Mouse lateral 1",
             "mouse5" => "Mouse lateral 2",
+            "wheelup" => "Rodinha para cima",
+            "wheeldown" => "Rodinha para baixo",
             "backspace" => "Backspace",
             "enter" => "Enter",
             "shift" => "Shift",
@@ -116,8 +142,8 @@ public static class Bindings
     public static State Load()
     {
         var st = new State();
-        foreach (var a in Actions) st.Keys[a.Name] = Defaults[a.Name].ToList();
-        if (!File.Exists(FilePath)) return st;
+        foreach (var a in Actions) st.Keys[a.Name] = CurrentDefaults[a.Name].ToList();
+        if (!File.Exists(FilePath)) { st.Other.AddRange(DefaultOther); return st; }
         st.FromFile = true;
         foreach (var a in Actions) st.Keys[a.Name] = new List<string>(); // o arquivo manda: ação ausente = sem tecla
         foreach (var raw in File.ReadAllLines(FilePath))
@@ -163,7 +189,8 @@ public static class Bindings
     public static void Reset()
     {
         var st = new State();
-        foreach (var a in Actions) st.Keys[a.Name] = Defaults[a.Name].ToList();
+        foreach (var a in Actions) st.Keys[a.Name] = CurrentDefaults[a.Name].ToList();
+        st.Other.AddRange(DefaultOther);
         Save(st);
     }
 

@@ -115,13 +115,37 @@ public sealed class VideoPlayerHost : NativeControlHost
     /// </summary>
     private void Fit()
     {
-        if (_controller is null || _hwnd == IntPtr.Zero) return;
+        if (_hwnd == IntPtr.Zero || !OperatingSystem.IsWindows()) return;
+        // A escala de verdade do monitor (a do Avalonia e a do Windows para a janela; a maior das duas). Num PC com a
+        // tela em 110%, 125%... o player ficava do tamanho em pontos, não em pixels: sobrava uma faixa à direita e
+        // embaixo (Discord, 03/12, mesmo depois da 3.0.94).
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        var w = (int)Math.Ceiling(Bounds.Width * scale);
-        var h = (int)Math.Ceiling(Bounds.Height * scale);
-        if (GetClientRect(_hwnd, out var r)) { w = Math.Max(w, r.Right - r.Left); h = Math.Max(h, r.Bottom - r.Top); }
-        try { _controller.Bounds = new System.Drawing.Rectangle(0, 0, Math.Max(1, w), Math.Max(1, h)); }
+        try
+        {
+            var root = GetAncestor(_hwnd, GA_ROOT);
+            var dpi = root != IntPtr.Zero ? GetDpiForWindow(root) : 0;
+            if (dpi > 0) scale = Math.Max(scale, dpi / 96.0);
+        }
+        catch { /* Windows antigo sem GetDpiForWindow */ }
+        // o espaço do player: o do próprio controle, ou o que o launcher disse que ele ocupa (o quadro preto do player)
+        var size = new Size(Math.Max(Bounds.Width, _space.Width), Math.Max(Bounds.Height, _space.Height));
+        var w = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
+        var h = Math.Max(1, (int)Math.Ceiling(size.Height * scale));
+        // a janela filha também: se o Avalonia a deixou menor, o WebView2 ficaria cortado dentro dela
+        if (GetClientRect(_hwnd, out var r) && (r.Right - r.Left != w || r.Bottom - r.Top != h))
+            SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if (_controller is null) return;
+        try { _controller.Bounds = new System.Drawing.Rectangle(0, 0, w, h); }
         catch { /* fechando */ }
+    }
+
+    private Size _space;
+
+    /// <summary>O tamanho (em pontos) do quadro onde o player fica: o vídeo ocupa ele todo.</summary>
+    public void Fill(Size space)
+    {
+        _space = space;
+        Fit();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -153,4 +177,8 @@ public sealed class VideoPlayerHost : NativeControlHost
 
     [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out RECT r);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+    private const uint GA_ROOT = 2, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
 }
