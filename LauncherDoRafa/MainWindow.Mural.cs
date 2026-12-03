@@ -152,7 +152,7 @@ public partial class MainWindow
         MuralRaisedGoal.Text = F("arrecadados de R$ {0}", _muralGoal.ToString("N0", money));
         MuralRaisedCount.Text = _muralDonations == 1 ? T("1 doação") : F("{0} doações", _muralDonations.ToString("N0", Tr.Culture));
         MuralRaisedBar.Value = Math.Clamp(raised * 100 / _muralGoal, 2, 100);
-        ToolTip.SetTip(MuralRaisedBox, T("O que já chegou pela caixinha de Natal e pelos vídeos dos ports. Obrigado a todo mundo que ajudou! 💜"));
+        ToolTip.SetTip(MuralRaisedBox, T("O que já chegou para o projeto. Obrigado a todo mundo que ajudou! 💜"));
         MuralRaisedBox.IsVisible = true;
     }
 
