@@ -64,8 +64,8 @@ public static class Leila
             [("", "Qualidade (padrão)"), ("off", "Desligado"), ("dlaa", "DLAA"), ("balanced", "Equilibrado"), ("performance", "Desempenho")]),
         new("LEILA_FRAMEGEN", "Geração de quadros", "A do DLSS precisa de uma RTX 40 ou 50; a do FSR 3 vale para as outras RTX. As duas precisam do DLSS ligado.",
             [("", "Desligada (padrão)"), ("dlss", "DLSS"), ("fsr", "FSR 3")]),
-        new("LEILA_FRAMEGEN_X", "Quadros gerados", "Com a geração do DLSS: 3x e 4x precisam de uma RTX 50.",
-            [("", "2x (padrão)"), ("3", "3x"), ("4", "4x")], OnlyWhenVar: "LEILA_FRAMEGEN", OnlyWhenValue: "dlss"),
+        new("LEILA_FRAMEGEN_X", "Quadros gerados", "Com a geração do DLSS: de 3x a 6x precisam de uma RTX 50 (o motor do Leila aceita até 6x e usa no máximo o que a placa gera). Mais quadros gerados deixa a imagem mais fluida, mas não aumenta o FPS de verdade do jogo.",
+            [("", "2x (padrão)"), ("3", "3x"), ("4", "4x"), ("5", "5x"), ("6", "6x")], OnlyWhenVar: "LEILA_FRAMEGEN", OnlyWhenValue: "dlss"),
         new("LEILA_FPS", "Ritmo dos quadros", "O jogo roda a no máximo 30 fps. 30 firmes segura o ritmo; sem limite deixa o motor ir o mais rápido que der (o padrão do Leila).",
             [("", "Sem limite (padrão)"), ("30", "30 firmes")]),
         new("LEILA_RT", "Luz com ray tracing", "O ray tracing do próprio jogo: luz de verdade nos ambientes e nas sombras. Bem mais lento e uns 3 GB a mais de memória; para PCs rápidos com 32 GB.", OffOn, Section: "LUZ"),
@@ -142,7 +142,7 @@ public static class Leila
         if (dlss && V("LEILA_FRAMEGEN") == "dlss")
         {
             env["VICTORY_FRAMEGEN"] = "1";
-            env["VICTORY_FRAMEGEN_X"] = V("LEILA_FRAMEGEN_X") is "3" or "4" ? V("LEILA_FRAMEGEN_X") : "2";
+            env["VICTORY_FRAMEGEN_X"] = V("LEILA_FRAMEGEN_X") is "3" or "4" or "5" or "6" ? V("LEILA_FRAMEGEN_X") : "2";
             env["VICTORY_TEXTURE_ROOM_PERCENT"] = "80";
         }
         else if (dlss && V("LEILA_FRAMEGEN") == "fsr")
