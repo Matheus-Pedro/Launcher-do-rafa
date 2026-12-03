@@ -16,7 +16,7 @@ public static class PortData
     /// "nvidia" (Victory), "sixmoon" ou "coolfox". O cool_fox não tem variável própria (VICTORY_DATA_DIR também valeria
     /// para o Victory e o XEN): a pasta dele fica só no launcher, que passa ao abrir (CoolFox.StartInfo).
     /// </summary>
-    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", Donnie.Key => "DONNIE_HOME", Darner.Key => "DARNER_HOME", "coolfox" or "foxhound" or "vamd" or Donnie.AmdKey or "mandy" or "scarlett" or "revictory" or Leila.Key or "xmem" or Whiplash.AmdKey or Whiplash.NvidiaKey => null, _ => "VICTORY_HOME" };
+    public static string? Variable(string port) => port switch { "sixmoon" => "SIXMOON_HOME", Donnie.Key => "DONNIE_HOME", Darner.Key => "DARNER_HOME", "coolfox" or "foxhound" or "vamd" or Donnie.AmdKey or JaxeNvidia.Key or "mandy" or "scarlett" or "revictory" or Leila.Key or "xmem" or Whiplash.AmdKey or Whiplash.NvidiaKey => null, _ => "VICTORY_HOME" };
 
     private static string FolderName(string port) => port switch { "sixmoon" => "sixmoon", Donnie.Key => Donnie.Folder, Darner.Key => Darner.Folder, "coolfox" => CoolFox.Folder, "foxhound" => Foxhound.Folder, _ => "victory" };
 

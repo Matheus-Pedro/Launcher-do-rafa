@@ -24,6 +24,7 @@ public partial class MainWindow
         Donnie.Key => ["DONNIE_", "MIMALLOC_"],
         Darner.Key => ["DARNER_", "MIMALLOC_"],
         "mandy" => ["LEONIDA_", "MIMALLOC_"],
+        JaxeNvidia.Key => ["JAXE_", "MIMALLOC_"], // as JAXE_* vão pelo -More do play-nvidia.ps1 (ele apaga as do ambiente)
         "scarlett" => ["SCARLETT_", "MIMALLOC_"],
         "vamd" or Donnie.AmdKey => null, // o script deles tira as variáveis que herda
         "xmem" => null, // o run.sh dele tira as VICTORY_* que herda: as opções vão pelo CONFIGURAR (VAR=valor)

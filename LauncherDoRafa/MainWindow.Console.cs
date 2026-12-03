@@ -387,6 +387,10 @@ public partial class MainWindow
                 files = [Mandy.StartOutput];
                 dirs.Add((Mandy.LogDir, "*.log"));
                 break;
+            case JaxeNvidia.Key: // o que o play-nvidia.ps1 escreve (a preparação) e o log do jogo em %LOCALAPPDATA%\jaxe\logs\play-<hora>.log
+                files = [JaxeNvidia.StartOutput];
+                dirs.Add((JaxeNvidia.LogDir, JaxeNvidia.LogPattern));
+                break;
         }
         return (files, dirs);
     }

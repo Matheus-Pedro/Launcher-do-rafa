@@ -67,7 +67,10 @@ public static class ModMenu
     /// carregador, o LDR Menu e o Z-ROX ficam ao lado do darner.exe, em &lt;jogo&gt;\darner.
     /// Whiplash AMD e NVIDIA (02/12/2026): os dois .exe compilados pelo launcher importam o d3dcompiler_47.dll e carregam
     /// o jogo como "victory-image-..." pelo LoadLibraryExW (conferido nos pacotes publicados).
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
+    /// jaxe NVIDIA (03/12/2026): o target\diag\jaxe.exe do jaxe-nvidia-v2026.12.03.1.zip importa o d3dcompiler_47.dll (tabela
+    /// de importação do .exe) e o LoadLibraryExW, e carrega o jogo como "jaxe-image-...". O carregador fica ao lado dele, em
+    /// &lt;jogo&gt;\jaxe-nvidia\target\diag; o play-nvidia.ps1 só apaga as JAXE_* do ambiente, então a LAUNCHERDORAFA_MODS chega.
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -86,6 +89,7 @@ public static class ModMenu
         "vamd" => VictoryAmd.Dir(game, null),
         Donnie.AmdKey => VictoryAmd.Dir(game, null, Donnie.AmdFolder),                                // o donnie.exe do Donnie AMD                                                          // jaxe.exe (ou o victory.exe das versões antigas)
         "mandy" => ExeDir(Path.Combine(Mandy.Dir(game), "d3d12", "target", "diag"), Mandy.ExeName), // o leonida.exe compilado
+        JaxeNvidia.Key => ExeDir(JaxeNvidia.ExeDir(JaxeNvidia.Dir(game)), JaxeNvidia.ExeName),        // target\diag\jaxe.exe (-Build diag)
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         Whiplash.AmdKey or Whiplash.NvidiaKey => ExeDir(Path.Combine(game, Whiplash.Folder(port)), Whiplash.ExeName(port)), // o .exe do Whiplash
         Leila.Key => ExeDir(Path.Combine(game, Leila.Folder), Leila.ExeName),                            // o victory.exe do Leila

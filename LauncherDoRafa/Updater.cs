@@ -456,6 +456,12 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// </summary>
     public bool BareExeIntoSubDir { get; init; }
 
+    /// <summary>
+    /// Só o arquivo com AssetName serve: uma release sem ele não tem este port (o jaxe NVIDIA saiu na v2026.12.03.1; as
+    /// releases de antes do jaxe só têm o zip AMD, que nunca pode ir para a pasta do jaxe NVIDIA).
+    /// </summary>
+    public bool RequireAsset { get; init; }
+
     /// <summary>A tag na origem para a versão que o launcher mostra.</summary>
     public string UpstreamTag(string tag) => UpstreamTagPrefix + tag;
 
@@ -481,6 +487,14 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// </summary>
     public static PortSource Vamd(Config c) =>
         new(c.VamdOwner, c.VamdRepo, c.VamdAssetName, LauncherDoRafa.VictoryAmd.ExeNames, c.VamdMirrorTagPrefix, LauncherDoRafa.VictoryAmd.Folder);
+
+    /// <summary>
+    /// O jaxe NVIDIA fica em &lt;pasta do jogo&gt;\jaxe-nvidia: o jaxe.ps1, o scripts\play-nvidia.ps1 e o target\diag\jaxe.exe. A
+    /// mesma release do VIctory AMD (o zip jaxe-nvidia-&lt;tag&gt;.zip) e os mesmos backups (vamd-&lt;tag&gt;).
+    /// </summary>
+    public static PortSource JaxeNv(Config c) =>
+        new(c.VamdOwner, c.VamdRepo, c.JaxeNvAssetName, LauncherDoRafa.JaxeNvidia.ExeName, c.VamdMirrorTagPrefix, LauncherDoRafa.JaxeNvidia.Folder)
+        { AssetFile = "jaxe-nvidia-v{version}.zip", RequireAsset = true };
 
     /// <summary>O ReVIctory fica em &lt;pasta do jogo&gt;\revictory (o victory.exe compilado pelo launcher e a pasta fidelityfx).</summary>
     public static PortSource ReVictory(Config c) =>
@@ -668,8 +682,9 @@ public sealed class Updater(Config cfg, PortSource src)
         {
             using var doc = await GitHub.GetJsonAsync(GitHub.ReleasesUrl(src.Owner, src.Repo), ct, maxAge: TimeSpan.FromMinutes(10));
             // só as estáveis (o Darner): de fora as de teste e as publicadas sem arquivo (o clique dava 404 ao baixar)
-            var usable = doc.RootElement.EnumerateArray().Where(r => !src.StableOnly
-                || (!GitHub.IsPreview(r) && r.TryGetProperty("assets", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() > 0));
+            var usable = doc.RootElement.EnumerateArray().Where(r => (!src.StableOnly
+                || (!GitHub.IsPreview(r) && r.TryGetProperty("assets", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() > 0))
+                && HasRequiredAsset(r));
             foreach (var (tag, date) in Releases(usable))
                 if (src.FromUpstreamTag(tag) is { } version) Add(version, date, true, false);
         }
@@ -685,7 +700,7 @@ public sealed class Updater(Config cfg, PortSource src)
         {
             // todas as páginas: os backups mais antigos passam das 100 releases mais novas do repositório do launcher
             var list = await GitHub.ReleasePagesAsync(cfg.LauncherOwner, cfg.LauncherRepo, ct, maxAge: TimeSpan.FromMinutes(10));
-            foreach (var (tag, date) in Releases(list))
+            foreach (var (tag, date) in Releases(list.Where(HasRequiredAsset)))
                 if (tag.StartsWith(src.MirrorPrefix, StringComparison.OrdinalIgnoreCase))
                     Add(tag[src.MirrorPrefix.Length..], date, false, true); // a data da origem, se já veio, fica
         }
@@ -702,6 +717,10 @@ public sealed class Updater(Config cfg, PortSource src)
         });
         return sorted;
     }
+
+    /// <summary>A release tem o arquivo do port (RequireAsset: o jaxe NVIDIA só nas releases com o zip dele).</summary>
+    private bool HasRequiredAsset(JsonElement release) =>
+        !src.RequireAsset || GitHub.Assets(release).Any(a => a.Name.Contains(src.AssetName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Uma versão escolhida na tela VERSÕES: da origem; se ela não tiver mais (ou não responder), do backup.</summary>
     public async Task<ReleaseInfo> GetVersionAsync(string tag, CancellationToken ct)
@@ -755,6 +774,9 @@ public sealed class Updater(Config cfg, PortSource src)
             a.Name.Contains("source", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("-src", StringComparison.OrdinalIgnoreCase)
             || a.Name.Contains("_src", StringComparison.OrdinalIgnoreCase);
         var assets = all.Where(a => !IsSource(a)).ToList() is { Count: > 0 } builds ? builds : all;
+        if (src.RequireAsset && !assets.Any(a => a.Name.Contains(src.AssetName, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException(Tr.F("A versão {0} não tem o arquivo {1}. Escolha uma mais nova em VERSÕES.",
+                GitHub.Str(root, "tag_name"), src.AssetName));
         var chosen = (!string.IsNullOrWhiteSpace(src.AssetName)
                          ? assets.FirstOrDefault(a => a.Name.Equals(src.AssetName, StringComparison.OrdinalIgnoreCase))
                            ?? assets.FirstOrDefault(a => a.Name.Contains(src.AssetName, StringComparison.OrdinalIgnoreCase))
