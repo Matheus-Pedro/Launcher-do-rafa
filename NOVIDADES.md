@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 📊 Dados melhores para otimizar os ports: junto de cada partida (para quem deixa o envio ligado) o launcher passa a mandar quanto o jogo usou de RAM e de memória de vídeo e quanto sobrou livre no Windows, em todos os ports. Medido de fora do jogo, a cada 10 segundos: não custa FPS.
+
 - ⚡ PRÉ-COMPILAR sem pedir toda hora: o "preparar antes de jogar" agora roda uma vez só por versão do port e driver de vídeo. Antes, se ele dava erro ou era parado, voltava a cada JOGAR; e em notebooks com duas placas de vídeo o launcher achava que o driver tinha mudado quando a placa dedicada estava desligada, e pedia para refazer.
 - ⚡ sixmoon, Donnie e Whiplash NVIDIA: com a pré-compilação completa já feita pelo launcher, o jogo não pergunta de novo dentro da partida se é para pré-compilar (só com versão nova do port ou driver novo).
 - 🖼️ Donnie na janela pequena: os botões (JOGAR, MOD MENU, PLACA DE VÍDEO, CONFIGURAR) passam para a linha de baixo quando não cabem; antes o CONFIGURAR ficava cortado.

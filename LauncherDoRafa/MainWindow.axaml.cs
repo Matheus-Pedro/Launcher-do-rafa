@@ -1946,7 +1946,7 @@ public partial class MainWindow : Window
             _gameGoneSince = null;
             _gameSeen = GameRunningCheap();
             // o programa do port já abre no JOGAR (Victory, sixmoon): a partida começa agora, não "quando aparecer"
-            if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); }
+            if (_gameSeen) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); }
         }
         if (_gameWatch is not null) return;
         _gameWatch = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(2), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
@@ -1963,7 +1963,7 @@ public partial class MainWindow : Window
             _gameSeen |= running;
             if (running)
             {
-                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); } // a partida começa no jogo de verdade
+                if (!wasSeen || _gameGap) { _gameSeenAt = DateTime.Now; _fpsSamples.Clear(); GameUsage.Reset(); } // a partida começa no jogo de verdade
                 _gameGap = false;
                 _gameGoneSince = null; // voltou (um reinício dele mesmo): a mesma partida continua
                 // FPS "em jogo", a cada 4 s: só com a janela do jogo na frente e a pessoa mexendo (teclado, mouse ou
@@ -1978,6 +1978,7 @@ public partial class MainWindow : Window
                         && GameSplash.ReadCaption(pids) is { } cap)
                         _fpsSamples.Add(cap);
                 }
+                GameUsage.Tick(GamePids()); // RAM e memória de vídeo do jogo, a cada 10 s, fora desta thread
                 if (IsWhiplash) MemoryGuardTick(); // o Whiplash reserva 30 a 45 GB: fecha antes de o Windows travar
                 if (IsMandy) UpdatePortLoading(); // o "warm" do mandy aparece como jogo: mostra a preparação dele
                 if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
@@ -2416,6 +2417,7 @@ public partial class MainWindow : Window
         var settingsNow = PortSettingsNow(); // as do arquivo do port: inclui o que mudaram no F1 durante o jogo
         var samples = _fpsSamples.ToList();
         _fpsSamples.Clear();
+        var usage = GameUsage.Take();
         var withMods = _gameWithMods;
         _gameWithMods = false;
         var gameDir = _settings.GamePath;
@@ -2480,7 +2482,7 @@ public partial class MainWindow : Window
                 : ModMenu.ZroxFamily(_gameModEngine) ? ModMenu.ReportZrox(port, gameDir, modTag, started, _gameModEngine)
                 : ModMenu.Report(gameDir, modTag, started);
             _ = ErrorReports.SendSessionAsync(_settings, _cfg, new SessionReport(result, port, version, played.TotalMinutes, avg, low, known?.Code, settingsNow)
-                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg, ModMenu = modReport });
+                { Samples = used, ActiveMinutes = used * 4 / 60.0, FpsFrameGen = fg, ModMenu = modReport, Usage = seen ? usage : null });
             var menuInvisible = ModMenu.MenuInvisible(modReport);
 
             ErrorReport? r =
