@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.94 · 03/12/2026
+
 - 🎬 VÍDEOS DA COMUNIDADE: com o launcher maximizado ou em tela cheia, o vídeo agora preenche o espaço todo do player (antes sobrava uma faixa à direita e embaixo, com a capa aparecendo atrás).
 
 ## v3.0.93 · 03/12/2026
