@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.91 · 03/12/2026
+
 - 💜 MURAL: mostra quanto já foi arrecadado e quantas doações chegaram, com a barra até a meta. A lista de recados ganhou uma sombra embaixo (como na página dos vídeos), que mostra que tem mais recado e some quando chega ao fim.
 
 - 🔧 VIctory AMD: desde a versão de 03/12 o autor publica dois pacotes, um AMD e um NVIDIA. O launcher agora pega sempre o pacote AMD (antes pegava o primeiro da lista, que podia ser o NVIDIA).
