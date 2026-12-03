@@ -320,6 +320,12 @@ public static class ErrorReports
         // 0x80000003 em +0x2219650 na abertura, a toda partida desde uma mudança de configuração: o perfil de console não
         // aguenta o tamanho de imagem escolhido (no Series S, a imagem de 1920x1080 do DLAA; docs/crash-addresses.md do
         // Victory e do Donnie). Report #14 do painel (Leila, 03/12): não abria mais desde o Alt+F4.
+        // Com o jogo preparado com orçamentos maiores ("-p<hash>" no nome da imagem: o Donnie no Series X em 4K ou DLAA,
+        // heap_budget.rs) a mesma parada é falta de memória do próprio jogo para essa imagem, não o Series S: 21 quedas
+        // em 8 PCs no Donnie 0.1.6 (painel, 03/12), todas com a imagem "-p...". O conserto é o mesmo (voltar ao padrão).
+        if (t.Contains("+0x2219650") && System.Text.RegularExpressions.Regex.IsMatch(t, @"-image-[0-9a-f]+-p[0-9a-f]+\.dll"))
+            return new KnownProblem("tamanho_imagem", Tr.T("O jogo parou porque ficou sem memória para o tamanho de imagem escolhido (Series X em 4K ou DLAA). O launcher volta as configurações do port para o padrão e é só jogar de novo; depois, prefira 1440p ou o DLSS em Qualidade."),
+                FixAction.SceneSize, Tr.T("CORRIGIR A IMAGEM"));
         if (t.Contains("+0x2219650"))
             return new KnownProblem("tamanho_imagem", Tr.T("O jogo parou na abertura porque o perfil de console não aguenta o tamanho de imagem escolhido (no Series S, a imagem 1920x1080 do DLAA). O launcher volta essa opção para 720p (ou as configurações do port para o padrão) e é só jogar de novo."),
                 FixAction.SceneSize, Tr.T("CORRIGIR A IMAGEM"));

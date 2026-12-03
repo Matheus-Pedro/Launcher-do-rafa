@@ -129,6 +129,7 @@ public partial class MainWindow
         if (port == PortKey) items.Add(T("As configurações do port"));
         if (sessions > 0) items.Add(F("As últimas partidas ({0})", Math.Min(5, sessions)));
         if (File.Exists(GameLogFile(port))) items.Add(T("O fim do log do jogo"));
+        if (PortPlayLog(port) is not null) items.Add(T("O log da última partida"));
         if (_settings.ModMenuOn && ModLogs(port).Count > 0) items.Add(ModMenuEngine switch { ModMenu.EngineZrox => T("O log do Z-ROX"), ModMenu.EngineLrafa => T("O log do LDR Menu"), _ => T("O log do mod menu") });
         foreach (var text in items)
             ReportAutoList.Children.Add(new StackPanel
@@ -164,11 +165,27 @@ public partial class MainWindow
         return ctx;
     }
 
+    /// <summary>O log mais novo que o port gravou na pasta dele nos últimos 3 dias (o da última partida). null = não tem.</summary>
+    private string? PortPlayLog(string port)
+    {
+        try
+        {
+            var log = ErrorReports.NewestLog(PortLogDir(port));
+            if (log is null || File.GetLastWriteTime(log) < DateTime.Now.AddDays(-3)) return null;
+            return Path.GetFullPath(log).Equals(Path.GetFullPath(GameLogFile(port)), StringComparison.OrdinalIgnoreCase) ? null : log;
+        }
+        catch { return null; }
+    }
+
     /// <summary>O fim do log do jogo (e do mod menu, se ligado), sem o nome da pessoa.</summary>
     private string ReportLog(string port)
     {
         var sb = new StringBuilder();
         if (File.Exists(GameLogFile(port))) sb.Append(ErrorReports.Tail(GameLogFile(port)));
+        // o log que o port grava na pasta dele: no VIctory AMD, no Donnie e no Donnie AMD o JOGAR só mostra o começo (as
+        // linhas do jogo vão para esse arquivo), e o report chegava sem o motivo da queda (reports #16 a #20, 03/12)
+        if (PortPlayLog(port) is { } play)
+            sb.Append($"\n\n===== log da partida ({Path.GetFileName(play)}) =====\n").Append(ErrorReports.Tail(play));
         if (_settings.ModMenuOn)
             foreach (var file in ModLogs(port))
             {
