@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.90 · 03/12/2026
+
 - 📊 Dados melhores para otimizar os ports: junto de cada partida (para quem deixa o envio ligado) o launcher passa a mandar quanto o jogo usou de RAM e de memória de vídeo e quanto sobrou livre no Windows, em todos os ports. Medido de fora do jogo, a cada 10 segundos: não custa FPS.
 
 - ⚡ PRÉ-COMPILAR sem pedir toda hora: o "preparar antes de jogar" agora roda uma vez só por versão do port e driver de vídeo. Antes, se ele dava erro ou era parado, voltava a cada JOGAR; e em notebooks com duas placas de vídeo o launcher achava que o driver tinha mudado quando a placa dedicada estava desligada, e pedia para refazer.
