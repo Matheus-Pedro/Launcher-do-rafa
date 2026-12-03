@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.96 · 03/12/2026
+
 - 🟢 A saúde dos ports agora aparece igual na lista da esquerda e na biblioteca: a mesma cor e o mesmo texto ("Estável · 90% sem cair"). Antes a lista mostrava quase todos em amarelo enquanto a biblioteca dizia "Pronto para jogar"; o amarelo agora começa em 15% de quedas, e o vermelho em 25%.
 
 ## v3.0.95 · 03/12/2026
