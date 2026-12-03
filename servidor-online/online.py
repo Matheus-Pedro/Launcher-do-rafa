@@ -358,6 +358,14 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, relatorios.public_issues(q.get("port", ["nvidia"])[0][:20], days))
         elif url.path == "/doar/ativo":
             self.reply(200, {"ativo": doacao.active()})
+        elif url.path == "/doar/meta":
+            # o aviso da caixinha no launcher: quantos PCs jogaram nos últimos 30 dias e a meta do PC de testes (só
+            # números, nada de ninguém); a meta muda pela variável DONATION_GOAL do servidor
+            try:
+                goal = max(1, int(os.environ.get("DONATION_GOAL", "5000")))
+            except ValueError:
+                goal = 5000
+            self.reply(200, {"pcs_30d": relatorios.players(30), "meta": goal, "ativo": doacao.active()})
         elif url.path == "/doar/mural":
             self.reply(200, {"mensagens": doacao.mural(uid=(parse_qs(url.query).get("uid") or [""])[0]),
                              "reacoes": doacao.REACTIONS})

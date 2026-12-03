@@ -191,6 +191,7 @@ public partial class MainWindow : Window
         InitAfterGame();
         InitConsole();
         InitDonate();
+        InitDonateNudge();
         InitMural();
         InitVideos();
         ShowLibrary(); // a primeira tela é a biblioteca
@@ -6077,7 +6078,7 @@ public partial class MainWindow : Window
         {
             var done = SetRevealAt((DateTime.Now - _revealStart).TotalSeconds);
             if (!done) RequestAnimationFrame(Frame);
-            else { var nag = MaybeShowStarsNagAsync(); } // a campanha das estrelas, depois da entrada
+            else { var nag = MaybeShowStarsNagAsync(); var nudge = MaybeShowDonateNudgeAsync(); } // a campanha das estrelas e o aviso da caixinha, depois da entrada
         }
         RequestAnimationFrame(Frame);
     }
@@ -7235,6 +7236,12 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoDonate();
+                break;
+            case "donatenudge":
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                ShowDonateNudge(3357, 5000);
                 break;
             case "starsnag":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);

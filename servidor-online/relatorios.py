@@ -678,6 +678,14 @@ def _today_start():
     return datetime.now(brt).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
 
 
+def players(days=30):
+    """Quantos PCs jogaram pelo launcher nos últimos `days` dias (para o aviso da caixinha: "se cada um mandasse R$ 1")."""
+    since = time.time() - days * 86400
+    with _db_lock:
+        row = db().execute("SELECT COUNT(DISTINCT pc) FROM sessions WHERE ts>=?", (since,)).fetchone()
+    return int(row[0] or 0)
+
+
 def summary(days=30, limit=60):
     """Tudo para o painel e para a API de leitura: compatibilidade por placa e port, e os erros mais comuns.
     days=1 é "Hoje": desde a meia-noite de Brasília (não as últimas 24 horas), com o dia hora a hora."""
