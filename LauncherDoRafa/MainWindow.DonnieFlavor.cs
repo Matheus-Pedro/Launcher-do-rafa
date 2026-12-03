@@ -5,7 +5,7 @@ namespace LauncherDoRafa;
 /// <summary>
 /// O Donnie é um port só para quem joga, com dois pacotes: o de sempre, para placas NVIDIA (Donnie.Key), e o Donnie AMD
 /// (Donnie.AmdKey), para placas AMD. O botão do Donnie na lista abre o escolhido (DonnieFlavor), ou, sem escolha, o da
-/// placa do PC; na página dele, o cartão "NA SUA PLACA" tem a troca NVIDIA / AMD.
+/// placa do PC; na página dele, a caixa PLACA DE VÍDEO ao lado do MOD MENU tem a troca NVIDIA / AMD.
 /// </summary>
 public partial class MainWindow
 {
@@ -62,7 +62,12 @@ public partial class MainWindow
         if (IsDonnie) _ = RefreshDonnieMenuAsync();
         DonnieFlavorBar.IsVisible = IsDonnieAny;
         if (!IsDonnieAny) return;
-        DonnieFlavorLabel.Text = T("Donnie para:");
+        DonnieFlavorLabel.Text = T("PLACA DE VÍDEO");
+        // o que o launcher sabe da placa: a sugestão embaixo, e um aviso se a escolha não bate com ela
+        var suggested = SuggestedGpu();
+        var mine = IsDonnieAmd ? "amd" : "nvidia";
+        DonnieFlavorHint.Text = suggested is null ? T("a do seu PC") : suggested == mine ? T("✓ a do seu PC") : T("⚠ o seu PC é de outra marca");
+        DonnieFlavorHint.Foreground = suggested is not null && suggested != mine ? Yellow : new SolidColorBrush(Color.Parse("#99FFFFFF"));
         DonnieNvidiaBtn.Background = IsDonnie ? FlavorOn : FlavorOff;
         DonnieAmdBtn.Background = IsDonnieAmd ? FlavorOn : FlavorOff;
         Avalonia.Controls.ToolTip.SetTip(DonnieNvidiaBtn, T("O Donnie para placas NVIDIA RTX (DLSS, geração de quadros, menu F1)"));

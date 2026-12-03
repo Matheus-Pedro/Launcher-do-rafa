@@ -63,9 +63,9 @@ static LAST_SPAWN_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::Atomic
 /// timer step) again until the model is in.
 pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<()> {
     let me = g.player()?;
-    if me.vehicle()?.is_some() {
-        return Err(Error::Refused("already in a vehicle"));
-    }
+    // Dentro de um veículo o jogo recusava ("already in a vehicle"): o novo aparece mais à frente, longe do atual,
+    // e o jogador passa para ele (o de antes fica parado onde estava).
+    let inside = me.vehicle()?.is_some();
     // Um veículo por vez: com a tecla segurada (F5 ou Enter repetem sozinhos) ou cliques seguidos, o pedido chegava
     // várias vezes antes de o jogo marcar o jogador dentro do primeiro, e saíam vários carros um dentro do outro
     // (relato do Discord, 02/12). Um segundo pedido em menos de 1,5 s é ignorado.
@@ -75,7 +75,7 @@ pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<()> {
         return Ok(());
     }
     LAST_SPAWN_MS.store(now, core::sync::atomic::Ordering::Relaxed);
-    let car = g.spawn_vehicle(model, me.ahead(SPAWN_DISTANCE_M)?, me.heading()?)?;
+    let car = g.spawn_vehicle(model, me.ahead(if inside { SPAWN_DISTANCE_M * 2.0 } else { SPAWN_DISTANCE_M })?, me.heading()?)?;
     // Moto ou bicicleta: sentar direto no banco deixava o personagem preso em pé ao lado dela, sem
     // conseguir fazer mais nada (relato do Discord, 02/12: a moto Alvino). Nelas ele monta pela animação
     // do próprio jogo; os outros veículos continuam com o jogador sentado na hora.

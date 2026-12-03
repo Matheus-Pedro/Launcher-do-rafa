@@ -501,6 +501,12 @@ impl<'r> Game<'r> {
         engine::waypoint()
     }
 
+    /// The terrain height at (x, y), from the game's height map (`None` where it isn't loaded):
+    /// for putting a vehicle down somewhere the player isn't (the waypoint).
+    pub fn terrain_height(&self, x: f32, y: f32) -> Option<f32> {
+        engine::terrain_height(x, y)
+    }
+
     /// Removes the ambient vehicles and people within `radius` metres of the player (not the
     /// player's vehicle, nothing a mission owns). Returns how many (vehicles, people) were removed;
     /// people are removed a few at a time, so repeat for a crowded area.
