@@ -8,6 +8,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 -->
 
 ## Próxima versão
+
+## v3.0.89 · 03/12/2026
 - 🖼️ Donnie AMD com a arte do Donnie também na biblioteca: a capa e o banner do cartão "Continuar" (antes só o Donnie NVIDIA tinha).
 
 ## v3.0.88 · 03/12/2026
