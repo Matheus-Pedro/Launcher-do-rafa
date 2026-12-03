@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 👻 Quando o port fica aberto escondido, sem janela (travou ao abrir), o launcher agora avisa e lembra do botão FECHAR O JOGO, em vez de só dizer "O jogo está aberto".
+
 ## v3.0.97 · 03/12/2026
 
 - ⌨️ Donnie: as teclas do teclado e mouse agora se trocam no launcher também (TECLAS, na página do Donnie), além do F1 dentro do jogo. O botão PADRÃO volta para as teclas do Donnie.

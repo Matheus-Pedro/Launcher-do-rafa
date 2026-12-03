@@ -201,6 +201,7 @@ public static class Tr
         ["Ainda não tem recado no mural."] = ("No notes on the wall yet.", "Todavía no hay mensajes en el mural.", "На стене пока нет сообщений."),
         ["Tirar a sua reação"] = ("Remove your reaction", "Quitar tu reacción", "Убрать свою реакцию"),
         ["Reagir"] = ("React", "Reaccionar", "Отреагировать"),
+        ["O {0} está aberto, mas sem janela: pode ter travado ao abrir. Clique em FECHAR O JOGO para encerrar e depois abra de novo."] = ("{0} is running but has no window: it may have frozen while starting. Click CLOSE THE GAME to end it, then open it again.", "{0} está abierto, pero sin ventana: puede haberse colgado al abrir. Haz clic en CERRAR EL JUEGO para terminarlo y ábrelo de nuevo.", "{0} запущен, но без окна: возможно, завис при запуске. Нажмите ЗАКРЫТЬ ИГРУ и откройте снова."),
         ["Rodinha para cima"] = ("Wheel up", "Rueda arriba", "Колесо вверх"),
         ["Rodinha para baixo"] = ("Wheel down", "Rueda abajo", "Колесо вниз"),
         ["Teclas de volta ao padrão do Donnie."] = ("Keys back to Donnie's defaults.", "Teclas de vuelta a las de Donnie.", "Клавиши Donnie по умолчанию."),
