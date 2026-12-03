@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.92 · 03/12/2026
+
 - 🧾 REPORTAR: o report agora leva também o log da última partida que o port grava na pasta dele. No VIctory AMD, no Donnie e no Donnie AMD o report chegava só com o começo da abertura, sem o motivo de o jogo ter fechado.
 - 🎞️ Leila: geração de quadros do DLSS em 5x e 6x (RTX 50). O motor do Leila usa no máximo o que a placa gera.
 
