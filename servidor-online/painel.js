@@ -19,6 +19,7 @@ const PORTS = [
   { key: "revictory", name: "ReVIctory", color: "var(--p-revictory)" },
   { key: "oldwolf", name: "Old Wolf", color: "var(--p-oldwolf)" },
   { key: "sandbar", name: "SandBar", color: "var(--p-sandbar)" },
+  { key: "minivi", name: "MiniVI", color: "var(--p-minivi)" },
   { key: "leila", name: "Leila", color: "var(--p-leila)" },
   { key: "whipamd", name: "Whiplash AMD", color: "var(--p-whipamd)" },
   { key: "whipnv", name: "Whiplash NVIDIA", color: "var(--p-whipnv)" },

@@ -21,7 +21,8 @@ public sealed record PcItem(string Code, int Level, string Title, string Detail,
 ///   espaço em disco          o cache de shaders passa de 10 GB
 ///   marcador .victory-root   um código-fonte de port extraído na pasta do jogo: os ports se recusam a gravar ali
 ///   pasta do jogo            dentro do OneDrive (sincroniza e trava arquivos) ou de Arquivos de Programas (permissão)
-///   port x placa             XEN é para AMD; Victory NVIDIA, sixmoon, Donnie e Darner, para NVIDIA
+///   port x placa             XEN é para AMD; Victory NVIDIA, sixmoon, Donnie e Darner, para NVIDIA (cool_fox, mandy,
+///                            ScarlettPort, Leila e MiniVI servem para as duas)
 ///   agendamento de GPU       com o Frame Generation ligado: ele precisa do "Agendamento de GPU acelerado por
 ///                            hardware" do Windows (HwSchMode = 2), senão a geração de quadros não liga
 /// </summary>
@@ -106,6 +107,7 @@ public static class PcCheck
                     : new PcItem("ow-ram", PcItem.Ok, Tr.T("RAM para o Old Wolf"), Tr.F("{0} GB de RAM (ele pede 32).", owRam)));
         if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
         if (port == SandBar.Key) items.AddRange(SandBarNeeds(gpuName, nvCard));
+        if (port == MiniVi.Key) items.AddRange(MiniViNeeds(gpuName, nvCard));
         // o Darner confere sozinho e não abre num processador sem AVX2 (README dele; as placas sem mesh shaders já estão acima)
         if (port == Darner.Key && !System.Runtime.Intrinsics.X86.Avx2.IsSupported)
             items.Add(new PcItem("darner-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
@@ -325,6 +327,49 @@ public static class PcCheck
         else if (nvCard && series >= 30)
             yield return new PcItem("sb-rebar", PcItem.Ok, Tr.T("Resizable BAR"),
                 Tr.T("Placa e Windows servem. Confira se a Resizable BAR está ligada (Painel de Controle da NVIDIA > Ajuda > Informações do sistema: \"Resizable BAR: Sim\"). Se estiver \"Não\": na BIOS, CSM desligado, \"Above 4G Decoding\" e \"Re-Size BAR\" ligados; algumas RTX 3060 Ti, 3070, 3080 e 3090 antigas precisam de uma atualização da BIOS da placa."));
+    }
+
+    // ------------------------------------------------------------------ MiniVI
+
+    /// <summary>
+    /// O que o MiniVI pede (README dele e o hardware.rs do launcher deles): placa de 8 GB ou mais (ele é feito para 8 GB,
+    /// e liga sozinho os limites de memória até 9 GB), 16 a 32 GB de RAM, AVX2 (o run.rs dele recusa o processador sem) e
+    /// mesh shaders (conferido acima, para todos). Serve para NVIDIA e AMD; o DLSS e a geração de quadros só nas RTX (o
+    /// "play" dele só liga a geração de quadros, até a do FSR 3, com o DLSS ligado).
+    /// </summary>
+    private static IEnumerable<PcItem> MiniViNeeds(string gpuName, bool nvCard)
+    {
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("mv-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", "MiniVI"));
+        if (RamGb() is { } ram)
+            yield return ram < 15
+                ? new PcItem("mv-ram", PcItem.Warn, Tr.T("Pouca RAM para o MiniVI"),
+                    Tr.F("{0} GB de RAM: o MiniVI é feito para PCs de 16 a 32 GB. Deixe a memória virtual ligada num SSD (tamanho gerenciado pelo sistema) e feche o navegador e o Discord antes de jogar.", ram),
+                    FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
+                : new PcItem("mv-ram", PcItem.Ok, Tr.T("RAM para o MiniVI"), Tr.F("{0} GB de RAM (ele é feito para 16 a 32).", ram));
+        var vram = (int)Math.Round(GpuInfo.VideoMemory / (double)GB);
+        if (vram > 0)
+        {
+            var cur = MiniVi.Current();
+            var seriesX = cur.GetValueOrDefault("VICTORY_MENU_CONSOLE") != "series-s";
+            if (vram < 8)
+                yield return new PcItem("mv-vram", PcItem.Warn, Tr.T("Placa com pouca memória para o MiniVI"),
+                    Tr.F("A placa tem {0} GB: o MiniVI é feito para 8 GB ou mais. Use o preset Desempenho (Series S) e deixe o ray tracing desligado.", vram),
+                    seriesX ? FixAction.PresetPerformance : FixAction.None, seriesX ? Tr.F("USAR O PRESET {0}", Tr.T("Desempenho").ToUpper(Tr.Culture)) : "");
+            else if (vram <= 9 && seriesX && cur.GetValueOrDefault("VICTORY_MENU_RES") == "4k")
+                yield return new PcItem("mv-vram", PcItem.Warn, Tr.T("4K numa placa de 8 GB"),
+                    Tr.F("A placa tem {0} GB e o MiniVI está em 4K, que usa muito mais memória de vídeo. Nas placas de 8 GB o recomendado é o Series S (preset Desempenho) ou o Series X de 1080p para 1440p (Equilíbrio).", vram),
+                    FixAction.PresetPerformance, Tr.F("USAR O PRESET {0}", Tr.T("Desempenho").ToUpper(Tr.Culture)));
+            else
+                yield return new PcItem("mv-vram", PcItem.Ok, Tr.T("Memória da placa"),
+                    vram <= 9 ? Tr.F("{0} GB: é a placa para a qual o MiniVI foi feito (ele liga sozinho os limites de memória). O preset Desempenho (Series S) é o mais firme; o Equilíbrio, o de mais detalhe.", vram)
+                    : vram <= 13 ? Tr.F("{0} GB: o preset Qualidade (Series X 1440p, o padrão) cabe.", vram)
+                    : Tr.F("{0} GB: o preset Qualidade (Series X 1440p) cabe com sobra; dá para tentar 4K, geração de quadros ou ray tracing.", vram));
+        }
+        if (gpuName.Length > 0 && !(nvCard && FrameGenCard.RtxSeries(gpuName) > 0))
+            yield return new PcItem("mv-dlss", PcItem.Ok, Tr.T("Sem DLSS nesta placa"),
+                Tr.F("O DLSS é só das NVIDIA RTX: na {0} o MiniVI usa o upscaler do próprio jogo, e a geração de quadros fica desligada (no MiniVI ela precisa do DLSS ligado).", gpuName));
     }
 
     // ------------------------------------------------------------------ Whiplash

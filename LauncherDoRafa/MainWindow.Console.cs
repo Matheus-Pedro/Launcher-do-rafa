@@ -377,6 +377,9 @@ public partial class MainWindow
             case SandBar.Key: // o play grava o log da partida (e o crashes.log) em %LOCALAPPDATA%\victory-sandbar\logs
                 dirs.Add((SandBar.LogDir, SandBar.LogPattern));
                 break;
+            case MiniVi.Key: // o play grava o log da partida em %LOCALAPPDATA%\victory-minivi\logs (minivi-play-<hora>-<pid>.log)
+                dirs.Add((MiniVi.LogDir, MiniVi.LogPattern));
+                break;
             case "revictory": // a saída do victory.exe e o log da partida em %LOCALAPPDATA%\revictory\logs\play-<hora>.log
                 dirs.Add((ReVictory.LogDir, "play-*.log"));
                 break;

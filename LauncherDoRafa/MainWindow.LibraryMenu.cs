@@ -127,6 +127,7 @@ public partial class MainWindow
             "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
             OldWolf.Key => System.IO.Path.Combine(game, OldWolf.Folder),
             SandBar.Key => System.IO.Path.Combine(game, SandBar.Folder),
+            MiniVi.Key => System.IO.Path.Combine(game, MiniVi.Folder),
             Leila.Key => System.IO.Path.Combine(game, Leila.Folder),
             Whiplash.AmdKey or Whiplash.NvidiaKey => System.IO.Path.Combine(game, Whiplash.Folder(port)),
             _ => null,
