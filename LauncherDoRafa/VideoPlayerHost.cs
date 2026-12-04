@@ -1,24 +1,33 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Platform;
 using Microsoft.Web.WebView2.Core;
 
 namespace LauncherDoRafa;
 
 /// <summary>
-/// O player dos vídeos da comunidade dentro do launcher: o WebView2 (o Edge que já vem no Windows 10 e 11) numa janela
-/// filha, tocando o MP4 do servidor num &lt;video&gt; com os controles normais (pular, volume, tela cheia). O servidor
-/// responde com Range: começa logo e pula para qualquer ponto sem baixar o vídeo todo.
+/// O player dos vídeos da comunidade dentro do launcher: o WebView2 (o Edge que já vem no Windows 10 e 11) tocando o
+/// MP4 do servidor num &lt;video&gt; com os controles normais (pular, volume, tela cheia). O servidor responde com Range:
+/// começa logo e pula para qualquer ponto sem baixar o vídeo todo.
+///
+/// O WebView2 fica direto na janela do launcher, e este controle só marca onde ele deve ficar: a cada quadro de
+/// layout e a cada 100 ms enquanto está aberto, o launcher põe o WebView2 exatamente em cima dele, em pixels (posição e
+/// tamanho em pontos vezes a escala da janela, a mesma conta que o Avalonia usa para desenhar). Antes ele ficava numa
+/// janela filha dentro da janela que o Avalonia cria para controles nativos: três tamanhos que precisavam bater, e ao
+/// maximizar ou pôr em tela cheia um deles ficava com o tamanho velho e sobrava uma faixa preta à direita e embaixo
+/// (3.0.93 e 3.0.94 tentaram acertar a conta; o pedido voltou em 04/12).
+///
 /// Sem o WebView2 (Linux, ou um Windows sem ele): <see cref="Available"/> é false e o launcher abre no navegador.
 /// Esc dentro do vídeo chega aqui por mensagem (<see cref="CloseRequested"/>): com o foco no player, o teclado é dele.
 /// </summary>
-public sealed class VideoPlayerHost : NativeControlHost
+public sealed class VideoPlayerHost : Control
 {
-    private IntPtr _hwnd;
     private CoreWebView2Controller? _controller;
     private string? _url;
-    private bool _closed;
+    private bool _attached;
+    private int _generation;
+    private Avalonia.Threading.DispatcherTimer? _timer;
+    private TopLevel? _top;
+    private System.Drawing.Rectangle _last;
 
     public event Action? CloseRequested;
     /// <summary>O player já está desenhando (a capa por trás pode sair: com ela à vista, sobrava uma faixa dela).</summary>
@@ -69,23 +78,43 @@ public sealed class VideoPlayerHost : NativeControlHost
             """);
     }
 
-    protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (!OperatingSystem.IsWindows()) return base.CreateNativeControlCore(parent);
-        _hwnd = CreateWindowEx(0, "Static", "", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 1, 1, parent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-        _ = InitAsync(_hwnd);
-        return new PlatformHandle(_hwnd, "HWND");
+        base.OnAttachedToVisualTree(e);
+        _attached = true;
+        _top = TopLevel.GetTopLevel(this);
+        if (!OperatingSystem.IsWindows() || _top?.TryGetPlatformHandle()?.Handle is not { } hwnd || hwnd == IntPtr.Zero) return;
+        _top.LayoutUpdated += OnLayout;
+        _timer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(100), Avalonia.Threading.DispatcherPriority.Render, (_, _) => Fit());
+        _timer.Start();
+        _ = InitAsync(hwnd, ++_generation);
     }
 
-    private async Task InitAsync(IntPtr hwnd)
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _attached = false;
+        _generation++;
+        _timer?.Stop();
+        _timer = null;
+        if (_top is not null) _top.LayoutUpdated -= OnLayout;
+        _top = null;
+        try { _controller?.Close(); } catch { /* já fechado */ }
+        _controller = null;
+    }
+
+    private void OnLayout(object? sender, EventArgs e) => Fit();
+
+    private async Task InitAsync(IntPtr hwnd, int generation)
     {
         try
         {
             var env = await Env();
             var controller = await env.CreateCoreWebView2ControllerAsync(hwnd);
-            if (_closed || hwnd != _hwnd) { controller.Close(); return; }
+            if (!_attached || generation != _generation) { controller.Close(); return; }
             _controller = controller;
             controller.DefaultBackgroundColor = System.Drawing.Color.Black;
+            controller.BoundsMode = CoreWebView2BoundsMode.UseRawPixels; // as contas abaixo são em pixels
             var s = controller.CoreWebView2.Settings;
             s.AreDevToolsEnabled = false;
             s.AreDefaultContextMenusEnabled = false;
@@ -97,6 +126,7 @@ public sealed class VideoPlayerHost : NativeControlHost
             };
             // um link dentro da página não navega o player para longe
             controller.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
+            _last = default;
             Fit();
             Navigate();
             Ready?.Invoke();
@@ -109,76 +139,32 @@ public sealed class VideoPlayerHost : NativeControlHost
     }
 
     /// <summary>
-    /// O WebView2 ocupa o espaço do player todo, em pixels de verdade (o tamanho do controle vezes a escala do Windows).
-    /// Antes ele lia o tamanho da janela filha, que o Avalonia só muda depois: ao maximizar ou pôr o launcher em tela
-    /// cheia, ficava com o tamanho velho e sobrava uma faixa à direita e embaixo (o vídeo não preenchia o espaço).
+    /// Põe o WebView2 em cima deste controle: onde ele está na janela e o tamanho dele, em pontos, vezes a escala da
+    /// janela (RenderScaling: a conta do próprio Avalonia de pontos para pixels da área da janela). Escondido ou fora da
+    /// árvore: o WebView2 some junto.
     /// </summary>
     private void Fit()
     {
-        if (_hwnd == IntPtr.Zero || !OperatingSystem.IsWindows()) return;
-        // A escala de verdade do monitor (a do Avalonia e a do Windows para a janela; a maior das duas). Num PC com a
-        // tela em 110%, 125%... o player ficava do tamanho em pontos, não em pixels: sobrava uma faixa à direita e
-        // embaixo (Discord, 03/12, mesmo depois da 3.0.94).
-        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        if (_controller is null || _top is null) return;
         try
         {
-            var root = GetAncestor(_hwnd, GA_ROOT);
-            var dpi = root != IntPtr.Zero ? GetDpiForWindow(root) : 0;
-            if (dpi > 0) scale = Math.Max(scale, dpi / 96.0);
+            var visible = IsEffectivelyVisible && Bounds.Width > 1 && Bounds.Height > 1;
+            if (_controller.IsVisible != visible) _controller.IsVisible = visible;
+            if (!visible || this.TranslatePoint(new Point(0, 0), _top) is not { } p) return;
+            var scale = _top.RenderScaling;
+            var x = (int)Math.Floor(p.X * scale);
+            var y = (int)Math.Floor(p.Y * scale);
+            var r = new System.Drawing.Rectangle(x, y,
+                Math.Max(1, (int)Math.Ceiling((p.X + Bounds.Width) * scale) - x),
+                Math.Max(1, (int)Math.Ceiling((p.Y + Bounds.Height) * scale) - y));
+            if (r == _last) return;
+            _last = r;
+            _controller.Bounds = r;
+            _controller.NotifyParentWindowPositionChanged(); // a janela mudou de lugar ou de tela: o menu de contexto e o arrastar acompanham
         }
-        catch { /* Windows antigo sem GetDpiForWindow */ }
-        // o espaço do player: o do próprio controle, ou o que o launcher disse que ele ocupa (o quadro preto do player)
-        var size = new Size(Math.Max(Bounds.Width, _space.Width), Math.Max(Bounds.Height, _space.Height));
-        var w = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
-        var h = Math.Max(1, (int)Math.Ceiling(size.Height * scale));
-        // a janela filha também: se o Avalonia a deixou menor, o WebView2 ficaria cortado dentro dela
-        if (GetClientRect(_hwnd, out var r) && (r.Right - r.Left != w || r.Bottom - r.Top != h))
-            SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-        if (_controller is null) return;
-        try { _controller.Bounds = new System.Drawing.Rectangle(0, 0, w, h); }
         catch { /* fechando */ }
     }
 
-    private Size _space;
-
-    /// <summary>O tamanho (em pontos) do quadro onde o player fica: o vídeo ocupa ele todo.</summary>
-    public void Fill(Size space)
-    {
-        _space = space;
-        Fit();
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property != BoundsProperty) return;
-        Avalonia.Threading.Dispatcher.UIThread.Post(Fit, Avalonia.Threading.DispatcherPriority.Background);
-        // e de novo um pouco depois: a janela filha chega ao tamanho novo depois do arranjo
-        Avalonia.Threading.DispatcherTimer.RunOnce(Fit, TimeSpan.FromMilliseconds(120));
-    }
-
-    protected override void DestroyNativeControlCore(IPlatformHandle control)
-    {
-        _closed = true;
-        try { _controller?.Close(); } catch { /* já fechado */ }
-        _controller = null;
-        if (OperatingSystem.IsWindows() && control.Handle != IntPtr.Zero) DestroyWindow(control.Handle);
-        _hwnd = IntPtr.Zero;
-    }
-
-    private const uint WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT { public int Left, Top, Right, Bottom; }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateWindowEx(uint exStyle, string cls, string name, uint style, int x, int y, int w, int h,
-                                                IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
-
-    [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hwnd);
-    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out RECT r);
-    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
-    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
-    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
-    private const uint GA_ROOT = 2, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+    /// <summary>Compatibilidade: o tamanho agora vem do próprio controle (ele estica no quadro do player).</summary>
+    public void Fill(Size space) => Fit();
 }

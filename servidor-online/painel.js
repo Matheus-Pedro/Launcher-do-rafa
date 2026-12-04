@@ -25,7 +25,7 @@ const PORTS = [
 ];
 const PORT = Object.fromEntries(PORTS.map(p => [p.key, p]));
 const KNOWN = {
-  sem_memoria: "falta de memória", sem_mesh_shaders: "placa sem mesh shaders", driver_caiu: "placa parou (device removed)",
+  sem_memoria: "falta de memória", sem_mesh_shaders: "placa sem mesh shaders", driver_caiu: "placa parou (device removed)", comando_invalido: "comando inválido do port (command list)",
   arquivo_faltando: "arquivo faltando", antivirus: "antivírus", fechou_cedo: "fechou cedo, sem erro",
   arquivos_jogo: "arquivos do jogo com defeito", sem_d3d12: "placa sem Direct3D 12", port_incompleto: "port incompleto (DLL do FSR)", port_placa: "o port não roda nessa placa",
   smart_app_control: "Controle Inteligente de Aplicativos", codigo_fonte: "arquivo .victory-root na pasta",

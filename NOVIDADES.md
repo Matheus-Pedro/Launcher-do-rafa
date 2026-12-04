@@ -9,6 +9,12 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🦊 foxhound: escolher a versão mais nova (como a 0.8.3.5) em VERSÕES agora instala ela, com o perfil do título que o launcher já põe. Antes o launcher continuava na 0.8.2.
+
+- 🎬 Vídeos: o player agora fica sempre do tamanho do quadro, com o launcher maximizado, em tela cheia ou com a escala do Windows em 125% ou mais. Antes sobrava uma faixa preta à direita e embaixo.
+
+- 📊 Quando o Donnie ou o sixmoon fecham com "a host command list did not close" (um comando que a placa de vídeo recusou), o launcher agora conta como queda e explica o que é. Antes a partida aparecia como "ok", e essas quedas não chegavam ao painel.
+
 ## v3.1.3 · 04/12/2026
 
 - 🦊 foxhound: o launcher agora monta o perfil do título (com a liberação da equipe do foxhound) e instala sozinho, com o hash do seu próprio jogo. A 0.8.2, que funciona e tem tudo dentro, continua o padrão; quem quiser as versões novas escolhe em VERSÕES, e elas já encontram o perfil (1440p, DLSS, FSR, geração de quadros e as texturas certas). Esse perfil ainda está em teste.

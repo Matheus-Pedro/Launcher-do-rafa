@@ -532,7 +532,10 @@ public partial class MainWindow : Window
         // da 0.8.3 sumiram (a equipe dele apagou as releases): atualizando, não daria mais para voltar.
         if (IsFoxhound && PinnedTag is null && _latest is { } fnew && Foxhound.NeedsTitleProfile(fnew.Tag)
             && Installed?.Tag is { Length: > 0 } fold && !Foxhound.NeedsTitleProfile(fold) && ResolveLaunchExe() != null
-            && !Foxhound.HasTitleProfile(_settings.GamePath, official: true))
+            // o perfil do launcher conta aqui: sem fixação, quem escolheu a mais nova em VERSÕES (isso tira a fixação)
+            // ou "voltar a atualizar sozinho" quer a versão nova, e ela já tem o perfil (Discord, 04/12: escolher a
+            // 0.8.3.5 não fazia nada). A 0.8.2 continua o padrão pela fixação de uma vez só lá em cima.
+            && !Foxhound.HasTitleProfile(_settings.GamePath))
         {
             SetReady(F("O launcher manteve a sua {0} do foxhound, que funciona e já tem tudo dentro. Para usar a {1}: VERSÕES (o launcher já instalou o perfil do título que ela pede, feito por nós e ainda em teste).", fold, fnew.Tag));
             return;
