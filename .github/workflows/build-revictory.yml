@@ -12,7 +12,8 @@
 # Segurança: o código de fora é compilado num job só de leitura (sem permissão de escrever neste repositório); a release
 # é publicada por outro job, a partir do pacote pronto. Assim um commit ruim lá não consegue mexer nas releases daqui.
 #
-# Roda a cada 3 horas e à mão. Automático: o commit mais novo do main que passou na CI deles, no máximo uma versão a cada
+# Roda a cada 3 horas e à mão. Automático: a release mais nova do autor, se ainda não virou versão aqui; senão o commit
+# mais novo do main que passou na CI deles, no máximo uma versão a cada
 # 6 horas, e só se ele ainda não virou release. À mão (com "ref"): compila o que foi pedido, sem essas regras.
 # Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
 name: Compilar o ReVIctory
@@ -59,6 +60,19 @@ jobs:
         run: |
           set -euo pipefail
           ref="${REF_IN:-}"
+          if [ -z "$ref" ]; then
+            # a release mais nova que o autor publicou (ele já publica o victory.exe pronto desde a v0.2.0): é a versão
+            # que ele considera pronta, então vai primeiro, mesmo com a CI dele vermelha e sem a espera de 6 horas
+            # gh release view (e não gh api): no 404 o gh api escreve o JSON do erro na saída, que viraria o nome da versão
+            rel=$(gh release view -R "$UPSTREAM" --json tagName -q .tagName 2>/dev/null || true)
+            if [ -n "$rel" ]; then
+              rsha=$(gh api "repos/$UPSTREAM/commits/$rel" -q .sha)
+              if ! gh release list -R "$GITHUB_REPOSITORY" --limit 300 --json tagName -q '.[].tagName' | grep -q "^${PREFIX}v.*-${rsha:0:7}$"; then
+                echo "Release $rel do ReVIctory (commit ${rsha:0:7}) ainda não compilada aqui: vai ela."
+                ref=$rsha
+              fi
+            fi
+          fi
           if [ -z "$ref" ]; then
             # publishedAt (a data em que a release saiu), não createdAt (a data do commit daqui)
             last=$(gh release list -R "$GITHUB_REPOSITORY" --limit 300 --json tagName,publishedAt \
