@@ -51,14 +51,20 @@ public static class Foxhound
     /// Tem um perfil do título onde o foxhound procura: instalado pelo botão dele (%LOCALAPPDATA%\foxhound\profiles) ou
     /// ao lado do Foxhound.exe / victory.exe / do .exe do jogo (ou uma pasta abaixo). Só olha se existe o profile.toml.
     /// </summary>
-    public static bool HasTitleProfile(string game)
+    /// <param name="official">
+    /// true = só conta um perfil que não é o do launcher (<see cref="FoxhoundProfile"/>, marcado com launcherdorafa.txt):
+    /// é o que decide ficar na 0.8.2. O do launcher fica para quem escolhe uma versão nova em VERSÕES; a 0.8.2, que
+    /// funciona, continua o padrão (pedido do Rafa, 04/12).
+    /// </param>
+    public static bool HasTitleProfile(string game, bool official = false)
     {
-        static bool Has(string dir, int depth)
+        bool Has(string dir, int depth)
         {
             try
             {
                 return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "profile*.toml",
-                    new EnumerationOptions { RecurseSubdirectories = depth > 0, MaxRecursionDepth = depth, IgnoreInaccessible = true }).Any();
+                        new EnumerationOptions { RecurseSubdirectories = depth > 0, MaxRecursionDepth = depth, IgnoreInaccessible = true })
+                    .Any(f => !official || !FoxhoundProfile.IsOurs(Path.GetDirectoryName(f)!));
             }
             catch { return false; }
         }

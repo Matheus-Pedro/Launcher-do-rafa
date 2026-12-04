@@ -18,8 +18,11 @@ namespace LauncherDoRafa;
 /// preenche. Cada alteração do perfil ainda confere os bytes originais antes de escrever, então um executável diferente
 /// só deixa de receber a alteração. Vai para %LOCALAPPDATA%\foxhound\profiles\&lt;hash&gt;, o primeiro lugar onde o
 /// foxhound procura (e o que o botão "Load title profile..." dele usa). Um perfil que não é do launcher (o oficial,
-/// posto pela pessoa) nunca é sobrescrito. Vale para todos de uma vez (pedido do Rafa, 04/12: "já fazemos teste forte");
-/// uma correção do perfil chega trocando o pacote (com outro versao.txt), sem publicar o launcher.
+/// posto pela pessoa) nunca é sobrescrito. Uma correção do perfil chega trocando o pacote (com outro versao.txt), sem
+/// publicar o launcher.
+///
+/// A 0.8.2 (com tudo dentro) continua o padrão de quem não tem o perfil oficial: o do launcher é para quem escolhe uma
+/// versão nova em VERSÕES (pedido do Rafa, 04/12: "deixar a 8.2 como tá que funciona e as demais usam os arquivos").
 /// </summary>
 public static class FoxhoundProfile
 {
@@ -36,19 +39,11 @@ public static class FoxhoundProfile
     /// <summary>A pasta do perfil para um executável (pelo hash do arquivo).</summary>
     private static string ProfileDir(string exeHash) => Path.Combine(Foxhound.Home, "profiles", exeHash);
 
-    /// <summary>Algum perfil do launcher instalado (em qualquer pasta de hash).</summary>
-    public static bool OursInstalled()
-    {
-        try
-        {
-            var root = Path.Combine(Foxhound.Home, "profiles");
-            return Directory.Exists(root) && Directory.EnumerateDirectories(root).Any(d => File.Exists(Path.Combine(d, Marker)));
-        }
-        catch { return false; }
-    }
+    /// <summary>A pasta tem o perfil do launcher (e não um que a pessoa pôs).</summary>
+    public static bool IsOurs(string dir) => File.Exists(Path.Combine(dir, Marker));
 
     /// <summary>
-    /// Instala, atualiza ou tira o perfil do launcher conforme o pacote do backup. Sem internet ou sem o pacote, não mexe
+    /// Instala ou atualiza o perfil do launcher conforme o pacote do backup. Sem internet ou sem o pacote, não mexe
     /// em nada. Nunca lança (o JOGAR não depende disso).
     /// </summary>
     public static async Task EnsureAsync(Config cfg, Settings settings, string game, CancellationToken ct)
