@@ -354,8 +354,21 @@ public static class ModMenu
                 else report["shvi"] = "comecou";
             }
             var dir = PortDir(port, game);
-            var zlog = new[] { dir, game }.Where(d => d is not null).Select(d => Path.Combine(d!, "zrox.log"))
-                                         .Select(p => ReadFresh(p, gameStarted)).FirstOrDefault(t => t is not null);
+            var zpath = new[] { dir, game }.Where(d => d is not null).Select(d => Path.Combine(d!, "zrox.log"))
+                                          .FirstOrDefault(p => ReadFresh(p, gameStarted) is not null);
+            var zlog = zpath is null ? null : ReadFresh(zpath, gameStarted);
+            // Quando o jogo chegou no mundo. O mod entra pelo tratador de códigos do jogo, que só roda com o personagem
+            // no mundo (não no carregamento, nos shaders ou nos menus); é aí que o runtime cria o zrox.log, e cada linha
+            // traz o tempo desde então ("[    12.345] ..."). A hora da última gravação menos o tempo da última linha dá a
+            // criação. Com isso o painel separa "fechou antes de chegar no mundo" de "chegou e o menu não começou".
+            if (zpath is not null && zlog is not null
+                && System.Text.RegularExpressions.Regex.Matches(zlog, @"^\[\s*(\d+)\.(\d{3})\]", System.Text.RegularExpressions.RegexOptions.Multiline) is { Count: > 0 } stamps)
+            {
+                var last = stamps[^1];
+                var since = TimeSpan.FromSeconds(int.Parse(last.Groups[1].Value)) + TimeSpan.FromMilliseconds(int.Parse(last.Groups[2].Value));
+                var world = File.GetLastWriteTime(zpath) - since - gameStarted;
+                if (world > TimeSpan.Zero && world < TimeSpan.FromHours(12)) report["world_min"] = Math.Round(world.TotalMinutes, 1);
+            }
             if (zlog is null && report["shvi"] is "ligado")
             {
                 // a DLL ligou o mod, mas o zrox.log desta partida não está ao lado do .exe do port: o mod nem começou a rodar

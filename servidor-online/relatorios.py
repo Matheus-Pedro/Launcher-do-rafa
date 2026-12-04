@@ -383,7 +383,8 @@ def mod_menu_summary(c, since):
         tag = m.get("tag") or "?"
         g = groups.setdefault((r["port"], engine, tag), {"port": r["port"], "engine": engine, "tag": tag, "pcs": set(),
                               "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
-                              "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0, "tried": 0})
+                              "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0, "tried": 0,
+                              "_world": [], "_waiting": []})
         g["pcs"].add(r["pc"])
         pcs_all.add(r["pc"])
         if m.get("started"):
@@ -422,6 +423,11 @@ def mod_menu_summary(c, since):
                 n = notes.setdefault((r["port"], m["overlay_note"]), {"port": r["port"], "note": m["overlay_note"], "count": 0})
                 n["count"] += 1
         g["started"] += 1 if m.get("started") else 0
+        # minutos até o jogo chegar no mundo (o LDR Menu e o Z-ROX só começam lá); sem começar, quanto a partida durou
+        if isinstance(m.get("world_min"), (int, float)) and 0 < m["world_min"] < 720:
+            g["_world"].append(float(m["world_min"]))
+        elif engine != "shvi" and not m.get("started") and m.get("shvi") == "ligado":
+            g["_waiting"].append(float(r["minutes"] or 0))
         g["opened"] += 1 if m.get("opened") else 0
         g["used"] += m.get("used") or 0
         g["diag"] += 1 if m.get("diag_ran") else 0
@@ -437,6 +443,14 @@ def mod_menu_summary(c, since):
     out = []
     for g in groups.values():
         g["pcs"] = len(g["pcs"])
+        world, waiting = sorted(g.pop("_world")), g.pop("_waiting")
+        # quanto o jogo costuma levar até o mundo neste port e versão do menu (a mediana), e as partidas em que o menu
+        # ligou e não começou mesmo jogando bem mais que isso (o dobro, e pelo menos 10 minutos): a falha de verdade.
+        # As outras fecharam antes de chegar no mundo (carregamento, shaders, menus).
+        g["world_med"] = world[len(world) // 2] if world else None
+        limit = max(10.0, 2 * g["world_med"]) if world else None
+        g["missed"] = sum(1 for x in waiting if x >= limit) if limit else None
+        g["before_world"] = len(waiting) - (g["missed"] or 0) if limit else None
         out.append(g)
     fl = []
     for x in faults.values():
