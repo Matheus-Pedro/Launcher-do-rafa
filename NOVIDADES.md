@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.5 · 04/12/2026
+
 - 🎬 Vídeos: com o launcher em tela cheia, o vídeo agora ocupa o quadro todo. Antes ele ficava menor, no canto de cima, com uma borda preta à direita e embaixo.
 
 ## v3.1.4 · 04/12/2026
