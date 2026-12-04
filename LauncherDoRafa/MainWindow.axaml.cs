@@ -2605,6 +2605,8 @@ public partial class MainWindow : Window
         var portName = PortWithVersion;
         var version = Installed?.Tag ?? "";
         var dir = PortLogDir(port);
+        // VIctory AMD e Donnie AMD (o jaxe): a pasta deles, para o crashes.log (data\<id>\crashes.log)
+        var jaxeRoot = port is "vamd" or Donnie.AmdKey && HasFolder ? VamdDirFor(port) : null;
         var played = seen ? (_gameGoneSince ?? DateTime.Now) - _gameSeenAt : TimeSpan.Zero; // até o jogo sumir, sem a espera do reinício
         var settingsNow = PortSettingsNow(); // as do arquivo do port: inclui o que mudaram no F1 durante o jogo
         var samples = _fpsSamples.ToList();
@@ -2624,6 +2626,13 @@ public partial class MainWindow : Window
             var log = ErrorReports.NewestLog(dir);
             var fresh = log is not null && File.GetLastWriteTime(log) >= started.AddSeconds(-5) ? log : null; // é desta partida
             var crash = fresh is null ? null : ErrorReports.CrashLine(fresh);
+            // o jaxe (VIctory AMD) grava a queda só no crashes.log dele, não no log da partida: lida dali, a queda conta
+            // como no Donnie AMD (que escreve nos dois desde a 0.1.6) e nos outros ports. Antes entrava como "ok".
+            if (seen && crash is null && jaxeRoot is not null && VictoryAmd.CrashSince(jaxeRoot, started) is { } jaxeCrash)
+            {
+                crash = jaxeCrash.Line;
+                fresh ??= jaxeCrash.File;
+            }
             // o código de saída decide quando dá para ler: o mandy e o cool_fox escrevem "panicked at" de erros que eles
             // mesmos tratam (o jogo segue), e saída 0 é jogo fechado normal. Já uma queda que só foi para o stderr (o
             // arquivo do JOGAR) ou para o crashes.log não aparecia no log da partida e passava como "ok".
