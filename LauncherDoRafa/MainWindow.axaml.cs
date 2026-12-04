@@ -7185,6 +7185,7 @@ public partial class MainWindow : Window
         _portHealth["nvidia"] = (0.062, 3104, "v2026.11.30.02"); _portHealth["amd"] = (0.131, 2292, "Wave 15 · 02110f1");
         _portHealth["sixmoon"] = (0.04, 1456, "v1.0.0"); _portHealth["coolfox"] = (0.51, 1350, null);
         _portHealth["foxhound"] = (0.11, 142, null); _portHealth["vamd"] = (0.022, 184, null); _portHealth["mandy"] = (0.09, 61, null); _portHealth[JaxeNvidia.Key] = (0.08, 9, null); _portHealth["scarlett"] = (0.07, 96, null); _portHealth["revictory"] = (0.15, 12, null); _portHealth[Leila.Key] = (0.05, 20, null); _portHealth[Donnie.Key] = (0.03, 24, null); _portHealth[Darner.Key] = (0.05, 38, null);
+        _portPlayers["nvidia"] = 812; _portPlayers["amd"] = 540; _portPlayers["sixmoon"] = 395; _portPlayers["coolfox"] = 300; _portPlayers["foxhound"] = 61; _portPlayers["vamd"] = 70; _portPlayers["mandy"] = 22; _portPlayers[JaxeNvidia.Key] = 4; _portPlayers["scarlett"] = 31; _portPlayers["revictory"] = 6; _portPlayers[Leila.Key] = 9; _portPlayers[Donnie.Key] = 15; _portPlayers[Darner.Key] = 19;
         // como está em 01/12/2026: os repositórios do Victory NVIDIA e do ScarlettPort bloqueados, o do XEN apagado
         _origins["nvidia"] = (GitHub.RepoState.Blocked, null); _origins["scarlett"] = (GitHub.RepoState.Blocked, null); _origins["amd"] = (GitHub.RepoState.Gone, null);
         _myCompat = (_settings.Gpu, 41, 48);

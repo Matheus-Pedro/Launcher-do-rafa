@@ -685,6 +685,8 @@ def recommend(gpu, port, days=14):
             SELECT version, COUNT(*) AS sessions, COUNT(DISTINCT pc) AS pcs,
                    SUM(CASE WHEN result IN ('caiu','nao_abriu') THEN 1 ELSE 0 END) AS failed
             FROM sessions WHERE port=? AND ts>=? AND version != '' GROUP BY version""", (port, since))]
+        pcs_total = c.execute("SELECT COUNT(DISTINCT pc) FROM sessions WHERE port=? AND ts>=? AND version != ''",
+                              (port, since)).fetchone()[0]
         played = c.execute("""SELECT pc, fps_avg, fps_low, minutes, samples, active_minutes, settings FROM sessions
                               WHERE port=? AND gpu_key=? AND ts>=? AND result IN ('ok','caiu')""", (port, key, since)).fetchall() if key else []
     for v in vers:
@@ -733,7 +735,7 @@ def recommend(gpu, port, days=14):
                 continue
             main = main_settings(port, cfg)
             config = {"label": label, "fps": fps, "fps_low": low, "pcs": pcs, "settings": main}
-    return {"port": port, "gpu": gpu, "versions": sorted(vers, key=lambda v: -v["sessions"]),
+    return {"port": port, "gpu": gpu, "pcs": pcs_total, "versions": sorted(vers, key=lambda v: -v["sessions"]),
             "best_version": best["version"] if best else None, "mod_best_version": mod_best, "config": config}
 
 

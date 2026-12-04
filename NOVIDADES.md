@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 📋 Lista da esquerda: PRINCIPAIS agora traz os ports que mais gente joga (PCs nos últimos 14 dias), na ordem que junta jogadores e estabilidade; port instável continua de fora. Com o botão direito num port dá para fixar ele em PRINCIPAIS, mandar para MAIS PORTS, pôr mais ou menos ports em PRINCIPAIS e voltar ao automático. O Donnie continua no mesmo lugar, no topo.
+
 ## v3.1.5 · 04/12/2026
 
 - 🎬 Vídeos: com o launcher em tela cheia, o vídeo agora ocupa o quadro todo. Antes ele ficava menor, no canto de cima, com uma borda preta à direita e embaixo.
