@@ -200,7 +200,7 @@ public partial class MainWindow
     /// <summary>
     /// Pergunta ao servidor (/recomenda) como estão as versões do port escolhido e qual configuração rende mais na
     /// placa. Versão instalada com 30% ou mais de quedas (10 partidas ou mais) e outra com no máximo metade disso: avisa
-    /// lá em cima, com o botão que troca. Sem servidor: nada.
+    /// lá em cima, com o botão que troca (menos no Donnie, o nosso port). Sem servidor: nada.
     /// </summary>
     private async Task LoadRecommendAsync()
     {
@@ -218,14 +218,20 @@ public partial class MainWindow
                 .ToList();
             var best = root.TryGetProperty("best_version", out var b) ? b.GetString() : null;
             _modVersion = null;
-            if (root.TryGetProperty("mod_best_version", out var mb) && mb.GetString() is { Length: > 0 } modBest
+            if (port is not (Donnie.Key or Donnie.AmdKey) // no Donnie, nenhum aviso puxa para versão antiga (ver abaixo)
+                && root.TryGetProperty("mod_best_version", out var mb) && mb.GetString() is { Length: > 0 } modBest
                 && versions.FirstOrDefault(v => v.Version == modBest) is { Sessions: > 0 } mbv)
             {
                 var cur = versions.FirstOrDefault(v => v.Version == Installed?.Tag);
                 _modVersion = new ModVersionAdvice(port, modBest, mbv.Rate, mbv.Sessions, cur.Rate, cur.Sessions);
             }
             _versionAdvice = null;
-            if (Installed?.Tag is { Length: > 0 } mine && best is not null && best != mine
+            // No Donnie (NVIDIA e AMD), o nosso port, nunca: a versão nova precisa de gente jogando para o painel dizer
+            // como ela está, e o aviso mandava todo mundo para uma antiga. E a conta engana nele: até a 0.1.5 a queda
+            // não ia para o log da partida, então as versões de antes "caem" menos só por não contarem (a v0.1.1 com
+            // 6% contra 31% da v0.2.0, em 04/12/2026). VERSÕES continua aí para quem quiser voltar.
+            if (port is not (Donnie.Key or Donnie.AmdKey)
+                && Installed?.Tag is { Length: > 0 } mine && best is not null && best != mine
                 && versions.FirstOrDefault(v => v.Version == mine) is { Sessions: >= 10 } bad && bad.Rate >= 0.30
                 && versions.FirstOrDefault(v => v.Version == best) is { } good && good.Rate <= bad.Rate / 2
                 && !_settings.AdviceDismissed.Contains($"{port}|{mine}"))

@@ -281,7 +281,9 @@ public partial class MainWindow
                 health.Sessions.ToString("N0", Tr.Culture), Math.Round(100 * health.Rate)));
         }
         else PortPageHealthBox.IsVisible = false;
-        PortPageStats.Text = _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
+        // no Donnie não: a versão nova precisa de quem teste, e as antigas "caem" menos só por não contarem a queda
+        // (ver LoadRecommendAsync)
+        PortPageStats.Text = !IsDonnieAny && _portHealth.TryGetValue(PortKey, out var hb) && hb.Best is { Length: > 0 } best ? F("Mais estável: {0}", best) : "";
         PortPageStats.IsVisible = PortPageStats.Text.Length > 0;
         PortVideosChanged();
         if (LibraryShown) RefreshContinue(); // a saúde chegou com a biblioteca aberta (a grade se refaz quando chegar tudo)
