@@ -30,9 +30,9 @@ DISCORD_ALERTS_WEBHOOK = os.environ.get("DISCORD_ALERTS_WEBHOOK", "")
 LOGS_PER_ERROR = 5                                   # logs de exemplo guardados por tipo de erro (os mais novos)
 MAX_LOG = 600_000                                    # bytes de log aceitos por relatório
 KEEP_DAYS = 120                                      # depois disso, o detalhe sai (a conta do tipo de erro fica)
-PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "sandbar", "leila", "whipamd", "whipnv", "xmem"}
+PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "sandbar", "minivi", "leila", "whipamd", "whipnv", "xmem"}
 PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "donnie": "Donnie", "donnieamd": "Donnie AMD", "darner": "Darner", "coolfox": "cool_fox", "foxhound": "foxhound",
-              "vamd": "VIctory AMD", "mandy": "mandy", "jaxenv": "jaxe NVIDIA", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "oldwolf": "Old Wolf", "sandbar": "SandBar", "leila": "Leila", "whipamd": "Whiplash AMD", "whipnv": "Whiplash NVIDIA", "xmem": "VIctory xmem"}
+              "vamd": "VIctory AMD", "mandy": "mandy", "jaxenv": "jaxe NVIDIA", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "oldwolf": "Old Wolf", "sandbar": "SandBar", "minivi": "MiniVI", "leila": "Leila", "whipamd": "Whiplash AMD", "whipnv": "Whiplash NVIDIA", "xmem": "VIctory xmem"}
 RESULTS = {"ok", "caiu", "nao_abriu"}
 # O FPS só conta de partidas com pelo menos 45 leituras "em jogo" (3 minutos jogando de verdade: janela do jogo na
 # frente, a pessoa mexendo, o mundo na tela). Menos que isso, a partida ainda pegava menu e compilação de shaders.
@@ -497,6 +497,8 @@ MAIN_SETTINGS = {
     "oldwolf": [("OW_OUTPUT", "janela"), ("OW_SUN", "sombras do sol"), ("OW_CUTS", "cortes"), ("OW_SOUND", "som")],
     "sandbar": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_RES", "resolução"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_RT", "RT"),
                 ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_CARD_POOLS", "ReBAR")],
+    "minivi": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_RES", "resolução"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_RT", "RT"),
+               ("VICTORY_MENU_FRAMEGEN", "FG")],
     "leila": [("LEILA_PRESET", "qualidade"), ("LEILA_CONSOLE", "console"), ("LEILA_DLSS", "DLSS"), ("LEILA_FRAMEGEN", "FG"), ("LEILA_RT", "RT")],
     "whipamd": [("WA_MODE", "modo"), ("WA_RT", "RT"), ("WA_RES", "resolução"), ("WA_CONSOLE", "Series S"), ("WA_FSR", "FSR 4K")],
     "whipnv": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_MENU_FPS", "FPS")],
