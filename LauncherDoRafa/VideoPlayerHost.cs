@@ -15,7 +15,9 @@ namespace LauncherDoRafa;
 /// janela filha dentro da janela que o Avalonia cria para controles nativos: três tamanhos que precisavam bater, e ao
 /// maximizar ou pôr em tela cheia um deles ficava com o tamanho velho e sobrava uma faixa preta à direita e embaixo
 /// (3.0.93 e 3.0.94 tentaram acertar a conta; o pedido voltou em 04/12). Na 3.1.4 a faixa ainda voltava em tela
-/// cheia: a conta agora é em proporção dos pixels reais da janela (veja <see cref="Fit"/>).
+/// cheia: a conta agora é em proporção dos pixels reais da janela (veja <see cref="Fit"/>). Na 3.1.5 ainda sobrava
+/// a faixa: a causa de verdade era o Viewbox que amplia todo o conteúdo do launcher (FitDesign); o tamanho do
+/// player saía sem essa ampliação. Agora os dois cantos passam pela mesma transformação (TransformToVisual).
 ///
 /// Sem o WebView2 (Linux, ou um Windows sem ele): <see cref="Available"/> é false e o launcher abre no navegador.
 /// Esc dentro do vídeo chega aqui por mensagem (<see cref="CloseRequested"/>): com o foco no player, o teclado é dele.
@@ -167,7 +169,12 @@ public sealed class VideoPlayerHost : Control
         {
             var visible = IsEffectivelyVisible && Bounds.Width > 1 && Bounds.Height > 1;
             if (_controller.IsVisible != visible) _controller.IsVisible = visible;
-            if (!visible || this.TranslatePoint(new Point(0, 0), _top) is not { } p) return;
+            // os dois cantos levados para a janela com todas as transformações do caminho: o conteúdo do launcher
+            // está num Viewbox que amplia o desenho (FitDesign), então Bounds (o tamanho sem essa ampliação) dava um
+            // player menor que o quadro, pela escala do Viewbox (borda preta à direita e embaixo, maior em tela cheia)
+            if (!visible || this.TransformToVisual(_top) is not { } m) return;
+            var p = new Point(0, 0).Transform(m);
+            var q = new Point(Bounds.Width, Bounds.Height).Transform(m);
 
             double sx = _top.RenderScaling, sy = sx;
             var client = _top.ClientSize;
@@ -180,8 +187,8 @@ public sealed class VideoPlayerHost : Control
             var x = (int)Math.Floor(p.X * sx);
             var y = (int)Math.Floor(p.Y * sy);
             var r = new System.Drawing.Rectangle(x, y,
-                Math.Max(1, (int)Math.Ceiling((p.X + Bounds.Width) * sx) - x),
-                Math.Max(1, (int)Math.Ceiling((p.Y + Bounds.Height) * sy) - y));
+                Math.Max(1, (int)Math.Ceiling(q.X * sx) - x),
+                Math.Max(1, (int)Math.Ceiling(q.Y * sy) - y));
 
             // a escala do conteúdo: a da janela (DPI dela), a mesma que o Windows usa para o launcher
             var dpi = _hwnd != IntPtr.Zero ? GetDpiForWindow(_hwnd) : 0;
