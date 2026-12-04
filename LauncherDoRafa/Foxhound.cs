@@ -34,6 +34,13 @@ public static class Foxhound
     /// específicos do jogo saíram do foxhound (docs/asset-policy.md deles) e vêm à parte; sem eles: sem 1440p, DLSS,
     /// FSR nem geração de quadros, texturas lisas e luz estourada. A 0.8.2 ainda tinha tudo dentro.
     /// </summary>
+    /// <summary>
+    /// A versão de antes do perfil do título, guardada no backup do launcher (foxhound-v0.8.2): a equipe do foxhound apagou
+    /// as releases de antes da 0.8.3, e ela tem os dados do jogo dentro (1440p, DLSS, FSR, geração de quadros e as
+    /// texturas BCPack sem o perfil). É também a versão dele com mais partidas de 10 min no painel (37%, 04/12).
+    /// </summary>
+    public const string NoProfileTag = "v0.8.2";
+
     public static bool NeedsTitleProfile(string? tag)
     {
         var m = System.Text.RegularExpressions.Regex.Match(tag ?? "", @"(\d+)\.(\d+)\.(\d+)");

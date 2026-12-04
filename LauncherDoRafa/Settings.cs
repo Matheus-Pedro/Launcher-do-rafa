@@ -190,6 +190,12 @@ public sealed class Settings
 
     /// <summary>MAIS PORTS (FAMÍLIA VICTORY) aberto na lista lateral e na biblioteca (começa recolhido).</summary>
     public bool SidebarMoreOpen { get; set; }
+
+    /// <summary>
+    /// O launcher já fixou o foxhound na v0.8.2 por falta do perfil do título (uma vez só: se a pessoa voltar a atualizar
+    /// sozinho em VERSÕES ou escolher outra versão, fica a escolha dela).
+    /// </summary>
+    public bool FoxhoundNoProfilePinned { get; set; }
     /// <summary>
     /// O "preparar antes de jogar" já foi pedido para esta pasta e port ("versão|placas e drivers"): uma vez só por
     /// versão e driver, mesmo que tenha dado erro ou sido parado (sem isso, voltava a cada JOGAR).

@@ -472,6 +472,16 @@ public partial class MainWindow : Window
     /// </param>
     private async Task CheckAndUpdateAsync(bool installNew)
     {
+        // foxhound sem o perfil do título: fica na v0.8.2 do backup do launcher, a última com os dados do jogo dentro
+        // (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). Uma vez só; depois vale o que a pessoa
+        // escolher em VERSÕES. Com o perfil, segue a mais nova.
+        if (IsFoxhound && !_settings.FoxhoundNoProfilePinned && PinnedTag is null && HasFolder && !PreviewMode
+            && !Foxhound.HasTitleProfile(_settings.GamePath))
+        {
+            _settings.PinnedVersion[_settings.Gpu] = Foxhound.NoProfileTag;
+            _settings.FoxhoundNoProfilePinned = true;
+            _settings.Save();
+        }
         SetBusy(T("Procurando atualizações..."), indeterminate: true);
         try
         {

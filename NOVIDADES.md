@@ -9,7 +9,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
-- 🦊 foxhound: da 0.8.3 em diante ele precisa do "perfil do título" (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte, e as versões de antes foram apagadas por eles. Quem ainda tem uma versão anterior instalada (com tudo dentro) não é mais atualizado sozinho para uma que pede o perfil. Sem o perfil numa versão nova, o launcher avisa o que fica faltando (1440p, DLSS, FSR, geração de quadros, texturas) e oferece trocar de port.
+- 🦊 foxhound: da 0.8.3 em diante ele precisa do "perfil do título" (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte, e eles apagaram as versões de antes. Quem não tem o perfil agora fica na 0.8.2, guardada no backup do launcher, que já tem tudo dentro (1440p, DLSS, FSR, geração de quadros e as texturas certas): o launcher instala e fixa ela sozinho. Quem tem o perfil continua na mais nova, e dá para trocar a qualquer momento em VERSÕES.
 
 - 🧠 Donnie: "Economizar memória" no CONFIGURAR agora tem Automático (o padrão do Donnie 0.1.9, que escolhe pelo seu PC), Desligado, Baixo, Médio e Alto.
 
