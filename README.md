@@ -24,9 +24,11 @@ Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar 
 > **Ports sem repositório oficial:** em 01/12/2026 os repositórios do Victory NVIDIA e do ScarlettPort foram bloqueados no GitHub, e o do RAZDA4A XEN saiu do ar. O launcher percebe isso sozinho, marca o port com **SÓ BACKUP** e instala pelas versões guardadas aqui (os backups abaixo).
 
 <p align="center">
-  <a href="https://github.com/RParagon/Launcher-do-rafa/releases/latest/download/LauncherDoRafa.exe"><img src="https://img.shields.io/badge/Baixar-LauncherDoRafa.exe-FF2A6D?style=for-the-badge&logo=windows&logoColor=white" alt="Baixar o LauncherDoRafa.exe" height="40"></a>
+  <a href="https://github.com/RParagon/Launcher-do-rafa/releases/latest/download/LauncherDoRafa.exe"><img src="https://img.shields.io/badge/Baixar-Windows-FF2A6D?style=for-the-badge&logo=windows&logoColor=white" alt="Baixar o LauncherDoRafa.exe para Windows" height="40"></a>
+  <a href="https://github.com/RParagon/Launcher-do-rafa/releases/latest/download/LauncherDoRafa-linux-x64"><img src="https://img.shields.io/badge/Baixar-Linux%20(AMD)-24D6C5?style=for-the-badge&logo=linux&logoColor=white" alt="Baixar o LauncherDoRafa-linux-x64 para Linux" height="40"></a>
+  <a href="#macos-experimental"><img src="https://img.shields.io/badge/macOS-experimental-FFA45C?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: experimental" height="40"></a>
   <br>
-  <sub>Windows 10/11 · baixa sempre a versão mais nova · <a href="https://github.com/RParagon/Launcher-do-rafa/releases">todas as versões</a></sub>
+  <sub>Windows 10/11 · Linux com placa AMD (<a href="#linux-placa-amd">como usar</a>) · macOS só por um port em teste, fora do launcher (<a href="#macos-experimental">detalhes</a>) · baixa sempre a versão mais nova · <a href="https://github.com/RParagon/Launcher-do-rafa/releases">todas as versões</a></sub>
 </p>
 
 <p align="center"><img src="docs/telas/principal.png" alt="A Biblioteca do Launcher do Rafa" width="820"><br><sub>A Biblioteca: continuar jogando e todos os ports, do mais estável para o menos</sub></p>
@@ -78,6 +80,22 @@ No Linux o launcher mostra só o **VIctory xmem**, o único port que roda nele (
 4. **JOGAR** roda o `run.sh play`; **PRÉ-COMPILAR**, o `run.sh shaders` e o `warm`; **CONFIGURAR** tem as opções do README dele (console, resolução de saída, FSR 4, geração de quadros, ray tracing, pular os vídeos, preparar os pipelines antes, RAM livre, sem som). Saves, cache e logs ficam na pasta `local` dele.
 
 A auto-atualização do launcher ainda é só no Windows: no Linux, baixe a versão nova na página de releases.
+
+## macOS (experimental)
+
+O launcher ainda não tem versão para Mac. Para quem quiser testar, existe um port nativo para Mac com Apple silicon: o
+**[VIa (Mandy-MacOS)](https://github.com/ProjectLeonida/Mandy-MacOS)**, do ProjectLeonida, o mesmo time do mandy. Ele
+roda o `.exe` do jogo pelo Rosetta 2 e desenha pelo Metal, sem Wine nem máquina virtual.
+
+**Ainda não dá para jogar**, pelo próprio README dele (04/12/2026):
+
+- chega ao mundo aberto, mas a uns **2 FPS**, e a partida para de 1 a 3 minutos depois;
+- só foi testado num MacBook Pro M4 Pro com 24 GB;
+- pede Mac com Apple silicon e **24 GB de memória ou mais**, Rosetta 2, Xcode, Homebrew e Rust;
+- não tem programa pronto: você compila, e a preparação dos shaders leva **umas 16 horas** e uns 40 GB de disco.
+
+Por isso ele ainda não entra no launcher. Quando ficar jogável, a ideia é o launcher para Mac preparar e abrir o VIa
+sozinho, como faz com o VIctory xmem no Linux.
 
 ## O que ele faz
 
