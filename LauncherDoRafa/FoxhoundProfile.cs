@@ -26,7 +26,7 @@ namespace LauncherDoRafa;
 /// </summary>
 public static class FoxhoundProfile
 {
-    public const string Tag = "foxhound-perfil";
+    public const string Tag = "perfil-foxhound"; // não começa com "foxhound-": essas são as versões do backup (PortSource.MirrorPrefix)
     public const string AssetName = "foxhound-perfil.zip";
     private const string Marker = "launcherdorafa.txt";
     private const string Placeholder = "{{EXE_BLAKE3}}";
