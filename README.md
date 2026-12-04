@@ -18,6 +18,7 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **AMD RDNA 3+** (em teste) | Whiplash AMD (time Whiplash, GPL-3.0) | compilado pelo launcher a partir do código-fonte do torrent oficial (`build-whiplash.yml`, veja `ports/whiplash`) |
 | **NVIDIA RTX** (em teste) | Whiplash NVIDIA (time Whiplash, GPL-3.0) | compilado pelo launcher a partir do código-fonte do torrent oficial |
 | **Placas sem mesh shaders: RX 580, GTX 10** (em teste) | [Old Wolf](https://github.com/bymsec/victory-rx580) | compilado pelo launcher: só o `victory.exe`, do código deles (`build-oldwolf.yml`), sem o launcher, o mod menu e o ScriptHook do zip deles |
+| **NVIDIA RTX 30+ com Resizable BAR** (em teste) | [SandBar](https://github.com/SandBar-developer/VIctory-SandBar) | compilado pelo launcher: só o `victory.exe`, do código deles (`build-sandbar.yml`), com o D3D12 Agility SDK e o FSR 3 da AMD |
 | **Linux, AMD** (em teste) | [VIctory xmem](https://github.com/lobomfz/VIctory-xmem) | branch `main`, preparado no seu PC pelo `setup.sh` dele |
 
 Você abre, ele confere o GitHub, baixa a versão nova se tiver e é só clicar em **JOGAR**.

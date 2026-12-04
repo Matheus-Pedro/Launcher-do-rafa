@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🏖️ Port novo: SandBar (em teste, em MAIS PORTS), para placas NVIDIA RTX 30 ou mais novas com Resizable BAR ligada e Windows 11 24H2: ele põe a memória do jogo direto na placa de vídeo, em vez de copiar a cada quadro. Sem isso ele roda igual, só um pouco mais lento. Tem DLSS, geração de quadros e o menu F1, e dá para ligar o MOD MENU (LDR Menu) nele, como nos outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles.
+
 ## v3.1.6 · 04/12/2026
 
 - 📋 Lista da esquerda: PRINCIPAIS agora traz os ports que mais gente joga (PCs nos últimos 14 dias), na ordem que junta jogadores e estabilidade; port instável continua de fora. Com o botão direito num port dá para fixar ele em PRINCIPAIS, mandar para MAIS PORTS, pôr mais ou menos ports em PRINCIPAIS e voltar ao automático. O Donnie continua no mesmo lugar, no topo.
