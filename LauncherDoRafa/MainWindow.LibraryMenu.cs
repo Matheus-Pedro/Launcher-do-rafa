@@ -128,6 +128,7 @@ public partial class MainWindow
             OldWolf.Key => System.IO.Path.Combine(game, OldWolf.Folder),
             SandBar.Key => System.IO.Path.Combine(game, SandBar.Folder),
             MiniVi.Key => System.IO.Path.Combine(game, MiniVi.Folder),
+            Turing.Key => System.IO.Path.Combine(game, Turing.Folder),
             Leila.Key => System.IO.Path.Combine(game, Leila.Folder),
             Whiplash.AmdKey or Whiplash.NvidiaKey => System.IO.Path.Combine(game, Whiplash.Folder(port)),
             _ => null,

@@ -508,6 +508,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource MiniVi(Config c) =>
         new(c.MiniViOwner, c.MiniViRepo, c.MiniViAssetName, LauncherDoRafa.MiniVi.ExeName, c.MiniViMirrorTagPrefix, LauncherDoRafa.MiniVi.Folder) { MirrorOnly = true };
 
+    /// <summary>O Turing fica em &lt;pasta do jogo&gt;\turing (o victory.exe compilado pelo launcher, D3D12 e fidelityfx).</summary>
+    public static PortSource Turing(Config c) =>
+        new(c.TuringOwner, c.TuringRepo, c.TuringAssetName, LauncherDoRafa.Turing.ExeName, c.TuringMirrorTagPrefix, LauncherDoRafa.Turing.Folder) { MirrorOnly = true };
+
     /// <summary>O ReVIctory fica em &lt;pasta do jogo&gt;\revictory (o victory.exe compilado pelo launcher e a pasta fidelityfx).</summary>
     public static PortSource ReVictory(Config c) =>
         new(c.ReVictoryOwner, c.ReVictoryRepo, c.ReVictoryAssetName, LauncherDoRafa.ReVictory.ExeName, c.ReVictoryMirrorTagPrefix, LauncherDoRafa.ReVictory.Folder) { MirrorOnly = true };

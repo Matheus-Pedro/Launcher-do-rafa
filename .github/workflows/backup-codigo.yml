@@ -56,6 +56,7 @@ jobs:
           - { port: oldwolf, url: 'https://github.com/bymsec/victory-rx580' }
           - { port: revictory, url: 'https://github.com/ReTerryDavis/ReVIctory' }
           - { port: sandbar, url: 'https://github.com/SandBar-developer/VIctory-SandBar' }
+          - { port: turing, url: 'https://github.com/AirKyzzZ/VIctory-Turing' }
     steps:
       - name: Copiar o repositório inteiro
         if: ${{ !inputs.port || inputs.port == matrix.port }}

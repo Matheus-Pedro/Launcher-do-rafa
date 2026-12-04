@@ -84,8 +84,8 @@ public partial class MainWindow
     {
         if (port is "foxhound" or "vamd" or Donnie.AmdKey || psi.UseShellExecute) return;
         // o "play" do Darner apaga as DARNER_* do ambiente (menos as de pasta, placa, log e mouse): nele elas vão pelo --set;
-        // o do SandBar e o do MiniVI, as VICTORY_* (menos as de pasta e poucas outras)
-        var setPrefix = psi.ArgumentList.FirstOrDefault() != "play" ? null : port == Darner.Key ? "DARNER_" : port is SandBar.Key or MiniVi.Key ? "VICTORY_" : null;
+        // o do SandBar, o do MiniVI e o do Turing, as VICTORY_* (menos as de pasta e poucas outras)
+        var setPrefix = psi.ArgumentList.FirstOrDefault() != "play" ? null : port == Darner.Key ? "DARNER_" : port is SandBar.Key or MiniVi.Key or Turing.Key ? "VICTORY_" : null;
         foreach (var (k, v) in ParseExtraEnv(port, ExtraEnvText(port)).Ok)
         {
             if (setPrefix is not null && k.StartsWith(setPrefix, StringComparison.OrdinalIgnoreCase)) { psi.ArgumentList.Add("--set"); psi.ArgumentList.Add($"{k}={v}"); }

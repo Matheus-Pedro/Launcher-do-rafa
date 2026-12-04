@@ -147,6 +147,13 @@ public sealed class Config
     /// <summary>Prefixo das releases do MiniVI compiladas pelo launcher (ex.: minivi-v2026.12.04.10).</summary>
     public string MiniViMirrorTagPrefix { get; set; } = "minivi-";
 
+    // ---- VIctory-Turing (RTX 20, placas de 6 GB, 16 GB de RAM): não tem tags nem releases; o build-turing.yml compila o commit mais novo e publica aqui
+    public string TuringOwner { get; set; } = "AirKyzzZ";
+    public string TuringRepo { get; set; } = "VIctory-Turing";
+    public string TuringAssetName { get; set; } = "turing-win64.zip";
+    /// <summary>Prefixo das releases do Turing compiladas pelo launcher (ex.: turing-v2026.12.02-a077160).</summary>
+    public string TuringMirrorTagPrefix { get; set; } = "turing-";
+
     // ---- ReVIctory: não publica o programa pronto; o build-revictory.yml compila e publica aqui
     public string ReVictoryOwner { get; set; } = "ReTerryDavis";
     public string ReVictoryRepo { get; set; } = "ReVIctory";
