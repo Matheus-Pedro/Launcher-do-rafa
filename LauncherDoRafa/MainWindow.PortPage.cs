@@ -42,6 +42,8 @@ public partial class MainWindow
             T("O VIctory no Linux com placa AMD: um driver Mesa modificado põe a memória do jogo direto na placa, como o console. Roda pelo Wine ou pelo Proton. O launcher baixa e prepara tudo pelo setup.sh dele."), "#2EC4B6"),
         "revictory" => new("revictory", "ReVIctory", _cfg.ReVictoryOwner, _cfg.ReVictoryRepo, "GPL-3.0", ["AMD RX 9000", "FSR 4", "Frame Gen"],
             T("Fork do VIctory feito para placas AMD RX 9000 (RDNA 4), mirando 30 fps firmes, com FSR 4, geração de quadros e ray tracing. Pede 32 GB de RAM ou mais. Compilado pelo launcher a partir do código dele."), "#9B5CFF"),
+        OldWolf.Key => new(OldWolf.Key, "Old Wolf", _cfg.OldWolfOwner, _cfg.OldWolfRepo, "GPL-3.0", ["RX 580", "Sem mesh shaders", T("EM TESTE")],
+            T("Fork do VIctory feito para placas antigas sem mesh shaders, como a AMD RX 580 8 GB: 10 a 18 fps, com cortes de qualidade e sombras ajustáveis. Pede 32 GB de RAM. Compilado pelo launcher a partir do código dele."), "#C0C8D8"),
         Leila.Key => new(Leila.Key, "Leila", _cfg.LeilaOwner, _cfg.LeilaRepo, "GPL-3.0", ["NVIDIA", "AMD", "DLSS", "Frame Gen", T("NOVO")],
             T("O VIctory NVIDIA com os 32 patches do Leila (de tshado): mais leve no processador, sem cenas pretas nem manchas na água, mod menu F4 dele, saves em JSON, mouse e teclado e DLSS. Compilado pelo launcher a partir do código dele."), "#E8A33D"),
         Whiplash.AmdKey => new(Whiplash.AmdKey, "Whiplash AMD", _cfg.LauncherOwner, _cfg.LauncherRepo, "GPL-3.0", ["AMD RX 7000+", "Ray tracing", "FSR 4K", T("EM TESTE")],
@@ -58,7 +60,7 @@ public partial class MainWindow
 
     /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
     /// <summary>Os ports de Windows (no Linux não abrem: são programas de Windows).</summary>
-    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
+    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", "revictory", OldWolf.Key, Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
 
     /// <summary>Os ports deste sistema: no Linux, só o VIctory xmem; no Windows, todos os outros.</summary>
     internal static string[] AllPorts => Xmem.Available && !PreviewMode ? ["xmem"] : WindowsPorts;
@@ -112,7 +114,7 @@ public partial class MainWindow
         var buttons = new (Button B, string Port)[]
         {
             (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorDonnieBtn, Donnie.Key), (VendorDarnerBtn, Darner.Key), (VendorFoxhoundBtn, "foxhound"),
-            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorJaxeNvBtn, JaxeNvidia.Key), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorLeilaBtn, Leila.Key), (VendorWhipAmdBtn, Whiplash.AmdKey), (VendorWhipNvBtn, Whiplash.NvidiaKey), (VendorXmemBtn, "xmem"),
+            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorJaxeNvBtn, JaxeNvidia.Key), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorOldWolfBtn, OldWolf.Key), (VendorLeilaBtn, Leila.Key), (VendorWhipAmdBtn, Whiplash.AmdKey), (VendorWhipNvBtn, Whiplash.NvidiaKey), (VendorXmemBtn, "xmem"),
         };
         foreach (var (b, port) in buttons)
         {
@@ -270,7 +272,7 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = [Donnie.Key, Donnie.AmdKey, "nvidia", Darner.Key, "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", JaxeNvidia.Key, "scarlett", "revictory", Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
+    private static readonly string[] DefaultPortOrder = [Donnie.Key, Donnie.AmdKey, "nvidia", Darner.Key, "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", JaxeNvidia.Key, "scarlett", "revictory", OldWolf.Key, Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo
@@ -298,6 +300,9 @@ public partial class MainWindow
     /// launcher) que não estão instáveis (menos de 25% de quedas, com 50 partidas ou mais). Sem dados, os de sempre.
     /// O resto vai para MAIS PORTS (FAMÍLIA VICTORY), recolhido: com os forks novos, a lista ficava comprida demais.
     /// </summary>
+    /// <summary>O launcher conferiu que a placa principal não tem mesh shaders (RX 580, GTX 10...).</summary>
+    private bool NoMeshShaders => !PreviewMode && _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var hasMesh) && !hasMesh;
+
     private HashSet<string> MainPorts()
     {
         var picked = AllPorts.Where(p => p is not (Donnie.Key or Donnie.AmdKey))
@@ -305,6 +310,8 @@ public partial class MainWindow
             .OrderByDescending(p => _portHealth[p].Sessions).Take(MainPortCount).ToList();
         foreach (var p in DefaultMainPorts)
             if (picked.Count < MainPortCount && AllPorts.Contains(p) && !picked.Contains(p)) picked.Add(p);
+        // numa placa sem mesh shaders, o Old Wolf (o port feito para ela) fica entre os principais
+        if (NoMeshShaders && AllPorts.Contains(OldWolf.Key)) picked.Insert(0, OldWolf.Key);
         return [Donnie.Key, Donnie.AmdKey, .. picked];
     }
 

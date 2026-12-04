@@ -208,11 +208,13 @@ public partial class MainWindow
     }
 
     /// <summary>De que placa é o port: "nvidia", "amd" ou "both".</summary>
-    private static string VendorOf(string port) => port switch { "amd" or "vamd" or Donnie.AmdKey or "revictory" or "xmem" or Whiplash.AmdKey => "amd", "coolfox" or "mandy" or "scarlett" or Leila.Key => "both", _ => "nvidia" };
+    private static string VendorOf(string port) => port switch { "amd" or "vamd" or Donnie.AmdKey or "revictory" or "xmem" or Whiplash.AmdKey => "amd", "coolfox" or "mandy" or "scarlett" or Leila.Key or OldWolf.Key => "both", _ => "nvidia" };
 
     /// <summary>O port que a biblioteca destaca para a placa da pessoa: o da marca dela que menos cai (com dados suficientes).</summary>
     private string? RecommendedPort()
     {
+        // placa sem mesh shaders (RX 580, GTX 10): o Old Wolf é o único feito para ela
+        if (NoMeshShaders) return OldWolf.Key;
         var mine = SuggestedGpu();
         if (mine is null) return null;
         return AllPorts.Where(p => VendorOf(p) == mine || VendorOf(p) == "both")
@@ -343,7 +345,8 @@ public partial class MainWindow
         });
         layers.Children.Add(bottom);
         // placa sem mesh shaders (GTX 10, RX 5000, RX 580...): nenhum port roda nela; avisa no cartão, antes de tentar
-        var noMesh = _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var mesh) && !mesh;
+        // (menos o Old Wolf, feito justamente para essas placas: ele emula os mesh shaders)
+        var noMesh = port != OldWolf.Key && _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var mesh) && !mesh;
         var backup = OnlyBackup(port);
         var newName = NewNameOf(port);
         // SÓ BACKUP e o nome novo na paleta do jogo (o laranja do título), como os avisos da página do port

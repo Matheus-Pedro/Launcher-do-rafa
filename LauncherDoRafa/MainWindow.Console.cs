@@ -371,6 +371,9 @@ public partial class MainWindow
             case "xmem": // o run.sh grava cada partida em local\run\<modo>-<hora>.log
                 dirs.Add((Xmem.LogDir, "*.log"));
                 break;
+            case OldWolf.Key: // a saída do victory.exe (vai para jogo-oldwolf.log) e o crashes.log em %LOCALAPPDATA%\victory-rx580\data
+                dirs.Add((OldWolf.DataDir, "crashes.log"));
+                break;
             case "revictory": // a saída do victory.exe e o log da partida em %LOCALAPPDATA%\revictory\logs\play-<hora>.log
                 dirs.Add((ReVictory.LogDir, "play-*.log"));
                 break;

@@ -496,6 +496,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
         new(c.VamdOwner, c.VamdRepo, c.JaxeNvAssetName, LauncherDoRafa.JaxeNvidia.ExeName, c.VamdMirrorTagPrefix, LauncherDoRafa.JaxeNvidia.Folder)
         { AssetFile = "jaxe-nvidia-v{version}.zip", RequireAsset = true };
 
+    /// <summary>O Old Wolf fica em &lt;pasta do jogo&gt;\oldwolf (o victory.exe compilado pelo launcher, rx580\skip e D3D12).</summary>
+    public static PortSource OldWolf(Config c) =>
+        new(c.OldWolfOwner, c.OldWolfRepo, c.OldWolfAssetName, LauncherDoRafa.OldWolf.ExeName, c.OldWolfMirrorTagPrefix, LauncherDoRafa.OldWolf.Folder) { MirrorOnly = true };
+
     /// <summary>O ReVIctory fica em &lt;pasta do jogo&gt;\revictory (o victory.exe compilado pelo launcher e a pasta fidelityfx).</summary>
     public static PortSource ReVictory(Config c) =>
         new(c.ReVictoryOwner, c.ReVictoryRepo, c.ReVictoryAssetName, LauncherDoRafa.ReVictory.ExeName, c.ReVictoryMirrorTagPrefix, LauncherDoRafa.ReVictory.Folder) { MirrorOnly = true };

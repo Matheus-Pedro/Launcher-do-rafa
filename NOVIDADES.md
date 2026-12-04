@@ -9,6 +9,10 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🐺 Port novo: Old Wolf (em teste, em MAIS PORTS), feito para placas sem mesh shaders, como a AMD RX 580 8 GB (10 a 18 fps; pede 32 GB de RAM). Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles. Em placas sem mesh shaders, o launcher agora indica o Old Wolf em vez de dizer só que a placa não roda. Os primeiros 10 a 20 minutos são lentos, enquanto ele monta os gráficos.
+
+- 🎮 LDR Menu agora também no ReVIctory e no Old Wolf: é só ligar o MOD MENU, como nos outros ports.
+
 - 🧩 Pré-compilar do Darner (e dos outros ports): o launcher não diz mais "sua placa não tem mesh shaders" para placas que têm (como a RTX 5050). Ele confundia linhas normais do pré-compilar que só citam "mesh shader" com falta de suporte. E se um port disser que falta mesh shaders numa placa que o launcher conferiu que tem, o aviso agora explica que ele pode ter usado outra placa do PC (a integrada, em notebooks) e pede um report com o log.
 
 - 🗂️ Lista de ports e biblioteca organizadas: o Donnie no topo, depois PRINCIPAIS (os 5 ports mais jogados e estáveis, pelos dados de quem joga pelo launcher) e, recolhido, MAIS PORTS (família VIctory) com o resto. Um clique em MAIS PORTS mostra ou esconde, na lista e na biblioteca, e o launcher lembra da sua escolha. Os ports que você já usou continuam na frente da biblioteca.

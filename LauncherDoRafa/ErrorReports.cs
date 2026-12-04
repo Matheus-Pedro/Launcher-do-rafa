@@ -318,7 +318,8 @@ public static class ErrorReports
             // o launcher já conferiu que a placa principal tem: o port deve ter ido para outra placa do PC
             if (GpuMeshChecked == "1")
                 return new KnownProblem("mesh_outra_placa", Tr.T("O port disse que a placa de vídeo não tem mesh shaders, mas o launcher conferiu que a sua tem. Ele pode ter usado outra placa do PC (a integrada do processador, comum em notebooks). Mande um report pelo launcher com o log, para a gente ver qual placa ele escolheu."));
-            return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): o jogo não desenha o mundo nela. Precisa de uma placa mais nova."));
+            return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): este port não desenha o mundo nela. O Old Wolf (em MAIS PORTS) foi feito para essas placas, como a RX 580."),
+                FixAction.ChangePort, Tr.T("TROCAR PARA O OLD WOLF"));
         }
         if (t.Contains("contém um vírus") || t.Contains("contains a virus") || t.Contains("software possivelmente indesejado")
             || t.Contains("potentially unwanted software") || t.Contains("0x800700e1")
