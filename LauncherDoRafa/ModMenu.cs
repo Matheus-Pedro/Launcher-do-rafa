@@ -419,7 +419,8 @@ public static class ModMenu
     /// <summary>As páginas do LDR Menu, pelo número que ele escreve no zrox.log ("lrafa: erro 2.1: ...").</summary>
     private static readonly string[] LrafaPages =
         ["Principal", "Criar veículo", "Jogador", "Veículo", "Armas", "Mundo", "Clima", "Personagem", "Relacionamento",
-         "Perfil criminoso", "Roupas", "Parte", "Teleporte", "Apagar lugar", "Procurado", "Configurações", "Idioma"];
+         "Perfil criminoso", "Roupas", "Parte", "Teleporte", "Apagar lugar", "Procurado", "Configurações", "Idioma",
+         "Lugares prontos"]; // TELEPORT_KNOWN = 17 (mods/zrox/lrafa-menu/src/lib.rs): a lista acompanha os números de lá
 
     /// <summary>O texto de um log desta partida (escrito depois do JOGAR). null = não tem.</summary>
     private static string? ReadFresh(string path, DateTime gameStarted)
