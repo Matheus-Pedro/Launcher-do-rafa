@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.4 · 04/12/2026
+
 - 🦊 foxhound: escolher a versão mais nova (como a 0.8.3.5) em VERSÕES agora instala ela, com o perfil do título que o launcher já põe. Antes o launcher continuava na 0.8.2.
 
 - 🎬 Vídeos: o player agora fica sempre do tamanho do quadro, com o launcher maximizado, em tela cheia ou com a escala do Windows em 125% ou mais. Antes sobrava uma faixa preta à direita e embaixo.
