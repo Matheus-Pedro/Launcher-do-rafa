@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.6 · 04/12/2026
+
 - 📋 Lista da esquerda: PRINCIPAIS agora traz os ports que mais gente joga (PCs nos últimos 14 dias), na ordem que junta jogadores e estabilidade; port instável continua de fora. Com o botão direito num port dá para fixar ele em PRINCIPAIS, mandar para MAIS PORTS, pôr mais ou menos ports em PRINCIPAIS e voltar ao automático. O Donnie continua no mesmo lugar, no topo.
 
 - 🧠 Donnie AMD: quando o jogo cai porque a memória da placa de vídeo encheu (ou o Windows ficou sem memória, ou a placa parou), o launcher agora explica o motivo e oferece o preset mais leve. Antes essas quedas apareciam só como "o jogo caiu", sem explicação: foram 30 em 27 PCs nos últimos dias.
