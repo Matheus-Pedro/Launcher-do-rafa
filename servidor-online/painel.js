@@ -504,6 +504,7 @@ function viewReports() {
 
 const brl = n => n == null ? "–" : "R$ " + Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ORIGEM = { caixinha: "Caixinha", video: "Vídeo" };
+const VIDEO_STATUS = { pendente: "esperando aprovação", aprovado: "aprovado", recusado: "recusado", substituido: "trocado", removido: "tirado do ar" };
 
 /**
  * Recebimentos: cada Pix pago (caixinha de Natal e vídeos dos ports), com o valor doado, o que chegou na conta depois
@@ -526,7 +527,10 @@ function viewReceipts() {
     const lista = d.lista || [];
     const rows = lista.map(r => el("tr", {},
       el("td", { text: new Date(r.ts * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) }),
-      el("td", {}, el("span", { class: "tag", text: ORIGEM[r.origem] || r.origem }), r.recado ? el("span", { class: "small muted", text: " · deixou recado" }) : null),
+      el("td", {}, el("span", { class: "tag", text: ORIGEM[r.origem] || r.origem }), r.recado ? el("span", { class: "small muted", text: " · deixou recado" }) : null,
+        r.origem !== "video" ? null : r.video_id
+          ? el("span", { class: "small muted", text: ` · vídeo #${r.video_id} (${VIDEO_STATUS[r.video_status] || r.video_status})` })
+          : el("span", { class: "small", style: "color:var(--pink)", title: "A pessoa pagou, mas o vídeo não chegou ao servidor (o envio falhou ou o launcher fechou antes). Com o launcher novo (depois desta correção), o Pix fica guardado e o próximo envio usa ele sem cobrar de novo.", text: " · sem vídeo: o envio não chegou" })),
       el("td", { class: "n", text: brl(r.valor) }),
       el("td", { class: "n", text: r.liquido == null ? "–" : brl(r.liquido) })));
     body.replaceChildren(kpis, lista.length

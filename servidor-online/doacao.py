@@ -327,19 +327,23 @@ def totals():
 
 
 def receipts(limit=500):
-    """Para o painel: cada Pix pago da caixinha (hora, valor doado, o que chegou na conta) e os totais, com o recebido
-    de verdade (a soma dos líquidos; um Pix ainda sem o líquido conta pelo valor doado)."""
+    """Para o painel: cada Pix pago da caixinha e dos vídeos (hora, valor doado, o que chegou na conta; no de vídeo, o
+    vídeo que ele pagou, ou nada se o envio não chegou) e os totais, com o recebido de verdade (a soma dos líquidos; um
+    Pix ainda sem o líquido conta pelo valor doado)."""
     t = totals()
     with relatorios._db_lock:
         _mural_db()  # a tabela do mural existe (o LEFT JOIN usa)
+        import videos  # aqui dentro: videos.py importa este arquivo
+        videos._db()   # e a dos vídeos também (o Pix de vídeo mostra se o vídeo chegou)
         c = _donations_db()
         rows = c.execute("""SELECT d.ts, d.valor, d.liquido, COALESCE(d.origem, 'caixinha') AS origem,
-                                   (m.pid IS NOT NULL) AS recado FROM doacoes d
-                            LEFT JOIN mural m ON m.pid = d.pid ORDER BY d.ts DESC LIMIT ?""", (limit,)).fetchall()
+                                   (m.pid IS NOT NULL) AS recado, v.id AS video_id, v.status AS video_status FROM doacoes d
+                            LEFT JOIN mural m ON m.pid = d.pid LEFT JOIN videos v ON v.pid = d.pid
+                            ORDER BY d.ts DESC LIMIT ?""", (limit,)).fetchall()
         net = c.execute("SELECT COALESCE(SUM(COALESCE(liquido, valor)), 0) FROM doacoes").fetchone()[0]
         by = {o: {"doado": round(float(v), 2), "recebido": round(float(n), 2), "pix": int(k)} for o, v, n, k in c.execute(
             """SELECT COALESCE(origem, 'caixinha'), SUM(valor), SUM(COALESCE(liquido, valor)), COUNT(*) FROM doacoes
                GROUP BY COALESCE(origem, 'caixinha')""")}
     return {**t, "recebido": round(float(net), 2), "taxas": round(t["arrecadado"] - float(net), 2), "por_origem": by,
             "lista": [{"ts": r["ts"], "valor": r["valor"], "liquido": r["liquido"], "origem": r["origem"],
-                       "recado": bool(r["recado"])} for r in rows]}
+                       "recado": bool(r["recado"]), "video_id": r["video_id"], "video_status": r["video_status"]} for r in rows]}

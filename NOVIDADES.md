@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- Vídeos dos ports: se você pagou o Pix de R$ 1 e o envio do vídeo falhou (ou o launcher fechou antes de enviar), o Pix fica guardado e o próximo envio usa ele, sem cobrar de novo, mesmo depois de reabrir o launcher.
+
 ## v3.1.10 · 04/12/2026
 
 - 🖼️ VIctory AMD com a imagem de antes. As versões novas dele mudaram dois padrões sem avisar: o detalhe do mundo passou a vir em Desempenho (prédios, árvores e chão perdem detalhe mais perto) e, no Series S, a imagem passou a sair de 540p em vez dos 720p do próprio jogo. Para quem estava no padrão, o launcher volta uma vez para Qualidade e detalhe Alto, como era. O CONFIGURAR ganhou o Detalhe do mundo, e o preset Desempenho continua com os dois em Desempenho para quem quer mais FPS.
