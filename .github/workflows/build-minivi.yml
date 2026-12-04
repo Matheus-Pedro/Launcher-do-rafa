@@ -1,0 +1,243 @@
+# Compila o MiniVI (github.com/Androtim/MiniVI) para o launcher.
+#
+# O MiniVI é um fork do VIctory NVIDIA (sobre o foxhound e o cool_fox) feito para placas de 8 GB e PCs de 16 a 32 GB de
+# RAM, NVIDIA e AMD. Ele publica o MiniVI.exe pronto a cada tag (umas 10 por dia). Aqui o GitHub compila o MiniVI.exe do
+# código publicado no repositório deles, do jeito que o README e o release.yml deles fazem ("cargo build --release
+# --locked --bin MiniVI"), e publica uma release "minivi-<tag deles>" (não vira a "latest" do launcher). O launcher abre o
+# MiniVI.exe direto ("play"), com as escolhas do victory-settings.txt (o arquivo do F1 dele, que o CONFIGURAR edita).
+#
+# - O pacote tem o MiniVI.exe e, conferidos pelo SHA-256 (os mesmos arquivos e hashes que os scripts deles baixam):
+#   a pasta D3D12 com o D3D12Core.dll do Agility SDK 1.614.1 da Microsoft (o D3D12SDKVersion = 614 do main.rs deles;
+#   scripts\get-d3d12.ps1), do nuget.org: o Windows 10 não tem o shader model 6.6 sem ele (o Windows 11 usa o dele);
+#   e a pasta fidelityfx com as duas DLLs do FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT; scripts\get-amd-fsr.ps1), a
+#   geração de quadros das RTX 20 e 30. O "play" acha as duas pastas sozinho, ao lado do MiniVI.exe.
+# - O Streamline da NVIDIA (DLSS) não vai no pacote (a licença não deixa): o launcher baixa da NVIDIA quando a pessoa
+#   pede, como nos outros ports NVIDIA. Não leva o MFG Unlocker (mod de outra pessoa que o F1 deles baixa quando ligado),
+#   os .cmd nem os scripts deles: o launcher faz esse papel.
+# - O MiniVI é GPL-3.0-or-later: cada release leva o código-fonte daquele commit e o link da origem. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura (sem permissão de escrever neste repositório); a release
+# é publicada por outro job, a partir do pacote pronto. Assim um commit ruim lá não consegue mexer nas releases daqui.
+#
+# Roda a cada 6 horas e à mão. Automático: só a tag de versão mais nova deles (v2026.12.04.10...), se ainda não virou
+# release aqui (eles soltam umas 10 por dia: as do meio ficam de fora). À mão (com "ref"): compila o que foi pedido.
+# Limpeza: depois de cada publicação ficam só as 5 versões mais novas; à mão, "manter" = quantas guardar.
+name: Compilar o MiniVI
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, tag ou branch do MiniVI (vazio = a versão mais nova deles)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se essa versão já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = 5'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: Androtim/MiniVI
+  PREFIX: minivi-
+  # eles soltam umas 10 versões por dia: ficam só as mais novas
+  KEEP_DEFAULT: '5'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-}"
+          name=""
+          if [ -z "$ref" ]; then
+            # a tag de versão mais nova do repositório deles (só pelo git: o releases/latest pode dar 404, como no Old Wolf)
+            ref=$(git ls-remote --tags --refs "https://github.com/$UPSTREAM.git" | sed 's#.*refs/tags/##' | grep -E '^v[0-9][0-9.]*$' | sort -V | tail -n 1 || true)
+            if [ -z "$ref" ]; then echo "Não achei nenhuma versão do MiniVI."; exit 1; fi
+          fi
+          # uma tag de versão deles (v2026.12.04.10) vira o nome da release daqui
+          case "$ref" in v[0-9]*) name="$ref";; esac
+          json=$(gh api "repos/$UPSTREAM/commits/$ref")
+          sha=$(echo "$json" | jq -r .sha)
+          if [ -z "$name" ]; then
+            date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+            name="v$date-${sha:0:7}"
+          fi
+          # só letras, números, ponto, hífen e sublinhado na tag daqui
+          case "$name" in *[!A-Za-z0-9._-]*) echo "nome de versão estranho: $name"; exit 1;; esac
+          tag="${PREFIX}$name"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o MiniVI
+        uses: actions/checkout@v4
+        with:
+          repository: Androtim/MiniVI
+          ref: ${{ needs.check.outputs.sha }}
+          path: minivi
+          lfs: false
+          persist-credentials: false
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            minivi/target
+          key: minivi-cargo-${{ hashFiles('minivi/Cargo.lock', 'minivi/rust-toolchain.toml') }}
+          restore-keys: minivi-cargo-
+
+      # o release deles é LTO "thin" com codegen-units = 1 (Cargo.toml): demora
+      - name: Compilar (release, como o README e o release.yml deles)
+        shell: pwsh
+        working-directory: minivi
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo build --release --locked --bin MiniVI
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $src = "minivi"; $out = "pkg"
+          New-Item -ItemType Directory -Force "$out\D3D12", "$out\fidelityfx" | Out-Null
+          Copy-Item "$src\target\release\MiniVI.exe" "$out\MiniVI.exe"
+          # o bindings.ini padrão deles (o "play" grava um igual na pasta dele quando o mouse e teclado é ligado)
+          Copy-Item "$src\LICENSE", "$src\README.md", "$src\bindings.ini" $out
+          # o D3D12 Agility SDK 1.614.1 (Microsoft, redistribuível): o main.rs deles pede o D3D12SDKVersion 614
+          $nupkg = "d3d12.nupkg"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.614.1/microsoft.direct3d.d3d12.1.614.1.nupkg" -OutFile $nupkg
+          if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne "9880AA91602DD51DD6CF7911A2BCA7A2323513B15338573CDE014B3356EEAFF2") { throw "o pacote do Agility SDK não confere" }
+          Expand-Archive $nupkg -DestinationPath agility
+          if ((Get-FileHash "agility\build\native\bin\x64\D3D12Core.dll" -Algorithm SHA256).Hash -ne "8A23D826B25B4329522FF451CB52B7F2B34D7F2913CFEB878371CE8BD765FE2D") { throw "o D3D12Core.dll não confere" }
+          Copy-Item "agility\build\native\bin\x64\D3D12Core.dll" "$out\D3D12\"
+          Copy-Item "agility\LICENSE.txt" "$out\D3D12\LICENSE-Agility-SDK.txt"
+          # o FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT, assinado pela AMD): as duas DLLs que o "play" carrega
+          $ffx = "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX"
+          $dlls = [ordered]@{
+            "amd_fidelityfx_loader_dx12.dll"          = "E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB"
+            "amd_fidelityfx_framegeneration_dx12.dll" = "E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6"
+          }
+          foreach ($name in $dlls.Keys) {
+            Invoke-WebRequest "$ffx/signedbin/$name" -OutFile "$out\fidelityfx\$name"
+            if ((Get-FileHash "$out\fidelityfx\$name" -Algorithm SHA256).Hash -ne $dlls[$name]) { throw "$name não confere" }
+          }
+          Invoke-WebRequest "$ffx/docs/license.md" -OutFile "$out\fidelityfx\LICENSE-FidelityFX.md"
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
+          github.com/Androtim/MiniVI, commit ${{ needs.check.outputs.sha }} (cargo build --release --locked --bin MiniVI).
+          O MiniVI é GPL-3.0-or-later (LICENSE). O código-fonte deste commit está na release.
+          D3D12: o D3D12Core.dll do Agility SDK 1.614.1 da Microsoft (redistribuível; licença em D3D12\LICENSE-Agility-SDK.txt).
+          fidelityfx: as DLLs do FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT; licença em fidelityfx\LICENSE-FidelityFX.md).
+          Não inclui o Streamline da NVIDIA (DLSS): o Launcher do Rafa baixa da NVIDIA quando você pede.
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "minivi-win64.zip" -CompressionLevel Optimal
+          Get-Item minivi-win64.zip | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minivi-win64
+          path: minivi-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: minivi-win64
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "$TAG-source.zip"
+          sha256sum minivi-win64.zip "$TAG-source.zip" > SHA256SUMS.txt
+          # o que mudou: os commits mais novos deles (as notas das releases deles são quase só o modo de usar)
+          changes=$(gh api "repos/$UPSTREAM/commits?sha=$SHA&per_page=10" \
+            -q '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' | sed 's/^/- /' | head -n 8)
+          {
+            echo "## O que mudou no MiniVI"
+            echo "$changes"
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
+            echo "> do [MiniVI](https://github.com/$UPSTREAM). Só o MiniVI.exe, compilado do código deles sem mudanças"
+            echo "> (cargo build --release --locked --bin MiniVI), com o D3D12 Agility SDK 1.614.1 da Microsoft e o FSR 3 da AMD."
+            echo "> O MiniVI é software livre sob a [GPL-3.0-or-later](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
+            echo "> o código-fonte deste commit está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" minivi-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" minivi-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              --title "MiniVI ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  # depois de cada publicação (fica a KEEP_DEFAULT) ou à mão com "manter"
+  cleanup:
+    needs: [check, publish]
+    if: always() && (needs.publish.result == 'success' || inputs.manter != '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_IN: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          KEEP="${KEEP_IN:-$KEEP_DEFAULT}"
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+          sort -V -r | tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done
