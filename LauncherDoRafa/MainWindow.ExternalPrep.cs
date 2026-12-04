@@ -104,8 +104,11 @@ public partial class MainWindow
         // mandy: o script dele prepara antes do jogo (o leonida.exe do "warm" já aparece como jogo aberto); o que
         // ele escreve vai para o arquivo na hora (Tee-Object). foxhound: o prepare.log dele.
         // jaxe NVIDIA: o mesmo jeito do mandy (o play-nvidia.ps1 escreve as mesmas linhas, e o Tee-Object vai para StartOutput)
-        var output = IsJaxeNv ? JaxeNvidia.StartOutput : Mandy.StartOutput;
-        var p = IsFoxhound ? Foxhound.ReadProgress(_gameStarted) : IsMandy || IsJaxeNv ? PrepLog.Read(output, _gameStarted, 25758) : null;
+        // VIctory AMD e Donnie AMD: o .cmd da preparação que o script deles abre escreve no arquivo "-preparo" (o
+        // jaxe.exe/donnie.exe dela aparecia como jogo aberto, e quem esperava minutos depois de trocar de versão
+        // fechava achando que tinha travado: report de 04/12/2026, Donnie AMD v0.1.1 numa RX 6600)
+        var output = IsJaxeNv ? JaxeNvidia.StartOutput : IsVamdLike ? GameLogFile(PortKey + "-preparo") : Mandy.StartOutput;
+        var p = IsFoxhound ? Foxhound.ReadProgress(_gameStarted) : IsMandy || IsJaxeNv || IsVamdLike ? PrepLog.Read(output, _gameStarted, 25758) : null;
         var active = p is { Ended: false } && (IsFoxhound ? !_gameSeen
             : StarterAlive() && DateTime.Now - File.GetLastWriteTime(output) < TimeSpan.FromSeconds(90));
         if (!active || p is null)

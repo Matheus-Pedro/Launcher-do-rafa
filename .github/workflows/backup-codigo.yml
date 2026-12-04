@@ -1,0 +1,158 @@
+# Backup completo do código de cada port: o repositório inteiro (todos os branches, todas as tags e o histórico),
+# num arquivo .bundle do git guardado aqui, na release "codigo-<port>" (não vira a "latest").
+#
+# Por quê: em 04/12/2026 o repositório do jaxe (VIctory AMD) saiu do ar, e o código da versão AMD mais nova não
+# estava em backup nenhum: os backups de release baixavam o código pela tag, e a tag apontava para o branch NVIDIA.
+# Com o repositório inteiro, nenhum branch fica de fora.
+#
+# Nada se perde de um backup para o outro: o bundle novo parte do anterior e recebe o que mudou. Branch apagado lá
+# continua aqui; branch reescrito (push forçado) guarda o que tinha antes em refs/antigos/<data>/...
+# Ficam os 3 bundles mais novos de cada port (cada um contém tudo dos anteriores).
+#
+# Restaurar: baixe o .bundle e rode  git clone <arquivo>.bundle pasta  (ou  git clone --mirror  para ter todos os refs).
+# Só código-fonte publicado pelos autores (GPL-3.0 e outras licenças livres). Nenhum arquivo do jogo.
+name: Backup completo do código dos ports
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup-codigo.yml']
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      port:
+        description: 'Só este port (o nome da lista, ex.: sixmoon). Vazio = todos'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - { port: victory-nvidia, url: 'https://github.com/trustno1-coder/VIctory-NVIDIA' }
+          - { port: jaxe, url: 'https://github.com/eikkapine/jaxe' } # VIctory AMD e jaxe NVIDIA (fora do ar desde 04/12/2026)
+          - { port: razda4a-xen, url: 'https://github.com/crossducking/RAZDA4A-XEN' }
+          - { port: sixmoon, url: 'https://github.com/srmooon/sixmoon' }
+          - { port: foxhound, url: 'https://github.com/readmet3xt-lab/foxhound' }
+          - { port: cool-fox, url: 'https://github.com/DoubleGhosty/cool_fox' }
+          - { port: scarlettport, url: 'https://github.com/ZigZagBoi1/ScarlettPort' }
+          - { port: darner, url: 'https://github.com/tyr0nsur/Darner' } # o espelho do GitHub, de onde o launcher instala
+          - { port: darner-codeberg, url: 'https://codeberg.org/TrustNo1-Coder/Darner' } # a origem (404 desde 03/12/2026)
+          - { port: xmem, url: 'https://github.com/lobomfz/VIctory-xmem' }
+          - { port: leila, url: 'https://github.com/tshadofr/Leila' }
+          - { port: mandy, url: 'https://github.com/ProjectLeonida/mandy' }
+          - { port: minivi, url: 'https://github.com/Androtim/MiniVI' }
+          - { port: oldwolf, url: 'https://github.com/bymsec/victory-rx580' }
+          - { port: revictory, url: 'https://github.com/ReTerryDavis/ReVIctory' }
+          - { port: sandbar, url: 'https://github.com/SandBar-developer/VIctory-SandBar' }
+          - { port: turing, url: 'https://github.com/AirKyzzZ/VIctory-Turing' }
+    steps:
+      - name: Copiar o repositório inteiro
+        if: ${{ !inputs.port || inputs.port == matrix.port }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PORT: ${{ matrix.port }}
+          URL: ${{ matrix.url }}
+        run: |
+          set -euo pipefail
+          TAG="codigo-$PORT"
+          STAMP=$(date -u +%Y%m%d-%H%M)
+          work=$(mktemp -d) && cd "$work"
+          mkdir prev
+
+          # o bundle mais novo que já está aqui: o ponto de partida (nada do que ele tem se perde)
+          last=""
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > assets.txt 2>/dev/null; then
+            last=$(grep -E '\.bundle$' assets.txt | sort | tail -1 || true)
+          fi
+          if [ -n "$last" ]; then
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$last" -D prev
+            git clone -q --mirror "prev/$last" repo.git
+            git -C repo.git remote remove origin 2>/dev/null
+          else
+            git init -q --bare repo.git
+          fi
+          git -C repo.git for-each-ref --format='%(objectname) %(refname)' > before.txt
+
+          # o que está lá agora: branches e tags (sem os refs/pull dos PRs)
+          export GIT_TERMINAL_PROMPT=0
+          if ! git -C repo.git ls-remote "$URL" > remote.txt 2>err.txt; then
+            echo "::notice::$PORT: a origem $URL não respondeu ($(head -c 200 err.txt | tr '\n' ' ')). Os backups daqui continuam valendo."
+            exit 0
+          fi
+          git -C repo.git fetch -q --no-prune --tags "$URL" '+refs/heads/*:refs/remotes/up/*' '+refs/tags/*:refs/tags/*'
+
+          # cada branch de lá vira refs/heads/<branch> aqui; se foi reescrito (o de antes não está no novo),
+          # o de antes fica em refs/antigos/<data>/<branch>
+          git -C repo.git for-each-ref --format='%(objectname) %(refname)' refs/remotes/up/ | while read -r sha ref; do
+            name=${ref#refs/remotes/up/}
+            [ "$name" = HEAD ] && continue
+            old=$(git -C repo.git rev-parse -q --verify "refs/heads/$name" || true)
+            if [ -n "$old" ] && [ "$old" != "$sha" ] && ! git -C repo.git merge-base --is-ancestor "$old" "$sha"; then
+              git -C repo.git update-ref "refs/antigos/$STAMP/$name" "$old"
+              echo "$PORT: o branch $name foi reescrito lá; o anterior fica em refs/antigos/$STAMP/$name"
+            fi
+            git -C repo.git update-ref "refs/heads/$name" "$sha"
+          done
+          git -C repo.git for-each-ref --format='%(refname)' refs/remotes/ | xargs -r -n1 git -C repo.git update-ref -d
+          # tag mudada lá (rara): a de antes fica em refs/antigos também
+          while read -r sha ref; do
+            case "$ref" in refs/tags/*) ;; *) continue;; esac
+            new=$(git -C repo.git rev-parse -q --verify "$ref" || true)
+            if [ -n "$new" ] && [ "$new" != "$sha" ]; then
+              git -C repo.git update-ref "refs/antigos/$STAMP/${ref#refs/}" "$sha"
+            fi
+          done < before.txt
+
+          git -C repo.git for-each-ref --format='%(objectname) %(refname)' > after.txt
+          if cmp -s before.txt after.txt; then
+            echo "$PORT: nada mudou desde $last."
+            exit 0
+          fi
+          if [ ! -s after.txt ]; then
+            echo "::warning::$PORT: a origem não tem nenhum branch nem tag. Nada a guardar."
+            exit 0
+          fi
+
+          file="$PORT-$STAMP.bundle"
+          git -C repo.git bundle create -q "$work/$file" --all
+          git -C repo.git bundle verify -q "$work/$file" >/dev/null
+          refs="$PORT-$STAMP-refs.txt"
+          { echo "Origem: $URL"; echo "Backup: $STAMP (UTC)"; echo; git -C repo.git for-each-ref --format='%(objectname:short) %(refname)'; } > "$work/$refs"
+          (cd "$work" && sha256sum "$file" "$refs" > "$PORT-$STAMP-SHA256SUMS.txt")
+          echo "$PORT: $(wc -l < after.txt) refs, $(du -h "$work/$file" | cut -f1)"
+          git -C repo.git for-each-ref --format='  %(refname)' refs/heads refs/antigos | head -50
+
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            {
+              echo "**Backup completo do código** de $URL, feito pelo Launcher do Rafa: todos os branches, todas as tags e o histórico."
+              echo
+              echo "Cada \`.bundle\` contém tudo dos anteriores (branch apagado lá continua aqui; branch reescrito guarda o anterior em \`refs/antigos/<data>/\`)."
+              echo "O \`-refs.txt\` ao lado lista o que tem dentro."
+              echo
+              echo "Restaurar: \`git clone --mirror <arquivo>.bundle pasta.git\` (todos os refs) ou \`git clone <arquivo>.bundle pasta\`."
+              echo
+              echo "Só o código-fonte publicado pelos autores, sob as licenças deles. Nenhum arquivo do jogo."
+            } > notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Código: $PORT (backup completo)" --notes-file notes.md --latest=false
+          fi
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$work/$file" "$work/$refs" "$work/$PORT-$STAMP-SHA256SUMS.txt"
+
+          # ficam os 3 bundles mais novos (cada um tem tudo dos anteriores)
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -E '\.bundle$' | sort | head -n -3 | while read -r old; do
+            base=${old%.bundle}
+            for a in "$old" "$base-refs.txt" "$base-SHA256SUMS.txt"; do
+              gh release delete-asset "$TAG" "$a" -R "$GITHUB_REPOSITORY" -y || true
+            done
+          done
