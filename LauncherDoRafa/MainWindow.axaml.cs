@@ -472,6 +472,16 @@ public partial class MainWindow : Window
     /// </param>
     private async Task CheckAndUpdateAsync(bool installNew)
     {
+        // foxhound sem o perfil do título: fica na v0.8.2 do backup do launcher, a última com os dados do jogo dentro
+        // (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). Uma vez só; depois vale o que a pessoa
+        // escolher em VERSÕES. Com o perfil, segue a mais nova.
+        if (IsFoxhound && !_settings.FoxhoundNoProfilePinned && PinnedTag is null && HasFolder && !PreviewMode
+            && !Foxhound.HasTitleProfile(_settings.GamePath))
+        {
+            _settings.PinnedVersion[_settings.Gpu] = Foxhound.NoProfileTag;
+            _settings.FoxhoundNoProfilePinned = true;
+            _settings.Save();
+        }
         SetBusy(T("Procurando atualizações..."), indeterminate: true);
         try
         {
@@ -511,6 +521,16 @@ public partial class MainWindow : Window
         if (!installNew && ResolveLaunchExe() == null)
         {
             SetNeedInstall();
+            return;
+        }
+        // foxhound: quem tem uma versão de antes da 0.8.3 (com os dados do jogo dentro) e não tem o perfil do título não
+        // é atualizado sozinho. A versão nova sem o perfil perde 1440p, DLSS, FSR e geração de quadros, e as de antes
+        // da 0.8.3 sumiram (a equipe dele apagou as releases): atualizando, não daria mais para voltar.
+        if (IsFoxhound && PinnedTag is null && _latest is { } fnew && Foxhound.NeedsTitleProfile(fnew.Tag)
+            && Installed?.Tag is { Length: > 0 } fold && !Foxhound.NeedsTitleProfile(fold) && ResolveLaunchExe() != null
+            && !Foxhound.HasTitleProfile(_settings.GamePath))
+        {
+            SetReady(F("O launcher manteve a sua {0} do foxhound, que já tem tudo dentro. A {1} pede o perfil do título (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte, e as versões de antes dela não estão mais para baixar. Para atualizar mesmo assim: VERSÕES.", fold, fnew.Tag));
             return;
         }
         await InstallAsync();
@@ -3854,6 +3874,15 @@ public partial class MainWindow : Window
             // dá para abrir assim mesmo (vai que um port novo traga o que falta), mas avisa antes do jogo cair num erro
             SetStatus(problem, Yellow);
             SetPrimary(T("JOGAR MESMO ASSIM"), PlayIcon, LaunchAsync);
+            return;
+        }
+        // foxhound 0.8.3 ou mais nova sem o perfil do título: roda, mas sem 1440p, DLSS, FSR, geração de quadros e com
+        // texturas lisas (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). A 0.8.2 não precisa dele.
+        if (IsFoxhound && Foxhound.NeedsTitleProfile(Installed?.Tag) && !Foxhound.HasTitleProfile(_settings.GamePath))
+        {
+            SetStatus(T("Esta versão do foxhound precisa do perfil do título (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte (as versões de antes, que não precisavam, foram apagadas). Sem ele: sem 1440p, DLSS, FSR nem geração de quadros, e texturas lisas. Com o perfil em mãos, use \"Load title profile\" na janela do foxhound; sem ele, outro port roda melhor."), Yellow);
+            SetPrimary(T("JOGAR"), PlayIcon, LaunchAsync);
+            ShowStatusAction(FixAction.ChangePort, T("TROCAR DE PORT"));
             return;
         }
         SetStatus(text, warn ? Yellow : Green);

@@ -29,6 +29,42 @@ public static class Foxhound
     public static string LogDir => Path.Combine(Home, "logs");
     public static string IniPath => Path.Combine(Home, "launcher.ini");
 
+    /// <summary>
+    /// A versão instalada pede o perfil do título (profile.toml e bcpack-tables.bin)? Da 0.8.3 em diante os dados
+    /// específicos do jogo saíram do foxhound (docs/asset-policy.md deles) e vêm à parte; sem eles: sem 1440p, DLSS,
+    /// FSR nem geração de quadros, texturas lisas e luz estourada. A 0.8.2 ainda tinha tudo dentro.
+    /// </summary>
+    /// <summary>
+    /// A versão de antes do perfil do título, guardada no backup do launcher (foxhound-v0.8.2): a equipe do foxhound apagou
+    /// as releases de antes da 0.8.3, e ela tem os dados do jogo dentro (1440p, DLSS, FSR, geração de quadros e as
+    /// texturas BCPack sem o perfil). É também a versão dele com mais partidas de 10 min no painel (37%, 04/12).
+    /// </summary>
+    public const string NoProfileTag = "v0.8.2";
+
+    public static bool NeedsTitleProfile(string? tag)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(tag ?? "", @"(\d+)\.(\d+)\.(\d+)");
+        return m.Success && new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)) >= new Version(0, 8, 3);
+    }
+
+    /// <summary>
+    /// Tem um perfil do título onde o foxhound procura: instalado pelo botão dele (%LOCALAPPDATA%\foxhound\profiles) ou
+    /// ao lado do Foxhound.exe / victory.exe / do .exe do jogo (ou uma pasta abaixo). Só olha se existe o profile.toml.
+    /// </summary>
+    public static bool HasTitleProfile(string game)
+    {
+        static bool Has(string dir, int depth)
+        {
+            try
+            {
+                return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "profile*.toml",
+                    new EnumerationOptions { RecurseSubdirectories = depth > 0, MaxRecursionDepth = depth, IgnoreInaccessible = true }).Any();
+            }
+            catch { return false; }
+        }
+        return Has(Path.Combine(Home, "profiles"), 2) || Has(Path.Combine(game, Folder), 1) || Has(game, 0); // na pasta do jogo (enorme), só ao lado do .exe
+    }
+
     public static string InstallDir(string game) => Path.Combine(game, Folder);
 
     // ---- o Foxhound.exe que fica aberto: quando o jogo fecha (X, Alt+F4 ou queda), ele não sai, volta a mostrar a
