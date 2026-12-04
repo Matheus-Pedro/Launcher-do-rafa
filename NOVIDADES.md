@@ -11,6 +11,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 - 🗂️ Lista de ports e biblioteca organizadas: o Donnie no topo, depois PRINCIPAIS (os 5 ports mais jogados e estáveis, pelos dados de quem joga pelo launcher) e, recolhido, MAIS PORTS (família VIctory) com o resto. Um clique em MAIS PORTS mostra ou esconde, na lista e na biblioteca, e o launcher lembra da sua escolha. Os ports que você já usou continuam na frente da biblioteca.
 
+- 📍 LDR Menu: Teleporte > Lugares prontos, com 17 lugares de Key Lento a um clique (casa do Jason, lojas, oficina, salão, tatuagem, lojas de roupa, bar e mais; a lista vem do WelcomeToVice), e "Subir 3 m" para sair de um buraco ou de dentro de algo. Se o chão de um lugar longe ainda não tiver carregado e você atravessar, o menu põe você de volta lá em cima. Vale a partir da próxima versão do mod menu.
+
 ## v3.1.0 · 04/12/2026
 
 - 📊 Donnie AMD, VIctory AMD e jaxe NVIDIA: o launcher agora lê o FPS desses ports (eles escrevem no título da janela de outro jeito). Com isso eles passam a ter FPS nas estatísticas, como os outros, e ajudam a gente a otimizar.
