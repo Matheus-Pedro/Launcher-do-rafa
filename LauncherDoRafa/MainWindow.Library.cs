@@ -239,6 +239,10 @@ public partial class MainWindow
         _libCovers.Clear();
         var mine = SuggestedGpu();
         var recommended = RecommendedPort();
+        // em Todos, NVIDIA e AMD: PRINCIPAIS e os que a pessoa já usou primeiro, depois o cartão MAIS PORTS (FAMÍLIA
+        // VICTORY) com o resto (aberto ou recolhido junto com a lista lateral). Em Instalados e Só backup, todos.
+        var sections = _libFilter is "all" or "nvidia" or "amd";
+        var rest = new List<(string Port, bool Installed)>();
         foreach (var port in LibraryOrder())
         {
             var installed = HasFolder && _settings.InstalledFor(_settings.GamePath, port) is not null;
@@ -246,9 +250,59 @@ public partial class MainWindow
             if (_libFilter == "installed" && !installed) continue;
             if (_libFilter is "nvidia" or "amd" && vendor != _libFilter && vendor != "both") continue;
             if (_libFilter == "backup" && !OnlyBackup(port)) continue;
+            if (sections && !_mainPorts.Contains(port) && port != PortKey && !installed && !_settings.PortUsedAt.ContainsKey(port))
+            {
+                rest.Add((port, installed));
+                continue;
+            }
             LibraryRow.Children.Add(BuildLibraryCard(port, installed, mine, recommended == port));
         }
+        if (rest.Count > 0)
+        {
+            LibraryRow.Children.Add(BuildMorePortsTile(rest.Count));
+            if (_settings.SidebarMoreOpen)
+                foreach (var (port, installed) in rest)
+                    LibraryRow.Children.Add(BuildLibraryCard(port, installed, mine, recommended == port));
+        }
         SizeLibraryCovers();
+    }
+
+    /// <summary>O cartão MAIS PORTS (FAMÍLIA VICTORY) da biblioteca: abre ou fecha o resto dos ports na fileira.</summary>
+    private Button BuildMorePortsTile(int count)
+    {
+        var open = _settings.SidebarMoreOpen;
+        var text = new StackPanel
+        {
+            Spacing = 6, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(10, 0),
+            Children =
+            {
+                new TextBlock { Text = open ? "◂" : "▸", FontSize = 26, FontWeight = FontWeight.Black, HorizontalAlignment = HorizontalAlignment.Center, Foreground = new SolidColorBrush(Color.Parse("#FFA45C")) },
+                new TextBlock
+                {
+                    Text = T("MAIS PORTS (FAMÍLIA VICTORY)"), FontSize = 12, FontWeight = FontWeight.Black, TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse("#FF6FA6")),
+                },
+                new TextBlock
+                {
+                    Text = open ? T("Recolher") : F("Ver mais {0}", count), FontSize = 11, TextAlignment = TextAlignment.Center,
+                    Foreground = new SolidColorBrush(Color.Parse("#B3FFFFFF")),
+                },
+            },
+        };
+        var tile = new Button
+        {
+            Width = 132, Margin = new Thickness(0, 0, 14, 0), Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            Content = new Border
+            {
+                CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(Color.Parse("#4DFF6FA6")),
+                Background = new SolidColorBrush(Color.Parse("#B307020F")), Margin = new Thickness(0, 0, 0, 52), Child = text,
+            },
+        };
+        ToolTip.SetTip(tile, T("Os outros ports, quase todos forks do VIctory. Clique para mostrar ou esconder."));
+        tile.Click += (_, _) => ToggleMorePorts();
+        return tile;
     }
 
     private Button BuildLibraryCard(string port, bool installed, string? mine, bool recommended)

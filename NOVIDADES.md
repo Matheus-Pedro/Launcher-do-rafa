@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🗂️ Lista de ports e biblioteca organizadas: o Donnie no topo, depois PRINCIPAIS (os 5 ports mais jogados e estáveis, pelos dados de quem joga pelo launcher) e, recolhido, MAIS PORTS (família VIctory) com o resto. Um clique em MAIS PORTS mostra ou esconde, na lista e na biblioteca, e o launcher lembra da sua escolha. Os ports que você já usou continuam na frente da biblioteca.
+
 ## v3.1.0 · 04/12/2026
 
 - 📊 Donnie AMD, VIctory AMD e jaxe NVIDIA: o launcher agora lê o FPS desses ports (eles escrevem no título da janela de outro jeito). Com isso eles passam a ter FPS nas estatísticas, como os outros, e ajudam a gente a otimizar.

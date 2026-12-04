@@ -183,6 +183,9 @@ public sealed class Settings
     public Dictionary<string, PreloadRecord> Preloads { get; set; } = new();
     /// <summary>A lista de ports da esquerda: "" todos, "nvidia" ou "amd" (só os dessa placa e os que valem para as duas).</summary>
     public string SidebarVendor { get; set; } = "";
+
+    /// <summary>MAIS PORTS (FAMÍLIA VICTORY) aberto na lista lateral e na biblioteca (começa recolhido).</summary>
+    public bool SidebarMoreOpen { get; set; }
     /// <summary>
     /// O "preparar antes de jogar" já foi pedido para esta pasta e port ("versão|placas e drivers"): uma vez só por
     /// versão e driver, mesmo que tenha dado erro ou sido parado (sem isso, voltava a cada JOGAR).

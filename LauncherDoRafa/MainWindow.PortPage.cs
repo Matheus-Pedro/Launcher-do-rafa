@@ -284,16 +284,92 @@ public partial class MainWindow
             .ThenBy(x => OnlyBackup(x.p)) // os que perderam o repositório oficial (só pelo backup) depois dos que continuam
             .ThenBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
 
-    /// <summary>A barra lateral na ordem do mais estável (os mesmos botões, só mudam de lugar).</summary>
+    /// <summary>Quantos ports entram em PRINCIPAIS (fora o Donnie).</summary>
+    private const int MainPortCount = 5;
+
+    /// <summary>Os principais sem dados do painel ainda (os mais jogados de 04/12).</summary>
+    private static readonly string[] DefaultMainPorts = ["nvidia", "sixmoon", "vamd", Darner.Key, "foxhound"];
+
+    /// <summary>Os ports de PRINCIPAIS (o Donnie sempre; os outros de <see cref="MainPorts"/>).</summary>
+    private HashSet<string> _mainPorts = [Donnie.Key, Donnie.AmdKey, .. DefaultMainPorts];
+
+    /// <summary>
+    /// PRINCIPAIS: o Donnie e os <see cref="MainPortCount"/> ports mais jogados nos últimos 14 dias (de quem joga pelo
+    /// launcher) que não estão instáveis (menos de 25% de quedas, com 50 partidas ou mais). Sem dados, os de sempre.
+    /// O resto vai para MAIS PORTS (FAMÍLIA VICTORY), recolhido: com os forks novos, a lista ficava comprida demais.
+    /// </summary>
+    private HashSet<string> MainPorts()
+    {
+        var picked = AllPorts.Where(p => p is not (Donnie.Key or Donnie.AmdKey))
+            .Where(p => _portHealth.TryGetValue(p, out var h) && h.Sessions >= 50 && h.Rate < 0.25)
+            .OrderByDescending(p => _portHealth[p].Sessions).Take(MainPortCount).ToList();
+        foreach (var p in DefaultMainPorts)
+            if (picked.Count < MainPortCount && AllPorts.Contains(p) && !picked.Contains(p)) picked.Add(p);
+        return [Donnie.Key, Donnie.AmdKey, .. picked];
+    }
+
+    private Border? _mainHeader;
+    private Border? _moreHeader;
+    private TextBlock? _moreHeaderText;
+
+    /// <summary>Os títulos PRINCIPAIS e MAIS PORTS (FAMÍLIA VICTORY) da lista (feitos uma vez).</summary>
+    private void MakeSidebarHeaders()
+    {
+        if (_mainHeader is not null) return;
+        TextBlock Label(string text) => new()
+        {
+            Text = text, FontSize = 9, FontWeight = FontWeight.Black, LetterSpacing = 1.6, Foreground = new SolidColorBrush(Color.Parse("#806F6780")),
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        };
+        _mainHeader = new Border { Classes = { "navlabel" }, Margin = new Thickness(8, 8, 4, 2), Child = Label(T("PRINCIPAIS")) };
+        _moreHeaderText = Label("");
+        _moreHeaderText.Foreground = new SolidColorBrush(Color.Parse("#B3FF7AA2"));
+        var family = Label(T("família VIctory"));
+        family.FontSize = 9;
+        family.FontWeight = FontWeight.SemiBold;
+        family.LetterSpacing = 0.4;
+        family.Margin = new Thickness(11, 0, 0, 0);
+        var more = new Button
+        {
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0, 2), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Content = new StackPanel { Children = { _moreHeaderText, family } },
+        };
+        ToolTip.SetTip(more, T("Os outros ports, quase todos forks do VIctory. Clique para mostrar ou esconder."));
+        more.Click += (_, _) => ToggleMorePorts();
+        _moreHeader = new Border { Classes = { "navlabel" }, Margin = new Thickness(8, 10, 4, 2), Child = more };
+    }
+
+    /// <summary>Abre ou fecha MAIS PORTS (na lista e na biblioteca) e guarda a escolha.</summary>
+    private void ToggleMorePorts()
+    {
+        _settings.SidebarMoreOpen = !_settings.SidebarMoreOpen;
+        _settings.Save();
+        ApplySidebarVendor();
+        if (LibraryShown) BuildLibrary();
+    }
+
+    /// <summary>
+    /// A barra lateral: o Donnie, PRINCIPAIS e MAIS PORTS (FAMÍLIA VICTORY), cada parte do mais estável para o menos
+    /// (os mesmos botões, só mudam de lugar).
+    /// </summary>
     private void SortSidebarPorts()
     {
         if (_cards.Count == 0 || _cards.Values.First().Button.Parent is not StackPanel list) return;
-        var ranked = RankedPorts();
-        var now = list.Children.OfType<Button>().ToList();
-        var wanted = ranked.Where(_cards.ContainsKey).Select(p => (Control)_cards[p].Button).ToList();
+        MakeSidebarHeaders();
+        _mainPorts = MainPorts();
+        var ranked = RankedPorts().Where(_cards.ContainsKey).ToList();
+        var wanted = new List<Control>();
+        wanted.AddRange(ranked.Where(p => p is Donnie.Key or Donnie.AmdKey).Select(p => _cards[p].Button));
+        wanted.Add(_mainHeader!);
+        wanted.AddRange(ranked.Where(p => p is not (Donnie.Key or Donnie.AmdKey) && _mainPorts.Contains(p)).Select(p => _cards[p].Button));
+        wanted.Add(_moreHeader!);
+        wanted.AddRange(ranked.Where(p => !_mainPorts.Contains(p)).Select(p => _cards[p].Button));
+        // os botões fora da ordem (o xmem no Windows, escondido) ficam no fim, como estavam
+        wanted.AddRange(list.Children.OfType<Button>().Where(b => !wanted.Contains(b)));
         ApplySidebarVendor();
-        if (now.SequenceEqual(wanted)) return;
-        foreach (var b in wanted) list.Children.Remove(b);
+        if (list.Children.SequenceEqual(wanted)) return;
+        list.Children.Clear();
         list.Children.AddRange(wanted);
     }
 
@@ -305,10 +381,23 @@ public partial class MainWindow
     private void ApplySidebarVendor()
     {
         var want = _settings.SidebarVendor;
+        bool ByCard(string port) => want is not ("nvidia" or "amd") || port is Donnie.Key or Donnie.AmdKey || port == PortKey || VendorOf(port) is "both" || VendorOf(port) == want;
+        var open = _settings.SidebarMoreOpen;
+        var more = 0;
         foreach (var (port, card) in _cards)
+        {
             // só os ports deste sistema (no Windows, o xmem, que é de Linux, voltou a aparecer com o filtro novo da 3.0.98)
-            card.Button.IsVisible = AllPorts.Contains(port)
-                && (want is not ("nvidia" or "amd") || port is Donnie.Key or Donnie.AmdKey || port == PortKey || VendorOf(port) is "both" || VendorOf(port) == want);
+            var shown = AllPorts.Contains(port) && ByCard(port);
+            var inMore = !_mainPorts.Contains(port);
+            if (shown && inMore) more++;
+            // em MAIS PORTS recolhido, só o port aberto agora continua à vista
+            card.Button.IsVisible = shown && (!inMore || open || port == PortKey);
+        }
+        if (_moreHeaderText is not null && _moreHeader is not null)
+        {
+            _moreHeaderText.Text = (open ? "▾ " : "▸ ") + T("MAIS PORTS") + $" · {more}";
+            _moreHeader.IsVisible = more > 0;
+        }
         SidebarVendorText.Text = want switch { "nvidia" => "NVIDIA ▾", "amd" => "AMD ▾", _ => T("TODOS ▾") };
         ToolTip.SetTip(SidebarVendorBtn, want switch
         {
