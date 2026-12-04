@@ -2612,7 +2612,7 @@ public partial class MainWindow : Window
                 crash = said;
                 fresh = GameLogFile(port);
             }
-            var known = ErrorReports.Classify(crash);
+            var known = ErrorReports.Classify(crash, fresh);
             _settings.LogCheckedUntil[port] = DateTime.Now;
             _settings.PortUsedAt[port] = DateTime.Now; // jogou: vai para o começo da biblioteca
             _settings.Save();
@@ -2686,7 +2686,7 @@ public partial class MainWindow : Window
                 var rec = _settings.InstalledFor(_settings.GamePath, port);
                 var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
                 var portName = rec?.Tag is { Length: > 0 } t ? $"{name} {t}" : name;
-                var known = ErrorReports.Classify(crash);
+                var known = ErrorReports.Classify(crash, log);
                 var session = new SessionReport("caiu", port, rec?.Tag ?? "", 0, null, null, known?.Code);
                 _ = ErrorReports.SendSessionAsync(_settings, _cfg, session); // conta como partida que caiu
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
