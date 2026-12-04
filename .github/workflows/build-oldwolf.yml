@@ -63,12 +63,10 @@ jobs:
           ref="${REF_IN:-}"
           name=""
           if [ -z "$ref" ]; then
-            # a release mais nova que o autor publicou (a tag dela). As deles podem vir como pré-lançamento, que o
-            # releases/latest não mostra (deu 404 no 1º run): aí a tag de versão mais nova do repositório.
-            ref=$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name 2>/dev/null || true)
-            if [ -z "$ref" ]; then
-              ref=$(git ls-remote --tags --refs "https://github.com/$UPSTREAM.git" | sed 's#.*refs/tags/##' | grep -E '^v[0-9]' | sort -V | tail -n 1)
-            fi
+            # a tag de versão mais nova do repositório deles. Não usa o releases/latest: as releases deles vêm como
+            # pré-lançamento, e no 404 o gh escreve o JSON do erro na saída, que virava o "nome da versão" (run
+            # agendado de 04/12, 18:10, parou em "repos/.../commits/{"message":"Not Found"...}").
+            ref=$(git ls-remote --tags --refs "https://github.com/$UPSTREAM.git" | sed 's#.*refs/tags/##' | grep -E '^v[0-9]' | sort -V | tail -n 1 || true)
             if [ -z "$ref" ]; then echo "Não achei nenhuma versão do Old Wolf."; exit 1; fi
           fi
           # uma tag de versão deles (v0.2.9.1) vira o nome da release daqui
