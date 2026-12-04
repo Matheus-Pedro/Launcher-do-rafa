@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧠 Donnie AMD: quando o jogo cai porque a memória da placa de vídeo encheu (ou o Windows ficou sem memória, ou a placa parou), o launcher agora explica o motivo e oferece o preset mais leve. Antes essas quedas apareciam só como "o jogo caiu", sem explicação: foram 30 em 27 PCs nos últimos dias.
+
 - 🎬 Vídeos: o player agora enche o quadro todo, maximizado ou em tela cheia. Antes ele ficava menor, no canto de cima, com uma borda preta à direita e embaixo (maior quanto maior a tela): o tamanho do vídeo não acompanhava a ampliação do launcher.
 
 ## v3.1.5 · 04/12/2026

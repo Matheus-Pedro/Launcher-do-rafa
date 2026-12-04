@@ -278,6 +278,42 @@ public static class ErrorReports
     /// </summary>
     public static volatile string? GpuMeshChecked;
 
+    /// <summary>
+    /// A queda com o que veio antes dela no log. "unhandled exception 0xc0000005/0x80000003 at ...-image-....dll+0x..."
+    /// é só onde o jogo parou, e não diz por quê; o motivo costuma estar nas linhas de antes. Painel, 03 e 04/12: no
+    /// Donnie AMD, 30 quedas em 27 PCs (em +0x23cf683, "write 0x0", e +0x5149aec) chegavam como erro desconhecido, e
+    /// os logs mostravam a memória da placa acima do que cabe nela (vram_mb maior que vram_budget_mb), o Windows
+    /// recusando memória (0x8007000E) ou a placa parando (0x887A0005) logo antes. Sem esse contexto, o mesmo de Classify.
+    /// </summary>
+    public static KnownProblem? Classify(string? crash, string? logPath)
+    {
+        if (Classify(crash) is { } known) return known;
+        if (crash is null || logPath is null || !crash.Contains("unhandled exception", StringComparison.OrdinalIgnoreCase)) return null;
+        var lines = Tail(logPath).Replace("\r", "").Split('\n');
+        var end = Array.FindLastIndex(lines, l => l.Contains(crash.Length > 60 ? crash[^60..] : crash, StringComparison.Ordinal));
+        if (end < 0) end = lines.Length;
+        var before = lines[Math.Max(0, end - 200)..end];
+
+        // a última medida da memória da placa antes de cair ("gpu memory heartbeat ... vram_mb=7787 vram_budget_mb=7069"):
+        // sai de tempos em tempos, então procura no fim do log inteiro, não só nas linhas de perto da queda
+        var beat = lines[..end].LastOrDefault(l => l.Contains("vram_budget_mb=", StringComparison.Ordinal));
+        if (beat is not null
+            && Regex.Match(beat, @"\bvram_mb=(\d+)") is { Success: true } used
+            && Regex.Match(beat, @"\bvram_budget_mb=(\d+)") is { Success: true } budget
+            && long.Parse(used.Groups[1].Value) > long.Parse(budget.Groups[1].Value))
+            return new KnownProblem("vram_cheia", Tr.T("A memória da placa de vídeo encheu (o jogo passou do que cabe nela) e o port caiu. Use o preset mais leve ou baixe a resolução e as texturas em CONFIGURAR, e feche o que usa a placa enquanto joga (navegador, gravação de tela, overlays)."),
+                FixAction.PresetPerformance, Tr.T("USAR O PRESET MAIS LEVE"));
+
+        var context = string.Join('\n', before).ToLowerInvariant();
+        if (context.Contains("0x8007000e") || context.Contains("recursos de memória insuficientes") || context.Contains("e_outofmemory")
+            || context.Contains("not enough memory resources"))
+            return Classify("0x8007000e");
+        if (context.Contains("0x887a0005") || context.Contains("0x887a0006") || context.Contains("0x887a0007")
+            || context.Contains("device removed") || context.Contains("dxgi_error_device"))
+            return Classify("device removed");
+        return null;
+    }
+
     public static KnownProblem? Classify(string? text)
     {
         if (string.IsNullOrEmpty(text)) return null;
