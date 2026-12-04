@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🎬 Vídeos: o player agora enche o quadro todo, maximizado ou em tela cheia. Antes ele ficava menor, no canto de cima, com uma borda preta à direita e embaixo (maior quanto maior a tela): o tamanho do vídeo não acompanhava a ampliação do launcher.
+
 ## v3.1.5 · 04/12/2026
 
 - 🎬 Vídeos: com o launcher em tela cheia, o vídeo agora ocupa o quadro todo. Antes ele ficava menor, no canto de cima, com uma borda preta à direita e embaixo.
