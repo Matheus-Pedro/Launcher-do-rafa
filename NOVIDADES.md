@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.99 · 04/12/2026
+
 - ⭐ O Donnie (NVIDIA e AMD) agora fica sempre no topo da lista de ports da esquerda, seja qual for o filtro de placa (TODOS, NVIDIA ou AMD).
 
 - 📥 Port que você ainda não instalou não baixa mais sozinho: dá para abrir a página dele e olhar tudo com calma, e ele só baixa quando você clica em INSTALAR. As atualizações dos ports que você já tem continuam automáticas, porque é por elas que chegam as correções.
