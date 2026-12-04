@@ -61,13 +61,18 @@ jobs:
         run: |
           set -euo pipefail
           ref="${REF_IN:-}"
+          name=""
           if [ -z "$ref" ]; then
-            # a release mais nova que o autor publicou (a tag dela)
-            ref=$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name)
-            name="$ref"
-          else
-            name=""
+            # a release mais nova que o autor publicou (a tag dela). As deles podem vir como pré-lançamento, que o
+            # releases/latest não mostra (deu 404 no 1º run): aí a tag de versão mais nova do repositório.
+            ref=$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name 2>/dev/null || true)
+            if [ -z "$ref" ]; then
+              ref=$(git ls-remote --tags --refs "https://github.com/$UPSTREAM.git" | sed 's#.*refs/tags/##' | grep -E '^v[0-9]' | sort -V | tail -n 1)
+            fi
+            if [ -z "$ref" ]; then echo "Não achei nenhuma versão do Old Wolf."; exit 1; fi
           fi
+          # uma tag de versão deles (v0.2.9.1) vira o nome da release daqui
+          case "$ref" in v[0-9]*) name="$ref";; esac
           json=$(gh api "repos/$UPSTREAM/commits/$ref")
           sha=$(echo "$json" | jq -r .sha)
           if [ -z "$name" ]; then

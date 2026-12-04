@@ -565,7 +565,9 @@ public sealed class Updater(Config cfg, PortSource src)
     /// <summary>Origem oficial primeiro; se o GitHub dele falhar, o backup no repositório do launcher.</summary>
     public async Task<ReleaseInfo> GetLatestAsync(CancellationToken ct)
     {
-        if (src.MirrorOnly) return await GetMirrorAsync(ct) ?? throw new HttpRequestException("Ainda não tem versão compilada");
+        // port compilado pelo launcher sem nenhuma release ainda (o Old Wolf logo depois de entrar, antes do 1º build):
+        // a tela diz que ainda não saiu, e não "Não foi possível conectar ao GitHub" (falha de rede já lança antes daqui)
+        if (src.MirrorOnly) return await GetMirrorAsync(ct) ?? throw new NoReleaseYetException(Tr.F("O {0} ainda não tem versão publicada", src.Repo));
         // a origem saiu do ar (apagada ou bloqueada): direto o backup, sem a resposta antiga guardada da origem
         if (await GitHub.UpstreamGoneAsync(src.Owner, src.Repo, ct))
             return await GetMirrorAsync(ct) ?? throw new HttpRequestException(Tr.F("O repositório do {0} saiu do ar e ainda não tem backup", src.Repo));

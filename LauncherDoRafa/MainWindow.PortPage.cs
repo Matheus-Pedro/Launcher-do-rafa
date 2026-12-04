@@ -165,6 +165,16 @@ public partial class MainWindow
             grid.Children.Add(dot);
             b.Content = grid;
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            // botão direito: as mesmas opções do "⋯" da biblioteca (atualizar sozinho, versão, pasta, desinstalar)
+            var menuPort = port;
+            b.ContextRequested += (_, e) =>
+            {
+                e.Handled = true;
+                var target = menuPort == Donnie.Key && IsDonnieAmd ? Donnie.AmdKey : menuPort; // o Donnie AMD divide o botão
+                var fly = new Avalonia.Controls.Flyout { Placement = Avalonia.Controls.PlacementMode.RightEdgeAlignedTop };
+                fly.Content = CardMenu(target, fly);
+                fly.ShowAt(b);
+            };
             _cards[port] = new PortCard(b, cover, dot);
         }
     }
