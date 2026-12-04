@@ -47,7 +47,8 @@ jobs:
           - { port: foxhound, url: 'https://github.com/readmet3xt-lab/foxhound' }
           - { port: cool-fox, url: 'https://github.com/DoubleGhosty/cool_fox' }
           - { port: scarlettport, url: 'https://github.com/ZigZagBoi1/ScarlettPort' }
-          - { port: darner, url: 'https://codeberg.org/TrustNo1-Coder/Darner' }
+          - { port: darner, url: 'https://github.com/tyr0nsur/Darner' } # o espelho do GitHub, de onde o launcher instala
+          - { port: darner-codeberg, url: 'https://codeberg.org/TrustNo1-Coder/Darner' } # a origem (404 desde 03/12/2026)
           - { port: xmem, url: 'https://github.com/lobomfz/VIctory-xmem' }
           - { port: leila, url: 'https://github.com/tshadofr/Leila' }
           - { port: mandy, url: 'https://github.com/ProjectLeonida/mandy' }

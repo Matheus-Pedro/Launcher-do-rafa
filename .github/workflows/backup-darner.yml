@@ -1,5 +1,5 @@
-# Backup do Darner: a cada hora confere as últimas releases na origem oficial (Codeberg TrustNo1-Coder/Darner; o GitHub
-# tyr0nsur/Darner é um espelho) e guarda aqui uma cópia de cada versão estável que ainda não tem, como release
+# Backup do Darner: a cada hora confere as últimas releases na origem oficial (Codeberg TrustNo1-Coder/Darner) ou, se
+# ela não responder, no espelho do GitHub (tyr0nsur/Darner, de onde o launcher instala), e guarda aqui uma cópia de cada versão estável que ainda não tem, como release
 # "darner-<tag>" (não vira a "latest"). O launcher instala por ela quando o espelho do GitHub não responde (cota da API,
 # espelho fora do ar) e mostra as versões no VERSÕES.
 # O Darner é GPL-3.0: cada backup leva o código-fonte daquela versão e o link da origem. Nenhum arquivo do jogo.
@@ -27,6 +27,8 @@ concurrency:
 env:
   ORIGEM: https://codeberg.org/api/v1/repos/TrustNo1-Coder/Darner
   PAGINA: https://codeberg.org/TrustNo1-Coder/Darner
+  # o Codeberg deu 404 a partir de 03/12/2026 e o backup parou na v2026.12.01.02; o espelho do GitHub segue no ar
+  ESPELHO: tyr0nsur/Darner
   PREFIX: darner-
 
 jobs:
@@ -39,7 +41,16 @@ jobs:
           TAG_IN: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 "$ORIGEM/releases?limit=10" -o releases.json
+          # a origem (Codeberg) ou o espelho do GitHub: as duas APIs dão tag_name, draft, prerelease, body e
+          # assets[].name/browser_download_url
+          if curl -fsSL --retry 3 "$ORIGEM/releases?limit=10" -o releases.json; then
+            source_zip() { curl -fsSL --retry 3 -o "$2" "$PAGINA/archive/$1.zip"; }
+          else
+            echo "::notice::O Codeberg ($PAGINA) não respondeu; usando o espelho do GitHub $ESPELHO."
+            PAGINA="https://github.com/$ESPELHO"
+            gh api "repos/$ESPELHO/releases?per_page=10" > releases.json
+            source_zip() { gh api "repos/$ESPELHO/zipball/$1" > "$2"; }
+          fi
           jq -r '.[] | select(.draft|not) | select(.prerelease|not) | .tag_name' releases.json > tags.txt
           if [ -n "${TAG_IN:-}" ]; then echo "$TAG_IN" > tags.txt; fi
           echo "Releases da origem: $(tr '\n' ' ' < tags.txt)"
@@ -54,7 +65,7 @@ jobs:
             if [ "${n:-0}" = 0 ]; then echo "$tag: sem arquivos na origem, pulada"; continue; fi
             jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .assets[] | [.name, .browser_download_url] | @tsv' releases.json |
               while IFS=$'\t' read -r name url; do curl -fsSL --retry 3 -o "dl/$name" "$url"; done
-            curl -fsSL --retry 3 -o "dl/darner-$tag-source.zip" "$PAGINA/archive/$tag.zip"
+            source_zip "$tag" "dl/darner-$tag-source.zip"
             (cd dl && sha256sum * > SHA256SUMS.txt)
             jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .body // ""' releases.json > upstream-notes.md
             {
