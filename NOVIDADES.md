@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🔌 Port que ainda não tem nenhuma versão publicada (como um port novo logo que entra no launcher) agora mostra "ainda não tem versão publicada", em vez de "Não foi possível conectar ao GitHub. Verifique sua internet.".
+
 ## v3.1.1 · 04/12/2026
 
 - 🐺 Port novo: Old Wolf (em teste, em MAIS PORTS), feito para placas sem mesh shaders, como a AMD RX 580 8 GB (10 a 18 fps; pede 32 GB de RAM). Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles. Em placas sem mesh shaders, o launcher agora indica o Old Wolf em vez de dizer só que a placa não roda. Os primeiros 10 a 20 minutos são lentos, enquanto ele monta os gráficos.
