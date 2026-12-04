@@ -2163,7 +2163,8 @@ public partial class MainWindow : Window
                 GameUsage.Tick(GamePids()); // RAM e memória de vídeo do jogo, a cada 10 s, fora desta thread
                 CheckHiddenGame();
                 if (IsWhiplash) MemoryGuardTick(); // o Whiplash reserva 30 a 45 GB: fecha antes de o Windows travar
-                if (IsMandy || IsJaxeNv) UpdatePortLoading(); // o "warm" do mandy (e o do jaxe NVIDIA) aparece como jogo: mostra a preparação dele
+                // o "warm" do mandy (e o do jaxe NVIDIA, do VIctory AMD e do Donnie AMD) aparece como jogo: mostra a preparação dele
+                if (IsMandy || IsJaxeNv || IsVamdLike) UpdatePortLoading();
                 if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
                 if (!wasSeen) OnlineStateChanged(); // abriu: conta como "jogando" na hora
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
@@ -2179,7 +2180,8 @@ public partial class MainWindow : Window
             // espera o jogo fechar. Entre os dois, o jogo ainda não fechou: antes a partida virava "curta" e a queda
             // do jogo de verdade só aparecia na próxima abertura do launcher.
             // O jaxe NVIDIA é igual: o play-nvidia.ps1 roda "jaxe.exe shaders" e "jaxe.exe warm" antes do jogo.
-            if (_gameSeen && (IsMandy || IsJaxeNv) && StarterAlive()) { _gameGap = true; UpdatePortLoading(); return; }
+            // O VIctory AMD e o Donnie AMD também: o script deles roda "shaders" e "warm" antes do jogo, com o mesmo .exe.
+            if (_gameSeen && (IsMandy || IsJaxeNv || IsVamdLike) && StarterAlive()) { _gameGap = true; UpdatePortLoading(); return; }
             // Leila: fechou no aquecimento (gravou a marca): abre de novo, como o launcher dele, e a partida continua
             if (_gameSeen && IsLeila && _leilaWarmupMark is { } warmed && File.Exists(warmed))
             {

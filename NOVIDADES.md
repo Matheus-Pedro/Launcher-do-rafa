@@ -15,6 +15,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 - 🧪 Donnie: o launcher não sugere mais trocar para uma versão antiga ("Muita gente está caindo... USAR A v0.1.1", "Mais estável", e o aviso do mod menu). A comparação enganava: até a v0.1.5 o Donnie não registrava as quedas no log da partida, então as versões antigas pareciam cair menos só porque as quedas não eram contadas. Quem quiser voltar ainda pode, em VERSÕES.
 
+- ⏳ VIctory AMD e Donnie AMD: enquanto eles preparam os shaders antes de abrir o jogo, o launcher agora mostra "Preparando antes de abrir o jogo", com a etapa e quanto falta. Antes ele dizia "O jogo está aberto" durante a preparação, que leva vários minutos depois de trocar de versão ou de driver, e muita gente fechava achando que tinha travado.
+
 ## v3.1.7 · 04/12/2026
 
 - 🏖️ Port novo: SandBar (em teste), para placas NVIDIA RTX 30 ou mais novas com Resizable BAR ligada e Windows 11 24H2: ele põe a memória do jogo direto na placa de vídeo, em vez de copiar a cada quadro. Sem isso ele roda igual, só um pouco mais lento. Tem DLSS, geração de quadros e o menu F1, e dá para ligar o MOD MENU (LDR Menu) nele, como nos outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles.
