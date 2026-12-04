@@ -4693,10 +4693,19 @@ public partial class MainWindow : Window
             var names = new List<string>();
             if (p.Xbox == 1) names.Add(T("controle de Xbox"));
             else if (p.Xbox > 1) names.Add(F("{0} controles de Xbox", p.Xbox));
-            names.AddRange(p.PlayStation);
-            text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names)) : p.Unsupported.Count > 0 ? F("{0} · pode não funcionar", string.Join(", ", p.Unsupported)) : T("Nenhum · joga no mouse e teclado");
-            color = names.Count > 0 ? Green : p.Unsupported.Count > 0 ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
-            tip = T("O cool_fox lê controles de Xbox. Para os outros, use o Steam Input ou o DS4Windows.");
+            // Só alguns destes leem os controles de PlayStation direto (o leitor HID do Victory NVIDIA: cool_fox, Leila,
+            // xmem). Nos outros (VIctory AMD, Donnie AMD, jaxe NVIDIA, foxhound, mandy, ReVIctory, ScarlettPort,
+            // Whiplash) o DualSense aparecia com ✓ e não funcionava no jogo (report #27, 03/12).
+            var readsSony = IsCoolFox || IsLeila || IsXmem;
+            if (readsSony) names.AddRange(p.PlayStation);
+            var sonyOff = readsSony ? [] : p.PlayStation;
+            text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names))
+                : sonyOff.Count > 0 ? F("{0} · este port não lê direto", string.Join(", ", sonyOff))
+                : p.Unsupported.Count > 0 ? F("{0} · pode não funcionar", string.Join(", ", p.Unsupported)) : T("Nenhum · joga no mouse e teclado");
+            color = names.Count > 0 ? Green : sonyOff.Count > 0 || p.Unsupported.Count > 0 ? Yellow : new SolidColorBrush(Color.Parse("#A6FFFFFF"));
+            tip = readsSony
+                ? F("O {0} lê controles de Xbox e de PlayStation 4 e 5. Para outros controles, use o Steam Input ou o DS4Windows.", EngineName)
+                : F("O {0} lê só controles de Xbox. Para o DualSense e o DualShock, use o DS4Windows ou abra pelo Steam com o Steam Input ligado, para o controle aparecer como um de Xbox. No Donnie (NVIDIA), no Darner, no sixmoon e no Leila o controle de PlayStation funciona direto.", EngineName);
         }
         else if (IsSixmoon && (p.Any || p.Unsupported.Count > 0))
         {
