@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🖱️ Botão direito num port da lista da esquerda abre as mesmas opções dos três pontinhos da biblioteca: parar ou voltar a atualizar sozinho, voltar para a versão de antes, escolher a versão, abrir a pasta do port e desinstalar.
+
 - 🔌 Port que ainda não tem nenhuma versão publicada (como um port novo logo que entra no launcher) agora mostra "ainda não tem versão publicada", em vez de "Não foi possível conectar ao GitHub. Verifique sua internet.".
 
 ## v3.1.1 · 04/12/2026
