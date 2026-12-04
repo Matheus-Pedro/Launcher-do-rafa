@@ -181,6 +181,8 @@ public sealed class Settings
     public string DonnieFlavor { get; set; } = "";
     /// <summary>Pré-compilação de shaders: pasta do jogo -> com qual versão do Victory foi feita.</summary>
     public Dictionary<string, PreloadRecord> Preloads { get; set; } = new();
+    /// <summary>A lista de ports da esquerda: "" todos, "nvidia" ou "amd" (só os dessa placa e os que valem para as duas).</summary>
+    public string SidebarVendor { get; set; } = "";
     /// <summary>
     /// O "preparar antes de jogar" já foi pedido para esta pasta e port ("versão|placas e drivers"): uma vez só por
     /// versão e driver, mesmo que tenha dado erro ou sido parado (sem isso, voltava a cada JOGAR).

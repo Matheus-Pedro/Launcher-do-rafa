@@ -184,6 +184,7 @@ public partial class MainWindow
     private void ShowPortPage()
     {
         if (_cards.Count == 0) return;
+        ApplySidebarVendor(); // o port aberto agora fica sempre à vista
         foreach (var (port, card) in _cards)
         {
             card.Cover.Opacity = port == PortKey ? 1 : 0.6;
@@ -290,9 +291,38 @@ public partial class MainWindow
         var ranked = RankedPorts();
         var now = list.Children.OfType<Button>().ToList();
         var wanted = ranked.Where(_cards.ContainsKey).Select(p => (Control)_cards[p].Button).ToList();
+        ApplySidebarVendor();
         if (now.SequenceEqual(wanted)) return;
         foreach (var b in wanted) list.Children.Remove(b);
         list.Children.AddRange(wanted);
+    }
+
+    /// <summary>
+    /// O filtro da lista da esquerda (report #30, 04/12: "minha placa é NVIDIA e não quero ver os ports da AMD"). Só
+    /// esconde os botões: o port aberto agora fica sempre à vista, e a biblioteca continua com todos.
+    /// </summary>
+    private void ApplySidebarVendor()
+    {
+        var want = _settings.SidebarVendor;
+        foreach (var (port, card) in _cards)
+            card.Button.IsVisible = want is not ("nvidia" or "amd") || port == PortKey || VendorOf(port) is "both" || VendorOf(port) == want;
+        SidebarVendorText.Text = want switch { "nvidia" => "NVIDIA ▾", "amd" => "AMD ▾", _ => T("TODOS ▾") };
+        ToolTip.SetTip(SidebarVendorBtn, want switch
+        {
+            "nvidia" => T("Mostrando só os ports para NVIDIA. Clique para trocar."),
+            "amd" => T("Mostrando só os ports para AMD. Clique para trocar."),
+            _ => T("Mostrando todos os ports. Clique para ver só os da sua placa."),
+        });
+    }
+
+    /// <summary>Todos → a marca da placa do PC (ou NVIDIA) → a outra → todos.</summary>
+    private void CycleSidebarVendor()
+    {
+        var first = SuggestedGpu() == "amd" ? "amd" : "nvidia";
+        var second = first == "amd" ? "nvidia" : "amd";
+        _settings.SidebarVendor = _settings.SidebarVendor == "" ? first : _settings.SidebarVendor == first ? second : "";
+        _settings.Save();
+        ApplySidebarVendor();
     }
 
     // ------------------------------------------------------------------ a origem de cada port

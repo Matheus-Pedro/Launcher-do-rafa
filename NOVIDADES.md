@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧭 Lista de ports da esquerda com filtro: clique em TODOS, ao lado de SEUS PORTS, para ver só os ports da sua placa (NVIDIA ou AMD). O port aberto fica sempre à vista, e a biblioteca continua com todos.
+
 - 🎮 Controle de PlayStation: nos ports que só leem controle de Xbox (VIctory AMD, Donnie AMD, jaxe NVIDIA, foxhound, mandy, ReVIctory, ScarlettPort e Whiplash) o launcher agora avisa que o DualSense não funciona direto e explica como usar (DS4Windows ou Steam Input), em vez de mostrar "DualSense ✓".
 
 - 🛠️ VIctory AMD, Donnie AMD e jaxe NVIDIA: com o arquivo MicrosoftGame.Config da pasta do jogo faltando ou vazio, o launcher agora explica o que fazer, em vez de o port abrir uma janela de erro em inglês.

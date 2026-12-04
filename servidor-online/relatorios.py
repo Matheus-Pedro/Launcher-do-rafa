@@ -697,6 +697,40 @@ def recommend(gpu, port, days=14):
             "best_version": best["version"] if best else None, "mod_best_version": mod_best, "config": config}
 
 
+def compare_versions(port, a, b, days=30):
+    """
+    Duas versões de um port nos MESMOS PCs (os que jogaram as duas no período): partidas, quedas, partidas de 10 min ou
+    mais, minutos e FPS de cada versão. Compara sem a diferença de quem joga cada versão (quem fica numa versão velha
+    costuma ter outro PC). "long10" não depende de como cada versão registra as quedas: uma queda encurta a partida em
+    qualquer versão.
+    """
+    port = port_of(port)
+    since = time.time() - days * 86400
+    with _db_lock:
+        rows = db().execute("""SELECT pc, version, result, minutes, fps_avg, fps_low, fps_fg, samples, active_minutes,
+                                      ram_game, commit_game, vram_game, ram_free_min, commit_free_min
+                               FROM sessions WHERE port=? AND ts>=? AND version IN (?, ?)""", (port, since, a, b)).fetchall()
+    pcs = {}
+    for r in rows:
+        pcs.setdefault(r["pc"], set()).add(r["version"])
+    both = {pc for pc, vs in pcs.items() if a in vs and b in vs}
+    out = {"port": port, "a": a, "b": b, "pcs": len(both), "days": days}
+    for key, ver in (("va", a), ("vb", b)):
+        rs = [r for r in rows if r["pc"] in both and r["version"] == ver]
+        n = len(rs)
+        fps, low, minutes, fps_pcs = _per_pc(rs)
+        out[key] = {
+            "sessions": n,
+            "crashed": round(sum(1 for r in rs if r["result"] == "caiu") / n, 3) if n else None,
+            "failed": round(sum(1 for r in rs if r["result"] == "nao_abriu") / n, 3) if n else None,
+            "long10": round(sum(1 for r in rs if (r["minutes"] or 0) >= 10) / n, 3) if n else None,
+            "minutes": round(sum(r["minutes"] or 0 for r in rs) / n, 1) if n else None,
+            "fps": fps, "fps_low": low, "fps_pcs": fps_pcs, "fps_fg": _per_pc_fg(rs),
+            **_usage(rs),
+        }
+    return out
+
+
 def _today_start():
     """A meia-noite de hoje em Brasília (sem horário de verão), em segundos."""
     brt = timezone(timedelta(hours=-3))
@@ -777,6 +811,7 @@ def summary(days=30, limit=60):
                    SUM(CASE WHEN result='ok' AND minutes < 3 THEN 1 ELSE 0 END) AS short,
                    SUM(CASE WHEN result='caiu' THEN 1 ELSE 0 END) AS crashed,
                    SUM(CASE WHEN result='nao_abriu' THEN 1 ELSE 0 END) AS failed,
+                   SUM(CASE WHEN minutes >= 10 THEN 1 ELSE 0 END) AS long10,
                    MAX(ts) AS last
             FROM sessions WHERE ts>=? AND version != '' GROUP BY port, version
             ORDER BY sessions DESC LIMIT 60""", (since,))]
