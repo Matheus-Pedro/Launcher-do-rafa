@@ -9,8 +9,6 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
-## v3.1.7 · 04/12/2026
-
 - 🏖️ Port novo: SandBar (em teste), para placas NVIDIA RTX 30 ou mais novas com Resizable BAR ligada e Windows 11 24H2: ele põe a memória do jogo direto na placa de vídeo, em vez de copiar a cada quadro. Sem isso ele roda igual, só um pouco mais lento. Tem DLSS, geração de quadros e o menu F1, e dá para ligar o MOD MENU (LDR Menu) nele, como nos outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles.
 
 - ⚡ Geração de quadros: nas placas que não fazem a do DLSS (RTX 20 e 30, GTX e AMD), o launcher agora troca sozinho para a do FSR 3 (2x) antes de abrir o Victory NVIDIA, o sixmoon, o Donnie, o Darner e o SandBar. Antes, com "DLSS" escolhido, ela ficava desligada e o FPS continuava nativo.
