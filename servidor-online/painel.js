@@ -216,7 +216,7 @@ function render() {
   document.getElementById("c-modmenu").textContent = mmGroups.reduce((a, g) => a + g.sessions, 0) || "";
 
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
-                  versoes: () => viewVersions(versions), erros: () => viewErrors(errors),
+                  versoes: () => [viewVersions(versions), viewCompare(versions)], erros: () => viewErrors(errors),
                   modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => [viewReceipts(), viewMural()], videos: () => viewVideos(), extras: () => viewExtras(),
                   reports: () => viewReports(), whiplash: () => viewWhiplash() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
@@ -821,6 +821,7 @@ function viewVersions(rows) {
     { key: "short", title: "FECHOU CEDO", num: true, cell: r => el("span", { class: "muted", text: fmt(r.short) }) },
     { key: "crashed", title: "CAIU", num: true },
     { key: "failed", title: "NÃO ABRIU", num: true },
+    { key: "long10", title: "10 MIN OU MAIS", num: true, value: r => r.long10 / r.sessions, cell: r => el("span", { title: "Partidas que duraram 10 minutos ou mais. Não depende de como a versão registra as quedas: uma queda encurta a partida em qualquer versão.", text: r.long10 == null ? "–" : `${pct(r.long10, r.sessions)}%` }) },
     { key: "fps", title: "FPS EM JOGO", num: true, cell: r => r.fps == null ? el("span", { class: "muted", text: "–" }) : el("b", { text: fmt(Math.round(r.fps)) }) },
     { key: "fps_fg", title: "COM FRAME GEN", num: true, cell: fgCell },
     { key: "minutes", title: "MIN JOGANDO", num: true },
@@ -828,6 +829,57 @@ function viewVersions(rows) {
     { key: "vram_game", title: "VRAM USADA", num: true, cell: r => gbCell(r.vram_game) },
     { key: "last", title: "ÚLTIMA", num: true, cell: r => el("span", { class: "muted", text: ago(r.last) }) },
   ], rows, { key: "sessions", dir: "desc" }));
+  return card;
+}
+
+/**
+ * Duas versões do mesmo port nos MESMOS PCs (/api/comparar): sem a diferença de quem joga cada uma, que engana nas
+ * outras tabelas (quem fica numa versão velha costuma ter outro PC).
+ */
+function viewCompare(rows) {
+  const card = el("section", { class: "card" }, el("h2", { text: "COMPARAR DUAS VERSÕES NO MESMO PC" }),
+    el("p", { class: "sub", text: "Só os PCs que jogaram as duas versões nos últimos 30 dias. \"10 min ou mais\" não depende de como cada versão registra as quedas." }));
+  const ports = [...new Set(rows.map(r => r.port))];
+  if (!ports.length) { card.append(el("div", { class: "empty", text: "Sem versões nesse filtro." })); return card; }
+  const portSel = el("select", { class: "search", style: "max-width:200px" }, ports.map(p => el("option", { value: p, text: PORT[p]?.name || p })));
+  const aSel = el("select", { class: "search", style: "max-width:200px" }), bSel = el("select", { class: "search", style: "max-width:200px" });
+  const fill = () => {
+    const vs = rows.filter(r => r.port === portSel.value).sort((x, y) => y.sessions - x.sessions).map(r => r.version);
+    aSel.replaceChildren(...vs.map(v => el("option", { value: v, text: v })));
+    bSel.replaceChildren(...vs.map(v => el("option", { value: v, text: v })));
+    if (vs.length > 1) bSel.value = vs[1];
+  };
+  portSel.addEventListener("change", fill);
+  if (state.port && state.port !== "all" && ports.includes(state.port)) portSel.value = state.port;
+  fill();
+  const out = el("div", {});
+  const go = el("button", { type: "button", class: "copybtn", text: "COMPARAR" });
+  go.addEventListener("click", async () => {
+    out.replaceChildren(el("p", { class: "small muted", text: "Carregando…" }));
+    try {
+      const q = new URLSearchParams({ port: portSel.value, a: aSel.value, b: bSel.value });
+      const d = await (await fetch(`/api/comparar?${q}`, { credentials: "same-origin", cache: "no-store" })).json();
+      if (!d.pcs) { out.replaceChildren(el("p", { class: "small muted", text: "Nenhum PC jogou as duas versões nos últimos 30 dias." })); return; }
+      const p100 = v => v == null ? "–" : `${Math.round(v * 1000) / 10}%`;
+      const n1 = v => v == null ? "–" : fmt(Math.round(v * 10) / 10);
+      const line = (label, f) => el("tr", {}, el("td", { text: label }), el("td", { class: "n", text: f(d.va) }), el("td", { class: "n", text: f(d.vb) }));
+      out.replaceChildren(
+        el("p", { class: "small", text: `${fmt(d.pcs)} PCs jogaram as duas.` }),
+        el("div", { class: "tablewrap" }, el("table", {},
+          el("thead", {}, el("tr", {}, el("th", { text: "" }), el("th", { class: "n", text: d.a }), el("th", { class: "n", text: d.b }))),
+          el("tbody", {},
+            line("Partidas", v => fmt(v.sessions)),
+            line("Caíram", v => p100(v.crashed)),
+            line("Não abriram", v => p100(v.failed)),
+            line("10 min ou mais", v => p100(v.long10)),
+            line("Minutos por partida", v => n1(v.minutes)),
+            line("FPS em jogo", v => v.fps == null ? "–" : `${n1(v.fps)} (${fmt(v.fps_pcs)} PCs)`),
+            line("FPS com geração de quadros", v => n1(v.fps_fg)),
+            line("RAM do jogo (GB)", v => n1(v.ram_game)),
+            line("VRAM usada (GB)", v => n1(v.vram_game))))));
+    } catch { out.replaceChildren(el("p", { class: "small muted", text: "Não deu para comparar agora." })); }
+  });
+  card.append(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px" }, portSel, aSel, el("span", { class: "muted", text: "contra" }), bSel, go), out);
   return card;
 }
 

@@ -719,7 +719,16 @@
                   </StackPanel>
                 </Grid>
               </Button>
-              <TextBlock Text="SEUS PORTS" Classes="navlabel" FontSize="9.5" FontWeight="Black" LetterSpacing="2" Foreground="#806F6780" Margin="8,10,0,4"/>
+              <!-- SEUS PORTS e o filtro por placa (Todos / NVIDIA / AMD): report #27 do painel, 04/12 -->
+              <Border Classes="navlabel" Margin="8,10,4,4">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="SEUS PORTS" FontSize="9.5" FontWeight="Black" LetterSpacing="2" Foreground="#806F6780" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="SidebarVendorBtn" Background="Transparent" BorderThickness="0" Padding="6,1" Cursor="Hand"
+                        ToolTip.Tip="Mostrar todos os ports, ou só os da sua placa">
+                  <TextBlock x:Name="SidebarVendorText" Text="TODOS ▾" FontSize="9" FontWeight="Black" LetterSpacing="1" Foreground="#B3FF7AA2"/>
+                </Button>
+              </Grid>
+              </Border>
             </StackPanel>
             <ScrollViewer x:Name="SidebarScroll" Classes="slim" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Spacing="2" Margin="0,0,6,0">

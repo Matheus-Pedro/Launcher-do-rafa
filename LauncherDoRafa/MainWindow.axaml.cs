@@ -98,6 +98,7 @@ public partial class MainWindow : Window
         VendorDonnieBtn.Click += async (_, _) => await SwitchVendorAsync(DonnieTarget()); // o NVIDIA ou o AMD (a troca da página dele)
         WireDonnieFlavor();
         VendorDarnerBtn.Click += async (_, _) => await SwitchVendorAsync(Darner.Key);
+        SidebarVendorBtn.Click += (_, _) => CycleSidebarVendor();
         VendorCoolFoxBtn.Click += async (_, _) => await SwitchVendorAsync("coolfox");
         VendorFoxhoundBtn.Click += async (_, _) => await SwitchVendorAsync("foxhound");
         VendorVamdBtn.Click += async (_, _) => await SwitchVendorAsync("vamd");
