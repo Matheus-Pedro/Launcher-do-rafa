@@ -13,14 +13,13 @@ namespace LauncherDoRafa;
 ///   profile.toml.template   o perfil, com {{EXE_BLAKE3}} no lugar do hash do executável do jogo
 ///   bcpack-tables.bin       as tabelas do BCPack (o perfil confere o hash delas)
 ///   versao.txt              o número do pacote; muda quando o perfil muda, e o launcher reinstala
-///   para-todos.txt          (opcional) se existir, vale para todos; sem ele, só para o canal beta do launcher
 ///
 /// O perfil nomeia o executável pelo BLAKE3 do arquivo: o launcher calcula o do game_scarlett_master.exe da pessoa e
 /// preenche. Cada alteração do perfil ainda confere os bytes originais antes de escrever, então um executável diferente
 /// só deixa de receber a alteração. Vai para %LOCALAPPDATA%\foxhound\profiles\&lt;hash&gt;, o primeiro lugar onde o
 /// foxhound procura (e o que o botão "Load title profile..." dele usa). Um perfil que não é do launcher (o oficial,
-/// posto pela pessoa) nunca é sobrescrito. Sem a liberação (sem para-todos.txt, fora do beta), o do launcher é tirado:
-/// dá para voltar atrás só trocando o pacote, sem publicar o launcher.
+/// posto pela pessoa) nunca é sobrescrito. Vale para todos de uma vez (pedido do Rafa, 04/12: "já fazemos teste forte");
+/// uma correção do perfil chega trocando o pacote (com outro versao.txt), sem publicar o launcher.
 /// </summary>
 public static class FoxhoundProfile
 {
@@ -32,7 +31,7 @@ public static class FoxhoundProfile
 
     private static Task<Package?>? _package; // baixado uma vez por abertura do launcher
 
-    private sealed record Package(string Version, bool ForAll, string Template, byte[] Tables);
+    private sealed record Package(string Version, string Template, byte[] Tables);
 
     /// <summary>A pasta do perfil para um executável (pelo hash do arquivo).</summary>
     private static string ProfileDir(string exeHash) => Path.Combine(Foxhound.Home, "profiles", exeHash);
@@ -60,7 +59,6 @@ public static class FoxhoundProfile
             if (exe is null) return;
             var pkg = await (_package ??= DownloadAsync(cfg));
             if (pkg is null) { _package = null; return; } // tenta de novo na próxima
-            if (!(pkg.ForAll || AppInfo.IsBeta)) { RemoveOurs(); return; }
 
             var hash = await ExeHashAsync(exe, settings, ct);
             var dir = ProfileDir(hash);
@@ -76,19 +74,6 @@ public static class FoxhoundProfile
         }
         catch (OperationCanceledException) { }
         catch { /* sem perfil do launcher: fica como estava */ }
-    }
-
-    private static void RemoveOurs()
-    {
-        try
-        {
-            var root = Path.Combine(Foxhound.Home, "profiles");
-            if (!Directory.Exists(root)) return;
-            foreach (var d in Directory.EnumerateDirectories(root))
-                if (File.Exists(Path.Combine(d, Marker)))
-                    try { Directory.Delete(d, recursive: true); } catch { }
-        }
-        catch { }
     }
 
     /// <summary>
@@ -136,7 +121,7 @@ public static class FoxhoundProfile
             var tables = ms.ToArray();
             // o perfil nomeia as tabelas pelo hash: um pacote que não bate não é instalado
             if (!template.Contains(Blake3.HashHex(tables), StringComparison.OrdinalIgnoreCase)) return null;
-            return new Package(version, zip.GetEntry("para-todos.txt") is not null, template, tables);
+            return new Package(version, template, tables);
         }
         catch { return null; }
     }

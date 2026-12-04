@@ -11,7 +11,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## v3.1.2 · 04/12/2026
 
-- 🦊 foxhound: o launcher agora monta o perfil do título (com a liberação da equipe do foxhound) e instala sozinho, com o hash do seu próprio jogo. Com ele, as versões novas voltam a ter 1440p, DLSS, FSR, geração de quadros e as texturas certas. Primeiro só no launcher beta; quem não recebeu continua na 0.8.2, que já tem tudo dentro.
+- 🦊 foxhound: o launcher agora monta o perfil do título (com a liberação da equipe do foxhound) e instala sozinho, com o hash do seu próprio jogo. Com ele, as versões novas voltam a ter 1440p, DLSS, FSR, geração de quadros e as texturas certas. Quem estava fixado na 0.8.2 pelo launcher volta para a mais nova.
 - 🦊 foxhound: da 0.8.3 em diante ele precisa do "perfil do título" (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte, e eles apagaram as versões de antes. Quem não tem o perfil agora fica na 0.8.2, guardada no backup do launcher, que já tem tudo dentro (1440p, DLSS, FSR, geração de quadros e as texturas certas): o launcher instala e fixa ela sozinho. Quem tem o perfil continua na mais nova, e dá para trocar a qualquer momento em VERSÕES.
 
 - 🧠 Donnie: "Economizar memória" no CONFIGURAR agora tem Automático (o padrão do Donnie 0.1.9, que escolhe pelo seu PC), Desligado, Baixo, Médio e Alto.

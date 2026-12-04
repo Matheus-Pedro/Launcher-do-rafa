@@ -476,8 +476,7 @@ public partial class MainWindow : Window
         // (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). Uma vez só; depois vale o que a pessoa
         // escolher em VERSÕES. Com o perfil, segue a mais nova.
         // O perfil do título feito pelo launcher (FoxhoundProfile, com a liberação da equipe do foxhound): instalado, o
-        // foxhound mais novo tem tudo de novo, e quem o launcher tinha fixado na 0.8.2 volta a atualizar sozinho. Se o
-        // pacote do backup tirar o perfil, o bloco de baixo fixa na 0.8.2 de novo.
+        // foxhound mais novo tem tudo de novo, e quem o launcher tinha fixado na 0.8.2 volta a atualizar sozinho.
         if (IsFoxhound && HasFolder && !PreviewMode)
         {
             await FoxhoundProfile.EnsureAsync(_cfg, _settings, _settings.GamePath, _cts.Token);
