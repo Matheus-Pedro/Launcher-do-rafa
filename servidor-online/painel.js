@@ -58,6 +58,7 @@ const state = {
   data: null,
   sort: {},
   showKnown: store.get("showKnown", "1") === "1",
+  mmLatest: store.get("mmLatest", "1") === "1",
   open: new Set(),
 };
 
@@ -903,6 +904,17 @@ const MM_STAGES = {
 const mmStage = k => MM_STAGES[k] || (k.startsWith("recusou_") ? [`ScriptHook VI recusou (${k.slice(8)})`, "O ScriptHook VI recusou o jogo com esse código."] : [k, ""]);
 
 function viewModMenu(groups, faults, extra) {
+  // erros e "por que não ligou" só da versão mais nova do menu (os das antigas já foram corrigidos e misturavam a lista)
+  const latest = groups.map(g => String(g.tag)).filter(x => x.startsWith("modmenu-")).sort().pop();
+  const onlyLatest = state.mmLatest && latest;
+  const verCol = { key: "tag", title: "VERSÃO DO MENU", cell: r => el("span", { class: "gpu", text: String(r.tag || "?").replace(/^modmenu-/, "") }) };
+  const latestToggle = () => el("label", { class: "small muted", style: "display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin-bottom:8px" },
+    el("input", { type: "checkbox", checked: state.mmLatest, onchange: ev => { state.mmLatest = ev.target.checked; store.set("mmLatest", state.mmLatest ? "1" : "0"); render(); } }),
+    `só a versão mais nova do menu${latest ? ` (${latest.replace(/^modmenu-/, "")})` : ""}`);
+  if (onlyLatest) {
+    faults = faults.filter(f => f.tag === latest);
+    extra = { ...extra, stages: extra.stages.filter(x => x.tag === latest) };
+  }
   const t = groups.reduce((a, g) => ({ sessions: a.sessions + g.sessions, started: a.started + g.started, opened: a.opened + g.opened,
     crashed: a.crashed + g.crashed, diag: a.diag + g.diag, long: a.long + (g.long || 0), startedLong: a.startedLong + (g.started_long || 0) }),
     { sessions: 0, started: 0, opened: 0, crashed: 0, diag: 0, long: 0, startedLong: 0 });
@@ -950,11 +962,12 @@ function viewModMenu(groups, faults, extra) {
     { key: "diag", title: "DIAGNÓSTICO", num: true },
   ], groups, { key: "sessions", dir: "desc" }));
   const bad = el("div", { class: "card" }, el("h2", { text: "OPÇÕES QUE DERAM ERRO NO JOGO" }),
-    el("p", { class: "sub", text: "A opção do menu usada logo antes de uma função do jogo falhar. As que aparecem em vários PCs (ou com o jogo caindo depois) são as primeiras a bloquear ou consertar." }));
+    el("p", { class: "sub", text: "A opção do menu usada logo antes de uma função do jogo falhar. As que aparecem em vários PCs (ou com o jogo caindo depois) são as primeiras a bloquear ou consertar." }), latestToggle());
   if (!faults.length) bad.append(el("div", { class: "empty", text: "Nenhuma opção deu erro nesse filtro." }));
   else bad.append(sortTable("modmenufaults", [
     { key: "port", title: "PORT", cell: r => portCell(r.port) },
     { key: "engine", title: "MOD MENU", cell: r => ENGINE[r.engine] || "MENU DO RAFA" },
+    verCol,
     { key: "option", title: "OPÇÃO", cell: r => el("span", { class: "gpu", text: r.option || "?" }) },
     { key: "native", title: "FUNÇÃO DO JOGO", cell: r => el("span", { class: "muted", text: r.native }) },
     { key: "pcs", title: "PCS", num: true },
@@ -963,12 +976,13 @@ function viewModMenu(groups, faults, extra) {
   ], faults, { key: "pcs", dir: "desc" }));
   // por que não ligou (só das partidas com o launcher novo, que manda até onde chegou)
   const why = el("div", { class: "card" }, el("h2", { text: "POR QUE NÃO LIGOU" }),
-    el("p", { class: "sub", text: "Nas partidas em que o mod menu não ligou: até onde o Carregador do Rafa e o ScriptHook VI chegaram. CURTAS: menos de 3 minutos (muitas vezes a pessoa só fechou antes do jogo carregar)." }));
+    el("p", { class: "sub", text: "Nas partidas em que o mod menu não ligou: até onde o Carregador do Rafa e o ScriptHook VI chegaram. CURTAS: menos de 3 minutos (muitas vezes a pessoa só fechou antes do jogo carregar)." }), latestToggle());
   if (!extra.stages.length) why.append(el("div", { class: "empty", text: "Ainda sem esse dado (chega com a versão nova do launcher)." }));
   else {
     why.append(sortTable("modmenustages", [
       { key: "port", title: "PORT", cell: r => portCell(r.port) },
       { key: "engine", title: "MOD MENU", cell: r => ENGINE[r.engine] || "MENU DO RAFA" },
+      verCol,
       { key: "stage", title: "ONDE PAROU", cell: r => el("div", {}, el("b", { text: mmStage(r.stage)[0] }), el("div", { class: "small muted", text: mmStage(r.stage)[1] })) },
       { key: "count", title: "PARTIDAS", num: true },
       { key: "short", title: "CURTAS", num: true, cell: r => el("span", { class: "muted", text: fmt(r.short) }) },

@@ -380,7 +380,8 @@ def mod_menu_summary(c, since):
         except ValueError:
             continue
         engine = m.get("engine") or "shvi"
-        g = groups.setdefault((r["port"], engine, m.get("tag") or "?"), {"port": r["port"], "engine": engine, "tag": m.get("tag") or "?", "pcs": set(),
+        tag = m.get("tag") or "?"
+        g = groups.setdefault((r["port"], engine, tag), {"port": r["port"], "engine": engine, "tag": tag, "pcs": set(),
                               "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
                               "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0, "tried": 0})
         g["pcs"].add(r["pc"])
@@ -398,7 +399,7 @@ def mod_menu_summary(c, since):
             # onde parou: no carregador, ou (se ele ligou) no ScriptHook VI
             stage = m["loader"] if m["loader"] != "ligou" else "shvi:" + (m.get("shvi") or "?")
             short = (r["minutes"] or 0) < 3
-            x = stages.setdefault((r["port"], engine, stage), {"port": r["port"], "engine": engine, "stage": stage, "count": 0, "short": 0})
+            x = stages.setdefault((r["port"], engine, tag, stage), {"port": r["port"], "engine": engine, "tag": tag, "stage": stage, "count": 0, "short": 0})
             x["count"] += 1
             x["short"] += 1 if short else 0
             if m.get("note"):
@@ -414,7 +415,7 @@ def mod_menu_summary(c, since):
             # ligou, mas o menu não apareceu na tela: conta no grupo e entra em "por que não ligou" com o motivo
             g["invisible"] += 1
             stage = "overlay:" + m["overlay"]
-            x = stages.setdefault((r["port"], engine, stage), {"port": r["port"], "engine": engine, "stage": stage, "count": 0, "short": 0})
+            x = stages.setdefault((r["port"], engine, tag, stage), {"port": r["port"], "engine": engine, "tag": tag, "stage": stage, "count": 0, "short": 0})
             x["count"] += 1
             x["short"] += 1 if (r["minutes"] or 0) < 3 else 0
             if m.get("overlay_note"):
@@ -428,7 +429,7 @@ def mod_menu_summary(c, since):
         g["with_faults"] += 1 if m.get("faults") else 0
         for f in m.get("faults") or []:
             option, _, native = f.partition("|")
-            x = faults.setdefault((r["port"], engine, option, native), {"port": r["port"], "engine": engine, "option": option, "native": native,
+            x = faults.setdefault((r["port"], engine, tag, option, native), {"port": r["port"], "engine": engine, "tag": tag, "option": option, "native": native,
                                                                "count": 0, "pcs": set(), "crashed": 0})
             x["count"] += 1
             x["pcs"].add(r["pc"])
@@ -441,7 +442,7 @@ def mod_menu_summary(c, since):
     for x in faults.values():
         x["pcs"] = len(x["pcs"])
         fl.append(x)
-    return {"groups": sorted(out, key=lambda g: -g["sessions"]), "faults": sorted(fl, key=lambda x: (-x["pcs"], -x["count"]))[:60],
+    return {"groups": sorted(out, key=lambda g: -g["sessions"]), "faults": sorted(fl, key=lambda x: (-x["pcs"], -x["count"]))[:120],
             "same_pc": _menu_same_pc(c, since, menu_rows),
             "stages": sorted(stages.values(), key=lambda x: -x["count"]), "notes": sorted(notes.values(), key=lambda x: -x["count"])[:20],
             # PCs diferentes (somar os grupos contaria duas vezes quem jogou com duas versões do menu)
