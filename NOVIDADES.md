@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🎬 Vídeos: com o launcher em tela cheia, o vídeo agora ocupa o quadro todo. Antes ele ficava menor, no canto de cima, com uma borda preta à direita e embaixo.
+
 ## v3.1.4 · 04/12/2026
 
 - 🦊 foxhound: escolher a versão mais nova (como a 0.8.3.5) em VERSÕES agora instala ela, com o perfil do título que o launcher já põe. Antes o launcher continuava na 0.8.2.
