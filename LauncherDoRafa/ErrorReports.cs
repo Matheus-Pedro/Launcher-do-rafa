@@ -338,6 +338,14 @@ public static class ErrorReports
         if (t.Contains("malformed image") || t.Contains("could not read file magic"))
             return new KnownProblem("arquivos_jogo", Tr.T("Um arquivo do jogo está vazio ou corrompido (veja o nome no erro: libHttpClient.GDK.dll, XboxBvhBuilder.dll...). Copie a pasta do jogo de novo, inteira, de uma cópia só. Em SEU PC ESTÁ PRONTO? o launcher confere os arquivos do jogo."),
                 FixAction.None, "");
+        // os arquivos .rpf do jogo faltando ou estragados (o Donnie confere antes de rodar: os 22 da versão do jogo
+        // começam com "RPF9"; um download interrompido ou retomado deixa o começo zerado). Report #42, 04/12
+        if (t.Contains("do not start as rpf9") || t.Contains("is not an rpf9 archive") || t.Contains("cannot read the startup archive"))
+            return new KnownProblem("arquivos_jogo", Tr.T("Os arquivos .rpf do jogo estão estragados (o nome deles está no erro): o começo deles não é o de um arquivo do jogo, o que acontece com download interrompido ou retomado, cópia pela metade ou disco com problema. Copie a pasta do jogo de novo, inteira, de uma cópia só."),
+                FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA"));
+        if (t.Contains("of the game's archives are not beside"))
+            return new KnownProblem("arquivos_jogo", Tr.T("Faltam arquivos .rpf do jogo na pasta escolhida (o nome deles está no erro). Escolha a pasta que tem o game_scarlett_master.exe e todos os arquivos do jogo; se um deles estiver com outro nome, como \"appdata0 (1).rpf\", tire o \" (1)\"."),
+                FixAction.ChangeFolder, Tr.T("ESCOLHER OUTRA PASTA"));
         // as DLLs do próprio jogo não estão na pasta (a pasta escolhida não é a do jogo, ou a cópia veio pela metade)
         if (t.Contains("own dlls are missing") || t.Contains("the package is incomplete"))
             return new KnownProblem("arquivos_jogo", Tr.T("Faltam arquivos do jogo na pasta escolhida (libHttpClient.GDK.dll, XboxBvhBuilder.dll, Bink2Scarlett.dll...): ela não é a pasta do jogo inteira, ou a cópia veio pela metade. Escolha a pasta que tem o game_scarlett_master.exe e todas as DLLs do jogo."),

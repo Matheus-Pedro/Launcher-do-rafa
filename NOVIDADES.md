@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🩺 Quando o Donnie para logo no começo porque os arquivos .rpf do jogo estão estragados ou faltando, o launcher agora mostra isso e o que fazer, em vez de "fechou rapidinho".
+
 ## v3.1.9 · 04/12/2026
 
 - 🧠 Port novo: Turing (em teste), feito para placas NVIDIA RTX 20 de 6 GB e PCs de 16 GB de RAM: o launcher já liga sozinho os ajustes que o autor mediu numa RTX 2060 e começa no Series S com DLSS Desempenho, como ele joga. Ele precisa de bastante memória virtual: 32 GB num SSD (a conferência do PC mostra como ajustar). Tem DLSS, geração de quadros do FSR 3, a correção dos rostos no CONFIGURAR e o MOD MENU (LDR Menu), como os outros. Por segurança, o launcher compila o programa a partir do código publicado por eles.
