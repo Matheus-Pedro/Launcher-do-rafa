@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.0.98 · 04/12/2026
+
 - 🧭 Lista de ports da esquerda com filtro: clique em TODOS, ao lado de SEUS PORTS, para ver só os ports da sua placa (NVIDIA ou AMD). O port aberto fica sempre à vista, e a biblioteca continua com todos.
 
 - 🎮 Controle de PlayStation: nos ports que só leem controle de Xbox (VIctory AMD, Donnie AMD, jaxe NVIDIA, foxhound, mandy, ReVIctory, ScarlettPort e Whiplash) o launcher agora avisa que o DualSense não funciona direto e explica como usar (DS4Windows ou Steam Input), em vez de mostrar "DualSense ✓".
