@@ -9,6 +9,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧠 Port novo: Turing (em teste), feito para placas NVIDIA RTX 20 de 6 GB e PCs de 16 GB de RAM: o launcher já liga sozinho os ajustes que o autor mediu numa RTX 2060 e começa no Series S com DLSS Desempenho, como ele joga. Ele precisa de bastante memória virtual: 32 GB num SSD (a conferência do PC mostra como ajustar). Tem DLSS, geração de quadros do FSR 3, a correção dos rostos no CONFIGURAR e o MOD MENU (LDR Menu), como os outros. Por segurança, o launcher compila o programa a partir do código publicado por eles.
 - 🧩 Port novo: MiniVI (em teste), feito para placas de vídeo de 8 GB e PCs de 16 a 32 GB de RAM, NVIDIA e AMD: ele se ajusta sozinho à memória da placa, e no CONFIGURAR tem presets para placas de 8 GB e de 10 GB ou mais. Nas RTX tem DLSS e geração de quadros de 2x a 6x, e tem o menu F1 e o MOD MENU (LDR Menu), como os outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto.
 
 ## v3.1.7 · 04/12/2026
