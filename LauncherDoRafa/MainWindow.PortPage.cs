@@ -299,13 +299,14 @@ public partial class MainWindow
 
     /// <summary>
     /// O filtro da lista da esquerda (report #30, 04/12: "minha placa é NVIDIA e não quero ver os ports da AMD"). Só
-    /// esconde os botões: o port aberto agora fica sempre à vista, e a biblioteca continua com todos.
+    /// esconde os botões: o port aberto agora fica sempre à vista, e a biblioteca continua com todos. O Donnie (NVIDIA e
+    /// AMD), o port principal do launcher, fica sempre no topo, seja qual for o filtro (pedido do Rafa, 04/12).
     /// </summary>
     private void ApplySidebarVendor()
     {
         var want = _settings.SidebarVendor;
         foreach (var (port, card) in _cards)
-            card.Button.IsVisible = want is not ("nvidia" or "amd") || port == PortKey || VendorOf(port) is "both" || VendorOf(port) == want;
+            card.Button.IsVisible = want is not ("nvidia" or "amd") || port is Donnie.Key or Donnie.AmdKey || port == PortKey || VendorOf(port) is "both" || VendorOf(port) == want;
         SidebarVendorText.Text = want switch { "nvidia" => "NVIDIA ▾", "amd" => "AMD ▾", _ => T("TODOS ▾") };
         ToolTip.SetTip(SidebarVendorBtn, want switch
         {

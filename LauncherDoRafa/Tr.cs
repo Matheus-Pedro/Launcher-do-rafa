@@ -721,6 +721,8 @@ public static class Tr
         ["INSTALAR AQUI"] = ("INSTALL HERE", "INSTALAR AQUÍ", "УСТАНОВИТЬ СЮДА"),
         ["CANCELAR"] = ("CANCEL", "CANCELAR", "ОТМЕНА"),
         ["INSTALAR"] = ("INSTALL", "INSTALAR", "УСТАНОВИТЬ"),
+        ["{0} {1} disponível. Clique em INSTALAR para baixar."] = ("{0} {1} available. Click INSTALL to download.", "{0} {1} disponible. Haz clic en INSTALAR para descargar.", "Доступен {0} {1}. Нажмите УСТАНОВИТЬ, чтобы скачать."),
+        ["{0} ainda não está instalado. Clique em INSTALAR para baixar."] = ("{0} isn't installed yet. Click INSTALL to download.", "{0} aún no está instalado. Haz clic en INSTALAR para descargar.", "{0} ещё не установлен. Нажмите УСТАНОВИТЬ, чтобы скачать."),
         ["{0} livres"] = ("{0} free", "{0} libres", "свободно {0}"),
         ["de {0}"] = ("of {0}", "de {0}", "из {0}"),
         ["• O Launcher do Rafa (já está aqui)"] = ("• Launcher do Rafa (already here)", "• Launcher do Rafa (ya está aquí)", "• Launcher do Rafa (уже здесь)"),

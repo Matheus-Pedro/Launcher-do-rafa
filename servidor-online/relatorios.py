@@ -334,22 +334,60 @@ def _mod_menu_json(v):
     return json.dumps(clean, separators=(",", ":"), ensure_ascii=False)
 
 
+def _menu_same_pc(c, since, menu_rows):
+    """
+    O mod menu pesa no jogo? Por port, só os PCs que jogaram com o menu ligado E sem o menu no período: quedas, partidas
+    de 10 min ou mais e minutos de cada lado. Tira a diferença de PC (quem usa o menu pode ter outro PC); ainda mistura
+    versões do port e do launcher, então vale olhar junto com o número de PCs.
+    """
+    ports = sorted({p for p, _ in menu_rows})
+    if not ports:
+        return []
+    plain = {}
+    for r in c.execute(f"""SELECT pc, port, result, minutes FROM sessions
+                           WHERE ts>=? AND mod_menu IS NULL AND port IN ({",".join("?" * len(ports))})""", (since, *ports)):
+        if (r["port"], r["pc"]) in menu_rows:
+            plain.setdefault((r["port"], r["pc"]), []).append(r)
+
+    def side(rs):
+        n = len(rs)
+        return {"sessions": n,
+                "crashed": round(sum(1 for r in rs if r["result"] == "caiu") / n, 3) if n else None,
+                "failed": round(sum(1 for r in rs if r["result"] == "nao_abriu") / n, 3) if n else None,
+                "long10": round(sum(1 for r in rs if (r["minutes"] or 0) >= 10) / n, 3) if n else None,
+                "minutes": round(sum(r["minutes"] or 0 for r in rs) / n, 1) if n else None}
+
+    out = []
+    for port in ports:
+        both = [k for k in plain if k[0] == port]
+        if not both:
+            continue
+        out.append({"port": port, "pcs": len(both),
+                    "with": side([r for k in both for r in menu_rows[k]]),
+                    "without": side([r for k in both for r in plain[k]])})
+    return sorted(out, key=lambda x: -x["pcs"])
+
+
 def mod_menu_summary(c, since):
     """O mod menu no período: por port e versão do pacote, quantos abriram o jogo com ele, em quantos ligou e abriu, e as falhas."""
     rows = c.execute("""SELECT pc, port, version, result, minutes, mod_menu FROM sessions
                         WHERE ts>=? AND mod_menu IS NOT NULL""", (since,)).fetchall()
     groups, faults, stages, notes, pcs_port, pcs_all = {}, {}, {}, {}, {}, set()
+    menu_rows = {}  # (port, pc) -> as partidas em que o mod menu ligou
     for r in rows:
         try:
             m = json.loads(r["mod_menu"])
         except ValueError:
             continue
         engine = m.get("engine") or "shvi"
-        g = groups.setdefault((r["port"], engine, m.get("tag") or "?"), {"port": r["port"], "engine": engine, "tag": m.get("tag") or "?", "pcs": set(),
+        tag = m.get("tag") or "?"
+        g = groups.setdefault((r["port"], engine, tag), {"port": r["port"], "engine": engine, "tag": tag, "pcs": set(),
                               "sessions": 0, "started": 0, "opened": 0, "ok": 0, "crashed": 0, "failed": 0, "with_faults": 0,
                               "diag": 0, "used": 0, "long": 0, "started_long": 0, "hint": 0, "invisible": 0, "tried": 0})
         g["pcs"].add(r["pc"])
         pcs_all.add(r["pc"])
+        if m.get("started"):
+            menu_rows.setdefault((r["port"], r["pc"]), []).append(r)
         pcs_port.setdefault(r["port"], set()).add(r["pc"])
         g["sessions"] += 1
         # partidas de 3 minutos ou mais: dá tempo de o jogo carregar (as curtas não dizem se o menu ligaria)
@@ -361,7 +399,7 @@ def mod_menu_summary(c, since):
             # onde parou: no carregador, ou (se ele ligou) no ScriptHook VI
             stage = m["loader"] if m["loader"] != "ligou" else "shvi:" + (m.get("shvi") or "?")
             short = (r["minutes"] or 0) < 3
-            x = stages.setdefault((r["port"], engine, stage), {"port": r["port"], "engine": engine, "stage": stage, "count": 0, "short": 0})
+            x = stages.setdefault((r["port"], engine, tag, stage), {"port": r["port"], "engine": engine, "tag": tag, "stage": stage, "count": 0, "short": 0})
             x["count"] += 1
             x["short"] += 1 if short else 0
             if m.get("note"):
@@ -377,7 +415,7 @@ def mod_menu_summary(c, since):
             # ligou, mas o menu não apareceu na tela: conta no grupo e entra em "por que não ligou" com o motivo
             g["invisible"] += 1
             stage = "overlay:" + m["overlay"]
-            x = stages.setdefault((r["port"], engine, stage), {"port": r["port"], "engine": engine, "stage": stage, "count": 0, "short": 0})
+            x = stages.setdefault((r["port"], engine, tag, stage), {"port": r["port"], "engine": engine, "tag": tag, "stage": stage, "count": 0, "short": 0})
             x["count"] += 1
             x["short"] += 1 if (r["minutes"] or 0) < 3 else 0
             if m.get("overlay_note"):
@@ -391,7 +429,7 @@ def mod_menu_summary(c, since):
         g["with_faults"] += 1 if m.get("faults") else 0
         for f in m.get("faults") or []:
             option, _, native = f.partition("|")
-            x = faults.setdefault((r["port"], engine, option, native), {"port": r["port"], "engine": engine, "option": option, "native": native,
+            x = faults.setdefault((r["port"], engine, tag, option, native), {"port": r["port"], "engine": engine, "tag": tag, "option": option, "native": native,
                                                                "count": 0, "pcs": set(), "crashed": 0})
             x["count"] += 1
             x["pcs"].add(r["pc"])
@@ -404,7 +442,8 @@ def mod_menu_summary(c, since):
     for x in faults.values():
         x["pcs"] = len(x["pcs"])
         fl.append(x)
-    return {"groups": sorted(out, key=lambda g: -g["sessions"]), "faults": sorted(fl, key=lambda x: (-x["pcs"], -x["count"]))[:60],
+    return {"groups": sorted(out, key=lambda g: -g["sessions"]), "faults": sorted(fl, key=lambda x: (-x["pcs"], -x["count"]))[:120],
+            "same_pc": _menu_same_pc(c, since, menu_rows),
             "stages": sorted(stages.values(), key=lambda x: -x["count"]), "notes": sorted(notes.values(), key=lambda x: -x["count"])[:20],
             # PCs diferentes (somar os grupos contaria duas vezes quem jogou com duas versões do menu)
             "pcs": len(pcs_all), "pcs_port": {p: len(v) for p, v in pcs_port.items()}}
