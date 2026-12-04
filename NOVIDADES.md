@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.8 · 04/12/2026
+
 - 🧩 Port novo: MiniVI (em teste), feito para placas de vídeo de 8 GB e PCs de 16 a 32 GB de RAM, NVIDIA e AMD: ele se ajusta sozinho à memória da placa, e no CONFIGURAR tem presets para placas de 8 GB e de 10 GB ou mais. Nas RTX tem DLSS e geração de quadros de 2x a 6x, e tem o menu F1 e o MOD MENU (LDR Menu), como os outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto.
 
 - 📊 VIctory AMD: as quedas agora contam nos números de compatibilidade. Ele grava a queda num arquivo à parte (crashes.log), que o launcher não lia, e muitas partidas que caíram entravam como "ok". Agora ele é medido do mesmo jeito que o Donnie AMD e os outros ports, então a porcentagem de quedas do VIctory AMD vai subir: é a medição ficando certa, não o port piorando.
