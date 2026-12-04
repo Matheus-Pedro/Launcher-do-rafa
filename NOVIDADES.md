@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧠 O launcher usa bem menos RAM: parado, ele devolve ao Windows a memória que sobrou de abrir. Ele faz isso uma vez logo depois de abrir e de novo sempre que fica minimizado, escondido perto do relógio ou 1 minuto com outra janela na frente. Num PC de teste caiu de uns 400 MB para uns 75 MB, sem mudar nada na tela. A RAM livre fica para o jogo, e falta de RAM é a queda mais comum nos PCs de 16 GB.
+
 ## v3.1.7 · 04/12/2026
 
 - 🏖️ Port novo: SandBar (em teste), para placas NVIDIA RTX 30 ou mais novas com Resizable BAR ligada e Windows 11 24H2: ele põe a memória do jogo direto na placa de vídeo, em vez de copiar a cada quadro. Sem isso ele roda igual, só um pouco mais lento. Tem DLSS, geração de quadros e o menu F1, e dá para ligar o MOD MENU (LDR Menu) nele, como nos outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles.
