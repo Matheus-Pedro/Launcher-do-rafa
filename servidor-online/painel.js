@@ -211,7 +211,7 @@ function render() {
   document.getElementById("c-erros").textContent = errors.length;
   const mm = d.modmenu || { groups: [], faults: [] };
   const mmGroups = mm.groups.filter(inPort), mmFaults = mm.faults.filter(inPort);
-  const mmExtra = { stages: (mm.stages || []).filter(inPort), notes: (mm.notes || []).filter(inPort),
+  const mmExtra = { stages: (mm.stages || []).filter(inPort), notes: (mm.notes || []).filter(inPort), samePc: (mm.same_pc || []).filter(inPort),
                     pcs: state.port === "all" ? mm.pcs : mm.pcs_port?.[state.port] };
   document.getElementById("c-modmenu").textContent = mmGroups.reduce((a, g) => a + g.sessions, 0) || "";
 
@@ -895,6 +895,7 @@ const MM_STAGES = {
   "shvi:pronto": ["Não chegou ao modo história", "O ScriptHook VI ficou pronto, mas o jogo não chegou ao modo história (fechou no menu, ou online)."],
   "shvi:comecou": ["ScriptHook VI começou e parou", "Começou e não terminou de ligar."],
   "shvi:nao_rodou": ["Sem log do ScriptHook VI", "O carregador ligou, mas não há shvi.log desta partida."],
+  "shvi:ligado": ["Ligou, mas o mod não rodou", "No LDR Menu e no Z-ROX: a DLL ligou o mod, mas não há zrox.log desta partida ao lado do .exe (o jogo não chegou a chamar o mod, ou fechou antes)."],
   "overlay:falhou": ["Menu invisível: desenho falhou", "Ligou (F5 a F9 funcionam), mas o desenho do menu na tela (overlay D3D12) desligou. O motivo está embaixo."],
   "overlay:outra_tela": ["Menu invisível: outra tela", "Ligou, mas o jogo mostra a imagem por outra tela (geração de quadros ou um overlay por cima) e o menu ficou na que não aparece."],
   "overlay:nao_ligou": ["Menu invisível: desenho não começou", "Ligou, mas o desenho do menu na tela nunca se prendeu à imagem do jogo."],
@@ -979,7 +980,33 @@ function viewModMenu(groups, faults, extra) {
         { key: "count", title: "PARTIDAS", num: true },
       ], extra.notes, { key: "count", dir: "desc" }));
   }
-  return [kpis, top, why, bad];
+  return [kpis, top, viewMenuSamePc(extra.samePc || []), why, bad];
+}
+
+// O mod menu pesa no jogo? Os mesmos PCs com o menu ligado e sem o menu (mesmo port, mesmo período).
+function viewMenuSamePc(rows) {
+  const card = el("div", { class: "card" }, el("h2", { text: "COM E SEM O MOD MENU, NO MESMO PC" }),
+    el("p", { class: "sub", text: "Só os PCs que jogaram o port com o mod menu ligado e também sem ele no período. Tira a diferença de PC; ainda mistura versões do port e do launcher. PARTIDAS DE 10 MIN não depende de como cada versão conta as quedas." }));
+  if (!rows.length) { card.append(el("div", { class: "empty", text: "Ainda sem PCs que jogaram dos dois jeitos nesse filtro." })); return card; }
+  const p = v => v == null ? "–" : `${Math.round(v * 1000) / 10}%`;
+  const diff = (a, b, worseIfHigher) => {
+    if (a == null || b == null) return el("span", { class: "muted", text: "–" });
+    const d = Math.round((a - b) * 1000) / 10;
+    const bad = worseIfHigher ? d >= 2 : d <= -2, good = worseIfHigher ? d <= -2 : d >= 2;
+    return el("span", { class: bad ? "rate-bad" : good ? "rate-good" : "muted", text: `${d > 0 ? "+" : ""}${d}` });
+  };
+  card.append(sortTable("modmenusamepc", [
+    { key: "port", title: "PORT", cell: r => portCell(r.port) },
+    { key: "pcs", title: "PCS", num: true },
+    { key: "ws", title: "PARTIDAS COM / SEM", num: true, value: r => r.with.sessions, cell: r => `${fmt(r.with.sessions)} / ${fmt(r.without.sessions)}` },
+    { key: "wc", title: "CAIU COM", num: true, value: r => r.with.crashed, cell: r => p(r.with.crashed) },
+    { key: "nc", title: "CAIU SEM", num: true, value: r => r.without.crashed, cell: r => p(r.without.crashed) },
+    { key: "dc", title: "DIFERENÇA", num: true, value: r => (r.with.crashed ?? 0) - (r.without.crashed ?? 0), cell: r => diff(r.with.crashed, r.without.crashed, true) },
+    { key: "wl", title: "10 MIN COM", num: true, value: r => r.with.long10, cell: r => p(r.with.long10) },
+    { key: "nl", title: "10 MIN SEM", num: true, value: r => r.without.long10, cell: r => p(r.without.long10) },
+    { key: "dl", title: "DIFERENÇA", num: true, value: r => (r.with.long10 ?? 0) - (r.without.long10 ?? 0), cell: r => diff(r.with.long10, r.without.long10, false) },
+  ], rows, { key: "pcs", dir: "desc" }));
+  return card;
 }
 
 function viewErrors(rows) {
