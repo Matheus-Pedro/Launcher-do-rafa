@@ -48,6 +48,8 @@ public partial class MainWindow
             T("Fork do VIctory NVIDIA que põe a memória do jogo direto na placa pela Resizable BAR, em vez de copiar a cada quadro: para RTX 30 ou mais nova, com Windows 11 24H2 e a Resizable BAR ligada (sem isso roda igual, um pouco mais lento). DLSS, geração de quadros e o menu F1. Pede 32 GB de RAM. Compilado pelo launcher a partir do código dele."), "#E2B866"),
         MiniVi.Key => new(MiniVi.Key, "MiniVI", _cfg.MiniViOwner, _cfg.MiniViRepo, "GPL-3.0-or-later", ["NVIDIA", "AMD", "8 GB", "DLSS", T("EM TESTE")],
             T("Fork do VIctory NVIDIA feito para placas de 8 GB e PCs de 16 a 32 GB de RAM: cuida de perto da memória de vídeo e se ajusta sozinho ao tamanho da placa. Para NVIDIA e AMD; nas RTX, DLSS e geração de quadros de 2x a 6x. Menu F1 e painel F3. Compilado pelo launcher a partir do código dele."), "#FFB4A2"),
+        Turing.Key => new(Turing.Key, "Turing", _cfg.TuringOwner, _cfg.TuringRepo, "GPL-3.0-or-later", ["NVIDIA RTX 20", "6 GB", "DLSS", "FSR 3", T("EM TESTE")],
+            T("O VIctory NVIDIA ajustado para os PCs mais comuns: RTX 20, placa de 6 GB e 16 GB de RAM (feito numa RTX 2060: uns 14 fps no mundo aberto, 26 a 29 na tela com a geração de quadros do FSR 3). Pede a memória virtual num SSD, de 32 GB ou mais. Compilado pelo launcher a partir do código dele."), "#7FE0C2"),
         Leila.Key => new(Leila.Key, "Leila", _cfg.LeilaOwner, _cfg.LeilaRepo, "GPL-3.0", ["NVIDIA", "AMD", "DLSS", "Frame Gen", T("NOVO")],
             T("O VIctory NVIDIA com os 32 patches do Leila (de tshado): mais leve no processador, sem cenas pretas nem manchas na água, mod menu F4 dele, saves em JSON, mouse e teclado e DLSS. Compilado pelo launcher a partir do código dele."), "#E8A33D"),
         Whiplash.AmdKey => new(Whiplash.AmdKey, "Whiplash AMD", _cfg.LauncherOwner, _cfg.LauncherRepo, "GPL-3.0", ["AMD RX 7000+", "Ray tracing", "FSR 4K", T("EM TESTE")],
@@ -64,7 +66,7 @@ public partial class MainWindow
 
     /// <summary>Todos os ports do launcher (o mod menu não vale para o mandy, que tem o trainer dele no F4).</summary>
     /// <summary>Os ports de Windows (no Linux não abrem: são programas de Windows).</summary>
-    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", "revictory", OldWolf.Key, SandBar.Key, MiniVi.Key, Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
+    private static readonly string[] WindowsPorts = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", "revictory", OldWolf.Key, SandBar.Key, MiniVi.Key, Turing.Key, Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey];
 
     /// <summary>Os ports deste sistema: no Linux, só o VIctory xmem; no Windows, todos os outros.</summary>
     internal static string[] AllPorts => Xmem.Available && !PreviewMode ? ["xmem"] : WindowsPorts;
@@ -120,7 +122,7 @@ public partial class MainWindow
         var buttons = new (Button B, string Port)[]
         {
             (VendorNvidiaBtn, "nvidia"), (VendorSixmoonBtn, "sixmoon"), (VendorDonnieBtn, Donnie.Key), (VendorDarnerBtn, Darner.Key), (VendorFoxhoundBtn, "foxhound"),
-            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorJaxeNvBtn, JaxeNvidia.Key), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorOldWolfBtn, OldWolf.Key), (VendorSandBarBtn, SandBar.Key), (VendorMiniViBtn, MiniVi.Key), (VendorLeilaBtn, Leila.Key), (VendorWhipAmdBtn, Whiplash.AmdKey), (VendorWhipNvBtn, Whiplash.NvidiaKey), (VendorXmemBtn, "xmem"),
+            (VendorAmdBtn, "amd"), (VendorVamdBtn, "vamd"), (VendorCoolFoxBtn, "coolfox"), (VendorMandyBtn, "mandy"), (VendorJaxeNvBtn, JaxeNvidia.Key), (VendorScarlettBtn, "scarlett"), (VendorReVictoryBtn, "revictory"), (VendorOldWolfBtn, OldWolf.Key), (VendorSandBarBtn, SandBar.Key), (VendorMiniViBtn, MiniVi.Key), (VendorTuringBtn, Turing.Key), (VendorLeilaBtn, Leila.Key), (VendorWhipAmdBtn, Whiplash.AmdKey), (VendorWhipNvBtn, Whiplash.NvidiaKey), (VendorXmemBtn, "xmem"),
         };
         foreach (var (b, port) in buttons)
         {
@@ -288,7 +290,7 @@ public partial class MainWindow
     }
 
     /// <summary>A ordem de sempre (quando ainda não tem dados).</summary>
-    private static readonly string[] DefaultPortOrder = [Donnie.Key, Donnie.AmdKey, "nvidia", Darner.Key, "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", JaxeNvidia.Key, "scarlett", "revictory", OldWolf.Key, SandBar.Key, MiniVi.Key, Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
+    private static readonly string[] DefaultPortOrder = [Donnie.Key, Donnie.AmdKey, "nvidia", Darner.Key, "sixmoon", "foxhound", "amd", "vamd", "coolfox", "mandy", JaxeNvidia.Key, "scarlett", "revictory", OldWolf.Key, SandBar.Key, MiniVi.Key, Turing.Key, Leila.Key, Whiplash.AmdKey, Whiplash.NvidiaKey, "xmem"];
 
     /// <summary>
     /// Os ports do mais estável para o menos (a parte das partidas que caiu ou não abriu, 14 dias, de quem joga pelo

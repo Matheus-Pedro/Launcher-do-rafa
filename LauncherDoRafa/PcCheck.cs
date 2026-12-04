@@ -22,7 +22,7 @@ public sealed record PcItem(string Code, int Level, string Title, string Detail,
 ///   marcador .victory-root   um código-fonte de port extraído na pasta do jogo: os ports se recusam a gravar ali
 ///   pasta do jogo            dentro do OneDrive (sincroniza e trava arquivos) ou de Arquivos de Programas (permissão)
 ///   port x placa             XEN é para AMD; Victory NVIDIA, sixmoon, Donnie e Darner, para NVIDIA (cool_fox, mandy,
-///                            ScarlettPort, Leila e MiniVI servem para as duas)
+///                            ScarlettPort, Leila e MiniVI servem para as duas; SandBar e Turing, só NVIDIA)
 ///   agendamento de GPU       com o Frame Generation ligado: ele precisa do "Agendamento de GPU acelerado por
 ///                            hardware" do Windows (HwSchMode = 2), senão a geração de quadros não liga
 /// </summary>
@@ -61,7 +61,7 @@ public static class PcCheck
             items.Add(new PcItem("win10", PcItem.Bad, Tr.T("O cool_fox não roda no Windows 10"),
                 Tr.T("O próprio autor avisa: a versão pronta do cool_fox só roda no Windows 11 (no 10, o Direct3D 12 recusa o jogo e ele fecha). No Windows 10, use outro port."),
                 FixAction.ChangePort, amdCard && !nvCard ? Tr.T("TROCAR PARA AMD") : Tr.T("TROCAR PARA NVIDIA")));
-        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" or JaxeNvidia.Key or SandBar.Key && amdCard && !nvCard)
+        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" or JaxeNvidia.Key or SandBar.Key or Turing.Key && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA: numa placa AMD o driver dela costuma cair ao montar os shaders. Com AMD, o recomendado é o VIctory AMD (o port AMD que menos cai pelos dados do launcher)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
         // o Controle Inteligente de Aplicativos barra a cópia do jogo que todo port prepara (sem assinatura digital)
@@ -108,6 +108,7 @@ public static class PcCheck
         if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
         if (port == SandBar.Key) items.AddRange(SandBarNeeds(gpuName, nvCard));
         if (port == MiniVi.Key) items.AddRange(MiniViNeeds(gpuName, nvCard));
+        if (port == Turing.Key) items.AddRange(TuringNeeds(gpuName, nvCard));
         // o Darner confere sozinho e não abre num processador sem AVX2 (README dele; as placas sem mesh shaders já estão acima)
         if (port == Darner.Key && !System.Runtime.Intrinsics.X86.Avx2.IsSupported)
             items.Add(new PcItem("darner-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
@@ -370,6 +371,51 @@ public static class PcCheck
         if (gpuName.Length > 0 && !(nvCard && FrameGenCard.RtxSeries(gpuName) > 0))
             yield return new PcItem("mv-dlss", PcItem.Ok, Tr.T("Sem DLSS nesta placa"),
                 Tr.F("O DLSS é só das NVIDIA RTX: na {0} o MiniVI usa o upscaler do próprio jogo, e a geração de quadros fica desligada (no MiniVI ela precisa do DLSS ligado).", gpuName));
+    }
+
+    // ------------------------------------------------------------------ Turing
+
+    /// <summary>
+    /// O que o Turing pede (README e TURING.md deles): feito numa RTX 2060 de 6 GB com 16 GB de RAM. Com 16 GB, a memória
+    /// virtual no SSD mais rápido, fixa em 32 GB ou mais (num HD o mesmo build rodou a 0,05 fps; num NVMe, joga). O "play"
+    /// dele avisa quando RAM + memória virtual não chegam a 52 GB (memória gerenciada pelo sistema conta como suficiente).
+    /// AVX2 (o run.rs recusa o processador sem) e mesh shaders (conferido acima, para todos). Os ajustes de 6 GB o launcher
+    /// liga sozinho (Turing.LowSpecPc), como o script deles.
+    /// </summary>
+    private static IEnumerable<PcItem> TuringNeeds(string gpuName, bool nvCard)
+    {
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("tu-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", "Turing"));
+        var fix = (FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"));
+        if (RamGb() is { } ram)
+        {
+            var (managed, maxCustomGb, none) = PagingFiles();
+            if (ram < 15)
+                yield return new PcItem("tu-ram", PcItem.Warn, Tr.T("Pouca RAM para o Turing"),
+                    Tr.F("{0} GB de RAM: o Turing é feito para 16 GB. Ponha a memória virtual no SSD mais rápido, fixa em 32 GB ou mais, e feche o navegador e o Discord antes de jogar.", ram), fix.Item1, fix.Item2);
+            else if (ram <= 24 && !none && !managed && maxCustomGb < 32)
+                yield return new PcItem("tu-pagefile", PcItem.Warn, Tr.T("Memória virtual pequena para o Turing"),
+                    Tr.F("{0} GB de RAM e memória virtual de até {1} GB: com 16 GB o Turing pede a memória virtual no SSD mais rápido, fixa em 32 GB ou mais (32768 MB). Num HD ele fica quase parado.", ram, maxCustomGb), fix.Item1, fix.Item2);
+            else if (ram <= 24 && managed)
+                yield return new PcItem("tu-pagefile", PcItem.Ok, Tr.T("Memória virtual para o Turing"),
+                    Tr.F("{0} GB de RAM, memória virtual gerenciada pelo sistema. O autor recomenda deixar fixa em 32 GB ou mais (32768 MB) no SSD mais rápido, nunca num HD.", ram));
+            else if (ram <= 24 && !none)
+                yield return new PcItem("tu-pagefile", PcItem.Ok, Tr.T("Memória virtual para o Turing"),
+                    Tr.F("{0} GB de RAM e memória virtual de até {1} GB: o que o Turing pede. Deixe ela no SSD mais rápido, nunca num HD.", ram, maxCustomGb));
+            else if (ram > 24)
+                yield return new PcItem("tu-ram", PcItem.Ok, Tr.T("RAM para o Turing"), Tr.F("{0} GB de RAM: mais do que os 16 GB para os quais ele é feito.", ram));
+        }
+        var vram = (int)Math.Round(GpuInfo.VideoMemory / (double)GB);
+        if (vram > 0)
+            yield return Turing.LowSpecPc
+                ? new PcItem("tu-vram", PcItem.Ok, Tr.T("Memória da placa"), Tr.F("{0} GB: é a placa para a qual o Turing foi feito. O launcher liga os ajustes de 6 GB sozinho (em CONFIGURAR, Automático).", vram))
+                : vram <= 6
+                    ? new PcItem("tu-vram", PcItem.Ok, Tr.T("Memória da placa"), Tr.F("{0} GB: é a placa para a qual o Turing foi feito. Com mais de 24 GB de RAM os ajustes de 6 GB ficam desligados no Automático (dá para ligar em CONFIGURAR).", vram))
+                    : new PcItem("tu-vram", PcItem.Ok, Tr.T("Memória da placa"), Tr.F("{0} GB: mais do que os 6 GB para os quais o Turing é feito. Ele roda, sem os ajustes de 6 GB (dá para ligar em CONFIGURAR); outros ports podem aproveitar melhor a placa.", vram));
+        if (gpuName.Length > 0 && nvCard && FrameGenCard.RtxSeries(gpuName) == 0)
+            yield return new PcItem("tu-dlss", PcItem.Warn, Tr.T("Sem DLSS nesta placa"),
+                Tr.F("O Turing é feito para as RTX 20 com o DLSS ligado: na {0} ele usa o upscaler do próprio jogo, e a geração de quadros fica desligada (ela precisa do DLSS).", gpuName));
     }
 
     // ------------------------------------------------------------------ Whiplash
