@@ -103,7 +103,7 @@ public static class ModMenu
         JaxeNvidia.Key => ExeDir(JaxeNvidia.ExeDir(JaxeNvidia.Dir(game)), JaxeNvidia.ExeName),        // target\diag\jaxe.exe (-Build diag)
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         Whiplash.AmdKey or Whiplash.NvidiaKey => ExeDir(Path.Combine(game, Whiplash.Folder(port)), Whiplash.ExeName(port)), // o .exe do Whiplash
-        Leila.Key => ExeDir(Path.Combine(game, Leila.Folder), Leila.ExeName),                            // o victory.exe do Leila
+        Leila.Key => Leila.Exe(game, null) is { } leilaExe ? Path.GetDirectoryName(leilaExe) : Path.Combine(game, Leila.Folder), // o leila.exe (v2) ou o victory.exe (v1)
         "revictory" => ExeDir(Path.Combine(game, ReVictory.Folder), ReVictory.ExeName),                  // o victory.exe compilado pelo launcher
         OldWolf.Key => ExeDir(Path.Combine(game, OldWolf.Folder), OldWolf.ExeName),                      // o victory.exe compilado pelo launcher
         SandBar.Key => ExeDir(Path.Combine(game, SandBar.Folder), SandBar.ExeName),                      // o victory.exe compilado pelo launcher

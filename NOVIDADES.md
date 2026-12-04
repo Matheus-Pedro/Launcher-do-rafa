@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- Leila v2: o launcher abre a versão nova do Leila (o motor próprio dele, que agora roda também em placas AMD, com o FSR e a geração de quadros do FSR). Ganhou a qualidade gráfica Mínima. Quem está na v1 continua jogando normalmente.
+
 - Versões novas dos ports chegam mais rápido: o servidor agora garante que o backup e a compilação de cada port rodem de hora em hora (o agendamento do GitHub pulava a maioria dos horários, e foi assim que o Leila v2 demorou a aparecer). O ReVIctory passa a pegar a versão que o autor publica.
 
 ## v3.1.10 · 04/12/2026

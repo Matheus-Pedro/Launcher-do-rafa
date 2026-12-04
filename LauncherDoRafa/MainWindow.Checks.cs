@@ -416,7 +416,7 @@ public partial class MainWindow
     private void FixSceneSize()
     {
         var file = IsSixmoon ? SixmoonSettings.FilePath : IsDonnie ? DonnieSettings.FilePath : IsDarner ? DarnerSettings.FilePath
-            : IsLeila ? System.IO.Path.Combine(Leila.VictoryHome, "victory-settings.txt") : IsMiniVi ? MiniVi.SettingsFilePath : IsTuring ? Turing.SettingsFilePath : IsVictory ? VictorySettings.FilePath : null;
+            : IsLeila ? (File.Exists(System.IO.Path.Combine(Leila.VictoryHome, "leila-settings.txt")) ? System.IO.Path.Combine(Leila.VictoryHome, "leila-settings.txt") : System.IO.Path.Combine(Leila.VictoryHome, "victory-settings.txt")) : IsMiniVi ? MiniVi.SettingsFilePath : IsTuring ? Turing.SettingsFilePath : IsVictory ? VictorySettings.FilePath : null;
         var changed = false;
         try
         {
