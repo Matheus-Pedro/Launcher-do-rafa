@@ -1236,6 +1236,7 @@ public static class Tr
         ["Abrir o menu"] = ("Expand the menu", "Abrir el menú", "Развернуть меню"),
         ["ainda não instalado"] = ("not installed yet", "aún no instalado", "ещё не установлен"),
         ["Todos"] = ("All", "Todos", "Все"),
+        ["O port disse que a placa de vídeo não tem mesh shaders, mas o launcher conferiu que a sua tem. Ele pode ter usado outra placa do PC (a integrada do processador, comum em notebooks). Mande um report pelo launcher com o log, para a gente ver qual placa ele escolheu."] = ("The port said the graphics card has no mesh shaders, but the launcher checked that yours does. It may have used another GPU in the PC (the processor's integrated one, common on laptops). Send a report from the launcher with the log so we can see which GPU it picked.", "El port dijo que la tarjeta gráfica no tiene mesh shaders, pero el launcher comprobó que la tuya sí. Puede haber usado otra GPU del PC (la integrada del procesador, común en portátiles). Envía un reporte desde el launcher con el log para ver qué GPU eligió.", "Порт сообщил, что у видеокарты нет mesh shaders, но лаунчер проверил: у вашей они есть. Возможно, он выбрал другую видеокарту ПК (встроенную в процессор, как часто бывает в ноутбуках). Отправьте отчёт из лаунчера с логом, чтобы мы увидели, какую видеокарту он выбрал."),
         ["PRINCIPAIS"] = ("MAIN", "PRINCIPALES", "ОСНОВНЫЕ"),
         ["MAIS PORTS"] = ("MORE PORTS", "MÁS PORTS", "ДРУГИЕ ПОРТЫ"),
         ["família VIctory"] = ("VIctory family", "familia VIctory", "семья VIctory"),

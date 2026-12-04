@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧩 Pré-compilar do Darner (e dos outros ports): o launcher não diz mais "sua placa não tem mesh shaders" para placas que têm (como a RTX 5050). Ele confundia linhas normais do pré-compilar que só citam "mesh shader" com falta de suporte. E se um port disser que falta mesh shaders numa placa que o launcher conferiu que tem, o aviso agora explica que ele pode ter usado outra placa do PC (a integrada, em notebooks) e pede um report com o log.
+
 - 🗂️ Lista de ports e biblioteca organizadas: o Donnie no topo, depois PRINCIPAIS (os 5 ports mais jogados e estáveis, pelos dados de quem joga pelo launcher) e, recolhido, MAIS PORTS (família VIctory) com o resto. Um clique em MAIS PORTS mostra ou esconde, na lista e na biblioteca, e o launcher lembra da sua escolha. Os ports que você já usou continuam na frente da biblioteca.
 
 - 📍 LDR Menu: Teleporte > Lugares prontos, com 17 lugares de Key Lento a um clique (casa do Jason, lojas, oficina, salão, tatuagem, lojas de roupa, bar e mais; a lista vem do WelcomeToVice), e "Subir 3 m" para sair de um buraco ou de dentro de algo. Se o chão de um lugar longe ainda não tiver carregado e você atravessar, o menu põe você de volta lá em cima. Vale a partir da próxima versão do mod menu.

@@ -100,6 +100,7 @@ public partial class MainWindow
             mesh = await Task.Run(PcCheck.MeshShaders); // uns 100 ms, uma vez por placa e driver
             if (mesh is { } v) { _settings.MeshShaderChecks[full] = v; _settings.Save(); }
         }
+        ErrorReports.GpuMeshChecked = mesh is null ? null : mesh.Value ? "1" : "0";
         var port = PortKey;
         var game = HasFolder ? _settings.GamePath : null;
         var data = PortDataDir();
