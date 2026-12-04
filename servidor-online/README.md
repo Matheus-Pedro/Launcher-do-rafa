@@ -19,6 +19,19 @@ sai sozinho quando o jogo fecha.
 O servidor é um arquivo só (`online.py`), só com o Python 3, sem banco de dados: tudo fica na memória. Reiniciou,
 em segundos a conta volta sozinha (os launchers reconectam).
 
+## Mapa ao vivo (aba MAPA AO VIVO do painel)
+
+De onde estão as pessoas com o launcher aberto agora: um mapa-múndi com os países pintados pela quantidade de gente
+online, as cidades como bolinhas (laranja = jogando) e as listas de países e cidades. Atualiza a cada 10 segundos.
+
+- A localização sai do IP que o `/ping` já traz, numa base que fica no próprio servidor: a **DB-IP IP to City Lite**
+  (db-ip.com, licença CC BY 4.0, o crédito aparece no painel). Nenhum IP vai para outro serviço nem é gravado.
+- O painel recebe só contas: por país, e por cidade só quando ela tem 3 PCs ou mais.
+- Na primeira vez, o servidor baixa a base sozinho (~60 MB, vira ~125 MB em `DATA_DIR/geo`, no volume) e troca pela
+  do mês novo quando ela sai. Até lá o mapa diz que está preparando. Nada para configurar.
+- O desenho do mapa é o `mundo.json` (Natural Earth 1:110m, domínio público), servido em `/painel/mundo.json`.
+- `GET /api/mapa[?port=]` (com a senha ou a chave só de leitura) devolve o mesmo em JSON.
+
 ## Whiplash (aba WHIPLASH do painel)
 
 O time do Whiplash publica cada build só como código-fonte, num torrent. Na aba **WHIPLASH**: cole o magnet da build

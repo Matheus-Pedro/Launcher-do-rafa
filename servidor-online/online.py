@@ -44,6 +44,8 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
     GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
+    GET  /api/mapa[?port=]                       o mapa ao vivo (geo.py): online por país e por cidade (3 PCs ou mais), sem IP
+    GET  /painel/mundo.json                      o desenho do mapa-múndi do painel (Natural Earth, domínio público)
 
 Uso:  python3 online.py [--host 0.0.0.0] [--port 8787]
 """
@@ -66,6 +68,7 @@ from urllib.parse import parse_qs, urlparse
 import boletim
 import doacao
 import extras
+import geo
 import reportes
 import videos
 import whiplash
@@ -88,7 +91,7 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 # (resumo, reports com prints e logs, logs de erro). Não responde, não apaga, não publica nem dispara nada. Serve para
 # um assistente (ou outra ferramenta) ler os reports sem a senha do painel. Vazio = desligada.
 READ_KEY = os.environ.get("PAINEL_LEITURA_KEY", "")
-READ_ONLY_PATHS = {"/api/resumo", "/api/logs", "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/whiplash", "/api/comparar"}  # opcional: com ele, 5000 consultas por hora em vez de 60
+READ_ONLY_PATHS = {"/api/resumo", "/api/logs", "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/whiplash", "/api/comparar", "/api/mapa"}  # opcional: com ele, 5000 consultas por hora em vez de 60
 STARS_EVERY = 120
 
 lock = threading.Lock()
@@ -408,7 +411,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, reportes.mine(parse_qs(url.query).get("uid", [""])[0]))
         elif url.path.startswith("/extras/arquivo/"):
             self.send_video(extras.file_of(url.path.rsplit("/", 1)[-1]), "application/octet-stream")
-        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar", "/api/doacoes", "/api/comparar",
+        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/mundo.json", "/painel/sair", "/api/mapa", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar", "/api/doacoes", "/api/comparar",
                           "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover",
                           "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar",
                           "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/reportes/status", "/api/reportes/lido",
@@ -523,6 +526,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/painel/logo.png":
             self.send_page(200, painel_file("logo.png"), "image/png")
             return
+        if path == "/painel/mundo.json":
+            self.send_page(200, painel_file("mundo.json"), "application/json")
+            return
         if path == "/painel/sair":
             self.send_page(303, "", cookie=self.cookie("", 0), location="/painel")
             return
@@ -547,6 +553,12 @@ class Handler(BaseHTTPRequestHandler):
             days = 30
         if path == "/api/resumo":
             self.reply(200, relatorios.summary(days))
+        elif path == "/api/mapa":
+            port = q.get("port", [""])[0]
+            with lock:
+                prune(time.time())
+                people = [(v[3], v[1], v[2]) for v in seen.values() if port not in PORTS or v[1] == port]
+            self.reply(200, geo.snapshot(people))  # fora do lock: as consultas na base não seguram os pings
         elif path == "/api/mural":
             self.reply(200, {"mensagens": doacao.mural(200, admin=True), **doacao.totals()})
         elif path == "/api/comparar":
@@ -877,6 +889,7 @@ def main():
     threading.Thread(target=cleaner, daemon=True, name="cleaner").start()
     threading.Thread(target=boletim.loop, daemon=True, name="boletim").start()
     threading.Thread(target=mandy_loop, daemon=True, name="mandy").start()
+    threading.Thread(target=geo.loop, daemon=True, name="geo").start()  # a base de localização do mapa ao vivo
     try:
         relatorios.fix_first_chance()  # quedas contadas por engano (first-chance) voltam a ser partidas que deram certo
     except Exception as e:
