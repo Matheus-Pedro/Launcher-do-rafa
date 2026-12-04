@@ -844,6 +844,17 @@ def summary(days=30, limit=60):
                     closed_reasons[reason] = closed_reasons.get(reason, 0) + e["recent"]
                 continue
             errs.append(e)
+        # "fechou logo depois de abrir" por port, com os motivos que a pessoa respondeu: o Donnie tinha 59% de partidas
+        # curtas contra 39% do sixmoon com o mesmo motor (04/12), e o total junto não dizia de qual port vinha cada uma
+        closed_by_port = {}
+        for r in c.execute("""
+            SELECT h.port AS port, e.kind AS kind, COUNT(*) AS n FROM error_hits h JOIN errors e ON e.sig = h.sig
+            WHERE h.ts>=? AND e.kind LIKE 'O jogo fechou logo depois de abrir%' GROUP BY h.port, e.kind""", (since,)):
+            x = closed_by_port.setdefault(r["port"], {"total": 0, "reasons": {}})
+            x["total"] += r["n"]
+            reason = r["kind"].split(":", 1)[1].strip() if ":" in r["kind"] else ""
+            if reason:
+                x["reasons"][reason] = x["reasons"].get(reason, 0) + r["n"]
         # saúde de cada versão de cada port: funcionou (3 min ou mais), fechou logo (menos de 3 min), caiu, não abriu
         versions = [dict(r) for r in c.execute("""
             SELECT port, version, COUNT(DISTINCT pc) AS pcs, COUNT(*) AS sessions,
@@ -898,7 +909,7 @@ def summary(days=30, limit=60):
     return {"days": days, "generated": time.time(), "totals": totals, "compat": comp, "configs": configs, "modmenu": modmenu,
             "versions": versions, "daily": daily, "hourly": hourly,
             "now_hour": datetime.now(timezone(timedelta(hours=-3))).hour, "errors": errs, "closed_early_reports": closed_early,
-            "closed_early_reasons": closed_reasons, "port_names": PORT_NAMES}
+            "closed_early_reasons": closed_reasons, "closed_early_by_port": closed_by_port, "port_names": PORT_NAMES}
 
 
 def error_logs(sig):

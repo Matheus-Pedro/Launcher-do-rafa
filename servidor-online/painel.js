@@ -1028,12 +1028,20 @@ function viewErrors(rows) {
   const toggle = el("label", { class: "small muted", style: "display:inline-flex;gap:6px;align-items:center;cursor:pointer" },
     el("input", { type: "checkbox", checked: state.showKnown, onchange: ev => { state.showKnown = ev.target.checked; store.set("showKnown", state.showKnown ? "1" : "0"); render(); } }),
     "mostrar os que o launcher já reconhece (e já explica para a pessoa)");
-  const early = state.data.closed_early_reports || 0;
-  const reasons = Object.entries(state.data.closed_early_reasons || {}).sort((a, b) => b[1] - a[1]);
+  // com um port escolhido, os "fechou cedo" e os motivos só dele (o servidor novo manda por port)
+  const byPort = state.data.closed_early_by_port || null;
+  const mine = state.port !== "all" && byPort ? byPort[state.port] || { total: 0, reasons: {} } : null;
+  const early = mine ? mine.total : state.data.closed_early_reports || 0;
+  const reasons = Object.entries(mine ? mine.reasons : state.data.closed_early_reasons || {}).sort((a, b) => b[1] - a[1]);
+  const portsLine = !mine && byPort
+    ? Object.entries(byPort).sort((a, b) => b[1].total - a[1].total).slice(0, 8)
+        .map(([p, x]) => `${PORT[p]?.name || p} ${fmt(x.total)}` + (Object.keys(x.reasons).length ? ` (${Object.entries(x.reasons).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${fmt(n)}`).join(", ")})` : "")).join(" · ")
+    : "";
   const card = el("div", { class: "card" }, el("h2", { text: "ERROS" }),
     el("p", { class: "sub", text: "Iguais viram uma linha só. Clique para ver a mensagem inteira e os logs de exemplo." +
       (early ? ` (${fmt(early)} avisos de "fechou logo depois de abrir" não aparecem aqui: sem erro no log, não é erro.)` : "") }),
     reasons.length ? el("p", { class: "sub", text: "Por que fecharam cedo (o que as pessoas responderam): " + reasons.map(([r, n]) => `${r} ${fmt(n)}`).join(" · ") }) : "",
+    portsLine ? el("p", { class: "sub", text: "Fechou cedo por port: " + portsLine }) : "",
     toggle);
   if (!rows.length) { card.append(el("div", { class: "empty", text: "Nenhum erro nesse filtro." })); return card; }
   for (const e of rows) {

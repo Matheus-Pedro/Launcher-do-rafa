@@ -86,8 +86,9 @@ public static class DonnieSettings
             [("1440", "2560x1440"), ("1080to1440", "1080p → 1440p"), ("4k", "3840x2160")],
             OnlyWhenVar: "DONNIE_MENU_CONSOLE", OnlyWhenValue: "series-x"),
         new("DONNIE_MFG_UNLOCKER", "MFG Unlocker (mod, RTX 20/30)", "Mod de terceiros, não suportado pela NVIDIA. Se o jogo falhar, desligue.", OffOn),
-        new("DONNIE_LEAN", "Economizar memória", "Usa bem menos RAM (de 21 para 16 a 17 GB) com os mesmos fps. Ligue com 16 a 32 GB de RAM. Melhor com o Resizable BAR ligado.",
-            OffOn, Section: "DESEMPENHO"),
+        // os níveis do Donnie 0.1.9 (antes desta lista do donnie.exe chegar: Donnie ainda não instalado)
+        new("DONNIE_LEAN", "Economizar memória", "Menos RAM para o jogo. Automático (o padrão) escolhe pelo PC: nada com 48 GB de RAM ou mais, Baixo com placa de menos de 10 GB, Alto no resto.",
+            [("", "Automático (padrão)"), ("0", "Desligado"), ("low", "Baixo"), ("1", "Médio"), ("high", "Alto")], Section: "DESEMPENHO"),
         new("DONNIE_MOUSE_LOOK", "Mouse na câmera", "O mouse gira a câmera; botão esquerdo atira e o direito mira. As teclas mudam no F1, CONTROLES.",
             [("", "Desligado"), ("1", "Normal"), ("0.5", "Lento"), ("2", "Rápido")], Section: "CONTROLES"),
         new("DONNIE_MNK", "Mouse e teclado", "O jogo também aceita mouse e teclado; o controle continua funcionando junto.", OffOn),

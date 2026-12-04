@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧠 Donnie: "Economizar memória" no CONFIGURAR agora tem Automático (o padrão do Donnie 0.1.9, que escolhe pelo seu PC), Desligado, Baixo, Médio e Alto.
+
 - 🖱️ Botão direito num port da lista da esquerda abre as mesmas opções dos três pontinhos da biblioteca: parar ou voltar a atualizar sozinho, voltar para a versão de antes, escolher a versão, abrir a pasta do port e desinstalar.
 
 - 🔌 Port que ainda não tem nenhuma versão publicada (como um port novo logo que entra no launcher) agora mostra "ainda não tem versão publicada", em vez de "Não foi possível conectar ao GitHub. Verifique sua internet.".
