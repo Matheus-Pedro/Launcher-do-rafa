@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🧹 O VIctory xmem, que só roda no Linux, não aparece mais na lista de ports do Windows (tinha voltado a aparecer com o filtro de placa da 3.0.98).
+
 ## v3.0.99 · 04/12/2026
 
 - ⭐ O Donnie (NVIDIA e AMD) agora fica sempre no topo da lista de ports da esquerda, seja qual for o filtro de placa (TODOS, NVIDIA ou AMD).
