@@ -149,6 +149,7 @@ O Action **Release do launcher** ficou só como reserva, manual, e gera o `.exe`
 - **Compilação do mandy:** a cada 3 horas, se o `main` do mandy tem commit novo, o GitHub compila e publica `mandy-v<data>-<commit>`, com o código-fonte (GPL-3.0), o link da origem e a lista do que mudou.
 - **Backup do sixmoon:** roda a cada 3 horas, igual ao do Victory, e guarda cada versão nova como `sixmoon-<tag>`, com o código-fonte (GPL-3.0-or-later) e o link da origem.
 - **Backup do RAZDA4A XEN:** roda a cada 3 horas, confere o `main` do XEN e, se mudou, guarda a versão como `xen-<commit>`, com o código-fonte (o XEN também é GPL-3.0) e o link da origem.
+- **Backup completo do código:** a cada 6 horas, o repositório inteiro de cada port (todos os branches, todas as tags e o histórico) vira um arquivo `.bundle` do git na release `codigo-<port>`. Cada bundle tem tudo dos anteriores: branch apagado na origem continua aqui, e branch reescrito guarda o que tinha antes em `refs/antigos/<data>/`. Restaurar: `git clone --mirror <arquivo>.bundle pasta.git`. Port novo no launcher entra na lista do `backup-codigo.yml`. Feito depois que o repositório do jaxe saiu do ar (04/12/2026) com o código da versão AMD mais nova fora de todos os backups (eles baixavam o código pela tag, que apontava para o branch NVIDIA).
 
 Os quatro podem ser disparados na aba Actions ("Run workflow") e nunca viram a "latest", que fica sempre com o launcher.
 
