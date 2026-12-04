@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 📊 Donnie AMD, VIctory AMD e jaxe NVIDIA: o launcher agora lê o FPS desses ports (eles escrevem no título da janela de outro jeito). Com isso eles passam a ter FPS nas estatísticas, como os outros, e ajudam a gente a otimizar.
+
 ## v3.0.100 · 04/12/2026
 
 - 🧹 O VIctory xmem, que só roda no Linux, não aparece mais na lista de ports do Windows (tinha voltado a aparecer com o filtro de placa da 3.0.98).

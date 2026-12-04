@@ -145,7 +145,9 @@ if (-not $Versao) {
     $ultima = $tags | Where-Object { $_ -like "launcher-v*" } |
         ForEach-Object { try { [version]($_ -replace "^launcher-v", "") } catch { $null } } |
         Where-Object { $_ } | Sort-Object -Descending | Select-Object -First 1
-    if ($ultima) { $Versao = "{0}.{1}.{2}" -f $ultima.Major, $ultima.Minor, ([math]::Max($ultima.Build, 0) + 1); $Anterior = "launcher-v$ultima" }
+    # o terceiro número vai até 100: depois da 3.0.100 vem a 3.1.0 (e da 3.1.100, a 3.2.0)
+    if ($ultima -and $ultima.Build -ge 100) { $Versao = "{0}.{1}.0" -f $ultima.Major, ($ultima.Minor + 1); $Anterior = "launcher-v$ultima" }
+    elseif ($ultima) { $Versao = "{0}.{1}.{2}" -f $ultima.Major, $ultima.Minor, ([math]::Max($ultima.Build, 0) + 1); $Anterior = "launcher-v$ultima" }
     else { $Versao = "3.0.0" }
 }
 try { [version]$Versao | Out-Null } catch { Falha "Versão inválida: $Versao (use algo como 3.0.5)" }

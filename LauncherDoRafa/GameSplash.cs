@@ -190,7 +190,7 @@ public static class GameSplash
                     var g = FrameGenInTitle.Match(text.ToString());
                     found = (v, d.Success && double.TryParse(d.Groups[1].Value, System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var dv) ? dv : null,
-                        g.Success && double.TryParse(g.Groups[1].Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                        g.Success && double.TryParse((g.Groups[1].Success ? g.Groups[1] : g.Groups[2]).Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var gv) && gv > v && gv < 1000 ? gv : null);
                     return false;
                 }
@@ -201,8 +201,9 @@ public static class GameSplash
         catch { return null; }
     }
 
+    // "13 fps (frame gen 39 fps)" (Victory, sixmoon, Donnie) ou "13 native / 26 FG" (jaxe, Donnie AMD)
     private static readonly System.Text.RegularExpressions.Regex FrameGenInTitle =
-        new(@"frame\s*gen\w*\s*(\d+(?:[.,]\d+)?)\s*fps", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        new(@"frame\s*gen\w*\s*(\d+(?:[.,]\d+)?)\s*fps|native\s*/\s*(\d+(?:[.,]\d+)?)\s*FG\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static readonly System.Text.RegularExpressions.Regex DrawsInTitle =
         new(@"(\d+(?:\.\d+)?)\s*draws", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -244,8 +245,10 @@ public static class GameSplash
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInputInfo info);
 
+    // "45 fps" na maioria dos ports; a família do jaxe (VIctory AMD, Donnie AMD, jaxe NVIDIA) escreve "| donnie 45 native"
+    // (painel de 04/12: o Donnie AMD ficava sem FPS nenhum, e o VIctory AMD quase sem)
     private static readonly System.Text.RegularExpressions.Regex FpsInTitle =
-        new(@"(\d+(?:[.,]\d+)?)\s*fps\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        new(@"(\d+(?:[.,]\d+)?)\s*(?:fps|native)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static Process[] SafeProcesses(string name)
     {
