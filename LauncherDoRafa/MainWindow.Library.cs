@@ -241,8 +241,8 @@ public partial class MainWindow
         _libCovers.Clear();
         var mine = SuggestedGpu();
         var recommended = RecommendedPort();
-        // em Todos, NVIDIA e AMD: PRINCIPAIS e os que a pessoa já usou primeiro, depois o cartão MAIS PORTS (FAMÍLIA
-        // VICTORY) com o resto (aberto ou recolhido junto com a lista lateral). Em Instalados e Só backup, todos.
+        // em Todos, NVIDIA e AMD: PRINCIPAIS primeiro, depois o cartão ARQUIVADOS com os que a pessoa arquivou (aberto
+        // ou recolhido junto com a lista lateral; o port aberto agora fica na frente). Em Instalados e Só backup, todos.
         var sections = _libFilter is "all" or "nvidia" or "amd";
         var rest = new List<(string Port, bool Installed)>();
         foreach (var port in LibraryOrder())
@@ -252,7 +252,7 @@ public partial class MainWindow
             if (_libFilter == "installed" && !installed) continue;
             if (_libFilter is "nvidia" or "amd" && vendor != _libFilter && vendor != "both") continue;
             if (_libFilter == "backup" && !OnlyBackup(port)) continue;
-            if (sections && !_mainPorts.Contains(port) && port != PortKey && !installed && !_settings.PortUsedAt.ContainsKey(port))
+            if (sections && IsArchived(port) && port != PortKey)
             {
                 rest.Add((port, installed));
                 continue;
@@ -269,7 +269,7 @@ public partial class MainWindow
         SizeLibraryCovers();
     }
 
-    /// <summary>O cartão MAIS PORTS (FAMÍLIA VICTORY) da biblioteca: abre ou fecha o resto dos ports na fileira.</summary>
+    /// <summary>O cartão ARQUIVADOS da biblioteca: abre ou fecha os ports arquivados na fileira.</summary>
     private Button BuildMorePortsTile(int count)
     {
         var open = _settings.SidebarMoreOpen;
@@ -281,7 +281,7 @@ public partial class MainWindow
                 new TextBlock { Text = open ? "◂" : "▸", FontSize = 26, FontWeight = FontWeight.Black, HorizontalAlignment = HorizontalAlignment.Center, Foreground = new SolidColorBrush(Color.Parse("#FFA45C")) },
                 new TextBlock
                 {
-                    Text = T("MAIS PORTS (FAMÍLIA VICTORY)"), FontSize = 12, FontWeight = FontWeight.Black, TextAlignment = TextAlignment.Center,
+                    Text = T("ARQUIVADOS"), FontSize = 12, FontWeight = FontWeight.Black, TextAlignment = TextAlignment.Center,
                     TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse("#FF6FA6")),
                 },
                 new TextBlock
@@ -302,7 +302,7 @@ public partial class MainWindow
                 Background = new SolidColorBrush(Color.Parse("#B307020F")), Margin = new Thickness(0, 0, 0, 52), Child = text,
             },
         };
-        ToolTip.SetTip(tile, T("Os outros ports, quase todos forks do VIctory. Clique para mostrar ou esconder."));
+        ToolTip.SetTip(tile, T("Os ports que você arquivou (botão direito > Arquivar). Clique para mostrar ou esconder."));
         tile.Click += (_, _) => ToggleMorePorts();
         return tile;
     }

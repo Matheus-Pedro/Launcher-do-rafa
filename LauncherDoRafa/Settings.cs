@@ -189,15 +189,14 @@ public sealed class Settings
     /// <summary>A lista de ports da esquerda: "" todos, "nvidia" ou "amd" (só os dessa placa e os que valem para as duas).</summary>
     public string SidebarVendor { get; set; } = "";
 
-    /// <summary>MAIS PORTS (FAMÍLIA VICTORY) aberto na lista lateral e na biblioteca (começa recolhido).</summary>
+    /// <summary>ARQUIVADOS aberto na lista lateral e na biblioteca (começa recolhido).</summary>
     public bool SidebarMoreOpen { get; set; }
 
-    /// <summary>Ports que a pessoa fixou em PRINCIPAIS (botão direito no port): ficam lá seja qual for o ranking.</summary>
-    public List<string> SidebarPinned { get; set; } = new();
-    /// <summary>Ports que a pessoa mandou para MAIS PORTS (botão direito no port): não entram em PRINCIPAIS pelo ranking.</summary>
+    /// <summary>
+    /// Ports que a pessoa arquivou (botão direito > Arquivar): ficam em ARQUIVADOS; todos os outros, em PRINCIPAIS. O
+    /// nome é o de antes (os mandados para MAIS PORTS), para quem já tinha mandado algum continuar com ele arquivado.
+    /// </summary>
     public List<string> SidebarUnpinned { get; set; } = new();
-    /// <summary>Quantos ports o ranking põe em PRINCIPAIS (fora o Donnie e os fixados). 3 a 10.</summary>
-    public int SidebarMainCount { get; set; } = 5;
 
     /// <summary>
     /// O launcher já fixou o foxhound na v0.8.2 por falta do perfil do título (uma vez só: se a pessoa voltar a atualizar

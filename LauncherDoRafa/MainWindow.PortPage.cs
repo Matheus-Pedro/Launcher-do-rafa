@@ -300,16 +300,6 @@ public partial class MainWindow
             .ThenBy(x => OnlyBackup(x.p)) // os que perderam o repositório oficial (só pelo backup) depois dos que continuam
             .ThenBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
 
-    /// <summary>Quantos ports o ranking põe em PRINCIPAIS (fora o Donnie e os fixados): a escolha da pessoa, 3 a 10.</summary>
-    private int MainPortCount => Math.Clamp(_settings.SidebarMainCount, MinMainPorts, MaxMainPorts);
-    private const int MinMainPorts = 3, MaxMainPorts = 10;
-
-    /// <summary>Os principais sem dados do painel ainda (os mais jogados de 04/12).</summary>
-    private static readonly string[] DefaultMainPorts = ["nvidia", "sixmoon", "vamd", Darner.Key, "foxhound"];
-
-    /// <summary>Os ports de PRINCIPAIS (o Donnie sempre; os outros de <see cref="MainPorts"/>).</summary>
-    private HashSet<string> _mainPorts = [Donnie.Key, Donnie.AmdKey, .. DefaultMainPorts];
-
     /// <summary>O launcher conferiu que a placa principal não tem mesh shaders (RX 580, GTX 10...).</summary>
     private bool NoMeshShaders => !PreviewMode && _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var hasMesh) && !hasMesh;
 
@@ -343,53 +333,24 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// PRINCIPAIS: o Donnie (sempre, no lugar de sempre), os ports que a pessoa fixou (botão direito) e os
-    /// <see cref="MainPortCount"/> primeiros do ranking (<see cref="PopularPorts"/>: os mais jogados; dentro de PRINCIPAIS, a ordem
-    /// junta jogadores e estabilidade, <see cref="MainOrder"/>) que não estão instáveis (25% de quedas ou mais, com 50 partidas ou mais) e que a pessoa não mandou
-    /// para MAIS PORTS. Sem dados, os de sempre. O resto vai para MAIS PORTS (FAMÍLIA VICTORY), recolhido.
+    /// PRINCIPAIS: todos os ports, menos os que a pessoa arquivou (botão direito > Arquivar). Antes o ranking escolhia
+    /// 5, e fixar um port puxava outro junto (fixar o Victory NVIDIA trazia o Whiplash NVIDIA, 04/12): agora a pessoa
+    /// decide com um botão só (pedido do Rafa, 04/12). O Donnie (NVIDIA e AMD) nunca é arquivado.
     /// </summary>
     private HashSet<string> MainPorts()
     {
-        var pinned = _settings.SidebarPinned.Where(p => AllPorts.Contains(p) && !IsDonnieKey(p)).ToList();
-        var unpinned = _settings.SidebarUnpinned.ToHashSet();
-        bool Unstable(string p) => _portHealth.TryGetValue(p, out var h) && h.Sessions >= 50 && h.Rate >= 0.25;
-        var hasData = _portPlayers.Count > 0 || _portHealth.Values.Any(h => h.Sessions >= 50);
-        var candidates = hasData
-            ? PopularPorts().Where(p => !Unstable(p) && (PlayersOf(p) > 0 || SessionsOf(p) > 0))
-            : DefaultMainPorts.Where(AllPorts.Contains);
-        var picked = candidates.Where(p => !pinned.Contains(p) && !unpinned.Contains(p)).Take(MainPortCount).ToList();
-        foreach (var p in DefaultMainPorts) // pouco dado no painel: completa com os de sempre
-            if (picked.Count < MainPortCount && AllPorts.Contains(p) && !picked.Contains(p) && !pinned.Contains(p) && !unpinned.Contains(p)) picked.Add(p);
-        // numa placa sem mesh shaders, o Old Wolf (o port feito para ela) fica entre os principais
-        if (NoMeshShaders && AllPorts.Contains(OldWolf.Key) && !unpinned.Contains(OldWolf.Key) && !picked.Contains(OldWolf.Key)) picked.Insert(0, OldWolf.Key);
-        return [Donnie.Key, Donnie.AmdKey, .. pinned, .. picked];
+        var archived = _settings.SidebarUnpinned.ToHashSet();
+        return [Donnie.Key, Donnie.AmdKey, .. AllPorts.Where(p => !IsDonnieKey(p) && !archived.Contains(p))];
     }
 
-    /// <summary>Fixa o port em PRINCIPAIS, manda para MAIS PORTS ou volta ao automático (null).</summary>
-    private void SetSidebarPlace(string port, bool? main)
+    /// <summary>O port está em ARQUIVADOS (o Donnie nunca).</summary>
+    private bool IsArchived(string port) => !IsDonnieKey(port) && _settings.SidebarUnpinned.Contains(port);
+
+    /// <summary>Arquiva o port (vai para ARQUIVADOS, recolhido) ou o devolve para PRINCIPAIS.</summary>
+    private void SetArchived(string port, bool archived)
     {
-        _settings.SidebarPinned.Remove(port);
         _settings.SidebarUnpinned.Remove(port);
-        if (main == true) _settings.SidebarPinned.Add(port);
-        else if (main == false) _settings.SidebarUnpinned.Add(port);
-        _settings.Save();
-        RefreshSidebarPlaces();
-    }
-
-    /// <summary>Muda quantos ports o ranking põe em PRINCIPAIS.</summary>
-    private void SetMainPortCount(int count)
-    {
-        _settings.SidebarMainCount = Math.Clamp(count, MinMainPorts, MaxMainPorts);
-        _settings.Save();
-        RefreshSidebarPlaces();
-    }
-
-    /// <summary>Volta PRINCIPAIS ao automático: sem fixados, sem mandados para MAIS PORTS e com 5 do ranking.</summary>
-    private void ResetSidebarPlaces()
-    {
-        _settings.SidebarPinned.Clear();
-        _settings.SidebarUnpinned.Clear();
-        _settings.SidebarMainCount = 5;
+        if (archived) _settings.SidebarUnpinned.Add(port);
         _settings.Save();
         RefreshSidebarPlaces();
     }
@@ -401,34 +362,16 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// As opções de PRINCIPAIS do botão direito (e do "⋯" da biblioteca): fixar, mandar para MAIS PORTS, quantos
-    /// entram pelo ranking e voltar ao automático. O Donnie não tem: ele fica sempre no topo.
+    /// A opção do botão direito (e do "⋯" da biblioteca): Arquivar, ou Desarquivar quem já está em ARQUIVADOS. O Donnie
+    /// não tem: ele fica sempre no topo.
     /// </summary>
     private void AddSidebarPlaceItems(StackPanel box, string port, Flyout fly)
     {
         if (IsDonnieKey(port)) return;
-        var pinned = _settings.SidebarPinned.Contains(port);
-        var unpinned = _settings.SidebarUnpinned.Contains(port);
-        var isMain = _mainPorts.Contains(port);
-        box.Children.Add(new TextBlock
-        {
-            Text = pinned ? T("📌 Fixado em PRINCIPAIS") : unpinned ? T("Você mandou para MAIS PORTS")
-                : isMain ? T("Em PRINCIPAIS pelo ranking (jogadores e estabilidade)") : T("Em MAIS PORTS pelo ranking (jogadores e estabilidade)"),
-            FontSize = 10, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")), Margin = new Thickness(10, 2, 10, 2), TextWrapping = TextWrapping.Wrap,
-        });
-        if (!pinned)
-            box.Children.Add(MenuItem(T("📌 Fixar em PRINCIPAIS"), () => { fly.Hide(); SetSidebarPlace(port, true); }));
-        if (!unpinned && (isMain || pinned))
-            box.Children.Add(MenuItem(T("Mandar para MAIS PORTS"), () => { fly.Hide(); SetSidebarPlace(port, false); }));
-        if (pinned || unpinned)
-            box.Children.Add(MenuItem(T("Deixar o ranking decidir"), () => { fly.Hide(); SetSidebarPlace(port, null); }));
-        var n = MainPortCount;
-        if (n < MaxMainPorts)
-            box.Children.Add(MenuItem(F("Mais ports em PRINCIPAIS ({0} → {1})", n, n + 1), () => { fly.Hide(); SetMainPortCount(n + 1); }));
-        if (n > MinMainPorts)
-            box.Children.Add(MenuItem(F("Menos ports em PRINCIPAIS ({0} → {1})", n, n - 1), () => { fly.Hide(); SetMainPortCount(n - 1); }));
-        if (_settings.SidebarPinned.Count > 0 || _settings.SidebarUnpinned.Count > 0 || n != 5)
-            box.Children.Add(MenuItem(T("Voltar PRINCIPAIS ao automático"), () => { fly.Hide(); ResetSidebarPlaces(); }));
+        var archived = _settings.SidebarUnpinned.Contains(port);
+        box.Children.Add(archived
+            ? MenuItem(T("📤 Desarquivar (voltar para PRINCIPAIS)"), () => { fly.Hide(); SetArchived(port, false); })
+            : MenuItem(T("🗄️ Arquivar"), () => { fly.Hide(); SetArchived(port, true); }));
         box.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.Parse("#1FFFFFFF")), Margin = new Thickness(6, 4) });
     }
 
@@ -436,7 +379,7 @@ public partial class MainWindow
     private Border? _moreHeader;
     private TextBlock? _moreHeaderText;
 
-    /// <summary>Os títulos PRINCIPAIS e MAIS PORTS (FAMÍLIA VICTORY) da lista (feitos uma vez).</summary>
+    /// <summary>Os títulos PRINCIPAIS e ARQUIVADOS da lista (feitos uma vez).</summary>
     private void MakeSidebarHeaders()
     {
         if (_mainHeader is not null) return;
@@ -448,23 +391,18 @@ public partial class MainWindow
         _mainHeader = new Border { Classes = { "navlabel" }, Margin = new Thickness(8, 8, 4, 2), Child = Label(T("PRINCIPAIS")) };
         _moreHeaderText = Label("");
         _moreHeaderText.Foreground = new SolidColorBrush(Color.Parse("#B3FF7AA2"));
-        var family = Label(T("família VIctory"));
-        family.FontSize = 9;
-        family.FontWeight = FontWeight.SemiBold;
-        family.LetterSpacing = 0.4;
-        family.Margin = new Thickness(11, 0, 0, 0);
         var more = new Button
         {
             Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0, 2), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-            Content = new StackPanel { Children = { _moreHeaderText, family } },
+            Content = _moreHeaderText,
         };
-        ToolTip.SetTip(more, T("Os outros ports, quase todos forks do VIctory. Clique para mostrar ou esconder."));
+        ToolTip.SetTip(more, T("Os ports que você arquivou (botão direito > Arquivar). Clique para mostrar ou esconder."));
         more.Click += (_, _) => ToggleMorePorts();
         _moreHeader = new Border { Classes = { "navlabel" }, Margin = new Thickness(8, 10, 4, 2), Child = more };
     }
 
-    /// <summary>Abre ou fecha MAIS PORTS (na lista e na biblioteca) e guarda a escolha.</summary>
+    /// <summary>Abre ou fecha ARQUIVADOS (na lista e na biblioteca) e guarda a escolha.</summary>
     private void ToggleMorePorts()
     {
         _settings.SidebarMoreOpen = !_settings.SidebarMoreOpen;
@@ -474,22 +412,22 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// A barra lateral: o Donnie, PRINCIPAIS e MAIS PORTS (FAMÍLIA VICTORY), cada parte do mais estável para o menos
+    /// A barra lateral: o Donnie, PRINCIPAIS e ARQUIVADOS, cada parte do mais estável para o menos
     /// (os mesmos botões, só mudam de lugar).
     /// </summary>
     private void SortSidebarPorts()
     {
         if (_cards.Count == 0 || _cards.Values.First().Button.Parent is not StackPanel list) return;
         MakeSidebarHeaders();
-        _mainPorts = MainPorts();
+        var main = MainPorts();
         var ranked = RankedPorts().Where(_cards.ContainsKey).ToList();
         var wanted = new List<Control>();
         wanted.AddRange(ranked.Where(p => p is Donnie.Key or Donnie.AmdKey).Select(p => _cards[p].Button));
         wanted.Add(_mainHeader!);
         // PRINCIPAIS na ordem do ranking (jogadores e estabilidade), os fixados junto, cada um no lugar dele
-        wanted.AddRange(MainOrder(_mainPorts.Where(p => !IsDonnieKey(p) && _cards.ContainsKey(p))).Select(p => _cards[p].Button));
+        wanted.AddRange(MainOrder(main.Where(p => !IsDonnieKey(p) && _cards.ContainsKey(p))).Select(p => _cards[p].Button));
         wanted.Add(_moreHeader!);
-        wanted.AddRange(ranked.Where(p => !_mainPorts.Contains(p)).Select(p => _cards[p].Button));
+        wanted.AddRange(ranked.Where(IsArchived).Select(p => _cards[p].Button));
         // os botões fora da ordem (o xmem no Windows, escondido) ficam no fim, como estavam
         wanted.AddRange(list.Children.OfType<Button>().Where(b => !wanted.Contains(b)));
         ApplySidebarVendor();
@@ -513,14 +451,14 @@ public partial class MainWindow
         {
             // só os ports deste sistema (no Windows, o xmem, que é de Linux, voltou a aparecer com o filtro novo da 3.0.98)
             var shown = AllPorts.Contains(port) && ByCard(port);
-            var inMore = !_mainPorts.Contains(port);
+            var inMore = IsArchived(port);
             if (shown && inMore) more++;
-            // em MAIS PORTS recolhido, só o port aberto agora continua à vista
+            // em ARQUIVADOS recolhido, só o port aberto agora continua à vista
             card.Button.IsVisible = shown && (!inMore || open || port == PortKey);
         }
         if (_moreHeaderText is not null && _moreHeader is not null)
         {
-            _moreHeaderText.Text = (open ? "▾ " : "▸ ") + T("MAIS PORTS") + $" · {more}";
+            _moreHeaderText.Text = (open ? "▾ " : "▸ ") + T("ARQUIVADOS") + $" · {more}";
             _moreHeader.IsVisible = more > 0;
         }
         SidebarVendorText.Text = want switch { "nvidia" => "NVIDIA ▾", "amd" => "AMD ▾", _ => T("TODOS ▾") };
