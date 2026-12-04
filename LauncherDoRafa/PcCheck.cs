@@ -42,7 +42,7 @@ public static class PcCheck
             : meshShaders switch
         {
             false => new PcItem("mesh", PcItem.Bad, Tr.T("Placa sem mesh shaders"),
-                Tr.F("A {0} não tem mesh shaders, que o jogo usa para desenhar o mundo (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga). Neste port o jogo abre, mas a cidade não aparece ou ele cai. O Old Wolf (em MAIS PORTS) foi feito para essas placas.", gpuName.Length > 0 ? gpuName : Tr.T("sua placa")),
+                Tr.F("A {0} não tem mesh shaders, que o jogo usa para desenhar o mundo (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga). Neste port o jogo abre, mas a cidade não aparece ou ele cai. O Old Wolf foi feito para essas placas.", gpuName.Length > 0 ? gpuName : Tr.T("sua placa")),
                 FixAction.ChangePort, Tr.T("TROCAR PARA O OLD WOLF")),
             true => new PcItem("mesh", PcItem.Ok, Tr.T("Placa compatível"), Tr.F("A {0} tem mesh shaders.", gpuName)),
             _ => new PcItem("mesh", PcItem.Ok, Tr.T("Placa"), gpuName.Length > 0 ? gpuName : Tr.T("Não deu para conferir a placa.")),

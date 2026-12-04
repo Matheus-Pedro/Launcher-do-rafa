@@ -9,11 +9,13 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
-- 🏖️ Port novo: SandBar (em teste, em MAIS PORTS), para placas NVIDIA RTX 30 ou mais novas com Resizable BAR ligada e Windows 11 24H2: ele põe a memória do jogo direto na placa de vídeo, em vez de copiar a cada quadro. Sem isso ele roda igual, só um pouco mais lento. Tem DLSS, geração de quadros e o menu F1, e dá para ligar o MOD MENU (LDR Menu) nele, como nos outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles.
+- 🏖️ Port novo: SandBar (em teste), para placas NVIDIA RTX 30 ou mais novas com Resizable BAR ligada e Windows 11 24H2: ele põe a memória do jogo direto na placa de vídeo, em vez de copiar a cada quadro. Sem isso ele roda igual, só um pouco mais lento. Tem DLSS, geração de quadros e o menu F1, e dá para ligar o MOD MENU (LDR Menu) nele, como nos outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto no zip deles.
 
 - ⚡ Geração de quadros: nas placas que não fazem a do DLSS (RTX 20 e 30, GTX e AMD), o launcher agora troca sozinho para a do FSR 3 (2x) antes de abrir o Victory NVIDIA, o sixmoon, o Donnie, o Darner e o SandBar. Antes, com "DLSS" escolhido, ela ficava desligada e o FPS continuava nativo.
 
 - 🗂️ Quando um arquivo .rpf do jogo está corrompido (todo port cai no mesmo carregamento), o launcher agora diz qual é o arquivo para copiar de novo.
+
+- 🗄️ Lista da esquerda mais simples: todos os ports ficam em PRINCIPAIS, e o botão direito tem uma opção só, Arquivar. O port arquivado vai para ARQUIVADOS (recolhido, um clique mostra), e Desarquivar traz de volta. Some o fixar, o mandar para MAIS PORTS e o mais/menos ports. Antes, fixar um port puxava outro junto para PRINCIPAIS (fixar o Victory NVIDIA trazia o Whiplash NVIDIA). Quem já tinha mandado algum port para MAIS PORTS encontra ele em ARQUIVADOS.
 
 ## v3.1.6 · 04/12/2026
 
