@@ -196,6 +196,11 @@ public sealed class Settings
     /// sozinho em VERSÕES ou escolher outra versão, fica a escolha dela).
     /// </summary>
     public bool FoxhoundNoProfilePinned { get; set; }
+
+    /// <summary>O BLAKE3 do executável do jogo (o perfil do foxhound nomeia o executável por ele) e o tamanho|data do
+    /// arquivo quando foi calculado: só recalcula se o arquivo mudar.</summary>
+    public string? FoxhoundExeBlake3 { get; set; }
+    public string? FoxhoundExeStamp { get; set; }
     /// <summary>
     /// O "preparar antes de jogar" já foi pedido para esta pasta e port ("versão|placas e drivers"): uma vez só por
     /// versão e driver, mesmo que tenha dado erro ou sido parado (sem isso, voltava a cada JOGAR).

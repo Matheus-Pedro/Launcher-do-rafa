@@ -475,8 +475,12 @@ public partial class MainWindow : Window
         // foxhound sem o perfil do título: fica na v0.8.2 do backup do launcher, a última com os dados do jogo dentro
         // (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). Uma vez só; depois vale o que a pessoa
         // escolher em VERSÕES. Com o perfil, segue a mais nova.
+        // O perfil do título feito pelo launcher (FoxhoundProfile): fica instalado para as versões novas que a pessoa
+        // escolher em VERSÕES. Não tira ninguém da 0.8.2.
+        if (IsFoxhound && HasFolder && !PreviewMode)
+            await FoxhoundProfile.EnsureAsync(_cfg, _settings, _settings.GamePath, _cts.Token);
         if (IsFoxhound && !_settings.FoxhoundNoProfilePinned && PinnedTag is null && HasFolder && !PreviewMode
-            && !Foxhound.HasTitleProfile(_settings.GamePath))
+            && !Foxhound.HasTitleProfile(_settings.GamePath, official: true))
         {
             _settings.PinnedVersion[_settings.Gpu] = Foxhound.NoProfileTag;
             _settings.FoxhoundNoProfilePinned = true;
@@ -528,9 +532,9 @@ public partial class MainWindow : Window
         // da 0.8.3 sumiram (a equipe dele apagou as releases): atualizando, não daria mais para voltar.
         if (IsFoxhound && PinnedTag is null && _latest is { } fnew && Foxhound.NeedsTitleProfile(fnew.Tag)
             && Installed?.Tag is { Length: > 0 } fold && !Foxhound.NeedsTitleProfile(fold) && ResolveLaunchExe() != null
-            && !Foxhound.HasTitleProfile(_settings.GamePath))
+            && !Foxhound.HasTitleProfile(_settings.GamePath, official: true))
         {
-            SetReady(F("O launcher manteve a sua {0} do foxhound, que já tem tudo dentro. A {1} pede o perfil do título (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte, e as versões de antes dela não estão mais para baixar. Para atualizar mesmo assim: VERSÕES.", fold, fnew.Tag));
+            SetReady(F("O launcher manteve a sua {0} do foxhound, que funciona e já tem tudo dentro. Para usar a {1}: VERSÕES (o launcher já instalou o perfil do título que ela pede, feito por nós e ainda em teste).", fold, fnew.Tag));
             return;
         }
         await InstallAsync();
