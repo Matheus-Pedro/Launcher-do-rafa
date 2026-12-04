@@ -40,6 +40,7 @@ const store = {
 };
 // as seções do menu: o título da página e o grupo; quais filtros valem em cada uma (os outros somem, para não enganar)
 const TABS = {
+  mapa: { title: "Mapa ao vivo", group: "AO VIVO", port: true },
   geral: { title: "Visão geral", group: "DESEMPENHO", port: true },
   compat: { title: "Compatibilidade", group: "DESEMPENHO", port: true, search: true },
   configs: { title: "Configurações", group: "DESEMPENHO", port: true, search: true },
@@ -223,7 +224,7 @@ function render() {
   const views = { geral: () => viewGeral(d, versions, errors), compat: () => viewCompat(compat), configs: () => viewConfigs(configs),
                   versoes: () => [viewVersions(versions), viewCompare(versions)], erros: () => viewErrors(errors),
                   modmenu: () => viewModMenu(mmGroups, mmFaults, mmExtra), mural: () => [viewReceipts(), viewMural()], videos: () => viewVideos(), extras: () => viewExtras(),
-                  reports: () => viewReports(), whiplash: () => viewWhiplash() };
+                  reports: () => viewReports(), whiplash: () => viewWhiplash(), mapa: () => viewMapa() };
   document.getElementById("main").replaceChildren(...[].concat((views[state.tab] || views.geral)()));
 }
 
@@ -248,6 +249,108 @@ function renderShell() {
   btn.setAttribute("aria-label", `Port: ${state.port === "all" ? "todos" : p.name} (trocar)`);
   document.getElementById("portPick").hidden = !meta.port;
   document.getElementById("search").hidden = !meta.search;
+}
+
+/**
+ * Mapa ao vivo: de onde estão as pessoas com o launcher aberto agora (/api/mapa, a cada 10 s enquanto a aba está
+ * aberta). O servidor manda só contas: por país, e por cidade quando ela tem 3 PCs ou mais. O mapa-múndi vem de
+ * /painel/mundo.json (Natural Earth), em projeção equirretangular: x = (lon + 180) * k, y = (top - lat) * k.
+ */
+let mundo = null;
+function viewMapa() {
+  const kpis = el("div", { class: "grid kpis" });
+  const mapBox = el("div", { class: "map-wrap" }, el("p", { class: "small muted", text: "Carregando o mapa…" }));
+  const status = el("p", { class: "small muted" });
+  const list = el("div", {});
+  const cities = el("div", {});
+  const legend = el("div", { class: "map-legend" },
+    el("span", {}, "países:", el("span", { class: "map-scale" }), "mais gente online"),
+    el("span", {}, el("i", { style: "background:rgba(255,42,109,.35);border:1px solid var(--pink)" }), "cidade (o tamanho é quantos online)"),
+    el("span", {}, el("i", { style: "background:var(--orange)" }), "jogando agora"));
+  const page = [kpis,
+    el("section", { class: "card" }, el("h2", { text: "AGORA, NO MUNDO" }),
+      el("p", { class: "sub", text: "Quem está com o launcher aberto neste momento, pela localização aproximada da internet de cada um. Atualiza sozinho a cada 10 segundos. Cidade só aparece com 3 PCs ou mais; com menos, a pessoa conta só no país." }),
+      mapBox, legend, status),
+    el("div", { class: "grid two", style: "margin-top:16px" },
+      el("section", { class: "card" }, el("h2", { text: "PAÍSES" }), list),
+      el("section", { class: "card" }, el("h2", { text: "CIDADES NO MAPA" }), cities))];
+  const kpi = (v, l, extra, tone) => el("div", { class: "card kpi t-" + (tone || "plain") }, el("div", { class: "v", text: v }), el("div", { class: "l", text: l }), extra ? el("div", { class: "d muted", text: extra }) : null);
+  const flag = cc => /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map(c => 0x1F1A5 + c.charCodeAt(0))) : "🌐";
+  const svgEl = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const topPorts = ports => Object.entries(ports || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${PORT[k]?.name || k} ${fmt(n)}`).join(" · ");
+
+  function draw(d) {
+    const online = d.paises.reduce((a, c) => a + c.online, 0), playing = d.paises.reduce((a, c) => a + c.jogando, 0);
+    document.getElementById("c-mapa").textContent = d.paises.length || "";
+    const fora = d.paises.filter(c => c.cc !== "BR").reduce((a, c) => a + c.online, 0);
+    kpis.replaceChildren(
+      kpi(fmt(online), "online no mapa", d.sem_local ? `+ ${fmt(d.sem_local)} sem local conhecido` : null, "brand"),
+      kpi(fmt(playing), "jogando agora", null, "brand"),
+      kpi(fmt(d.paises.length), "países", online ? `${pct(fora, online)}% fora do Brasil` : null),
+      kpi(fmt(d.cidades.length), "cidades no mapa", d.cidades_escondidas ? `+ ${fmt(d.cidades_escondidas)} com menos de ${d.min_cidade} PCs (só no país)` : null));
+    if (!d.pronto) status.textContent = d.erro ? `A base de localização ainda não está pronta: ${d.erro}` : "Preparando a base de localização (o servidor baixa uma vez, uns 60 MB)… o mapa enche sozinho quando ela chegar.";
+    else status.textContent = `Localização por IP: ${d.fonte} (base de ${d.mes || "?"}). Mapa: Natural Earth. Nenhum IP sai do servidor nem é guardado.`;
+    if (!mundo) return;
+    const byCc = Object.fromEntries(d.paises.map(c => [c.cc, c]));
+    const max = Math.max(1, ...d.paises.map(c => c.online));
+    const svg = svgEl("svg", { viewBox: `0 0 ${mundo.w} ${mundo.h}`, role: "img", "aria-label": `Mapa: ${fmt(online)} online em ${d.paises.length} países` });
+    for (const p of mundo.paises) {
+      const c = byCc[p.cc];
+      const path = svgEl("path", { d: p.d, class: "map-land" + (c ? " on" : "") });
+      if (c) {
+        const t = Math.log(1 + c.online) / Math.log(1 + max); // escala log: o Brasil não apaga os outros
+        path.style.fill = `color-mix(in srgb, #ff2a6d ${Math.round(18 + 82 * t)}%, #2a1d40)`;
+        path.addEventListener("pointermove", ev => showTip(ev, [el("div", {}, el("span", { class: "flag", text: flag(c.cc) }), el("b", { text: c.nome })),
+          el("div", { text: `${fmt(c.online)} online · ${fmt(c.jogando)} jogando` }), el("div", { class: "muted small", text: topPorts(c.ports) })]));
+        path.addEventListener("pointerleave", hideTip);
+      }
+      svg.append(path);
+    }
+    const maxCity = Math.max(1, ...d.cidades.map(t => t.online));
+    for (const t of [...d.cidades].sort((a, b) => b.online - a.online)) { // as grandes por baixo, as pequenas por cima
+      const x = (t.lon + 180) * mundo.k, y = (mundo.top - t.lat) * mundo.k;
+      const r = 2.2 + 9 * Math.sqrt(t.online / maxCity);
+      const g = svgEl("g", {});
+      const dot = svgEl("circle", { cx: x, cy: y, r, class: "map-city" });
+      g.append(dot);
+      if (t.jogando > 0) {
+        const rp = Math.max(1.4, r * Math.sqrt(t.jogando / t.online));
+        g.append(svgEl("circle", { cx: x, cy: y, r: rp, class: "map-play" }), svgEl("circle", { cx: x, cy: y, r: rp, class: "map-pulse" }));
+      }
+      dot.addEventListener("pointermove", ev => showTip(ev, [el("div", {}, el("span", { class: "flag", text: flag(t.cc) }), el("b", { text: t.cidade })),
+        el("div", { class: "muted small", text: t.estado || "" }), el("div", { text: `${fmt(t.online)} online · ${fmt(t.jogando)} jogando` })]));
+      dot.addEventListener("pointerleave", hideTip);
+      svg.append(g);
+    }
+    mapBox.replaceChildren(svg);
+    list.replaceChildren(d.paises.length ? el("div", { class: "tablewrap" }, el("table", { class: "zebra" },
+      el("thead", {}, el("tr", {}, el("th", { text: "PAÍS" }), el("th", { class: "n", text: "ONLINE" }), el("th", { class: "n", text: "JOGANDO" }), el("th", { text: "PORTS MAIS USADOS" }))),
+      el("tbody", {}, d.paises.map(c => el("tr", {}, el("td", {}, el("span", { class: "flag", text: flag(c.cc) }), c.nome || c.cc),
+        el("td", { class: "n", text: fmt(c.online) }), el("td", { class: "n", text: fmt(c.jogando) }), el("td", { class: "small muted", text: topPorts(c.ports) }))))))
+      : el("p", { class: "small muted", text: "Ninguém online com local conhecido agora." }));
+    cities.replaceChildren(d.cidades.length ? el("div", { class: "tablewrap" }, el("table", { class: "zebra" },
+      el("thead", {}, el("tr", {}, el("th", { text: "CIDADE" }), el("th", { class: "n", text: "ONLINE" }), el("th", { class: "n", text: "JOGANDO" }))),
+      el("tbody", {}, d.cidades.map(t => el("tr", {}, el("td", {}, el("span", { class: "flag", text: flag(t.cc) }), t.cidade, t.estado ? el("span", { class: "muted small", text: ` · ${t.estado}` }) : null),
+        el("td", { class: "n", text: fmt(t.online) }), el("td", { class: "n", text: fmt(t.jogando) }))))))
+      : el("p", { class: "small muted", text: `Nenhuma cidade com ${d.min_cidade || 3} PCs ou mais agora.` }));
+  }
+
+  let last = null;
+  const refresh = async () => {
+    try {
+      if (!mundo) mundo = await fetch("/painel/mundo.json", { credentials: "same-origin" }).then(r => r.json());
+      const port = state.port === "all" ? "" : state.port;
+      const r = await fetch(`/api/mapa?port=${encodeURIComponent(port)}`, { credentials: "same-origin", cache: "no-store" });
+      if (r.status === 403) { location.href = "/painel"; return; }
+      last = await r.json();
+      draw(last);
+    } catch {
+      status.textContent = "Não deu para carregar o mapa agora; tento de novo em 10 segundos.";
+    }
+  };
+  refresh();
+  const timer = setInterval(() => { if (state.tab !== "mapa" || !document.body.contains(mapBox)) clearInterval(timer); else if (!document.hidden) refresh(); }, 10000);
+  return page;
 }
 
 /** Whiplash: colar o magnet da build nova e compilar (o GitHub baixa, compila e publica), e o que já saiu. */
