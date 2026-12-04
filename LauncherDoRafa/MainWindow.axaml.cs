@@ -475,6 +475,19 @@ public partial class MainWindow : Window
         // foxhound sem o perfil do título: fica na v0.8.2 do backup do launcher, a última com os dados do jogo dentro
         // (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). Uma vez só; depois vale o que a pessoa
         // escolher em VERSÕES. Com o perfil, segue a mais nova.
+        // O perfil do título feito pelo launcher (FoxhoundProfile, com a liberação da equipe do foxhound): instalado, o
+        // foxhound mais novo tem tudo de novo, e quem o launcher tinha fixado na 0.8.2 volta a atualizar sozinho. Se o
+        // pacote do backup tirar o perfil, o bloco de baixo fixa na 0.8.2 de novo.
+        if (IsFoxhound && HasFolder && !PreviewMode)
+        {
+            await FoxhoundProfile.EnsureAsync(_cfg, _settings, _settings.GamePath, _cts.Token);
+            if (_settings.FoxhoundNoProfilePinned && PinnedTag == Foxhound.NoProfileTag && FoxhoundProfile.OursInstalled())
+            {
+                _settings.PinnedVersion.Remove(_settings.Gpu);
+                _settings.FoxhoundNoProfilePinned = false;
+                _settings.Save();
+            }
+        }
         if (IsFoxhound && !_settings.FoxhoundNoProfilePinned && PinnedTag is null && HasFolder && !PreviewMode
             && !Foxhound.HasTitleProfile(_settings.GamePath))
         {
