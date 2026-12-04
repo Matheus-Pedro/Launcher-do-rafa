@@ -1,0 +1,221 @@
+# Compila o Old Wolf (github.com/bymsec/victory-rx580) para o launcher.
+#
+# O Old Wolf é um fork do VIctory (sobre o de Simo, @Nharzallah) feito para placas sem mesh shaders, como a RX 580 8 GB.
+# Ele publica um zip com o victory.exe compilado no PC do autor, um launcher .NET próprio, um mod menu .NET e um
+# ScriptHook com trainer. Aqui o GitHub compila só o victory.exe, do código publicado no repositório deles, do jeito que o
+# README ensina ("cargo build --release -p victory", com --locked), e publica uma release "oldwolf-<tag deles>" (não vira
+# a "latest" do launcher). O launcher abre o victory.exe direto, com os mesmos ajustes do rx580\run_rx580.ps1 deles.
+#
+# - O pacote tem o victory.exe, a pasta rx580 (as listas de passes do skip, texto) e a pasta D3D12 com o D3D12Core.dll do
+#   Agility SDK 1.620.2 da Microsoft (o D3D12SDKVersion = 620 que o apps\victory\src\agility.rs deles pede), baixado do
+#   nuget.org e conferido pelo SHA-256. Não leva o OldWolf.exe, o mod menu .NET nem o ScriptHook do zip deles.
+# - O Old Wolf é GPL-3.0: cada release leva o código-fonte daquele commit e o link da origem. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura (sem permissão de escrever neste repositório); a release
+# é publicada por outro job, a partir do pacote pronto. Assim um commit ruim lá não consegue mexer nas releases daqui.
+#
+# Roda a cada 3 horas e à mão. Automático: a release mais nova deles (a tag que o autor publicou), se ainda não virou
+# release aqui. À mão (com "ref"): compila o que foi pedido (commit, tag ou branch).
+# Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
+name: Compilar o Old Wolf
+
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, tag ou branch do Old Wolf (vazio = a release mais nova deles)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se essa versão já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: bymsec/victory-rx580
+  PREFIX: oldwolf-
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-}"
+          if [ -z "$ref" ]; then
+            # a release mais nova que o autor publicou (a tag dela)
+            ref=$(gh api "repos/$UPSTREAM/releases/latest" -q .tag_name)
+            name="$ref"
+          else
+            name=""
+          fi
+          json=$(gh api "repos/$UPSTREAM/commits/$ref")
+          sha=$(echo "$json" | jq -r .sha)
+          if [ -z "$name" ]; then
+            date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+            name="v$date-${sha:0:7}"
+          fi
+          # só letras, números, ponto, hífen e sublinhado na tag daqui
+          case "$name" in *[!A-Za-z0-9._-]*) echo "nome de versão estranho: $name"; exit 1;; esac
+          tag="${PREFIX}$name"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o Old Wolf
+        uses: actions/checkout@v4
+        with:
+          repository: bymsec/victory-rx580
+          ref: ${{ needs.check.outputs.sha }}
+          path: oldwolf
+          persist-credentials: false
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            oldwolf/target
+          key: oldwolf-cargo-${{ hashFiles('oldwolf/Cargo.lock', 'oldwolf/rust-toolchain.toml') }}
+          restore-keys: oldwolf-cargo-
+
+      - name: Compilar (release, como o README deles)
+        shell: pwsh
+        working-directory: oldwolf
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo build --locked --release -p victory
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $src = "oldwolf"; $out = "pkg"
+          New-Item -ItemType Directory -Force "$out\D3D12", "$out\rx580\skip" | Out-Null
+          Copy-Item "$src\target\release\victory.exe" "$out\victory.exe"
+          Copy-Item "$src\rx580\skip\*.txt" "$out\rx580\skip\"
+          Copy-Item "$src\LICENSE", "$src\README.md" $out
+          # o D3D12 Agility SDK 1.620.2 (Microsoft, redistribuível): o agility.rs deles pede o D3D12SDKVersion 620
+          $nupkg = "agility.nupkg"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.620.2/microsoft.direct3d.d3d12.1.620.2.nupkg" -OutFile $nupkg
+          if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne "70489669C2BBEAF318B62D72B0AC3E753D521387BFC848C9763791C4E920BFCC") { throw "o pacote do Agility SDK não confere" }
+          Expand-Archive $nupkg -DestinationPath agility
+          if ((Get-FileHash "agility\build\native\bin\x64\D3D12Core.dll" -Algorithm SHA256).Hash -ne "70A6D47D335B4A15180544C01A35B84474522A369DC582D85FE057313A3AEAA0") { throw "o D3D12Core.dll não confere" }
+          Copy-Item "agility\build\native\bin\x64\D3D12Core.dll" "$out\D3D12\"
+          Copy-Item "agility\LICENSE.txt" "$out\D3D12\LICENSE-Agility-SDK.txt"
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
+          github.com/bymsec/victory-rx580, commit ${{ needs.check.outputs.sha }} (cargo build --locked --release -p victory).
+          O Old Wolf é GPL-3.0 (LICENSE). O código-fonte deste commit está na release.
+          D3D12: o D3D12Core.dll do Agility SDK 1.620.2 da Microsoft (redistribuível; licença em D3D12\LICENSE-Agility-SDK.txt).
+          Não inclui o OldWolf.exe, o mod menu .NET nem o ScriptHook do zip deles: o Launcher do Rafa abre o victory.exe direto.
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "oldwolf-win64.zip" -CompressionLevel Optimal
+          Get-Item oldwolf-win64.zip | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oldwolf-win64
+          path: oldwolf-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: oldwolf-win64
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "$TAG-source.zip"
+          sha256sum oldwolf-win64.zip "$TAG-source.zip" > SHA256SUMS.txt
+          # as notas da release deles (o que mudou), quando a tag é uma release deles
+          changes=$(gh api "repos/$UPSTREAM/releases/tags/${TAG#$PREFIX}" -q .body 2>/dev/null | head -n 40 || true)
+          if [ -z "$changes" ]; then
+            changes=$(gh api "repos/$UPSTREAM/commits?sha=$SHA&per_page=10" \
+              -q '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' | sed 's/^/- /' | head -n 8)
+          fi
+          {
+            echo "## O que mudou no Old Wolf"
+            echo "$changes"
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
+            echo "> do [Old Wolf](https://github.com/$UPSTREAM). Só o victory.exe, compilado do código deles sem mudanças"
+            echo "> (cargo build --locked --release -p victory), com o D3D12 Agility SDK 1.620.2 da Microsoft."
+            echo "> O Old Wolf é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
+            echo "> o código-fonte deste commit está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" oldwolf-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" oldwolf-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              --title "Old Wolf ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  cleanup:
+    needs: [check, publish]
+    if: always() && inputs.manter != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+          sort -V -r | tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done

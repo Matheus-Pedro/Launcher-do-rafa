@@ -89,6 +89,7 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledJaxeNv { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledScarlett { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledReVictory { get; set; } = new();
+    public Dictionary<string, InstallRecord> InstalledOldWolf { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledLeila { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledXmem { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledWhipAmd { get; set; } = new();
@@ -101,6 +102,9 @@ public sealed class Settings
     public Dictionary<string, string> XmemOptions { get; set; } = new();
     /// <summary>Opções do ReVIctory escolhidas na ⚙ (REV_*, viram as VICTORY_* da partida; vazio = o padrão dele).</summary>
     public Dictionary<string, string> ReVictoryOptions { get; set; } = new();
+
+    /// <summary>Opções do Old Wolf escolhidas na ⚙ (OW_*, viram as VICTORY_* da partida; vazio = o padrão dele).</summary>
+    public Dictionary<string, string> OldWolfOptions { get; set; } = new();
     /// <summary>Opções do Leila escolhidas na ⚙ (LEILA_*, viram as VICTORY_* e o settings.xml da partida; vazio = o padrão dele).</summary>
     public Dictionary<string, string> LeilaOptions { get; set; } = new();
     /// <summary>Opções do ScarlettPort escolhidas na ⚙ (SCARLETT_*, viram parâmetros do "play" da engine; vazio = o padrão).</summary>
@@ -183,6 +187,9 @@ public sealed class Settings
     public Dictionary<string, PreloadRecord> Preloads { get; set; } = new();
     /// <summary>A lista de ports da esquerda: "" todos, "nvidia" ou "amd" (só os dessa placa e os que valem para as duas).</summary>
     public string SidebarVendor { get; set; } = "";
+
+    /// <summary>MAIS PORTS (FAMÍLIA VICTORY) aberto na lista lateral e na biblioteca (começa recolhido).</summary>
+    public bool SidebarMoreOpen { get; set; }
     /// <summary>
     /// O "preparar antes de jogar" já foi pedido para esta pasta e port ("versão|placas e drivers"): uma vez só por
     /// versão e driver, mesmo que tenha dado erro ou sido parado (sem isso, voltava a cada JOGAR).
@@ -294,7 +301,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, Donnie.AmdKey => InstalledDonnieAmd, Darner.Key => InstalledDarner, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, JaxeNvidia.Key => InstalledJaxeNv, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, Donnie.AmdKey => InstalledDonnieAmd, Darner.Key => InstalledDarner, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, JaxeNvidia.Key => InstalledJaxeNv, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, OldWolf.Key => InstalledOldWolf, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));

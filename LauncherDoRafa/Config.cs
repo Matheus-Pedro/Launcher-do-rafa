@@ -126,6 +126,13 @@ public sealed class Config
     /// <summary>Prefixo das tags de backup do ScarlettPort no repositório do launcher (ex.: scarlett-v0.6.0).</summary>
     public string ScarlettMirrorTagPrefix { get; set; } = "scarlett-";
 
+    // ---- Old Wolf (RX 580): o zip deles traz o victory.exe compilado no PC do autor; o build-oldwolf.yml compila do código e publica aqui
+    public string OldWolfOwner { get; set; } = "bymsec";
+    public string OldWolfRepo { get; set; } = "victory-rx580";
+    public string OldWolfAssetName { get; set; } = "oldwolf-win64.zip";
+    /// <summary>Prefixo das releases do Old Wolf compiladas pelo launcher (ex.: oldwolf-v0.2.9.1).</summary>
+    public string OldWolfMirrorTagPrefix { get; set; } = "oldwolf-";
+
     // ---- ReVIctory: não publica o programa pronto; o build-revictory.yml compila e publica aqui
     public string ReVictoryOwner { get; set; } = "ReTerryDavis";
     public string ReVictoryRepo { get; set; } = "ReVIctory";

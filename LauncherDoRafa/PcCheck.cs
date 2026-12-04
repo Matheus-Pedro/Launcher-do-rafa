@@ -35,11 +35,15 @@ public static class PcCheck
         var amdCard = gpuName.Contains("Radeon", StringComparison.OrdinalIgnoreCase) || gpuName.Contains("AMD", StringComparison.OrdinalIgnoreCase);
         var nvCard = gpuName.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || gpuName.Contains("GeForce", StringComparison.OrdinalIgnoreCase);
 
-        // placa: mesh shaders
-        items.Add(meshShaders switch
+        // placa: mesh shaders (o Old Wolf é feito para as placas sem: ele emula)
+        items.Add(meshShaders is false && port == OldWolf.Key
+            ? new PcItem("mesh", PcItem.Ok, Tr.T("Placa sem mesh shaders: o Old Wolf emula"),
+                Tr.F("A {0} não tem mesh shaders, e o Old Wolf foi feito para isso: ele faz o trabalho deles de outro jeito (mais lento). É o port para essa placa.", gpuName.Length > 0 ? gpuName : Tr.T("sua placa")))
+            : meshShaders switch
         {
             false => new PcItem("mesh", PcItem.Bad, Tr.T("Placa sem mesh shaders"),
-                Tr.F("A {0} não tem mesh shaders, que o jogo usa para desenhar o mundo (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga). O jogo abre, mas a cidade não aparece ou ele cai.", gpuName.Length > 0 ? gpuName : Tr.T("sua placa"))),
+                Tr.F("A {0} não tem mesh shaders, que o jogo usa para desenhar o mundo (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga). Neste port o jogo abre, mas a cidade não aparece ou ele cai. O Old Wolf (em MAIS PORTS) foi feito para essas placas.", gpuName.Length > 0 ? gpuName : Tr.T("sua placa")),
+                FixAction.ChangePort, Tr.T("TROCAR PARA O OLD WOLF")),
             true => new PcItem("mesh", PcItem.Ok, Tr.T("Placa compatível"), Tr.F("A {0} tem mesh shaders.", gpuName)),
             _ => new PcItem("mesh", PcItem.Ok, Tr.T("Placa"), gpuName.Length > 0 ? gpuName : Tr.T("Não deu para conferir a placa.")),
         });
@@ -93,6 +97,13 @@ public static class PcCheck
 
         // o que o ReVIctory pede além dos outros (o README dele: 32 GB de RAM no mínimo, processador com AVX2, feito na RX 9070 XT)
         if (port == "revictory") items.AddRange(ReVictoryNeeds(gpuName, amdCard, nvCard));
+        if (port == OldWolf.Key && RamGb() is { } owRam)
+            // o README dele: 32 GB (o jogo usa 20 a 23); com 16 a 24 GB, memória virtual fixa de 24 GB ou mais num SSD
+            items.Add(owRam < 15
+                ? new PcItem("ow-ram", PcItem.Bad, Tr.T("Pouca RAM para o Old Wolf"), Tr.F("{0} GB de RAM: o Old Wolf usa de 20 a 23 GB e pede 32. Com tão pouca RAM ele fecha por falta de memória.", owRam), FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
+                : owRam < 31
+                    ? new PcItem("ow-ram", PcItem.Warn, Tr.T("RAM abaixo do que o Old Wolf pede"), Tr.F("{0} GB de RAM: o Old Wolf pede 32. Deixe a memória virtual ligada num SSD, com 24 GB ou mais (RAM + memória virtual: 40 GB ou mais), e feche o que pesa antes de jogar.", owRam), FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
+                    : new PcItem("ow-ram", PcItem.Ok, Tr.T("RAM para o Old Wolf"), Tr.F("{0} GB de RAM (ele pede 32).", owRam)));
         if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
         // o Darner confere sozinho e não abre num processador sem AVX2 (README dele; as placas sem mesh shaders já estão acima)
         if (port == Darner.Key && !System.Runtime.Intrinsics.X86.Avx2.IsSupported)

@@ -70,7 +70,9 @@ public static class ModMenu
     /// jaxe NVIDIA (03/12/2026): o target\diag\jaxe.exe do jaxe-nvidia-v2026.12.03.1.zip importa o d3dcompiler_47.dll (tabela
     /// de importação do .exe) e o LoadLibraryExW, e carrega o jogo como "jaxe-image-...". O carregador fica ao lado dele, em
     /// &lt;jogo&gt;\jaxe-nvidia\target\diag; o play-nvidia.ps1 só apaga as JAXE_* do ambiente, então a LAUNCHERDORAFA_MODS chega.
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key];
+    /// ReVIctory e Old Wolf (04/12/2026): os victory.exe dos dois (o da nossa release do ReVIctory e o do zip do Old Wolf, do
+    /// mesmo código que o build-oldwolf.yml compila) importam o d3dcompiler_47.dll e carregam o jogo como "victory-image-...".
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key, "revictory", OldWolf.Key];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -93,6 +95,8 @@ public static class ModMenu
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         Whiplash.AmdKey or Whiplash.NvidiaKey => ExeDir(Path.Combine(game, Whiplash.Folder(port)), Whiplash.ExeName(port)), // o .exe do Whiplash
         Leila.Key => ExeDir(Path.Combine(game, Leila.Folder), Leila.ExeName),                            // o victory.exe do Leila
+        "revictory" => ExeDir(Path.Combine(game, ReVictory.Folder), ReVictory.ExeName),                  // o victory.exe compilado pelo launcher
+        OldWolf.Key => ExeDir(Path.Combine(game, OldWolf.Folder), OldWolf.ExeName),                      // o victory.exe compilado pelo launcher
         _ => null,
     };
 

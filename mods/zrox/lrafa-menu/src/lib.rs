@@ -6,8 +6,9 @@
 //!   jogo (Configurações > Idioma), e "Automático" volta a seguir o launcher.
 //! * **Modo Deus**: um clique liga invencível, munição e fôlego infinitos, nunca procurado, sem ragdoll e
 //!   à prova de bala, fogo, explosão e queda (e desliga tudo de novo).
-//! * **Teleporte**: para o waypoint, de volta para onde estava antes do último teleporte, e posições salvas
-//!   com nome (guardadas no store.txt do mod: ficam de um jogo para o outro).
+//! * **Teleporte**: para o waypoint, de volta para onde estava antes do último teleporte, 17 lugares prontos
+//!   (os do menu do WelcomeToVice, GPL-3.0), "subir 3 m" para sair de dentro de algo, e posições salvas com
+//!   nome (guardadas no store.txt do mod: ficam de um jogo para o outro).
 //! * **Criar veículo** com os últimos criados no topo, e **Armas** com busca, "todas as armas", munição
 //!   cheia e "tirar todas".
 //! * **Nível de procurado** (0 a 6 estrelas) e nunca procurado no menu do jogador.
@@ -299,6 +300,7 @@ const TELEPORT_DELETE: u32 = 13;
 const WANTED: u32 = 14;
 const SETTINGS: u32 = 15;
 const LANGUAGE: u32 = 16;
+const TELEPORT_KNOWN: u32 = 17;
 
 // Linhas da página principal.
 const MAIN_GOD: usize = 0;
@@ -373,9 +375,67 @@ pub(crate) const NOCLIP_FAST: f32 = 40.0;
 // Linhas fixas do Teleporte (as posições salvas vêm depois).
 const TP_WAYPOINT: usize = 0;
 const TP_BACK: usize = 1;
-const TP_SAVE: usize = 2;
-const TP_DELETE: usize = 3;
-const TP_FIRST_SAVED: usize = 4;
+const TP_KNOWN: usize = 2;
+const TP_UP: usize = 3;
+const TP_SAVE: usize = 4;
+const TP_DELETE: usize = 5;
+const TP_FIRST_SAVED: usize = 6;
+
+/// Os lugares prontos de Teleporte > Lugares prontos: (nome, grupo, posição onde se fica em pé). Do menu de
+/// teleporte do WelcomeToVice (github.com/oliedevofc/WelcomeToVice, crates/victory-gpu/src/host/travel.rs,
+/// GPL-3.0), que os achou parando em cada lugar no jogo 1.0.2.1.
+#[allow(clippy::approx_constant)] // 6.28 é a altura do posto 247, não 2π
+const KNOWN_PLACES: [(&str, &str, [f32; 3]); 17] = [
+    ("Jason's house", "Key Lento", [-2352.71, -5522.37, 7.1]),
+    ("The house's street", "Key Lento", [-2309.59, -5546.76, 3.4]),
+    ("Highway", "Key Lento", [-2002.48, -5457.76, 5.8]),
+    ("Drawbridge", "Key Lento", [-1532.35, -4486.43, 9.2]),
+    ("Near Chuck's (guns)", "Shops and services", [-2095.52, -5523.27, 5.75]),
+    ("Gas station 247 and Marbles", "Shops and services", [-2014.64, -5343.08, 6.28]),
+    ("Leonida grocery", "Shops and services", [-2798.66, -6291.14, 3.95]),
+    ("Coastal garage", "Shops and services", [-3089.15, -6604.13, 3.45]),
+    ("Barnacle Beauties salon", "Shops and services", [-3204.99, -6678.86, 3.15]),
+    ("Inked Mermaid tattoo", "Shops and services", [-2116.12, -5479.61, 5.25]),
+    ("Kahuna", "Clothes", [-2173.49, -5763.25, 4.98]),
+    ("Billie's", "Clothes", [-2387.2, -5856.15, 3.95]),
+    ("Casa do Chinelo", "Clothes", [-2425.13, -5885.87, 3.24]),
+    ("The Wonder Whale", "Clothes", [-2937.62, -6403.19, 4.35]),
+    ("Leroy's", "Clothes", [-3170.41, -6654.28, 6.55]),
+    ("The Rusty Anchor bar", "Others", [-2246.37, -5271.1, 4.08]),
+    ("Sunrise trailer park", "Others", [-3479.25, -4490.31, 2.74]),
+];
+/// Quanto acima da posição em pé o jogador é posto (para não aparecer dentro do chão).
+const KNOWN_LIFT: f32 = 1.0;
+/// Caiu mais que isto abaixo do lugar (o chão de longe ainda não tinha carregado): põe de novo.
+const KNOWN_FELL: f32 = 8.0;
+/// Quantas vezes confere e põe de novo, e de quanto em quanto tempo.
+const KNOWN_TRIES: u32 = 3;
+const KNOWN_CHECK_MS: u64 = 1500;
+
+/// Confere, um pouco depois de um teleporte para um lugar pronto, se o jogador não atravessou o chão (de longe,
+/// o chão pode não ter carregado ainda): se caiu, põe de novo, um pouco mais alto, até [`KNOWN_TRIES`] vezes.
+fn check_landed(g: &Game<'_>, to: Vec3, tries: u32) {
+    g.after(KNOWN_CHECK_MS, move |g| {
+        let me = g.player()?;
+        let now = me.position()?;
+        if now.z >= to.z - KNOWN_FELL {
+            return Ok(());
+        }
+        let again = Vec3::new(to.x, to.y, to.z + 2.0 * (tries + 1) as f32);
+        match me.vehicle()? {
+            Some(v) => {
+                v.set_position(again)?;
+                let _ = v.set_velocity(Vec3::new(0.0, 0.0, 0.0));
+            }
+            None => me.teleport(again)?,
+        }
+        zrox::log!("lrafa: lugar pronto: caiu abaixo do chão, posto de novo ({})", tries + 1);
+        if tries + 1 < KNOWN_TRIES {
+            check_landed(g, to, tries + 1);
+        }
+        Ok(())
+    });
+}
 /// Quantas posições dá para salvar.
 const MAX_SAVED: usize = 30;
 
@@ -560,7 +620,7 @@ impl LRafaMenu {
                 Row::toggle(t("God mode"), self.god)
                     .description(t("Invincible, infinite ammo and stamina, never wanted, no ragdoll and every proof, in one click.")),
                 Row::submenu(t("Player")).description(t("Health, invincibility, ammo, stamina, speed, proofs, wanted level, character.")),
-                Row::submenu(t("Teleport")).description(t("Waypoint, back to where you were, and your saved places.")),
+                Row::submenu(t("Teleport")).description(t("Waypoint, back to where you were, ready-made places and your saved places.")),
                 Row::submenu(t("Spawn vehicle")).description(t("Pick a vehicle to spawn next to you (the latest ones on top).")),
                 Row::submenu(t("Vehicle")).description(t("Repair, flip, boost, invincibility.")),
                 Row::submenu(t("Weapons")).description(t("Every weapon, full ammo, or pick one to carry.")),
@@ -762,6 +822,8 @@ impl LRafaMenu {
             Row::action(t("Back to where I was"))
                 .detail(if self.back.is_some() { "" } else { "—" })
                 .description(t("Goes back to where you were before the last teleport.")),
+            Row::submenu(t("Ready-made places")).description(t("Houses, shops and clothing stores of Key Lento, one click away.")),
+            Row::action(t("Up 3 m")).description(t("To get out of a hole or from inside something.")),
             Row::action(t("Save this place")).description(t("Saves where you are now, with a name, to come back any time.")),
             Row::submenu(t("Delete a saved place")).description(t("Pick one of the saved places to delete it.")),
         ];
@@ -773,6 +835,15 @@ impl LRafaMenu {
             rows.push(Row::action(name).detail(alloc::format!("{:.0}, {:.0}", pos.x, pos.y)).description(t("Teleports you here.")));
         }
         page(TELEPORT, "Teleport", rows)
+    }
+
+    /// A página dos lugares prontos.
+    fn known_page() -> Page {
+        let rows = KNOWN_PLACES
+            .iter()
+            .map(|&(name, group, _)| Row::action(t(name)).detail(t(group)).description(t("Teleports you here.")))
+            .collect();
+        page(TELEPORT_KNOWN, "Ready-made places", rows)
     }
 
     /// A página de apagar posições salvas.
@@ -1040,6 +1111,21 @@ impl LRafaMenu {
                 })?;
             }
             Event::Selected { page: TELEPORT, row: TP_DELETE } => menu.push(Self::delete_page(g)),
+            Event::Selected { page: TELEPORT, row: TP_KNOWN } => menu.push(Self::known_page()),
+            Event::Selected { page: TELEPORT, row: TP_UP } => {
+                let me = g.player()?;
+                let (pos, h) = (me.position()?, me.heading()?);
+                teleport_to(g, &mut self.back, Vec3::new(pos.x, pos.y, pos.z + 3.0), Some(h))?;
+                say(g, t("Up 3 m"));
+            }
+            Event::Selected { page: TELEPORT_KNOWN, row } => {
+                if let Some(&(name, _, [x, y, z])) = KNOWN_PLACES.get(row) {
+                    let to = Vec3::new(x, y, z + KNOWN_LIFT);
+                    teleport_to(g, &mut self.back, to, None)?;
+                    check_landed(g, to, 0);
+                    say(g, &tf("Teleported to {}", &[&t(name)]));
+                }
+            }
             Event::Selected { page: TELEPORT, row } if row >= TP_FIRST_SAVED => {
                 let places = saved_places(g);
                 if let Some((name, pos, h)) = places.get(row - TP_FIRST_SAVED).cloned() {

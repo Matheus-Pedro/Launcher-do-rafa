@@ -272,6 +272,12 @@ public static class ErrorReports
         return lines[^1];
     }
 
+    /// <summary>
+    /// O launcher conferiu a placa de mais memória de vídeo do PC (PcCheck.MeshShaders, guardado por placa e driver):
+    /// true = ela tem mesh shaders. null = não conferiu ainda. Um "sem mesh shaders" com ela tendo vira outro aviso.
+    /// </summary>
+    public static volatile string? GpuMeshChecked;
+
     public static KnownProblem? Classify(string? text)
     {
         if (string.IsNullOrEmpty(text)) return null;
@@ -300,8 +306,21 @@ public static class ErrorReports
         if (t.Contains("inside the victory source tree") || t.Contains("outside the repository") || t.Contains(".victory-root"))
             return new KnownProblem("codigo_fonte", Tr.T("Tem um arquivo .victory-root na pasta do jogo (veio do código-fonte de um port extraído ali), e os ports se recusam a gravar nessa pasta. Apagar esse arquivo resolve: ele é vazio."),
                 FixAction.RemoveSourceMarker, Tr.T("APAGAR O ARQUIVO"));
-        if (t.Contains("no d3d12 mesh shaders") || t.Contains("shader model 6.6") || t.Contains("mesh shader"))
-            return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): o jogo não desenha o mundo nela. Precisa de uma placa mais nova."));
+        // Só o que diz que falta mesh shaders (ou o shader model 6.6) na placa. Antes era qualquer linha com "mesh shader":
+        // o Darner escreve linhas normais assim no pré-compilar ("a wave reduction in a mesh shader", que é um shader
+        // que ele não traduz, e até "host mesh shader support mesh=true"), e quem tinha uma RTX 5050 lia "Sua placa não
+        // tem mesh shaders" (Discord, 04/12).
+        if (t.Contains("no d3d12 mesh shaders") || t.Contains("no mesh shaders") || t.Contains("no device with mesh shaders")
+            || t.Contains("mesh shaders are not supported") || t.Contains("mesh shaders not supported") || t.Contains("mesh shader tier: not supported")
+            || t.Contains("no shader model 6.6") || t.Contains("no sm 6.6") || t.Contains("shader model 6.6 is not supported")
+            || t.Contains("shader model 6.6 not supported") || t.Contains("requires shader model 6.6"))
+        {
+            // o launcher já conferiu que a placa principal tem: o port deve ter ido para outra placa do PC
+            if (GpuMeshChecked == "1")
+                return new KnownProblem("mesh_outra_placa", Tr.T("O port disse que a placa de vídeo não tem mesh shaders, mas o launcher conferiu que a sua tem. Ele pode ter usado outra placa do PC (a integrada do processador, comum em notebooks). Mande um report pelo launcher com o log, para a gente ver qual placa ele escolheu."));
+            return new KnownProblem("sem_mesh_shaders", Tr.T("Sua placa não tem mesh shaders (GeForce GTX 10 ou mais antiga, Radeon RX 5000 ou mais antiga): este port não desenha o mundo nela. O Old Wolf (em MAIS PORTS) foi feito para essas placas, como a RX 580."),
+                FixAction.ChangePort, Tr.T("TROCAR PARA O OLD WOLF"));
+        }
         if (t.Contains("contém um vírus") || t.Contains("contains a virus") || t.Contains("software possivelmente indesejado")
             || t.Contains("potentially unwanted software") || t.Contains("0x800700e1")
             // Win32 225 (ERROR_VIRUS_INFECTED) ao abrir o programa do port: "An error occurred trying to start process ... (225)"

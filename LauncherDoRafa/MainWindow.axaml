@@ -744,6 +744,7 @@
                 <Button x:Name="VendorJaxeNvBtn" Classes="vendor portrow" Content="JAXE NVIDIA"/>
                 <Button x:Name="VendorScarlettBtn" Classes="vendor portrow" Content="SCARLETTPORT"/>
                 <Button x:Name="VendorReVictoryBtn" Classes="vendor portrow" Content="REVICTORY"/>
+                <Button x:Name="VendorOldWolfBtn" Classes="vendor portrow" Content="OLD WOLF"/>
                 <Button x:Name="VendorLeilaBtn" Classes="vendor portrow" Content="LEILA"/>
                 <Button x:Name="VendorWhipAmdBtn" Classes="vendor portrow" Content="WHIPLASH AMD"/>
                 <Button x:Name="VendorWhipNvBtn" Classes="vendor portrow" Content="WHIPLASH NVIDIA"/>

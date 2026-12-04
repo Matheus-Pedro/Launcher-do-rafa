@@ -124,6 +124,7 @@ public partial class MainWindow
             JaxeNvidia.Key => System.IO.Path.Combine(game, JaxeNvidia.Folder),
             "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
             "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
+            OldWolf.Key => System.IO.Path.Combine(game, OldWolf.Folder),
             Leila.Key => System.IO.Path.Combine(game, Leila.Folder),
             Whiplash.AmdKey or Whiplash.NvidiaKey => System.IO.Path.Combine(game, Whiplash.Folder(port)),
             _ => null,
