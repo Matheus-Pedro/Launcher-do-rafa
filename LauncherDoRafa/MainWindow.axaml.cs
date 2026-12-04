@@ -3596,7 +3596,7 @@ public partial class MainWindow : Window
         HeroTagline.Text = PinnedTag is { } pin ? F("Fixado na {0} (VERSÕES).", pin)
             : IsReVictory ? T("Mínimo: 32 GB de RAM e processador com AVX2 (64 GB recomendados). Feito na RX 9070 XT: 25 a 30 fps.")
             : IsOldWolf ? T("Feito para placas sem mesh shaders (RX 580 8 GB): 10 a 18 fps. Pede 32 GB de RAM e a memória virtual ligada num SSD. Os primeiros 10 a 20 minutos são lentos (ele monta os gráficos).")
-            : IsSandBar ? T("Para RTX 30 ou mais nova com Resizable BAR ligada e Windows 11 24H2: a memória do jogo fica direto na placa. Sem isso ele roda igual, um pouco mais lento. Pede 32 GB de RAM.")
+            : IsSandBar ? T("RTX 30 ou mais nova, Resizable BAR e Windows 11 24H2: a memória do jogo fica na placa. Sem isso roda igual, um pouco mais lento.")
             : IsLeila ? T("Mínimo: processador com AVX2, placa Direct3D 12 e 16 GB de RAM (32 GB recomendados, memória virtual de 24 GB com 16). DLSS nas NVIDIA RTX.")
             : IsDarner ? T("Mínimo: RTX com mesh shaders (GTX 10 e 16 não rodam) e processador com AVX2. 32 GB de RAM é o recomendado; com menos, ele se ajusta.")
             : IsJaxeNv ? T("Para NVIDIA RTX: DLSS, e geração de quadros nas RTX 40 e 50. No primeiro JOGAR o launcher baixa os arquivos do DLSS da NVIDIA (uns 70 MB).")
