@@ -94,6 +94,8 @@ public partial class MainWindow
 
     /// <summary>A saúde de cada port (todas as placas, 14 dias): partidas e a parte que caiu ou não abriu.</summary>
     private readonly Dictionary<string, (double Rate, int Sessions, string? Best)> _portHealth = [];
+    /// <summary>Quantos PCs jogaram cada port nos últimos 14 dias (de quem joga pelo launcher).</summary>
+    private readonly Dictionary<string, int> _portPlayers = [];
     /// <summary>Da placa da pessoa no port escolhido (o /compat): PCs que jogaram e o FPS médio.</summary>
     private (string Port, int Pcs, double? Fps)? _myCompat;
 
@@ -296,8 +298,9 @@ public partial class MainWindow
             .ThenBy(x => OnlyBackup(x.p)) // os que perderam o repositório oficial (só pelo backup) depois dos que continuam
             .ThenBy(x => x.h).ThenBy(x => x.i).Select(x => x.p).ToArray();
 
-    /// <summary>Quantos ports entram em PRINCIPAIS (fora o Donnie).</summary>
-    private const int MainPortCount = 5;
+    /// <summary>Quantos ports o ranking põe em PRINCIPAIS (fora o Donnie e os fixados): a escolha da pessoa, 3 a 10.</summary>
+    private int MainPortCount => Math.Clamp(_settings.SidebarMainCount, MinMainPorts, MaxMainPorts);
+    private const int MinMainPorts = 3, MaxMainPorts = 10;
 
     /// <summary>Os principais sem dados do painel ainda (os mais jogados de 04/12).</summary>
     private static readonly string[] DefaultMainPorts = ["nvidia", "sixmoon", "vamd", Darner.Key, "foxhound"];
@@ -305,24 +308,126 @@ public partial class MainWindow
     /// <summary>Os ports de PRINCIPAIS (o Donnie sempre; os outros de <see cref="MainPorts"/>).</summary>
     private HashSet<string> _mainPorts = [Donnie.Key, Donnie.AmdKey, .. DefaultMainPorts];
 
-    /// <summary>
-    /// PRINCIPAIS: o Donnie e os <see cref="MainPortCount"/> ports mais jogados nos últimos 14 dias (de quem joga pelo
-    /// launcher) que não estão instáveis (menos de 25% de quedas, com 50 partidas ou mais). Sem dados, os de sempre.
-    /// O resto vai para MAIS PORTS (FAMÍLIA VICTORY), recolhido: com os forks novos, a lista ficava comprida demais.
-    /// </summary>
     /// <summary>O launcher conferiu que a placa principal não tem mesh shaders (RX 580, GTX 10...).</summary>
     private bool NoMeshShaders => !PreviewMode && _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var hasMesh) && !hasMesh;
 
+    private static bool IsDonnieKey(string p) => p is Donnie.Key or Donnie.AmdKey;
+
+    private int PlayersOf(string p) => _portPlayers.TryGetValue(p, out var n) ? n : 0;
+    private int SessionsOf(string p) => _portHealth.TryGetValue(p, out var h) ? h.Sessions : 0;
+
+    /// <summary>
+    /// Quem entra em PRINCIPAIS: os ports do mais jogado para o menos (PCs que jogaram nos últimos 14 dias; no empate,
+    /// partidas). Sem dados do painel ainda: a ordem de sempre.
+    /// </summary>
+    private List<string> PopularPorts()
+    {
+        var order = DefaultPortOrder.ToList();
+        return AllPorts.Where(p => !IsDonnieKey(p))
+            .OrderByDescending(PlayersOf).ThenByDescending(SessionsOf).ThenBy(p => order.IndexOf(p)).ToList();
+    }
+
+    /// <summary>
+    /// A ordem dentro de PRINCIPAIS: a média da posição em jogadores e da posição em estabilidade (a parte das
+    /// partidas que caiu ou não abriu; com menos de 20 partidas, depois dos outros). No empate, o mais jogado.
+    /// </summary>
+    private List<string> MainOrder(IEnumerable<string> ports)
+    {
+        var list = ports.ToList();
+        var byPlayers = PopularPorts().Where(list.Contains).ToList();
+        var byStability = list.OrderBy(p => _portHealth.TryGetValue(p, out var h) && h.Sessions >= 20 ? h.Rate : double.MaxValue)
+            .ThenBy(p => byPlayers.IndexOf(p)).ToList();
+        return list.OrderBy(p => byPlayers.IndexOf(p) + byStability.IndexOf(p)).ThenBy(p => byPlayers.IndexOf(p)).ToList();
+    }
+
+    /// <summary>
+    /// PRINCIPAIS: o Donnie (sempre, no lugar de sempre), os ports que a pessoa fixou (botão direito) e os
+    /// <see cref="MainPortCount"/> primeiros do ranking (<see cref="PopularPorts"/>: os mais jogados; dentro de PRINCIPAIS, a ordem
+    /// junta jogadores e estabilidade, <see cref="MainOrder"/>) que não estão instáveis (25% de quedas ou mais, com 50 partidas ou mais) e que a pessoa não mandou
+    /// para MAIS PORTS. Sem dados, os de sempre. O resto vai para MAIS PORTS (FAMÍLIA VICTORY), recolhido.
+    /// </summary>
     private HashSet<string> MainPorts()
     {
-        var picked = AllPorts.Where(p => p is not (Donnie.Key or Donnie.AmdKey))
-            .Where(p => _portHealth.TryGetValue(p, out var h) && h.Sessions >= 50 && h.Rate < 0.25)
-            .OrderByDescending(p => _portHealth[p].Sessions).Take(MainPortCount).ToList();
-        foreach (var p in DefaultMainPorts)
-            if (picked.Count < MainPortCount && AllPorts.Contains(p) && !picked.Contains(p)) picked.Add(p);
+        var pinned = _settings.SidebarPinned.Where(p => AllPorts.Contains(p) && !IsDonnieKey(p)).ToList();
+        var unpinned = _settings.SidebarUnpinned.ToHashSet();
+        bool Unstable(string p) => _portHealth.TryGetValue(p, out var h) && h.Sessions >= 50 && h.Rate >= 0.25;
+        var hasData = _portPlayers.Count > 0 || _portHealth.Values.Any(h => h.Sessions >= 50);
+        var candidates = hasData
+            ? PopularPorts().Where(p => !Unstable(p) && (PlayersOf(p) > 0 || SessionsOf(p) > 0))
+            : DefaultMainPorts.Where(AllPorts.Contains);
+        var picked = candidates.Where(p => !pinned.Contains(p) && !unpinned.Contains(p)).Take(MainPortCount).ToList();
+        foreach (var p in DefaultMainPorts) // pouco dado no painel: completa com os de sempre
+            if (picked.Count < MainPortCount && AllPorts.Contains(p) && !picked.Contains(p) && !pinned.Contains(p) && !unpinned.Contains(p)) picked.Add(p);
         // numa placa sem mesh shaders, o Old Wolf (o port feito para ela) fica entre os principais
-        if (NoMeshShaders && AllPorts.Contains(OldWolf.Key)) picked.Insert(0, OldWolf.Key);
-        return [Donnie.Key, Donnie.AmdKey, .. picked];
+        if (NoMeshShaders && AllPorts.Contains(OldWolf.Key) && !unpinned.Contains(OldWolf.Key) && !picked.Contains(OldWolf.Key)) picked.Insert(0, OldWolf.Key);
+        return [Donnie.Key, Donnie.AmdKey, .. pinned, .. picked];
+    }
+
+    /// <summary>Fixa o port em PRINCIPAIS, manda para MAIS PORTS ou volta ao automático (null).</summary>
+    private void SetSidebarPlace(string port, bool? main)
+    {
+        _settings.SidebarPinned.Remove(port);
+        _settings.SidebarUnpinned.Remove(port);
+        if (main == true) _settings.SidebarPinned.Add(port);
+        else if (main == false) _settings.SidebarUnpinned.Add(port);
+        _settings.Save();
+        RefreshSidebarPlaces();
+    }
+
+    /// <summary>Muda quantos ports o ranking põe em PRINCIPAIS.</summary>
+    private void SetMainPortCount(int count)
+    {
+        _settings.SidebarMainCount = Math.Clamp(count, MinMainPorts, MaxMainPorts);
+        _settings.Save();
+        RefreshSidebarPlaces();
+    }
+
+    /// <summary>Volta PRINCIPAIS ao automático: sem fixados, sem mandados para MAIS PORTS e com 5 do ranking.</summary>
+    private void ResetSidebarPlaces()
+    {
+        _settings.SidebarPinned.Clear();
+        _settings.SidebarUnpinned.Clear();
+        _settings.SidebarMainCount = 5;
+        _settings.Save();
+        RefreshSidebarPlaces();
+    }
+
+    private void RefreshSidebarPlaces()
+    {
+        SortSidebarPorts();
+        if (LibraryShown) BuildLibrary();
+    }
+
+    /// <summary>
+    /// As opções de PRINCIPAIS do botão direito (e do "⋯" da biblioteca): fixar, mandar para MAIS PORTS, quantos
+    /// entram pelo ranking e voltar ao automático. O Donnie não tem: ele fica sempre no topo.
+    /// </summary>
+    private void AddSidebarPlaceItems(StackPanel box, string port, Flyout fly)
+    {
+        if (IsDonnieKey(port)) return;
+        var pinned = _settings.SidebarPinned.Contains(port);
+        var unpinned = _settings.SidebarUnpinned.Contains(port);
+        var isMain = _mainPorts.Contains(port);
+        box.Children.Add(new TextBlock
+        {
+            Text = pinned ? T("📌 Fixado em PRINCIPAIS") : unpinned ? T("Você mandou para MAIS PORTS")
+                : isMain ? T("Em PRINCIPAIS pelo ranking (jogadores e estabilidade)") : T("Em MAIS PORTS pelo ranking (jogadores e estabilidade)"),
+            FontSize = 10, Foreground = new SolidColorBrush(Color.Parse("#80FFFFFF")), Margin = new Thickness(10, 2, 10, 2), TextWrapping = TextWrapping.Wrap,
+        });
+        if (!pinned)
+            box.Children.Add(MenuItem(T("📌 Fixar em PRINCIPAIS"), () => { fly.Hide(); SetSidebarPlace(port, true); }));
+        if (!unpinned && (isMain || pinned))
+            box.Children.Add(MenuItem(T("Mandar para MAIS PORTS"), () => { fly.Hide(); SetSidebarPlace(port, false); }));
+        if (pinned || unpinned)
+            box.Children.Add(MenuItem(T("Deixar o ranking decidir"), () => { fly.Hide(); SetSidebarPlace(port, null); }));
+        var n = MainPortCount;
+        if (n < MaxMainPorts)
+            box.Children.Add(MenuItem(F("Mais ports em PRINCIPAIS ({0} → {1})", n, n + 1), () => { fly.Hide(); SetMainPortCount(n + 1); }));
+        if (n > MinMainPorts)
+            box.Children.Add(MenuItem(F("Menos ports em PRINCIPAIS ({0} → {1})", n, n - 1), () => { fly.Hide(); SetMainPortCount(n - 1); }));
+        if (_settings.SidebarPinned.Count > 0 || _settings.SidebarUnpinned.Count > 0 || n != 5)
+            box.Children.Add(MenuItem(T("Voltar PRINCIPAIS ao automático"), () => { fly.Hide(); ResetSidebarPlaces(); }));
+        box.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.Parse("#1FFFFFFF")), Margin = new Thickness(6, 4) });
     }
 
     private Border? _mainHeader;
@@ -379,7 +484,8 @@ public partial class MainWindow
         var wanted = new List<Control>();
         wanted.AddRange(ranked.Where(p => p is Donnie.Key or Donnie.AmdKey).Select(p => _cards[p].Button));
         wanted.Add(_mainHeader!);
-        wanted.AddRange(ranked.Where(p => p is not (Donnie.Key or Donnie.AmdKey) && _mainPorts.Contains(p)).Select(p => _cards[p].Button));
+        // PRINCIPAIS na ordem do ranking (jogadores e estabilidade), os fixados junto, cada um no lugar dele
+        wanted.AddRange(MainOrder(_mainPorts.Where(p => !IsDonnieKey(p) && _cards.ContainsKey(p))).Select(p => _cards[p].Button));
         wanted.Add(_moreHeader!);
         wanted.AddRange(ranked.Where(p => !_mainPorts.Contains(p)).Select(p => _cards[p].Button));
         // os botões fora da ordem (o xmem no Windows, escondido) ficam no fim, como estavam
@@ -499,6 +605,12 @@ public partial class MainWindow
                 }
                 var best = doc.RootElement.TryGetProperty("best_version", out var b) ? b.GetString() : null;
                 _portHealth[port] = (sessions > 0 ? (double)failed / sessions : 0, sessions, best);
+                // jogadores: o total do servidor ("pcs"); servidor antigo: o da versão com mais PCs (o mínimo certo)
+                _portPlayers[port] = doc.RootElement.TryGetProperty("pcs", out var pcsTotal) && pcsTotal.ValueKind == System.Text.Json.JsonValueKind.Number
+                    ? pcsTotal.GetInt32()
+                    : doc.RootElement.GetProperty("versions").EnumerateArray()
+                        .Select(v => v.TryGetProperty("pcs", out var vp) && vp.ValueKind == System.Text.Json.JsonValueKind.Number ? vp.GetInt32() : 0)
+                        .DefaultIfEmpty(0).Max();
                 ShowPortPage();
             }
             catch (OperationCanceledException) { return; }

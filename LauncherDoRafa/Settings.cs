@@ -191,6 +191,13 @@ public sealed class Settings
     /// <summary>MAIS PORTS (FAMÍLIA VICTORY) aberto na lista lateral e na biblioteca (começa recolhido).</summary>
     public bool SidebarMoreOpen { get; set; }
 
+    /// <summary>Ports que a pessoa fixou em PRINCIPAIS (botão direito no port): ficam lá seja qual for o ranking.</summary>
+    public List<string> SidebarPinned { get; set; } = new();
+    /// <summary>Ports que a pessoa mandou para MAIS PORTS (botão direito no port): não entram em PRINCIPAIS pelo ranking.</summary>
+    public List<string> SidebarUnpinned { get; set; } = new();
+    /// <summary>Quantos ports o ranking põe em PRINCIPAIS (fora o Donnie e os fixados). 3 a 10.</summary>
+    public int SidebarMainCount { get; set; } = 5;
+
     /// <summary>
     /// O launcher já fixou o foxhound na v0.8.2 por falta do perfil do título (uma vez só: se a pessoa voltar a atualizar
     /// sozinho em VERSÕES ou escolher outra versão, fica a escolha dela).

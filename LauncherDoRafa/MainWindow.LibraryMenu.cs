@@ -55,6 +55,7 @@ public partial class MainWindow
             Text = rec?.Tag is { Length: > 0 } tag ? (pinned is null ? F("Instalado: {0} · atualiza sozinho", tag) : F("Fixo na {0} · não atualiza sozinho", pinned)) : T("Não instalado nesta pasta do jogo"),
             FontSize = 10.5, Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF")), Margin = new Thickness(10, 0, 10, 6), TextWrapping = TextWrapping.Wrap,
         });
+        AddSidebarPlaceItems(box, port, fly);
         if (rec is null)
         {
             box.Children.Add(MenuItem(T("Abrir o port para instalar"), async () => { fly.Hide(); ShowPortView(); await SwitchVendorAsync(port); }));
