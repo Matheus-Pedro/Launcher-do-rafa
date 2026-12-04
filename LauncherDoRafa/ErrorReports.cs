@@ -327,6 +327,12 @@ public static class ErrorReports
             || t.Contains("win32exception (225)") || t.Contains("(225):"))
             return new KnownProblem("antivirus", Tr.T("O antivírus (Windows Defender) bloqueou um arquivo do port: é um falso positivo comum em programas novos. Adicione a pasta do jogo e a pasta Temp\\LauncherDoRafa nas exclusões do antivírus e clique em TENTAR NOVAMENTE."),
                 FixAction.Antivirus, Tr.T("ABRIR O ANTIVÍRUS"));
+        // o port gravou um comando que a placa recusou e para o jogo ("a host command list did not close ... 0x80070057",
+        // depois "host GPU failure"): visto no Donnie 0.1.9 e no sixmoon 1.2.5 (reports #33 a #37, 04/12). Sai sem código
+        // de queda, e a partida entrava como "ok".
+        if (t.Contains("command list did not close") || t.Contains("host gpu failure"))
+            return new KnownProblem("comando_invalido", Tr.T("O port mandou para a placa de vídeo um comando que ela recusou e fechou o jogo (\"a host command list did not close\"). É uma falha do port, não do seu PC. Tente outra versão em VERSÕES ou outro port; mande um report com o log se acontecer sempre no mesmo lugar."),
+                FixAction.Versions, Tr.T("TENTAR OUTRA VERSÃO"));
         if (t.Contains("dxgi_error_device_removed") || t.Contains("device removed") || t.Contains("0x887a0004") || t.Contains("0x887a0005")
             || t.Contains("0x887a0006") || t.Contains("device_hung") || t.Contains("0x887a0007"))
             return new KnownProblem("driver_caiu", Tr.T("A placa de vídeo parou de responder ao jogo (device removed). Pode ser esta versão do port: tente uma anterior em VERSÕES. Se continuar, atualize o driver de vídeo e tire overclock ou undervolt."),
@@ -423,7 +429,8 @@ public static class ErrorReports
         var tail = Tail(path);
         if (tail.Length == 0) return null;
         string[] marks = ["panicked at", "memory allocation of", "stack overflow", "exception_access_violation", "0xc0000005",
-                          "0x80000003", "0xc0000409", "fatal error", "unhandled exception", "device removed", "dxgi_error_device"];
+                          "0x80000003", "0xc0000409", "fatal error", "unhandled exception", "device removed", "dxgi_error_device",
+                          "host gpu failure", "command list did not close"];
         var lines = tail.Replace("\r", "").Split('\n');
         for (var i = lines.Length - 1; i >= 0 && i >= lines.Length - 400; i--)
         {
@@ -469,7 +476,8 @@ public static class ErrorReports
     public static bool HardCrash(string line)
     {
         var low = line.ToLowerInvariant();
-        return low.Contains("device removed") || low.Contains("dxgi_error_device") || low.Contains("memory allocation of");
+        return low.Contains("device removed") || low.Contains("dxgi_error_device") || low.Contains("memory allocation of")
+            || low.Contains("host gpu failure") || low.Contains("command list did not close"); // o port para ali (0x80070057)
     }
 
     private static string Clip(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
