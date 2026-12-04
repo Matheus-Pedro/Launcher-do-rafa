@@ -14,7 +14,8 @@ namespace LauncherDoRafa;
 /// tamanho em pontos vezes a escala da janela, a mesma conta que o Avalonia usa para desenhar). Antes ele ficava numa
 /// janela filha dentro da janela que o Avalonia cria para controles nativos: três tamanhos que precisavam bater, e ao
 /// maximizar ou pôr em tela cheia um deles ficava com o tamanho velho e sobrava uma faixa preta à direita e embaixo
-/// (3.0.93 e 3.0.94 tentaram acertar a conta; o pedido voltou em 04/12).
+/// (3.0.93 e 3.0.94 tentaram acertar a conta; o pedido voltou em 04/12). Na 3.1.4 a faixa ainda voltava em tela
+/// cheia: a conta agora é em proporção dos pixels reais da janela (veja <see cref="Fit"/>).
 ///
 /// Sem o WebView2 (Linux, ou um Windows sem ele): <see cref="Available"/> é false e o launcher abre no navegador.
 /// Esc dentro do vídeo chega aqui por mensagem (<see cref="CloseRequested"/>): com o foco no player, o teclado é dele.
@@ -27,7 +28,14 @@ public sealed class VideoPlayerHost : Control
     private int _generation;
     private Avalonia.Threading.DispatcherTimer? _timer;
     private TopLevel? _top;
+    private IntPtr _hwnd;
     private System.Drawing.Rectangle _last;
+    private double _lastScale;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     public event Action? CloseRequested;
     /// <summary>O player já está desenhando (a capa por trás pode sair: com ela à vista, sobrava uma faixa dela).</summary>
@@ -84,6 +92,7 @@ public sealed class VideoPlayerHost : Control
         _attached = true;
         _top = TopLevel.GetTopLevel(this);
         if (!OperatingSystem.IsWindows() || _top?.TryGetPlatformHandle()?.Handle is not { } hwnd || hwnd == IntPtr.Zero) return;
+        _hwnd = hwnd;
         _top.LayoutUpdated += OnLayout;
         _timer = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(100), Avalonia.Threading.DispatcherPriority.Render, (_, _) => Fit());
         _timer.Start();
@@ -99,6 +108,8 @@ public sealed class VideoPlayerHost : Control
         _timer = null;
         if (_top is not null) _top.LayoutUpdated -= OnLayout;
         _top = null;
+        _hwnd = IntPtr.Zero;
+        _lastScale = 0;
         try { _controller?.Close(); } catch { /* já fechado */ }
         _controller = null;
     }
@@ -115,6 +126,9 @@ public sealed class VideoPlayerHost : Control
             _controller = controller;
             controller.DefaultBackgroundColor = System.Drawing.Color.Black;
             controller.BoundsMode = CoreWebView2BoundsMode.UseRawPixels; // as contas abaixo são em pixels
+            // a escala do conteúdo vem da janela (Fit), não do monitor que o WebView2 acha que é: ao ir para tela cheia
+            // ou trocar de monitor, os dois podiam discordar e o vídeo encolhia num canto
+            controller.ShouldDetectMonitorScaleChanges = false;
             var s = controller.CoreWebView2.Settings;
             s.AreDevToolsEnabled = false;
             s.AreDefaultContextMenusEnabled = false;
@@ -139,9 +153,12 @@ public sealed class VideoPlayerHost : Control
     }
 
     /// <summary>
-    /// Põe o WebView2 em cima deste controle: onde ele está na janela e o tamanho dele, em pontos, vezes a escala da
-    /// janela (RenderScaling: a conta do próprio Avalonia de pontos para pixels da área da janela). Escondido ou fora da
-    /// árvore: o WebView2 some junto.
+    /// Põe o WebView2 em cima deste controle. A posição e o tamanho saem em proporção da área da janela: onde ele está
+    /// e o tamanho dele em pontos, divididos pela área da janela em pontos (ClientSize), vezes a área da janela em
+    /// pixels que o próprio Windows informa (GetClientRect). Assim não depende de nenhuma escala (RenderScaling, DPI do
+    /// monitor): até a 3.1.4 a conta usava a escala do Avalonia e, em tela cheia em alguns PCs, ela não batia com os
+    /// pixels de verdade, e o vídeo ficava menor, no canto de cima, com uma borda preta à direita e embaixo.
+    /// Escondido ou fora da árvore: o WebView2 some junto.
     /// </summary>
     private void Fit()
     {
@@ -151,13 +168,31 @@ public sealed class VideoPlayerHost : Control
             var visible = IsEffectivelyVisible && Bounds.Width > 1 && Bounds.Height > 1;
             if (_controller.IsVisible != visible) _controller.IsVisible = visible;
             if (!visible || this.TranslatePoint(new Point(0, 0), _top) is not { } p) return;
-            var scale = _top.RenderScaling;
-            var x = (int)Math.Floor(p.X * scale);
-            var y = (int)Math.Floor(p.Y * scale);
+
+            double sx = _top.RenderScaling, sy = sx;
+            var client = _top.ClientSize;
+            if (_hwnd != IntPtr.Zero && GetClientRect(_hwnd, out var rc) && rc.Right > 0 && rc.Bottom > 0
+                && client.Width > 1 && client.Height > 1)
+            {
+                sx = rc.Right / client.Width;
+                sy = rc.Bottom / client.Height;
+            }
+            var x = (int)Math.Floor(p.X * sx);
+            var y = (int)Math.Floor(p.Y * sy);
             var r = new System.Drawing.Rectangle(x, y,
-                Math.Max(1, (int)Math.Ceiling((p.X + Bounds.Width) * scale) - x),
-                Math.Max(1, (int)Math.Ceiling((p.Y + Bounds.Height) * scale) - y));
-            if (r == _last) return;
+                Math.Max(1, (int)Math.Ceiling((p.X + Bounds.Width) * sx) - x),
+                Math.Max(1, (int)Math.Ceiling((p.Y + Bounds.Height) * sy) - y));
+
+            // a escala do conteúdo: a da janela (DPI dela), a mesma que o Windows usa para o launcher
+            var dpi = _hwnd != IntPtr.Zero ? GetDpiForWindow(_hwnd) : 0;
+            var scale = dpi > 0 ? dpi / 96.0 : sx;
+            if (Math.Abs(scale - _lastScale) > 0.001)
+            {
+                _lastScale = scale;
+                _controller.RasterizationScale = scale;
+            }
+
+            if (r == _last && _controller.Bounds == r) return; // confere o que o WebView2 ficou, não só o que pedimos
             _last = r;
             _controller.Bounds = r;
             _controller.NotifyParentWindowPositionChanged(); // a janela mudou de lugar ou de tela: o menu de contexto e o arrastar acompanham
