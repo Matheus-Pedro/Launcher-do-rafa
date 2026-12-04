@@ -1124,6 +1124,14 @@ public partial class MainWindow : Window
         if (IsJaxeNv) await EnsureJaxeNvFilesAsync();
         var exe = ResolveLaunchExe();
         if (exe is null) { SetError(T("Não encontramos o executável instalado."), InstallAsync); return; }
+        // geração de quadros do DLSS numa placa que não faz (RTX 20/30): vira a do FSR 3, que roda nela (FrameGenCard)
+        var fgFix = IsVictory ? FrameGenCard.Apply(VictorySettings.FilePath, "VICTORY_", GpuInfo.Current)
+            : IsSixmoon ? FrameGenCard.Apply(SixmoonSettings.FilePath, "SIXMOON_", GpuInfo.Current)
+            : IsDonnie ? FrameGenCard.Apply(DonnieSettings.FilePath, "DONNIE_", GpuInfo.Current)
+            : IsDarner ? FrameGenCard.Apply(DarnerSettings.FilePath, "DARNER_", GpuInfo.Current)
+            : IsSandBar ? FrameGenCard.Apply(SandBar.SettingsFilePath, "VICTORY_", GpuInfo.Current)
+            : null;
+        if (fgFix is not null) SetBusy(T("Abrindo o jogo... (sua placa não faz a geração de quadros do DLSS: o launcher trocou para a do FSR 3, que roda nela)"), true);
         if (IsVictory) ApplyControllerMnk();
         if (IsSixmoon) ApplySixmoonControllerMnk(Controllers.Scan(), restore: true);
         if (IsDonnie) ApplyDonnieControllerMnk(Controllers.Scan(), restore: true);

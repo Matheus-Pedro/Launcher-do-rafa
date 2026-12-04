@@ -294,6 +294,17 @@ public static class ErrorReports
         if (end < 0) end = lines.Length;
         var before = lines[Math.Max(0, end - 200)..end];
 
+        // o jogo pediu um pedaço de um arquivo .rpf e ele não descompactou (DirectStorage, "request failed: zlib ...
+        // hr=0x8007000d", dados inválidos): o arquivo está corrompido, e todo port cai no mesmo carregamento (report #41,
+        // 04/12: levels.rpf, RTX 5080, "todos os ports fecham na tela de carregamento")
+        var bad = before.LastOrDefault(l => l.Contains("request failed", StringComparison.OrdinalIgnoreCase)
+                                            && l.Contains("0x8007000d", StringComparison.OrdinalIgnoreCase));
+        if (bad is not null)
+        {
+            var name = Regex.Match(bad, @"([\w.-]+\.rpf)", RegexOptions.IgnoreCase) is { Success: true } m ? m.Groups[1].Value : ".rpf";
+            return new KnownProblem("arquivos_jogo", Tr.F("O jogo não conseguiu ler o arquivo {0}: ele está corrompido na pasta do jogo, e qualquer port cai no mesmo carregamento. Copie esse arquivo de novo (de uma cópia boa e completa) ou baixe a pasta do jogo outra vez.", name));
+        }
+
         // a última medida da memória da placa antes de cair ("gpu memory heartbeat ... vram_mb=7787 vram_budget_mb=7069"):
         // sai de tempos em tempos, então procura no fim do log inteiro, não só nas linhas de perto da queda
         var beat = lines[..end].LastOrDefault(l => l.Contains("vram_budget_mb=", StringComparison.Ordinal));
