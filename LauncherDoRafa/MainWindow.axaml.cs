@@ -455,7 +455,14 @@ public partial class MainWindow : Window
         StartUpdateWatch(); // daqui em diante: só avisa, não troca nada sozinho
     }
 
-    private async Task CheckAndUpdateAsync()
+    private Task CheckAndUpdateAsync() => CheckAndUpdateAsync(installNew: false);
+
+    /// <param name="installNew">
+    /// Instalar também um port que ainda não está na pasta. Sem isso ele só baixa quando a pessoa clica em INSTALAR
+    /// (report #31, 04/12: "às vezes só quero olhar as especificações do port"). Atualizar um port já instalado
+    /// continua automático: é por ali que chegam as correções.
+    /// </param>
+    private async Task CheckAndUpdateAsync(bool installNew)
     {
         SetBusy(T("Procurando atualizações..."), indeterminate: true);
         try
@@ -493,7 +500,23 @@ public partial class MainWindow : Window
                                           : T("Tudo certo! Você já está na versão mais recente."));
             return;
         }
+        if (!installNew && ResolveLaunchExe() == null)
+        {
+            SetNeedInstall();
+            return;
+        }
         await InstallAsync();
+    }
+
+    /// <summary>O port escolhido ainda não está na pasta: mostra o que vai baixar e espera o clique em INSTALAR.</summary>
+    private void SetNeedInstall()
+    {
+        Progress.IsVisible = false;
+        ChangeFolderBtn.IsEnabled = true;
+        RefreshPath();
+        SetStatus(_latest is { } rel ? F("{0} {1} disponível. Clique em INSTALAR para baixar.", EngineName, rel.Tag)
+                                     : F("{0} ainda não está instalado. Clique em INSTALAR para baixar.", EngineName), Yellow);
+        SetPrimary(T("INSTALAR"), PlayIcon, InstallAsync);
     }
 
     /// <summary>Atualiza o próprio launcher. true = vai reabrir na versão nova (esta janela fecha).</summary>
@@ -565,7 +588,7 @@ public partial class MainWindow : Window
 
     private async Task InstallCoreAsync()
     {
-        if (_latest is null) { await CheckAndUpdateAsync(); return; }
+        if (_latest is null) { await CheckAndUpdateAsync(installNew: true); return; }
         var rel = _latest;
         var before = Installed;
         if (!await GuardSaveBeforeInstallAsync(before, rel)) return;
@@ -3035,7 +3058,7 @@ public partial class MainWindow : Window
         _settings.Save();
         RefreshPath();
         _ = SyncServerExtrasAsync(); // pasta nova: os extras do painel vão para ela
-        await CheckAndUpdateAsync();
+        await CheckAndUpdateAsync(installNew: true); // escolheu a pasta para instalar: instala
     }
 
     // ------------------------------------------------------------------ mods e pacotes (torrents da pasta Extras)
