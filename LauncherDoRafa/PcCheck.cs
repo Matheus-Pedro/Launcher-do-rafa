@@ -60,7 +60,7 @@ public static class PcCheck
             items.Add(new PcItem("win10", PcItem.Bad, Tr.T("O cool_fox não roda no Windows 10"),
                 Tr.T("O próprio autor avisa: a versão pronta do cool_fox só roda no Windows 11 (no 10, o Direct3D 12 recusa o jogo e ele fecha). No Windows 10, use outro port."),
                 FixAction.ChangePort, amdCard && !nvCard ? Tr.T("TROCAR PARA AMD") : Tr.T("TROCAR PARA NVIDIA")));
-        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" or JaxeNvidia.Key && amdCard && !nvCard)
+        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" or JaxeNvidia.Key or SandBar.Key && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA: numa placa AMD o driver dela costuma cair ao montar os shaders. Com AMD, o recomendado é o VIctory AMD (o port AMD que menos cai pelos dados do launcher)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
         // o Controle Inteligente de Aplicativos barra a cópia do jogo que todo port prepara (sem assinatura digital)
@@ -105,6 +105,7 @@ public static class PcCheck
                     ? new PcItem("ow-ram", PcItem.Warn, Tr.T("RAM abaixo do que o Old Wolf pede"), Tr.F("{0} GB de RAM: o Old Wolf pede 32. Deixe a memória virtual ligada num SSD, com 24 GB ou mais (RAM + memória virtual: 40 GB ou mais), e feche o que pesa antes de jogar.", owRam), FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
                     : new PcItem("ow-ram", PcItem.Ok, Tr.T("RAM para o Old Wolf"), Tr.F("{0} GB de RAM (ele pede 32).", owRam)));
         if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
+        if (port == SandBar.Key) items.AddRange(SandBarNeeds(gpuName, nvCard));
         // o Darner confere sozinho e não abre num processador sem AVX2 (README dele; as placas sem mesh shaders já estão acima)
         if (port == Darner.Key && !System.Runtime.Intrinsics.X86.Avx2.IsSupported)
             items.Add(new PcItem("darner-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
@@ -287,6 +288,43 @@ public static class PcCheck
         else if (amdCard && !System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*9\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             yield return new PcItem("rev-gpu", PcItem.Warn, Tr.T("Placa fora da que o ReVIctory mira"),
                 Tr.F("O ReVIctory é feito na RX 9070 XT. A {0} pode rodar, mas sem o FSR 4: em CONFIGURAR, use o FSR 3.1 (versão do FSR e geração de quadros). Para RX 6000 e 7000, o VIctory AMD costuma ir melhor.", gpuName));
+    }
+
+    // ------------------------------------------------------------------ SandBar
+
+    /// <summary>
+    /// O que o SandBar pede (README dele): para a memória do jogo ficar na placa (os "card pools"), Windows 11 24H2
+    /// (build 26100) ou mais novo, uma GeForce RTX 30 ou mais nova e a Resizable BAR ligada; as RTX 20 e GTX 16 não têm
+    /// Resizable BAR da NVIDIA. Sem isso ele roda igual, um pouco mais lento, e avisa numa janela a cada abertura (o
+    /// CONFIGURAR desliga). Também AVX2 e 32 GB de RAM (ele confere RAM + memória virtual: uns 52 GB no total).
+    /// </summary>
+    private static IEnumerable<PcItem> SandBarNeeds(string gpuName, bool nvCard)
+    {
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("sb-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.T("O SandBar precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre."));
+        if (RamGb() is { } ram)
+            yield return ram < 31
+                ? new PcItem("sb-ram", PcItem.Warn, Tr.T("Pouca RAM para o SandBar"),
+                    Tr.F("{0} GB de RAM: o SandBar pede 32 GB, e RAM mais memória virtual de uns 52 GB. Deixe a memória virtual ligada num SSD (tamanho gerenciado pelo sistema) e feche o navegador e o Discord antes de jogar.", ram),
+                    FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
+                : new PcItem("sb-ram", PcItem.Ok, Tr.T("RAM para o SandBar"), Tr.F("{0} GB de RAM (ele pede 32).", ram));
+        var rtx = System.Text.RegularExpressions.Regex.Match(gpuName, @"RTX\s*(\d{2})\d{2}", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var series = rtx.Success ? int.Parse(rtx.Groups[1].Value) : 0;
+        var oldWindows = OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 26100;
+        if (nvCard && System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"GTX\s*16\d{2}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            yield return new PcItem("sb-gtx16", PcItem.Bad, Tr.T("Placa que o SandBar não roda"),
+                Tr.F("O próprio autor avisa: o SandBar não roda nas GTX 16 (precisa de uma RTX). Na {0}, use o Victory NVIDIA, que roda nas GTX 16.", gpuName),
+                FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA"));
+        else if (nvCard && series is > 0 and < 30)
+            yield return new PcItem("sb-rebar", PcItem.Warn, Tr.T("Placa sem a Resizable BAR que o SandBar usa"),
+                Tr.F("A {0} não tem Resizable BAR da NVIDIA (só as RTX 30 e mais novas têm): o SandBar roda, mas sem pôr a memória do jogo na placa, que é o que ele tem de diferente. Ele avisa numa janela a cada abertura; em CONFIGURAR, desligue \"Memória do jogo na placa\" para não ver mais. Nessa placa outro port NVIDIA pode render mais.", gpuName));
+        else if (nvCard && series >= 30 && oldWindows)
+            yield return new PcItem("sb-rebar", PcItem.Warn, Tr.T("Windows antigo para o SandBar"),
+                Tr.T("O SandBar só põe a memória do jogo na placa no Windows 11 24H2 ou mais novo (o Windows 10 e o 11 23H2 não têm o que ele usa). Ele roda igual, um pouco mais lento, e avisa numa janela a cada abertura: atualize o Windows, ou desligue \"Memória do jogo na placa\" em CONFIGURAR."));
+        else if (nvCard && series >= 30)
+            yield return new PcItem("sb-rebar", PcItem.Ok, Tr.T("Resizable BAR"),
+                Tr.T("Placa e Windows servem. Confira se a Resizable BAR está ligada (Painel de Controle da NVIDIA > Ajuda > Informações do sistema: \"Resizable BAR: Sim\"). Se estiver \"Não\": na BIOS, CSM desligado, \"Above 4G Decoding\" e \"Re-Size BAR\" ligados; algumas RTX 3060 Ti, 3070, 3080 e 3090 antigas precisam de uma atualização da BIOS da placa."));
     }
 
     // ------------------------------------------------------------------ Whiplash

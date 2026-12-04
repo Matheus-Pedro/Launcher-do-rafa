@@ -1,0 +1,240 @@
+# Compila o SandBar (github.com/SandBar-developer/VIctory-SandBar) para o launcher.
+#
+# O SandBar é um fork do VIctory NVIDIA (o de trustno1-coder, sobre o foxhound) que põe a memória do jogo direto na
+# memória da placa pela Resizable BAR (Windows 11 24H2, RTX 30 ou mais nova). Ele publica um zip com o victory.exe
+# compilado no PC do autor e o Play-MyRig.cmd. Aqui o GitHub compila o victory.exe do código publicado no repositório
+# deles, do jeito que o README ensina ("cargo build --release --locked -p victory"), e publica uma release
+# "sandbar-<tag deles>" (não vira a "latest" do launcher). O launcher abre o victory.exe direto ("play"), com as escolhas
+# do sandbar-settings.txt (o arquivo do F1 dele, que o CONFIGURAR do launcher edita).
+#
+# - O pacote tem o victory.exe e, conferidos pelo SHA-256 (os mesmos arquivos e hashes que os scripts deles baixam):
+#   a pasta D3D12 com o D3D12Core.dll do Agility SDK 1.614.1 da Microsoft (o D3D12SDKVersion = 614 do main.rs deles;
+#   scripts\get-d3d12.ps1), do nuget.org: o Windows 10 não tem o shader model 6.6 sem ele (o Windows 11 usa o dele);
+#   e a pasta fidelityfx com as duas DLLs do FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT; scripts\get-amd-fsr.ps1), a
+#   geração de quadros das RTX 20 e 30. O "play" acha as duas pastas sozinho, ao lado do victory.exe.
+# - O Streamline da NVIDIA (DLSS) não vai no pacote (a licença não deixa): o launcher baixa da NVIDIA quando a pessoa
+#   pede, como nos outros ports NVIDIA. Não leva o Play-MyRig.cmd nem os scripts deles: o launcher faz esse papel.
+# - O SandBar é GPL-3.0-or-later: cada release leva o código-fonte daquele commit e o link da origem. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura (sem permissão de escrever neste repositório); a release
+# é publicada por outro job, a partir do pacote pronto. Assim um commit ruim lá não consegue mexer nas releases daqui.
+#
+# Roda a cada 3 horas e à mão. Automático: a tag de versão mais nova deles (v0.3.1...), se ainda não virou release aqui.
+# À mão (com "ref"): compila o que foi pedido (commit, tag ou branch).
+# Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
+name: Compilar o SandBar
+
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, tag ou branch do SandBar (vazio = a versão mais nova deles)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se essa versão já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: SandBar-developer/VIctory-SandBar
+  PREFIX: sandbar-
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-}"
+          name=""
+          if [ -z "$ref" ]; then
+            # a tag de versão mais nova do repositório deles (o releases/latest pode dar 404, como no Old Wolf)
+            ref=$(git ls-remote --tags --refs "https://github.com/$UPSTREAM.git" | sed 's#.*refs/tags/##' | grep -E '^v[0-9]' | sort -V | tail -n 1 || true)
+            if [ -z "$ref" ]; then echo "Não achei nenhuma versão do SandBar."; exit 1; fi
+          fi
+          # uma tag de versão deles (v0.3.1) vira o nome da release daqui
+          case "$ref" in v[0-9]*) name="$ref";; esac
+          json=$(gh api "repos/$UPSTREAM/commits/$ref")
+          sha=$(echo "$json" | jq -r .sha)
+          if [ -z "$name" ]; then
+            date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+            name="v$date-${sha:0:7}"
+          fi
+          # só letras, números, ponto, hífen e sublinhado na tag daqui
+          case "$name" in *[!A-Za-z0-9._-]*) echo "nome de versão estranho: $name"; exit 1;; esac
+          tag="${PREFIX}$name"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o SandBar
+        uses: actions/checkout@v4
+        with:
+          repository: SandBar-developer/VIctory-SandBar
+          ref: ${{ needs.check.outputs.sha }}
+          path: sandbar
+          persist-credentials: false
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            sandbar/target
+          key: sandbar-cargo-${{ hashFiles('sandbar/Cargo.lock', 'sandbar/rust-toolchain.toml') }}
+          restore-keys: sandbar-cargo-
+
+      # o release deles é LTO "fat" com codegen-units = 1 (Cargo.toml): demora
+      - name: Compilar (release, como o README deles)
+        shell: pwsh
+        working-directory: sandbar
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo build --release --locked -p victory
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $src = "sandbar"; $out = "pkg"
+          New-Item -ItemType Directory -Force "$out\D3D12", "$out\fidelityfx" | Out-Null
+          Copy-Item "$src\target\release\victory.exe" "$out\victory.exe"
+          Copy-Item "$src\LICENSE", "$src\README.md" $out
+          # o D3D12 Agility SDK 1.614.1 (Microsoft, redistribuível): o main.rs deles pede o D3D12SDKVersion 614
+          $nupkg = "d3d12.nupkg"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.614.1/microsoft.direct3d.d3d12.1.614.1.nupkg" -OutFile $nupkg
+          if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne "9880AA91602DD51DD6CF7911A2BCA7A2323513B15338573CDE014B3356EEAFF2") { throw "o pacote do Agility SDK não confere" }
+          Expand-Archive $nupkg -DestinationPath agility
+          if ((Get-FileHash "agility\build\native\bin\x64\D3D12Core.dll" -Algorithm SHA256).Hash -ne "8A23D826B25B4329522FF451CB52B7F2B34D7F2913CFEB878371CE8BD765FE2D") { throw "o D3D12Core.dll não confere" }
+          Copy-Item "agility\build\native\bin\x64\D3D12Core.dll" "$out\D3D12\"
+          Copy-Item "agility\LICENSE.txt" "$out\D3D12\LICENSE-Agility-SDK.txt"
+          # o FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT, assinado pela AMD): as duas DLLs que o "play" carrega
+          $ffx = "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX"
+          $dlls = [ordered]@{
+            "amd_fidelityfx_loader_dx12.dll"          = "E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB"
+            "amd_fidelityfx_framegeneration_dx12.dll" = "E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6"
+          }
+          foreach ($name in $dlls.Keys) {
+            Invoke-WebRequest "$ffx/signedbin/$name" -OutFile "$out\fidelityfx\$name"
+            if ((Get-FileHash "$out\fidelityfx\$name" -Algorithm SHA256).Hash -ne $dlls[$name]) { throw "$name não confere" }
+          }
+          Invoke-WebRequest "$ffx/docs/license.md" -OutFile "$out\fidelityfx\LICENSE-FidelityFX.md"
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
+          github.com/SandBar-developer/VIctory-SandBar, commit ${{ needs.check.outputs.sha }} (cargo build --release --locked -p victory).
+          O SandBar é GPL-3.0-or-later (LICENSE). O código-fonte deste commit está na release.
+          D3D12: o D3D12Core.dll do Agility SDK 1.614.1 da Microsoft (redistribuível; licença em D3D12\LICENSE-Agility-SDK.txt).
+          fidelityfx: as DLLs do FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT; licença em fidelityfx\LICENSE-FidelityFX.md).
+          Não inclui o Streamline da NVIDIA (DLSS): o Launcher do Rafa baixa da NVIDIA quando você pede.
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "sandbar-win64.zip" -CompressionLevel Optimal
+          Get-Item sandbar-win64.zip | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandbar-win64
+          path: sandbar-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sandbar-win64
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "$TAG-source.zip"
+          sha256sum sandbar-win64.zip "$TAG-source.zip" > SHA256SUMS.txt
+          # as notas da release deles (o que mudou), quando a tag é uma release deles
+          changes=$(gh api "repos/$UPSTREAM/releases/tags/${TAG#$PREFIX}" -q .body 2>/dev/null | head -n 40 || true)
+          if [ -z "$changes" ]; then
+            changes=$(gh api "repos/$UPSTREAM/commits?sha=$SHA&per_page=10" \
+              -q '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' | sed 's/^/- /' | head -n 8)
+          fi
+          {
+            echo "## O que mudou no SandBar"
+            echo "$changes"
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
+            echo "> do [SandBar](https://github.com/$UPSTREAM). Só o victory.exe, compilado do código deles sem mudanças"
+            echo "> (cargo build --release --locked -p victory), com o D3D12 Agility SDK 1.614.1 da Microsoft e o FSR 3 da AMD."
+            echo "> O SandBar é software livre sob a [GPL-3.0-or-later](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
+            echo "> o código-fonte deste commit está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" sandbar-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" sandbar-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              --title "SandBar ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  cleanup:
+    needs: [check, publish]
+    if: always() && inputs.manter != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+          sort -V -r | tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done

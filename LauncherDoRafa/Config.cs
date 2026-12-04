@@ -133,6 +133,13 @@ public sealed class Config
     /// <summary>Prefixo das releases do Old Wolf compiladas pelo launcher (ex.: oldwolf-v0.2.9.1).</summary>
     public string OldWolfMirrorTagPrefix { get; set; } = "oldwolf-";
 
+    // ---- SandBar (RTX 30+ com Resizable BAR): o zip deles traz o victory.exe compilado no PC do autor; o build-sandbar.yml compila do código e publica aqui
+    public string SandBarOwner { get; set; } = "SandBar-developer";
+    public string SandBarRepo { get; set; } = "VIctory-SandBar";
+    public string SandBarAssetName { get; set; } = "sandbar-win64.zip";
+    /// <summary>Prefixo das releases do SandBar compiladas pelo launcher (ex.: sandbar-v0.3.1).</summary>
+    public string SandBarMirrorTagPrefix { get; set; } = "sandbar-";
+
     // ---- ReVIctory: não publica o programa pronto; o build-revictory.yml compila e publica aqui
     public string ReVictoryOwner { get; set; } = "ReTerryDavis";
     public string ReVictoryRepo { get; set; } = "ReVIctory";
