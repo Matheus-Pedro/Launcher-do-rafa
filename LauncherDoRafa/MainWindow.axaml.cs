@@ -513,6 +513,16 @@ public partial class MainWindow : Window
             SetNeedInstall();
             return;
         }
+        // foxhound: quem tem uma versão de antes da 0.8.3 (com os dados do jogo dentro) e não tem o perfil do título não
+        // é atualizado sozinho. A versão nova sem o perfil perde 1440p, DLSS, FSR e geração de quadros, e as de antes
+        // da 0.8.3 sumiram (a equipe dele apagou as releases): atualizando, não daria mais para voltar.
+        if (IsFoxhound && PinnedTag is null && _latest is { } fnew && Foxhound.NeedsTitleProfile(fnew.Tag)
+            && Installed?.Tag is { Length: > 0 } fold && !Foxhound.NeedsTitleProfile(fold) && ResolveLaunchExe() != null
+            && !Foxhound.HasTitleProfile(_settings.GamePath))
+        {
+            SetReady(F("O launcher manteve a sua {0} do foxhound, que já tem tudo dentro. A {1} pede o perfil do título (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte, e as versões de antes dela não estão mais para baixar. Para atualizar mesmo assim: VERSÕES.", fold, fnew.Tag));
+            return;
+        }
         await InstallAsync();
     }
 
@@ -3860,9 +3870,9 @@ public partial class MainWindow : Window
         // texturas lisas (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). A 0.8.2 não precisa dele.
         if (IsFoxhound && Foxhound.NeedsTitleProfile(Installed?.Tag) && !Foxhound.HasTitleProfile(_settings.GamePath))
         {
-            SetStatus(T("Esta versão do foxhound precisa do perfil do título (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte. Sem ele: sem 1440p, DLSS, FSR nem geração de quadros, e texturas lisas. A 0.8.2 não precisa: escolha ela em VERSÕES."), Yellow);
+            SetStatus(T("Esta versão do foxhound precisa do perfil do título (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte (as versões de antes, que não precisavam, foram apagadas). Sem ele: sem 1440p, DLSS, FSR nem geração de quadros, e texturas lisas. Com o perfil em mãos, use \"Load title profile\" na janela do foxhound; sem ele, outro port roda melhor."), Yellow);
             SetPrimary(T("JOGAR"), PlayIcon, LaunchAsync);
-            ShowStatusAction(FixAction.Versions, T("ESCOLHER OUTRA VERSÃO"));
+            ShowStatusAction(FixAction.ChangePort, T("TROCAR DE PORT"));
             return;
         }
         SetStatus(text, warn ? Yellow : Green);
