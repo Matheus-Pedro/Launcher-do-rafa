@@ -140,6 +140,13 @@ public sealed class Config
     /// <summary>Prefixo das releases do SandBar compiladas pelo launcher (ex.: sandbar-v0.3.1).</summary>
     public string SandBarMirrorTagPrefix { get; set; } = "sandbar-";
 
+    // ---- MiniVI (placas de 8 GB, NVIDIA e AMD): eles publicam o MiniVI.exe pronto; o build-minivi.yml compila do código e publica aqui
+    public string MiniViOwner { get; set; } = "Androtim";
+    public string MiniViRepo { get; set; } = "MiniVI";
+    public string MiniViAssetName { get; set; } = "minivi-win64.zip";
+    /// <summary>Prefixo das releases do MiniVI compiladas pelo launcher (ex.: minivi-v2026.12.04.10).</summary>
+    public string MiniViMirrorTagPrefix { get; set; } = "minivi-";
+
     // ---- ReVIctory: não publica o programa pronto; o build-revictory.yml compila e publica aqui
     public string ReVictoryOwner { get; set; } = "ReTerryDavis";
     public string ReVictoryRepo { get; set; } = "ReVIctory";

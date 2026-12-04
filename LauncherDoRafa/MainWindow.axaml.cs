@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private readonly Updater _revictory;
     private readonly Updater _oldwolf;
     private readonly Updater _sandbar;
+    private readonly Updater _minivi;
     private readonly Updater _leila;
     private readonly Updater _whipAmd, _whipNv;
     private readonly XmemUpdater _xmem = new();
@@ -79,6 +80,7 @@ public partial class MainWindow : Window
         _revictory = new Updater(_cfg, PortSource.ReVictory(_cfg));
         _oldwolf = new Updater(_cfg, PortSource.OldWolf(_cfg));
         _sandbar = new Updater(_cfg, PortSource.SandBar(_cfg));
+        _minivi = new Updater(_cfg, PortSource.MiniVi(_cfg));
         _leila = new Updater(_cfg, PortSource.Leila(_cfg));
         _whipAmd = new Updater(_cfg, PortSource.WhipAmd(_cfg));
         _whipNv = new Updater(_cfg, PortSource.WhipNv(_cfg));
@@ -88,7 +90,7 @@ public partial class MainWindow : Window
         if (!PreviewMode)
             _ = Task.Run(() => ErrorReports.GpuMeshChecked = _settings.MeshShaderChecks.TryGetValue(GpuInfo.Current, out var hasMesh) ? (hasMesh ? "1" : "0") : null);
         if (!PreviewMode && (Xmem.Available ? _settings.Gpu != "xmem" : _settings.Gpu == "xmem")) { _settings.Gpu = Xmem.Available ? "xmem" : SuggestedGpu() ?? "nvidia"; _settings.Save(); }
-        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon" or Donnie.Key or Donnie.AmdKey or Darner.Key or "coolfox" or "foxhound" or "vamd" or "mandy" or JaxeNvidia.Key or "scarlett" or "revictory" or OldWolf.Key or SandBar.Key or Leila.Key or Whiplash.AmdKey or Whiplash.NvidiaKey or "xmem"))
+        if (_settings.Gpu is not ("nvidia" or "amd" or "sixmoon" or Donnie.Key or Donnie.AmdKey or Darner.Key or "coolfox" or "foxhound" or "vamd" or "mandy" or JaxeNvidia.Key or "scarlett" or "revictory" or OldWolf.Key or SandBar.Key or MiniVi.Key or Leila.Key or Whiplash.AmdKey or Whiplash.NvidiaKey or "xmem"))
         {
             // primeira vez: sugere pela placa (dá para trocar no seletor NVIDIA | AMD)
             _settings.Gpu = SuggestedGpu() ?? "nvidia";
@@ -115,6 +117,7 @@ public partial class MainWindow : Window
         VendorReVictoryBtn.Click += async (_, _) => await SwitchVendorAsync("revictory");
         VendorOldWolfBtn.Click += async (_, _) => await SwitchVendorAsync(OldWolf.Key);
         VendorSandBarBtn.Click += async (_, _) => await SwitchVendorAsync(SandBar.Key);
+        VendorMiniViBtn.Click += async (_, _) => await SwitchVendorAsync(MiniVi.Key);
         VendorLeilaBtn.Click += async (_, _) => await SwitchVendorAsync(Leila.Key);
         VendorWhipAmdBtn.Click += async (_, _) => await SwitchVendorAsync(Whiplash.AmdKey);
         VendorWhipNvBtn.Click += async (_, _) => await SwitchVendorAsync(Whiplash.NvidiaKey);
@@ -387,6 +390,7 @@ public partial class MainWindow : Window
     private bool IsReVictory => _settings.Gpu == "revictory";
     private bool IsOldWolf => _settings.Gpu == OldWolf.Key;
     private bool IsSandBar => _settings.Gpu == SandBar.Key;
+    private bool IsMiniVi => _settings.Gpu == MiniVi.Key;
     private bool IsLeila => _settings.Gpu == Leila.Key;
     /// <summary>VIctory xmem (só no Linux): o run.sh dele, com o Mesa e o Wine que o setup.sh dele compila.</summary>
     private bool IsXmem => _settings.Gpu == "xmem";
@@ -397,12 +401,13 @@ public partial class MainWindow : Window
     private string? ReVictoryExe => HasFolder ? ReVictory.Exe(_settings.GamePath, Installed?.Exe) : null;
     private string? OldWolfExe => HasFolder ? OldWolf.Exe(_settings.GamePath, Installed?.Exe) : null;
     private string? SandBarExe => HasFolder ? SandBar.Exe(_settings.GamePath, Installed?.Exe) : null;
+    private string? MiniViExe => HasFolder ? MiniVi.Exe(_settings.GamePath, Installed?.Exe) : null;
     private string? LeilaExe => HasFolder ? Leila.Exe(_settings.GamePath, Installed?.Exe) : null;
     private string? ScarlettExe => HasFolder ? Scarlett.Exe(_settings.GamePath, Installed?.Exe) : null;
-    private bool IsVictory => !IsAmd && !IsSixmoon && !IsDonnieAny && !IsDarner && !IsCoolFox && !IsFoxhound && !IsVamd && !IsMandy && !IsJaxeNv && !IsScarlett && !IsReVictory && !IsOldWolf && !IsSandBar && !IsLeila && !IsXmem && !IsWhiplash;
-    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsDonnie ? "Donnie" : IsDonnieAmd ? "Donnie AMD" : IsDarner ? "Darner" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsJaxeNv ? "jaxe NVIDIA" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsOldWolf ? "Old Wolf" : IsSandBar ? "SandBar" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory";
+    private bool IsVictory => !IsAmd && !IsSixmoon && !IsDonnieAny && !IsDarner && !IsCoolFox && !IsFoxhound && !IsVamd && !IsMandy && !IsJaxeNv && !IsScarlett && !IsReVictory && !IsOldWolf && !IsSandBar && !IsMiniVi && !IsLeila && !IsXmem && !IsWhiplash;
+    private string EngineName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsDonnie ? "Donnie" : IsDonnieAmd ? "Donnie AMD" : IsDarner ? "Darner" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsJaxeNv ? "jaxe NVIDIA" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsOldWolf ? "Old Wolf" : IsSandBar ? "SandBar" : IsMiniVi ? "MiniVI" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory";
     /// <summary>A marca de placa do port escolhido (o sixmoon é para NVIDIA, como o Victory).</summary>
-    private string PortVendor => IsAmd || IsVamdLike || IsReVictory || IsOldWolf || IsXmem || (IsWhiplash && !IsWhipNv) ? "amd" : IsCoolFox || IsMandy || IsScarlett || IsLeila ? SuggestedGpu() ?? "nvidia" : "nvidia"; // o cool_fox e o mandy servem para as duas
+    private string PortVendor => IsAmd || IsVamdLike || IsReVictory || IsOldWolf || IsXmem || (IsWhiplash && !IsWhipNv) ? "amd" : IsCoolFox || IsMandy || IsScarlett || IsLeila || IsMiniVi ? SuggestedGpu() ?? "nvidia" : "nvidia"; // o cool_fox, o mandy e o MiniVI servem para as duas
     private string? XenDir => HasFolder ? Xen.Dir(_settings.GamePath) : null;
 
     /// <summary>
@@ -415,7 +420,7 @@ public partial class MainWindow : Window
         : IsAmd ? _xen.GetLatestAsync(ct) : PortUpdater!.GetLatestAsync(ct);
 
     /// <summary>O atualizador do port escolhido (null no XEN, que não sai em releases).</summary>
-    private Updater? PortUpdater => IsAmd || IsXmem ? null : IsSixmoon ? _sixmoon : IsDonnie ? _donnie : IsDonnieAmd ? _donnieAmd : IsDarner ? _darner : IsCoolFox ? _coolfox : IsFoxhound ? _foxhound : IsVamd ? _vamd : IsMandy ? _mandy : IsJaxeNv ? _jaxeNv : IsScarlett ? _scarlett : IsReVictory ? _revictory : IsOldWolf ? _oldwolf : IsSandBar ? _sandbar : IsLeila ? _leila : IsWhiplash ? (IsWhipNv ? _whipNv : _whipAmd) : _updater;
+    private Updater? PortUpdater => IsAmd || IsXmem ? null : IsSixmoon ? _sixmoon : IsDonnie ? _donnie : IsDonnieAmd ? _donnieAmd : IsDarner ? _darner : IsCoolFox ? _coolfox : IsFoxhound ? _foxhound : IsVamd ? _vamd : IsMandy ? _mandy : IsJaxeNv ? _jaxeNv : IsScarlett ? _scarlett : IsReVictory ? _revictory : IsOldWolf ? _oldwolf : IsSandBar ? _sandbar : IsMiniVi ? _minivi : IsLeila ? _leila : IsWhiplash ? (IsWhipNv ? _whipNv : _whipAmd) : _updater;
 
     /// <summary>A versão fixada do port escolhido (tela VERSÕES; no XEN, uma wave). null = sempre a mais recente.</summary>
     private string? PinnedTag => _settings.PinnedVersion.GetValueOrDefault(_settings.Gpu) is { Length: > 0 } t ? t : null;
@@ -679,6 +684,7 @@ public partial class MainWindow : Window
                 : IsReVictory ? await _revictory.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsOldWolf ? await _oldwolf.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsSandBar ? await _sandbar.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
+                : IsMiniVi ? await _minivi.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsLeila ? await _leila.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsWhiplash ? await PortUpdater!.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : await _updater.InstallAsync(rel, _settings.GamePath, progress, _cts.Token);
@@ -715,6 +721,7 @@ public partial class MainWindow : Window
                 : IsReVictory ? await _revictory.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsOldWolf ? await _oldwolf.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsSandBar ? await _sandbar.GetMirrorOfAsync(rel.Tag, _cts.Token)
+                : IsMiniVi ? await _minivi.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsLeila ? await _leila.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : IsWhiplash ? await PortUpdater!.GetMirrorOfAsync(rel.Tag, _cts.Token)
                 : await _updater.GetMirrorOfAsync(rel.Tag, _cts.Token);
@@ -853,6 +860,7 @@ public partial class MainWindow : Window
         var rev = IsReVictory;
         var wolf = IsOldWolf;
         var sand = IsSandBar;
+        var mini = IsMiniVi;
         var leila = IsLeila;
         var xmem = IsXmem;
         var whip = IsWhiplash;
@@ -866,10 +874,11 @@ public partial class MainWindow : Window
         VendorReVictoryBtn.Classes.Set("selected", rev);
         VendorOldWolfBtn.Classes.Set("selected", wolf);
         VendorSandBarBtn.Classes.Set("selected", sand);
+        VendorMiniViBtn.Classes.Set("selected", mini);
         VendorLeilaBtn.Classes.Set("selected", leila);
         VendorXmemBtn.Classes.Set("selected", xmem);
         Title = amd ? "Launcher do Rafa · RAZDA4A XEN (AMD)" : six ? "Launcher do Rafa · sixmoon" : don ? (donAmd ? "Launcher do Rafa · Donnie AMD (beta)" : "Launcher do Rafa · Donnie (beta)") : dar ? "Launcher do Rafa · Darner" : fox ? "Launcher do Rafa · cool_fox"
-            : hound ? "Launcher do Rafa · foxhound" : vamd ? "Launcher do Rafa · VIctory AMD" : mandy ? "Launcher do Rafa · mandy" : jnv ? "Launcher do Rafa · jaxe NVIDIA" : scarlett ? "Launcher do Rafa · ScarlettPort" : rev ? "Launcher do Rafa · ReVIctory" : wolf ? "Launcher do Rafa · Old Wolf (RX 580)" : sand ? "Launcher do Rafa · SandBar" : leila ? "Launcher do Rafa · Leila" : whip ? (whipNv ? "Launcher do Rafa · Whiplash NVIDIA" : "Launcher do Rafa · Whiplash AMD") : xmem ? "Launcher do Rafa · VIctory xmem (Linux)" : "Launcher do Rafa · Victory NVIDIA";
+            : hound ? "Launcher do Rafa · foxhound" : vamd ? "Launcher do Rafa · VIctory AMD" : mandy ? "Launcher do Rafa · mandy" : jnv ? "Launcher do Rafa · jaxe NVIDIA" : scarlett ? "Launcher do Rafa · ScarlettPort" : rev ? "Launcher do Rafa · ReVIctory" : wolf ? "Launcher do Rafa · Old Wolf (RX 580)" : sand ? "Launcher do Rafa · SandBar" : mini ? "Launcher do Rafa · MiniVI" : leila ? "Launcher do Rafa · Leila" : whip ? (whipNv ? "Launcher do Rafa · Whiplash NVIDIA" : "Launcher do Rafa · Whiplash AMD") : xmem ? "Launcher do Rafa · VIctory xmem (Linux)" : "Launcher do Rafa · Victory NVIDIA";
         VendorFoxhoundBtn.Classes.Set("selected", hound);
         VendorNvidiaBtn.Classes.Set("selected", IsVictory);
         VendorAmdBtn.Classes.Set("selected", amd);
@@ -877,7 +886,7 @@ public partial class MainWindow : Window
         VendorDonnieBtn.Classes.Set("selected", don);
         VendorDarnerBtn.Classes.Set("selected", dar);
         VendorCoolFoxBtn.Classes.Set("selected", fox);
-        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : don ? "DONNIE" : dar ? "DARNER" : fox ? "COOL FOX" : hound ? "FOXHOUND" : mandy ? "MANDY" : jnv ? "JAXE" : scarlett ? "SCARLETT" : rev ? "REVICTORY" : wolf ? "OLD WOLF" : sand ? "SANDBAR" : leila ? "LEILA" : whip ? "WHIPLASH" : "VICTORY";
+        HeroTitle.Text = amd ? "RAZDA4A" : six ? "SIXMOON" : don ? "DONNIE" : dar ? "DARNER" : fox ? "COOL FOX" : hound ? "FOXHOUND" : mandy ? "MANDY" : jnv ? "JAXE" : scarlett ? "SCARLETT" : rev ? "REVICTORY" : wolf ? "OLD WOLF" : sand ? "SANDBAR" : mini ? "MINIVI" : leila ? "LEILA" : whip ? "WHIPLASH" : "VICTORY";
         HeroLogo.Source = mandy ? MandyLogo() : null;
         HeroLogo.IsVisible = mandy && HeroLogo.Source is not null;
         // o Donnie com a arte dele no banner (o nome já está na arte: o título some e fica só o BETA)
@@ -887,12 +896,12 @@ public partial class MainWindow : Window
         HeroTitle.FontSize = hound || vamd || jnv || scarlett || rev || wolf || sand || whip ? 52 : amd || fox ? 56 : 64;
         HeroSub.Text = amd ? "XEN" : vamd ? "AMD" : jnv ? "NVIDIA" : don ? "BETA" : scarlett ? "PORT" : xmem ? "XMEM" : whip ? (whipNv ? "NVIDIA" : "AMD") : "";
         HeroSub.IsVisible = amd || vamd || jnv || (don && DonnieBanner() is null) || scarlett || xmem || whip; // Donnie: a etiqueta BETA basta
-        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : don ? (donAmd ? "DONNIE AMD" : "DONNIE") : dar ? "DARNER" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : mandy ? "MANDY" : jnv ? "JAXE NVIDIA" : scarlett ? "SCARLETTPORT" : rev ? "REVICTORY" : wolf ? "OLD WOLF" : sand ? "SANDBAR" : leila ? "LEILA" : whip ? (whipNv ? "WHIPLASH NVIDIA" : "WHIPLASH AMD") : xmem ? "VICTORY XMEM" : "VICTORY";
+        VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : don ? (donAmd ? "DONNIE AMD" : "DONNIE") : dar ? "DARNER" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : mandy ? "MANDY" : jnv ? "JAXE NVIDIA" : scarlett ? "SCARLETTPORT" : rev ? "REVICTORY" : wolf ? "OLD WOLF" : sand ? "SANDBAR" : mini ? "MINIVI" : leila ? "LEILA" : whip ? (whipNv ? "WHIPLASH NVIDIA" : "WHIPLASH AMD") : xmem ? "VICTORY XMEM" : "VICTORY";
         SettingsHintText.Text = amd || vlike ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
-        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : donAmd ? T("Configurações do Donnie AMD") : don ? T("Configurações do Donnie (as mesmas do F1)") : dar ? T("Configurações do Darner (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : mandy ? T("Configurações do mandy") : jnv ? T("Configurações do jaxe NVIDIA") : sand ? T("Configurações do SandBar (as mesmas do F1)") : T("Configurações do Victory (as mesmas do F1)"));
+        ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : donAmd ? T("Configurações do Donnie AMD") : don ? T("Configurações do Donnie (as mesmas do F1)") : dar ? T("Configurações do Darner (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : mandy ? T("Configurações do mandy") : jnv ? T("Configurações do jaxe NVIDIA") : sand ? T("Configurações do SandBar (as mesmas do F1)") : mini ? T("Configurações do MiniVI (as mesmas do F1)") : T("Configurações do Victory (as mesmas do F1)"));
         SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : donAmd ? T("CONFIGURAÇÕES DO DONNIE AMD") : don ? T("CONFIGURAÇÕES DO DONNIE") : dar ? T("CONFIGURAÇÕES DO DARNER") : fox ? T("CONFIGURAÇÕES DO COOL FOX") : mandy ? T("CONFIGURAÇÕES DO MANDY") : jnv ? T("CONFIGURAÇÕES DO JAXE NVIDIA")
-            : hound ? T("CONFIGURAÇÕES DO FOXHOUND") : vamd ? T("CONFIGURAÇÕES DO VICTORY AMD") : scarlett ? T("CONFIGURAÇÕES DO SCARLETTPORT") : rev ? T("CONFIGURAÇÕES DO REVICTORY") : wolf ? T("CONFIGURAÇÕES DO OLD WOLF") : sand ? T("CONFIGURAÇÕES DO SANDBAR") : leila ? T("CONFIGURAÇÕES DO LEILA") : whip ? (whipNv ? T("CONFIGURAÇÕES DO WHIPLASH NVIDIA") : T("CONFIGURAÇÕES DO WHIPLASH AMD")) : xmem ? T("CONFIGURAÇÕES DO VICTORY XMEM") : T("CONFIGURAÇÕES DO VICTORY");
+            : hound ? T("CONFIGURAÇÕES DO FOXHOUND") : vamd ? T("CONFIGURAÇÕES DO VICTORY AMD") : scarlett ? T("CONFIGURAÇÕES DO SCARLETTPORT") : rev ? T("CONFIGURAÇÕES DO REVICTORY") : wolf ? T("CONFIGURAÇÕES DO OLD WOLF") : sand ? T("CONFIGURAÇÕES DO SANDBAR") : mini ? T("CONFIGURAÇÕES DO MINIVI") : leila ? T("CONFIGURAÇÕES DO LEILA") : whip ? (whipNv ? T("CONFIGURAÇÕES DO WHIPLASH NVIDIA") : T("CONFIGURAÇÕES DO WHIPLASH AMD")) : xmem ? T("CONFIGURAÇÕES DO VICTORY XMEM") : T("CONFIGURAÇÕES DO VICTORY");
         SettingsSub.Text = scarlett
             ? T("As opções de imagem do ScarlettPort (as mesmas do launcher dele). Cada mudança já fica salva e vale quando você clicar em JOGAR.")
             : xmem
@@ -903,6 +912,8 @@ public partial class MainWindow : Window
             ? T("As escolhas do launcher do Whiplash AMD, aqui no launcher. Cada mudança já fica salva e vale quando você clicar em JOGAR.")
             : leila
             ? T("As opções do launcher do Leila, aqui no launcher, com os mesmos padrões. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre os saves e as teclas, F4 o mod menu dele.")
+            : mini
+            ? T("As mesmas opções do menu F1 do MiniVI (o mesmo arquivo: mudou aqui, muda lá). Ele se ajusta sozinho à memória da placa. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu, F3 o painel.")
             : sand
             ? T("As mesmas opções do menu F1 do SandBar (o mesmo arquivo: mudou aqui, muda lá). Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu, F3 o painel.")
             : wolf
@@ -920,7 +931,7 @@ public partial class MainWindow : Window
             : fox ? T("O cool_fox não tem menu F1: cada perfil liga as opções que ele recomenda para um tipo de placa. Vale quando você clicar em JOGAR.")
             : T("São as mesmas opções do menu F1. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F1 abre o menu completo, F3 mostra o painel de estatísticas.");
         SettingsResetBtn.Content = amd ? T("PADRÃO DO XEN") : six ? T("PADRÃO DO SIXMOON") : don ? T("PADRÃO DO DONNIE") : dar ? T("PADRÃO DO DARNER") : fox ? T("PADRÃO DO COOL FOX") : mandy ? T("PADRÃO DO MANDY")
-            : whip ? T("PADRÃO DO WHIPLASH") : hound || vamd || jnv || scarlett || rev || wolf || sand || leila || xmem ? T("PADRÃO") : T("PADRÃO DO VICTORY");
+            : whip ? T("PADRÃO DO WHIPLASH") : hound || vamd || jnv || scarlett || rev || wolf || sand || mini || leila || xmem ? T("PADRÃO") : T("PADRÃO DO VICTORY");
         BindingsOpenBtn.Content = hound || vlike ? T("JANELA DO PORT") : T("TECLAS E MOUSE");
         ToolTip.SetTip(BindingsOpenBtn, hound || vlike ? T("Abre a janela do próprio port: opções avançadas, teclas, consertar shaders, logs") : T("Escolher as teclas do mouse e teclado do Victory"));
         ToolTip.SetTip(SettingsResetBtn, amd ? T("Volta todas as opções do XEN ao padrão (perfil Principal)")
@@ -1130,6 +1141,8 @@ public partial class MainWindow : Window
             : IsDonnie ? FrameGenCard.Apply(DonnieSettings.FilePath, "DONNIE_", GpuInfo.Current)
             : IsDarner ? FrameGenCard.Apply(DarnerSettings.FilePath, "DARNER_", GpuInfo.Current)
             : IsSandBar ? FrameGenCard.Apply(SandBar.SettingsFilePath, "VICTORY_", GpuInfo.Current)
+            // o MiniVI com o MFG Unlocker ligado no F1 dele faz a do DLSS nas RTX 20 e 30: aí não mexe
+            : IsMiniVi && !MiniVi.MfgUnlocker() ? FrameGenCard.Apply(MiniVi.SettingsFilePath, "VICTORY_", GpuInfo.Current)
             : null;
         if (fgFix is not null) SetBusy(T("Abrindo o jogo... (sua placa não faz a geração de quadros do DLSS: o launcher trocou para a do FSR 3, que roda nela)"), true);
         if (IsVictory) ApplyControllerMnk();
@@ -1161,6 +1174,7 @@ public partial class MainWindow : Window
             else if (IsReVictory) StartReVictory();
             else if (IsOldWolf) StartOldWolf();
             else if (IsSandBar) StartSandBar();
+            else if (IsMiniVi) StartMiniVi();
             else if (IsLeila) StartLeila();
             else if (IsWhiplash) StartWhiplash();
             else if (IsXmem) await StartXmemAsync();
@@ -1303,6 +1317,14 @@ public partial class MainWindow : Window
             list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), SandBar.LogDir));
             list.Add(CacheItem(SandBar.CacheDir, SandBar.Key));
             list.Add(new(T("PORT INSTALADO"), "SandBar", game is null ? null : System.IO.Path.Combine(game, SandBar.Folder)));
+        }
+        else if (IsMiniVi)
+        {
+            list.Add(new(F("DADOS DO {0}", "MINIVI"), T("Saves, cache de shaders, logs, teclas, as escolhas do F1 e o Streamline do MiniVI (numa pasta só dele: não mistura com os do Victory)."), MiniVi.Home));
+            list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? MiniVi.DataDir));
+            list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), MiniVi.LogDir));
+            list.Add(CacheItem(MiniVi.CacheDir, MiniVi.Key));
+            list.Add(new(T("PORT INSTALADO"), "MiniVI", game is null ? null : System.IO.Path.Combine(game, MiniVi.Folder)));
         }
         else if (IsLeila)
         {
@@ -1701,6 +1723,7 @@ public partial class MainWindow : Window
             new("ReVIctory", ReVictory.Home, new SolidColorBrush(Color.Parse("#9B5CFF")), ReVictory.CacheDir, "revictory"),
             new("Old Wolf", OldWolf.Home, new SolidColorBrush(Color.Parse("#C0C8D8")), OldWolf.CacheDir, OldWolf.Key),
             new("SandBar", SandBar.Home, new SolidColorBrush(Color.Parse("#E2B866")), SandBar.CacheDir, SandBar.Key),
+            new("MiniVI", MiniVi.Home, new SolidColorBrush(Color.Parse("#FFB4A2")), MiniVi.CacheDir, MiniVi.Key),
             new("Leila", Leila.Home, new SolidColorBrush(Color.Parse("#E8A33D")), Leila.CacheDir, Leila.Key),
             new("Whiplash AMD", Whiplash.Home(Whiplash.AmdKey), new SolidColorBrush(Color.Parse("#F0532D")), Whiplash.CacheDir(Whiplash.AmdKey), Whiplash.AmdKey),
             new("Whiplash NVIDIA", Whiplash.Home(Whiplash.NvidiaKey), new SolidColorBrush(Color.Parse("#5BC236")), Whiplash.Home(Whiplash.NvidiaKey), Whiplash.NvidiaKey),
@@ -2365,7 +2388,7 @@ public partial class MainWindow : Window
         if (StarsNagOverlay.IsVisible) UpdateStarsNag(); // os números chegaram com a tela aberta
         OnlineText.Text = c.Playing > 0 ? F("{0} online · {1} jogando", c.Online.ToString("N0", Tr.Culture), c.Playing.ToString("N0", Tr.Culture))
                                         : F("{0} online", c.Online.ToString("N0", Tr.Culture));
-        string Name(string p) => p switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", SandBar.Key => "SandBar", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
+        string Name(string p) => p switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", SandBar.Key => "SandBar", MiniVi.Key => "MiniVI", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
         var lines = c.Ports.Where(p => p.Value.Online > 0).OrderByDescending(p => p.Value.Online)
                      .Select(p => F("{0}: {1} online, {2} jogando", Name(p.Key), p.Value.Online, p.Value.Playing));
         ToolTip.SetTip(OnlineBox, string.Join("\n", new[] { T("Com o Launcher do Rafa aberto agora") }.Concat(lines)));
@@ -2391,6 +2414,7 @@ public partial class MainWindow : Window
                 "revictory" => ReVictory.LogDir,
                 OldWolf.Key => OldWolf.LogDir,
                 SandBar.Key => SandBar.LogDir,
+                MiniVi.Key => MiniVi.LogDir,
                 Leila.Key => Leila.LogDir,
                 Whiplash.AmdKey or Whiplash.NvidiaKey => Whiplash.LogDir(port),
                 "xmem" => Xmem.LogDir,
@@ -2444,6 +2468,7 @@ public partial class MainWindow : Window
             if (IsReVictory) return ReVictory.MainSettings(_settings); // as do CONFIGURAR (viram as VICTORY_* da partida)
             if (IsOldWolf) return OldWolf.MainSettings(_settings);
             if (IsSandBar) return SandBar.MainSettings();
+            if (IsMiniVi) return MiniVi.MainSettings();
             if (IsLeila) return Leila.MainSettings(_settings);
             if (IsWhiplash) return Whiplash.MainSettings(PortKey, _settings);
             if (IsXmem) return Xmem.MainSettings(_settings);
@@ -2715,7 +2740,7 @@ public partial class MainWindow : Window
                 if (log is null || !had || File.GetLastWriteTime(log) <= until) continue; // primeira vez: só marca, não manda o passado
                 if (ErrorReports.CrashLine(log) is not { } crash) continue;
                 var rec = _settings.InstalledFor(_settings.GamePath, port);
-                var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", SandBar.Key => "SandBar", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
+                var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", SandBar.Key => "SandBar", MiniVi.Key => "MiniVI", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
                 var portName = rec?.Tag is { Length: > 0 } t ? $"{name} {t}" : name;
                 var known = ErrorReports.Classify(crash, log);
                 var session = new SessionReport("caiu", port, rec?.Tag ?? "", 0, null, null, known?.Code);
@@ -2730,7 +2755,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Nome do port escolhido como aparece no "LRafa" por cima do jogo.</summary>
-    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsDonnie ? "Donnie" : IsDonnieAmd ? "Donnie AMD" : IsDarner ? "Darner" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsJaxeNv ? "jaxe NVIDIA" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsOldWolf ? "Old Wolf" : IsSandBar ? "SandBar" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory NVIDIA";
+    private string PortDisplayName => IsAmd ? "RAZDA4A XEN" : IsSixmoon ? "sixmoon" : IsDonnie ? "Donnie" : IsDonnieAmd ? "Donnie AMD" : IsDarner ? "Darner" : IsCoolFox ? "cool_fox" : IsFoxhound ? "foxhound" : IsVamd ? "VIctory AMD" : IsMandy ? "mandy" : IsJaxeNv ? "jaxe NVIDIA" : IsScarlett ? "ScarlettPort" : IsReVictory ? "ReVIctory" : IsOldWolf ? "Old Wolf" : IsSandBar ? "SandBar" : IsMiniVi ? "MiniVI" : IsLeila ? "Leila" : IsWhiplash ? (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") : IsXmem ? "VIctory xmem" : "Victory NVIDIA";
 
     /// <summary>Espera a janela do jogo e mostra "LRafa" no canto dela por alguns segundos.</summary>
     private async Task ShowGameSplashAsync()
@@ -2965,6 +2990,15 @@ public partial class MainWindow : Window
         var psi = SandBar.PlayInfo(exe, _settings.GamePath);
         ApplyExtraEnv(psi, SandBar.Key);
         TrackStarter(StartPort(psi, SandBar.Key));
+    }
+
+    /// <summary>JOGAR do MiniVI: o MiniVI.exe compilado pelo launcher direto ("play"), com as escolhas do victory-settings.txt dele.</summary>
+    private void StartMiniVi()
+    {
+        var exe = MiniViExe ?? throw new InvalidOperationException(T("Não achei o MiniVI.exe. Clique em tentar de novo para baixar outra vez."));
+        var psi = MiniVi.PlayInfo(exe, _settings.GamePath);
+        ApplyExtraEnv(psi, MiniVi.Key);
+        TrackStarter(StartPort(psi, MiniVi.Key));
     }
 
     /// <summary>JOGAR do ReVIctory: o victory.exe dele direto ("run"), com as variáveis das escolhas do CONFIGURAR.</summary>
@@ -3605,6 +3639,7 @@ public partial class MainWindow : Window
             : IsReVictory ? T("Mínimo: 32 GB de RAM e processador com AVX2 (64 GB recomendados). Feito na RX 9070 XT: 25 a 30 fps.")
             : IsOldWolf ? T("Feito para placas sem mesh shaders (RX 580 8 GB): 10 a 18 fps. Pede 32 GB de RAM e a memória virtual ligada num SSD. Os primeiros 10 a 20 minutos são lentos (ele monta os gráficos).")
             : IsSandBar ? T("RTX 30 ou mais nova, Resizable BAR e Windows 11 24H2: a memória do jogo fica na placa. Sem isso roda igual, um pouco mais lento.")
+            : IsMiniVi ? T("Para placas de 8 GB e 16 a 32 GB de RAM, NVIDIA ou AMD: ele se ajusta sozinho à placa.")
             : IsLeila ? T("Mínimo: processador com AVX2, placa Direct3D 12 e 16 GB de RAM (32 GB recomendados, memória virtual de 24 GB com 16). DLSS nas NVIDIA RTX.")
             : IsDarner ? T("Mínimo: RTX com mesh shaders (GTX 10 e 16 não rodam) e processador com AVX2. 32 GB de RAM é o recomendado; com menos, ele se ajusta.")
             : IsJaxeNv ? T("Para NVIDIA RTX: DLSS, e geração de quadros nas RTX 40 e 50. No primeiro JOGAR o launcher baixa os arquivos do DLSS da NVIDIA (uns 70 MB).")
@@ -3969,6 +4004,7 @@ public partial class MainWindow : Window
             : IsReVictory ? T("Selecione a pasta do jogo: o ReVIctory fica numa pasta dentro dela.")
             : IsOldWolf ? T("Selecione a pasta do jogo: o Old Wolf fica numa pasta dentro dela.")
             : IsSandBar ? T("Selecione a pasta do jogo: o SandBar fica numa pasta dentro dela.")
+            : IsMiniVi ? T("Selecione a pasta do jogo: o MiniVI fica numa pasta dentro dela.")
             : IsLeila ? T("Selecione a pasta do jogo: o Leila fica numa pasta dentro dela.")
             : IsWhiplash ? T("Selecione a pasta do jogo: o Whiplash fica numa pasta dentro dela.")
             : IsXmem ? T("Selecione a pasta do jogo (o seu dump). O VIctory xmem fica na pasta do launcher.")
@@ -3996,7 +4032,7 @@ public partial class MainWindow : Window
 
     /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
     private VictoryOption[] CurrentOptions =>
-        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsDonnie ? DonnieSettings.Options : IsDarner ? DarnerSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsJaxeNv ? JaxeNvidia.Options : IsScarlett ? Scarlett.Options : IsReVictory ? ReVictory.Options : IsOldWolf ? OldWolf.Options : IsSandBar ? SandBar.Options : IsLeila ? Leila.Options : IsWhipNv ? Whiplash.NvidiaOptions : IsWhiplash ? Whiplash.AmdOptions : IsXmem ? Xmem.Options : IsFoxhound ? FoxhoundSettings.Options : IsVamdLike ? VamdSettings.Options : VictorySettings.Options;
+        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsDonnie ? DonnieSettings.Options : IsDarner ? DarnerSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsJaxeNv ? JaxeNvidia.Options : IsScarlett ? Scarlett.Options : IsReVictory ? ReVictory.Options : IsOldWolf ? OldWolf.Options : IsSandBar ? SandBar.Options : IsMiniVi ? MiniVi.Options : IsLeila ? Leila.Options : IsWhipNv ? Whiplash.NvidiaOptions : IsWhiplash ? Whiplash.AmdOptions : IsXmem ? Xmem.Options : IsFoxhound ? FoxhoundSettings.Options : IsVamdLike ? VamdSettings.Options : VictorySettings.Options;
 
     private void BuildSettingsPanel()
     {
@@ -4058,6 +4094,7 @@ public partial class MainWindow : Window
             : IsReVictory ? ReVictory.Current(_settings)
             : IsOldWolf ? OldWolf.Current(_settings)
             : IsSandBar ? SandBar.Current()
+            : IsMiniVi ? MiniVi.Current()
             : IsLeila ? Leila.Current(_settings)
             : IsWhipNv ? Whiplash.NvidiaCurrent()
             : IsWhiplash ? Whiplash.AmdCurrent(_settings)
@@ -4123,7 +4160,7 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ presets (NVIDIA)
 
     private (string Name, string Detail, Dictionary<string, string> Values)[] Presets =>
-        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsDonnie ? DonniePresets : IsDarner ? DarnerPresets : IsMandy ? MandyPresets : IsJaxeNv ? JaxeNvPresets : IsScarlett ? ScarlettPresets : IsReVictory ? ReVictoryPresets : IsOldWolf ? OldWolfPresets : IsSandBar ? SandBarPresets : IsLeila ? LeilaPresets : IsWhipNv ? WhipNvPresets : IsWhiplash ? WhipAmdPresets : IsXmem ? XmemPresets : IsVamdLike ? VamdPresets : IsFoxhound ? FoxhoundPresets
+        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsDonnie ? DonniePresets : IsDarner ? DarnerPresets : IsMandy ? MandyPresets : IsJaxeNv ? JaxeNvPresets : IsScarlett ? ScarlettPresets : IsReVictory ? ReVictoryPresets : IsOldWolf ? OldWolfPresets : IsSandBar ? SandBarPresets : IsMiniVi ? MiniViPresets : IsLeila ? LeilaPresets : IsWhipNv ? WhipNvPresets : IsWhiplash ? WhipAmdPresets : IsXmem ? XmemPresets : IsVamdLike ? VamdPresets : IsFoxhound ? FoxhoundPresets
         : IsCoolFox ? [] : VictoryPresets;
 
     /// <summary>VIctory xmem: o run.sh dele (1440p, ray tracing ligado e Series X são o padrão).</summary>
@@ -4156,6 +4193,18 @@ public partial class MainWindow : Window
         ("Qualidade", "1920x1080 · sem cortes", new() { ["OW_OUTPUT"] = "1920x1080", ["OW_SUN"] = "", ["OW_CUTS"] = "0" }),
         ("Equilíbrio", "o padrão dele · 1280x720", new() { ["OW_OUTPUT"] = "", ["OW_SUN"] = "", ["OW_CUTS"] = "" }),
         ("Desempenho", "1280x720 · sem sombra do sol", new() { ["OW_OUTPUT"] = "", ["OW_SUN"] = "0", ["OW_CUTS"] = "" }),
+    ];
+
+    /// <summary>
+    /// MiniVI: como o launcher deles escolhe pela memória da placa (hardware.rs do MiniVI-Launcher): 10 GB ou mais, Series X
+    /// 1440p com DLSS Qualidade (o padrão); 8 GB, Series S (o recomendado deles) ou o Series X de 1080p para 1440p. Os
+    /// limites de memória das placas de 8 GB o próprio "play" liga, pela placa.
+    /// </summary>
+    private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] MiniViPresets =
+    [
+        ("Qualidade", "placa de 10 GB ou mais: Series X 1440p · DLSS Qualidade", new() { ["VICTORY_MENU_DLSS"] = "", ["VICTORY_MENU_CONSOLE"] = "", ["VICTORY_MENU_RES"] = "", [MiniVi.RtVar] = "" }),
+        ("Equilíbrio", "placa de 8 GB: Series X 1080p → 1440p · DLSS Equilibrado", new() { ["VICTORY_MENU_DLSS"] = "balanced", ["VICTORY_MENU_CONSOLE"] = "", ["VICTORY_MENU_RES"] = "1080to1440", [MiniVi.RtVar] = "" }),
+        ("Desempenho", "placa de 8 GB: Series S · DLSS Qualidade", new() { ["VICTORY_MENU_DLSS"] = "", ["VICTORY_MENU_CONSOLE"] = "series-s", ["VICTORY_MENU_RES"] = "", [MiniVi.RtVar] = "" }),
     ];
 
     /// <summary>SandBar: o padrão dele (Series X 1440p, DLSS Qualidade), o DLAA e o Series S das placas de 8 GB (o LOW do F1 dele).</summary>
@@ -4552,6 +4601,14 @@ public partial class MainWindow : Window
                 SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
                 return;
             }
+            if (IsMiniVi)
+            {
+                MiniVi.Save(changed); // o mesmo arquivo do F1 dele (victory-settings.txt, na pasta do MiniVI)
+                _settingsShown = selected;
+                SettingsNote.Foreground = Green;
+                SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
+                return;
+            }
             if (IsMandy || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsLeila || IsXmem || IsWhiplash)
             {
                 var store = IsMandy ? _settings.MandyOptions : IsJaxeNv ? _settings.JaxeNvOptions : IsReVictory ? _settings.ReVictoryOptions : IsOldWolf ? _settings.OldWolfOptions : IsLeila ? _settings.LeilaOptions : IsXmem ? _settings.XmemOptions : IsWhiplash ? _settings.WhipAmdOptions : _settings.ScarlettOptions;
@@ -4632,6 +4689,7 @@ public partial class MainWindow : Window
             else if (IsReVictory) { _settings.ReVictoryOptions.Clear(); _settings.Save(); }
             else if (IsOldWolf) { _settings.OldWolfOptions.Clear(); _settings.Save(); }
             else if (IsSandBar) SandBar.Reset();
+            else if (IsMiniVi) MiniVi.Reset();
             else if (IsLeila) { _settings.LeilaOptions.Clear(); _settings.Save(); }
             else if (IsWhipNv) Whiplash.NvidiaReset();
             else if (IsWhiplash) { _settings.WhipAmdOptions.Clear(); _settings.Save(); }
@@ -4641,7 +4699,7 @@ public partial class MainWindow : Window
             else VictorySettings.Reset();
             OpenSettings();
             SettingsNote.Foreground = Green;
-            SettingsNote.Text = IsMandy ? T("Tudo de volta ao padrão do mandy.") : IsFoxhound || IsVamdLike || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsSandBar || IsLeila || IsXmem || IsWhiplash ? F("Tudo de volta ao padrão do {0}.", EngineName) : IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : IsDonnie ? T("Tudo de volta ao padrão do Donnie.") : IsDarner ? T("Tudo de volta ao padrão do Darner.") : IsCoolFox ? T("De volta ao perfil automático e às opções do perfil.") : T("Tudo de volta ao padrão do Victory.");
+            SettingsNote.Text = IsMandy ? T("Tudo de volta ao padrão do mandy.") : IsFoxhound || IsVamdLike || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsSandBar || IsMiniVi || IsLeila || IsXmem || IsWhiplash ? F("Tudo de volta ao padrão do {0}.", EngineName) : IsAmd ? T("Tudo de volta ao padrão do XEN.") : IsSixmoon ? T("Tudo de volta ao padrão do sixmoon.") : IsDonnie ? T("Tudo de volta ao padrão do Donnie.") : IsDarner ? T("Tudo de volta ao padrão do Darner.") : IsCoolFox ? T("De volta ao perfil automático e às opções do perfil.") : T("Tudo de volta ao padrão do Victory.");
         }
         catch (Exception ex)
         {
@@ -4854,7 +4912,7 @@ public partial class MainWindow : Window
             color = new SolidColorBrush(Color.Parse("#A6FFFFFF"));
             tip = T("No jogo, F2 ou ~ liga o mouse na câmera (Esc solta o cursor). Pode conectar um controle de Xbox a qualquer momento.");
         }
-        else if (IsCoolFox || IsFoxhound || IsVamdLike || IsMandy || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsSandBar || IsLeila || IsXmem || IsWhiplash)
+        else if (IsCoolFox || IsFoxhound || IsVamdLike || IsMandy || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsSandBar || IsMiniVi || IsLeila || IsXmem || IsWhiplash)
         {
             var names = new List<string>();
             if (p.Xbox == 1) names.Add(T("controle de Xbox"));
@@ -4862,7 +4920,7 @@ public partial class MainWindow : Window
             // Só alguns destes leem os controles de PlayStation direto (o leitor HID do Victory NVIDIA: cool_fox, Leila,
             // xmem). Nos outros (VIctory AMD, Donnie AMD, jaxe NVIDIA, foxhound, mandy, ReVIctory, ScarlettPort,
             // Whiplash) o DualSense aparecia com ✓ e não funcionava no jogo (report #27, 03/12).
-            var readsSony = IsCoolFox || IsLeila || IsXmem;
+            var readsSony = IsCoolFox || IsLeila || IsXmem || IsMiniVi; // o MiniVI: DualSense e DualShock 4 (README dele)
             if (readsSony) names.AddRange(p.PlayStation);
             var sonyOff = readsSony ? [] : p.PlayStation;
             text = names.Count > 0 ? F("{0} ✓", string.Join(", ", names))
@@ -5058,7 +5116,7 @@ public partial class MainWindow : Window
 
     /// <summary>Cada marca tem a sua pré-compilação (pastas e programas diferentes).</summary>
     private string PreloadKey(string path) =>
-        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : IsDonnie ? "|donnie" : IsDonnieAmd ? "|donnieamd" : IsDarner ? "|darner" : IsCoolFox ? "|coolfox" : IsFoxhound ? "|foxhound" : IsVamd ? "|vamd" : IsMandy ? "|mandy" : IsJaxeNv ? "|" + JaxeNvidia.Key : IsScarlett ? "|scarlett" : IsReVictory ? "|revictory" : IsOldWolf ? "|" + OldWolf.Key : IsSandBar ? "|" + SandBar.Key : IsLeila ? "|leila" : IsWhiplash ? "|" + PortKey : IsXmem ? "|xmem" : "");
+        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : IsDonnie ? "|donnie" : IsDonnieAmd ? "|donnieamd" : IsDarner ? "|darner" : IsCoolFox ? "|coolfox" : IsFoxhound ? "|foxhound" : IsVamd ? "|vamd" : IsMandy ? "|mandy" : IsJaxeNv ? "|" + JaxeNvidia.Key : IsScarlett ? "|scarlett" : IsReVictory ? "|revictory" : IsOldWolf ? "|" + OldWolf.Key : IsSandBar ? "|" + SandBar.Key : IsMiniVi ? "|" + MiniVi.Key : IsLeila ? "|leila" : IsWhiplash ? "|" + PortKey : IsXmem ? "|xmem" : "");
 
     /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
     private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
@@ -5222,7 +5280,7 @@ public partial class MainWindow : Window
         System.Diagnostics.ProcessStartInfo[]? steps = null; // ports que preparam em programas (vale o código de saída)
         try
         {
-            if (IsVamdLike || IsMandy || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsSandBar || IsLeila || IsXmem || IsWhiplash || IsDarner)
+            if (IsVamdLike || IsMandy || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsSandBar || IsMiniVi || IsLeila || IsXmem || IsWhiplash || IsDarner)
             {
                 if (SaveBackups.GameRunning()) throw new InvalidOperationException(T("Feche o jogo antes: a pré-compilação não roda junto com ele."));
                 if (IsDarner)
@@ -5283,6 +5341,11 @@ public partial class MainWindow : Window
                 {
                     var sbexe = SandBarExe ?? throw new InvalidOperationException(T("Instale o SandBar primeiro (o botão principal)."));
                     steps = SandBar.PreloadSteps(sbexe, _settings.GamePath);
+                }
+                else if (IsMiniVi)
+                {
+                    var mvexe = MiniViExe ?? throw new InvalidOperationException(T("Instale o MiniVI primeiro (o botão principal)."));
+                    steps = MiniVi.PreloadSteps(mvexe, _settings.GamePath);
                 }
                 else
                 {
@@ -5581,6 +5644,7 @@ public partial class MainWindow : Window
         "revictory" => ReVictory.DataDir,
         OldWolf.Key => OldWolf.DataDir,
         SandBar.Key => SandBar.DataDir,
+        MiniVi.Key => MiniVi.DataDir,
         Leila.Key => Leila.DataDir,
         Whiplash.AmdKey or Whiplash.NvidiaKey => Whiplash.DataDir(port),
         "xmem" => Xmem.DataDir,
@@ -5623,7 +5687,7 @@ public partial class MainWindow : Window
 
     private string PortName(string port) => port switch
     {
-        "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", SandBar.Key => "SandBar", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA",
+        "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", SandBar.Key => "SandBar", MiniVi.Key => "MiniVI", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA",
     };
 
     /// <summary>
@@ -5665,10 +5729,11 @@ public partial class MainWindow : Window
     private void RefreshStreamlineTip()
     {
         var gpu = GpuName();
-        StreamlineTip.IsVisible = (IsFoxhound || IsMandy || IsScarlett || IsWhipNv || IsSandBar || IsLeila) && HasGame && !PreviewMode && !_settings.AdviceDismissed.Contains("streamline")
+        StreamlineTip.IsVisible = (IsFoxhound || IsMandy || IsScarlett || IsWhipNv || IsSandBar || IsMiniVi || IsLeila) && HasGame && !PreviewMode && !_settings.AdviceDismissed.Contains("streamline")
             && (gpu.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || gpu.Contains("GeForce", StringComparison.OrdinalIgnoreCase))
             && (IsWhipNv ? Installed is not null && !Streamline.InstalledIn(Whiplash.StreamlineDir)
                 : IsSandBar ? Installed is not null && !Streamline.InstalledIn(SandBar.StreamlineDir)
+                : IsMiniVi ? Installed is not null && !Streamline.InstalledIn(MiniVi.StreamlineDir)
                 : IsLeila ? Installed is not null && !Streamline.InstalledIn(Leila.StreamlineDir)
                 : IsScarlett ? ScarlettExe is { } se && !Streamline.InstalledIn(Scarlett.StreamlineDir(System.IO.Path.GetDirectoryName(se)!))
                 : IsMandy ? Installed is not null && !Streamline.InstalledIn(Mandy.StreamlineDir(MandyDir))
@@ -5707,6 +5772,11 @@ public partial class MainWindow : Window
             {
                 await Streamline.InstallToAsync(SandBar.StreamlineDir, progress, _cts.Token);
                 SetReady(T("✓ Streamline instalado: o DLSS e a geração de quadros do SandBar ficam liberados (no CONFIGURAR ou no F1 dele)."));
+            }
+            else if (IsMiniVi)
+            {
+                await Streamline.InstallToAsync(MiniVi.StreamlineDir, progress, _cts.Token);
+                SetReady(T("✓ Streamline instalado: o DLSS e a geração de quadros do MiniVI ficam liberados (no CONFIGURAR ou no F1 dele)."));
             }
             else if (IsScarlett && ScarlettExe is { } scarlettExe)
             {
@@ -6816,6 +6886,7 @@ public partial class MainWindow : Window
             : IsWhipNv ? T("No Whiplash NVIDIA as teclas seguem o GTA V de PC com o \"Mouse e teclado\" ligado em CONFIGURAR (F2 ou ~ liga o mouse na câmera). Desligado, o teclado faz o papel de um controle.")
             : IsWhiplash ? T("No Whiplash AMD o teclado faz o papel de um controle; com \"Mouse e teclado\" ligado em CONFIGURAR, o mouse vira a câmera. As teclas mudam no input.ini, ao lado dos saves.")
             : IsOldWolf ? T("No Old Wolf, teclado, mouse e controle funcionam juntos: WASD anda, o botão esquerdo atira e o direito mira, Shift ou Enter é o A, Espaço o X, F o Y, Esc o menu. As teclas ficam no bindings.ini dele, em %LOCALAPPDATA%\\victory-rx580\\data (troque com o jogo fechado).")
+            : IsMiniVi ? T("No MiniVI o mouse e teclado liga em CONFIGURAR (ou no F1 > MOUSE AND KEYBOARD) e as teclas se trocam no F1, dentro do jogo (ficam no bindings.ini da pasta dele). Ligado, o controle não é lido; desligado, o controle funciona normal.")
             : IsSandBar ? T("No SandBar o mouse e teclado liga em CONFIGURAR (ou no F1 > CONTROLES) e as teclas se trocam no F1 > KEY BINDINGS, dentro do jogo. Ligado, o controle não é lido; desligado, o controle funciona normal.")
             : IsReVictory ? T("No ReVIctory as teclas são fixas e seguem o GTA V de PC, com o \"Mouse e teclado\" ligado em CONFIGURAR (desligado, só o controle mexe no jogo).")
             : IsFoxhound ? T("As teclas do foxhound agora (o teclado vira um controle de Xbox). Para trocar, use o botão TROCAR NA JANELA DO FOXHOUND: a mudança vale até com o jogo aberto.")
@@ -6827,7 +6898,7 @@ public partial class MainWindow : Window
             _capture = null;
             BindingsNote.Text = "";
             BindingsMnkOff.IsVisible = false;
-            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : IsMandy ? PortKeys.Mandy : IsReVictory || IsWhipNv ? PortKeys.ReVictory : IsWhiplash ? PortKeys.WhipAmd : IsFoxhound ? PortKeys.Foxhound() : IsSixmoon || IsDonnie || IsJaxeNv || IsOldWolf || IsSandBar ? [] : IsVamdLike ? PortKeys.Vamd : Xen.Keys);
+            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : IsMandy ? PortKeys.Mandy : IsReVictory || IsWhipNv ? PortKeys.ReVictory : IsWhiplash ? PortKeys.WhipAmd : IsFoxhound ? PortKeys.Foxhound() : IsSixmoon || IsDonnie || IsJaxeNv || IsOldWolf || IsSandBar || IsMiniVi ? [] : IsVamdLike ? PortKeys.Vamd : Xen.Keys);
             BindingsOverlay.IsVisible = true;
             return;
         }
@@ -7235,11 +7306,12 @@ public partial class MainWindow : Window
         var don = state.StartsWith("donnie", StringComparison.Ordinal); // "donnie": a tela com o Donnie escolhido
         var dar = state.StartsWith("darner", StringComparison.Ordinal); // "darner": a tela com o Darner escolhido
         var fox = state.StartsWith("coolfox", StringComparison.Ordinal); // "coolfox": a tela com o cool_fox escolhido
-        _settings.Gpu = state.StartsWith("whipamd", StringComparison.Ordinal) ? Whiplash.AmdKey : state.StartsWith("whipnv", StringComparison.Ordinal) ? Whiplash.NvidiaKey : amd ? "amd" : six ? "sixmoon" : don ? (donAmd ? Donnie.AmdKey : Donnie.Key) : dar ? Darner.Key : fox ? "coolfox" : state.StartsWith("foxhound", StringComparison.Ordinal) || state == "streamline" ? "foxhound" : state.StartsWith("vamd", StringComparison.Ordinal) ? "vamd" : state.StartsWith("mandy", StringComparison.Ordinal) ? "mandy" : state.StartsWith("jaxenv", StringComparison.Ordinal) ? JaxeNvidia.Key : state.StartsWith("scarlett", StringComparison.Ordinal) ? "scarlett" : state.StartsWith("revictory", StringComparison.Ordinal) ? "revictory" : state.StartsWith("oldwolf", StringComparison.Ordinal) ? OldWolf.Key : state.StartsWith("sandbar", StringComparison.Ordinal) ? SandBar.Key : state.StartsWith("leila", StringComparison.Ordinal) ? Leila.Key : state.StartsWith("xmem", StringComparison.Ordinal) ? "xmem" : "nvidia";
+        _settings.Gpu = state.StartsWith("whipamd", StringComparison.Ordinal) ? Whiplash.AmdKey : state.StartsWith("whipnv", StringComparison.Ordinal) ? Whiplash.NvidiaKey : amd ? "amd" : six ? "sixmoon" : don ? (donAmd ? Donnie.AmdKey : Donnie.Key) : dar ? Darner.Key : fox ? "coolfox" : state.StartsWith("foxhound", StringComparison.Ordinal) || state == "streamline" ? "foxhound" : state.StartsWith("vamd", StringComparison.Ordinal) ? "vamd" : state.StartsWith("mandy", StringComparison.Ordinal) ? "mandy" : state.StartsWith("jaxenv", StringComparison.Ordinal) ? JaxeNvidia.Key : state.StartsWith("scarlett", StringComparison.Ordinal) ? "scarlett" : state.StartsWith("revictory", StringComparison.Ordinal) ? "revictory" : state.StartsWith("oldwolf", StringComparison.Ordinal) ? OldWolf.Key : state.StartsWith("sandbar", StringComparison.Ordinal) ? SandBar.Key : state.StartsWith("minivi", StringComparison.Ordinal) ? MiniVi.Key : state.StartsWith("leila", StringComparison.Ordinal) ? Leila.Key : state.StartsWith("xmem", StringComparison.Ordinal) ? "xmem" : "nvidia";
         if (state.StartsWith("scarlett", StringComparison.Ordinal)) state = state.Length > 8 ? state[8..] : "scarlett";
         if (state.StartsWith("revictory", StringComparison.Ordinal)) state = state.Length > 9 ? state[9..] : "revictory";
         if (state.StartsWith("oldwolf", StringComparison.Ordinal)) state = state.Length > 7 ? state[7..] : "ready";
         if (state.StartsWith("sandbar", StringComparison.Ordinal)) state = state.Length > 7 ? state[7..] : "ready";
+        if (state.StartsWith("minivi", StringComparison.Ordinal)) state = state.Length > 6 ? state[6..] : "ready";
         if (state.StartsWith("leila", StringComparison.Ordinal)) state = state.Length > 5 ? state[5..] : "ready";
         if (state.StartsWith("whipamd", StringComparison.Ordinal)) state = state.Length > 7 ? state[7..] : "ready";
         if (state.StartsWith("whipnv", StringComparison.Ordinal)) state = state.Length > 6 ? state[6..] : "ready";
@@ -7282,6 +7354,10 @@ public partial class MainWindow : Window
             ? new ReleaseInfo("v0.2.9.1", "Old Wolf v0.2.9.1",
                 "## O que mudou no Old Wolf\n- Objetos e veículos sem sumir (o espaço dos mesh shaders emulados maior)\n- Mod menu com mouse",
                 DateTimeOffset.Now, new ReleaseAsset("oldwolf-win64.zip", "", 0))
+            : IsMiniVi
+            ? new ReleaseInfo("v2026.12.04.10", "MiniVI v2026.12.04.10",
+                "## O que mudou no MiniVI\n- Ray tracing por hardware sem limitar a memória nas placas grandes\n- Opções do play mantidas no reinício do F1",
+                DateTimeOffset.Now, new ReleaseAsset("minivi-win64.zip", "", 0))
             : IsSandBar
             ? new ReleaseInfo("v0.3.1", "SandBar v0.3.1",
                 "## O que mudou no SandBar\n- Series X com DLSS sem travar na abertura\n- Rostos que ficavam parados voltam a se mexer",

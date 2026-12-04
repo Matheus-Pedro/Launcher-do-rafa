@@ -504,6 +504,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource SandBar(Config c) =>
         new(c.SandBarOwner, c.SandBarRepo, c.SandBarAssetName, LauncherDoRafa.SandBar.ExeName, c.SandBarMirrorTagPrefix, LauncherDoRafa.SandBar.Folder) { MirrorOnly = true };
 
+    /// <summary>O MiniVI fica em &lt;pasta do jogo&gt;\minivi (o MiniVI.exe compilado pelo launcher, D3D12 e fidelityfx).</summary>
+    public static PortSource MiniVi(Config c) =>
+        new(c.MiniViOwner, c.MiniViRepo, c.MiniViAssetName, LauncherDoRafa.MiniVi.ExeName, c.MiniViMirrorTagPrefix, LauncherDoRafa.MiniVi.Folder) { MirrorOnly = true };
+
     /// <summary>O ReVIctory fica em &lt;pasta do jogo&gt;\revictory (o victory.exe compilado pelo launcher e a pasta fidelityfx).</summary>
     public static PortSource ReVictory(Config c) =>
         new(c.ReVictoryOwner, c.ReVictoryRepo, c.ReVictoryAssetName, LauncherDoRafa.ReVictory.ExeName, c.ReVictoryMirrorTagPrefix, LauncherDoRafa.ReVictory.Folder) { MirrorOnly = true };
