@@ -3856,6 +3856,15 @@ public partial class MainWindow : Window
             SetPrimary(T("JOGAR MESMO ASSIM"), PlayIcon, LaunchAsync);
             return;
         }
+        // foxhound 0.8.3 ou mais nova sem o perfil do título: roda, mas sem 1440p, DLSS, FSR, geração de quadros e com
+        // texturas lisas (Discord, 04/12: "antes eu conseguia jogar, mas agora não deixa mais"). A 0.8.2 não precisa dele.
+        if (IsFoxhound && Foxhound.NeedsTitleProfile(Installed?.Tag) && !Foxhound.HasTitleProfile(_settings.GamePath))
+        {
+            SetStatus(T("Esta versão do foxhound precisa do perfil do título (profile.toml e bcpack-tables.bin), que a equipe dele distribui à parte. Sem ele: sem 1440p, DLSS, FSR nem geração de quadros, e texturas lisas. A 0.8.2 não precisa: escolha ela em VERSÕES."), Yellow);
+            SetPrimary(T("JOGAR"), PlayIcon, LaunchAsync);
+            ShowStatusAction(FixAction.Versions, T("ESCOLHER OUTRA VERSÃO"));
+            return;
+        }
         SetStatus(text, warn ? Yellow : Green);
         SetPrimary(T("JOGAR"), PlayIcon, LaunchAsync);
     }
