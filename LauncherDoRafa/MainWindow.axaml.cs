@@ -2693,6 +2693,17 @@ public partial class MainWindow : Window
                 crash = fromConsole;
                 fresh = GameLogFile(port);
             }
+            // o port parou logo no começo, com a janela já aberta, e disse por quê no terminal ("Error: ..."): o Donnie
+            // confere os arquivos .rpf do jogo antes de rodar e para se estão estragados. Antes isso virava "fechou
+            // rapidinho, fechou normal", sem motivo (report #42, 04/12: 22 arquivos que não começam como RPF9)
+            if (seen && crash is null && played < TimeSpan.FromMinutes(1) && File.Exists(GameLogFile(port))
+                && File.GetLastWriteTime(GameLogFile(port)) >= started.AddSeconds(-5)
+                && Tail(GameLogFile(port)).Split('\n').Any(l => l.TrimStart().StartsWith("Error:", StringComparison.Ordinal))
+                && LastMeaningfulLine(GameLogFile(port), started) is { } stopped)
+            {
+                crash = stopped;
+                fresh = GameLogFile(port);
+            }
             // mandy que nem abriu o jogo: o motivo está no que o script dele escreveu (sem jogo, não tem log do jogo)
             if (!seen && port == "mandy" && crash is null && Mandy.StartProblem(started) is { } why)
             {
