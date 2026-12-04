@@ -306,7 +306,9 @@ public partial class MainWindow
     {
         var want = _settings.SidebarVendor;
         foreach (var (port, card) in _cards)
-            card.Button.IsVisible = want is not ("nvidia" or "amd") || port is Donnie.Key or Donnie.AmdKey || port == PortKey || VendorOf(port) is "both" || VendorOf(port) == want;
+            // só os ports deste sistema (no Windows, o xmem, que é de Linux, voltou a aparecer com o filtro novo da 3.0.98)
+            card.Button.IsVisible = AllPorts.Contains(port)
+                && (want is not ("nvidia" or "amd") || port is Donnie.Key or Donnie.AmdKey || port == PortKey || VendorOf(port) is "both" || VendorOf(port) == want);
         SidebarVendorText.Text = want switch { "nvidia" => "NVIDIA ▾", "amd" => "AMD ▾", _ => T("TODOS ▾") };
         ToolTip.SetTip(SidebarVendorBtn, want switch
         {
