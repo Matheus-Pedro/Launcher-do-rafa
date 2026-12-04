@@ -1118,6 +1118,14 @@ public partial class MainWindow : Window
         // ou sem a linha do executável, o script deles quebrava com "Exceção ao chamar Match ... Valor não pode ser nulo"
         // (report #26, 03/12). Aqui o aviso diz o que fazer.
         if ((IsVamdLike || IsJaxeNv) && GameConfigProblem(_settings.GamePath) is { } why) { SetError(why, () => LaunchAsync(withMods, skipVersionCheck)); return; }
+        // VIctory AMD: uma vez, quem está nos padrões novos dele (540p e detalhe do mundo em Desempenho) volta para a imagem de antes
+        if (IsVamd && !_settings.VamdLookRestored && !PreviewMode)
+        {
+            _settings.VamdLookRestored = true;
+            _settings.Save();
+            try { if (VamdSettings.RestoreLook(VamdDir)) SetStatus(T("VIctory AMD: a imagem voltou a ser a de antes (720p do jogo e detalhe do mundo alto). Para mais FPS, CONFIGURAR > Desempenho."), Yellow); }
+            catch { /* sem acesso ao jaxe.ini: fica como está */ }
+        }
         if (withMods && !skipVersionCheck && ShowModVersionAdvice()) return; // tem uma versão mais estável para o mod menu
         if (NeedsPreloadBeforePlay())
         {
@@ -4322,20 +4330,21 @@ public partial class MainWindow : Window
     /// <summary>VIctory AMD: os valores do jaxe.ini (victory.ini) dele (os mesmos da janela do jaxe.ps1).</summary>
     private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] VamdPresets =
     [
-        ("Qualidade", "Series X · FSR 4 Quality · FG", new()
+        ("Qualidade", "Series X · FSR 4 Quality · FG · detalhe alto", new()
         {
             ["Quality"] = "High", ["Console"] = "Series X (heavier)", ["Upscaler"] = "FSR 4", ["UpscaleQuality"] = "Quality",
-            ["FrameGen"] = "Auto (newest for this card)", ["Performance"] = "Off",
+            ["FrameGen"] = "Auto (newest for this card)", ["Performance"] = "Off", ["WorldDetail"] = "High",
         }),
-        ("Equilíbrio", "Automático (o padrão dele)", new()
+        // a imagem de antes da v2026.12.03: o 720p do próprio jogo no Series S e o detalhe do mundo inteiro
+        ("Equilíbrio", "Automático · 720p do jogo · detalhe alto", new()
         {
-            ["Quality"] = "Auto", ["Console"] = "Auto", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Performance",
-            ["FrameGen"] = "Off", ["Performance"] = "Off",
+            ["Quality"] = "Auto", ["Console"] = "Auto", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Quality",
+            ["FrameGen"] = "Off", ["Performance"] = "Off", ["WorldDetail"] = "High",
         }),
-        ("Desempenho", "Series S · Baixa · modo desempenho", new()
+        ("Desempenho", "Series S · Baixa · 540p · modo desempenho", new()
         {
             ["Quality"] = "Low", ["Console"] = "Series S", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Performance",
-            ["FrameGen"] = "Off", ["Performance"] = "On",
+            ["FrameGen"] = "Off", ["Performance"] = "On", ["WorldDetail"] = "Performance",
         }),
     ];
 

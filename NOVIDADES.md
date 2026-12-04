@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🖼️ VIctory AMD com a imagem de antes. As versões novas dele mudaram dois padrões sem avisar: o detalhe do mundo passou a vir em Desempenho (prédios, árvores e chão perdem detalhe mais perto) e, no Series S, a imagem passou a sair de 540p em vez dos 720p do próprio jogo. Para quem estava no padrão, o launcher volta uma vez para Qualidade e detalhe Alto, como era. O CONFIGURAR ganhou o Detalhe do mundo, e o preset Desempenho continua com os dois em Desempenho para quem quer mais FPS.
+
 ## v3.1.9 · 04/12/2026
 
 - 🧠 Port novo: Turing (em teste), feito para placas NVIDIA RTX 20 de 6 GB e PCs de 16 GB de RAM: o launcher já liga sozinho os ajustes que o autor mediu numa RTX 2060 e começa no Series S com DLSS Desempenho, como ele joga. Ele precisa de bastante memória virtual: 32 GB num SSD (a conferência do PC mostra como ajustar). Tem DLSS, geração de quadros do FSR 3, a correção dos rostos no CONFIGURAR e o MOD MENU (LDR Menu), como os outros. Por segurança, o launcher compila o programa a partir do código publicado por eles.

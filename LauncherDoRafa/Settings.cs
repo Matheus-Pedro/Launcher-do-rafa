@@ -131,6 +131,8 @@ public sealed class Settings
     public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
+    /// <summary>VIctory AMD: já voltou a imagem de antes da v2026.12.03 uma vez (VamdSettings.RestoreLook).</summary>
+    public bool VamdLookRestored { get; set; }
     /// <summary>Mostra a introdução animada ao abrir.</summary>
     public bool IntroEnabled { get; set; } = true;
     /// <summary>Última versão do launcher aberta (para mostrar "O QUE MUDOU" uma vez a cada versão nova).</summary>
