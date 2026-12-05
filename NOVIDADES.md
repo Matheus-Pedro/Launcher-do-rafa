@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🆕 Port novo: Belobug, em MAIS PORTS. É um fork do VIctory feito numa AMD RX 7900 XTX, que muda o jeito do jogo desenhar para funcionar como um jogo de PC (uns 22 fps na rua). Tem FSR 4K, ray tracing, os patches de desempenho dele e teclado e mouse estilo GTA V, tudo em CONFIGURAR. Pede 64 GB de RAM por enquanto. O repositório dele saiu do GitHub: o launcher compila a partir de uma cópia guardada e mantém um backup do código.
+
 ## v3.1.13 · 05/12/2026
 
 - 🌎 Caixinha de Natal: quem usa o launcher em inglês, espanhol ou russo agora pode ajudar pelo PayPal, em dólar, com a conta PayPal ou com cartão, sem criar conta. O PayPal abre no navegador, e o launcher agradece quando o pagamento cai e libera o recado no mural, igual ao Pix. Em português continua o Pix de sempre.

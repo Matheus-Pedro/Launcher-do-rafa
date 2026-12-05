@@ -500,6 +500,10 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource OldWolf(Config c) =>
         new(c.OldWolfOwner, c.OldWolfRepo, c.OldWolfAssetName, LauncherDoRafa.OldWolf.ExeName, c.OldWolfMirrorTagPrefix, LauncherDoRafa.OldWolf.Folder) { MirrorOnly = true };
 
+    /// <summary>O Belobug fica em &lt;pasta do jogo&gt;\belobug (o victory.exe compilado pelo launcher e a pasta fidelityfx).</summary>
+    public static PortSource Belobug(Config c) =>
+        new(c.BelobugOwner, c.BelobugRepo, c.BelobugAssetName, LauncherDoRafa.Belobug.ExeName, c.BelobugMirrorTagPrefix, LauncherDoRafa.Belobug.Folder) { MirrorOnly = true };
+
     /// <summary>O SandBar fica em &lt;pasta do jogo&gt;\sandbar (o victory.exe compilado pelo launcher, D3D12 e fidelityfx).</summary>
     public static PortSource SandBar(Config c) =>
         new(c.SandBarOwner, c.SandBarRepo, c.SandBarAssetName, LauncherDoRafa.SandBar.ExeName, c.SandBarMirrorTagPrefix, LauncherDoRafa.SandBar.Folder) { MirrorOnly = true };

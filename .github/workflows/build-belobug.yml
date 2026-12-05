@@ -1,0 +1,235 @@
+# Compila o Belobug (VIctory-Belobug-AMD) para o launcher e guarda um backup do código inteiro.
+#
+# O Belobug é um fork do VIctory feito numa RX 7900 XTX (AMD), com patches no renderizador do jogo. O repositório saiu
+# do GitHub (github.com/Belobug/VIctory-Belobug-AMD) e hoje só existe numa cópia congelada em 27/11/2026, no Forgejo do
+# GTA HUB: git.gtahub.st/github/Belobug--VIctory-Belobug-AMD. Ele nunca publicou um executável: o README ensina a
+# compilar ("cargo build --locked ... -p victory") e a abrir pelo scripts\play.ps1. Aqui o GitHub compila o victory.exe
+# (perfil release, sem mudar o código) e publica uma release "belobug-v<data>-<commit>" (não vira a "latest").
+#
+# - O pacote tem o victory.exe, a pasta fidelityfx com o amd_fidelityfx_upscaler_dx12.dll do FidelityFX SDK 2.4.0 da AMD
+#   (MIT, conferido pelo SHA-256: o -Fsr4K do play.ps1 deles pede essa DLL), o README, a LICENSE e o play.ps1 deles.
+# - Backup: cada release leva também o código-fonte daquele commit e um "git bundle" com o repositório inteiro (todas as
+#   branches e o histórico: a-publier, rx9070xt e main). Se a cópia do GTA HUB sumir, o código continua aqui.
+#   Para abrir o bundle: git clone belobug-repositorio.bundle belobug
+# - O Belobug é GPL-3.0-or-later. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura (sem permissão de escrever neste repositório); a release
+# é publicada por outro job, a partir do pacote pronto. Assim um commit ruim lá não consegue mexer nas releases daqui.
+#
+# Roda a cada 6 horas e à mão. Automático: o último commit da branch a-publier (a padrão deles, a que junta os PRs), se
+# ainda não virou release aqui. Se a cópia do GTA HUB estiver fora do ar, avisa e não falha.
+# À mão (com "ref"): compila o que foi pedido (branch, tag ou commit), por exemplo rx9070xt.
+# Limpeza: rode à mão com "manter" = quantas versões guardar (as mais novas).
+name: Compilar o Belobug
+
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag ou commit do Belobug (vazio = a branch a-publier)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se essa versão já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: https://git.gtahub.st/github/Belobug--VIctory-Belobug-AMD
+  API: https://git.gtahub.st/api/v1/repos/github/Belobug--VIctory-Belobug-AMD
+  PREFIX: belobug-
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-a-publier}"
+          case "$ref" in *[!A-Za-z0-9._/-]*) echo "ref estranho: $ref"; exit 1;; esac
+          # uma branch ou tag pelo ls-remote; um commit (hex) direto
+          sha=""
+          if refs=$(git ls-remote "$UPSTREAM.git" 2>/dev/null); then
+            sha=$(awk -v r="$ref" '$2=="refs/heads/"r || $2=="refs/tags/"r {print $1; exit}' <<< "$refs")
+          elif [ -z "$REF_IN" ]; then
+            echo "::notice::A cópia do Belobug no GTA HUB não respondeu. Fica para a próxima rodada; as releases daqui continuam."
+            echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
+          else
+            echo "A cópia do Belobug no GTA HUB não respondeu."; exit 1
+          fi
+          if [ -z "$sha" ]; then
+            case "$ref" in
+              *[!0-9a-f]*) echo "Não achei a branch ou tag $ref no Belobug."; exit 1;;
+              *) sha="$ref";;
+            esac
+          fi
+          json=$(curl -fsS -m 60 "$API/git/commits/$sha")
+          sha=$(echo "$json" | jq -r .sha)
+          date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+          case "$sha" in *[!0-9a-f]*|"") echo "commit estranho: $sha"; exit 1;; esac
+          tag="${PREFIX}v$date-${sha:0:7}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o Belobug
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git clone --no-checkout "$env:UPSTREAM.git" belobug
+          if ($LASTEXITCODE -ne 0) { throw "não consegui baixar o Belobug" }
+          git -C belobug checkout --detach "${{ needs.check.outputs.sha }}"
+          if ($LASTEXITCODE -ne 0) { throw "commit não encontrado" }
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            belobug/target
+          key: belobug-cargo-${{ hashFiles('belobug/Cargo.lock', 'belobug/rust-toolchain.toml') }}
+          restore-keys: belobug-cargo-
+
+      - name: Compilar (release, como o README deles)
+        shell: pwsh
+        working-directory: belobug
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo build --locked --release -p victory
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = "belobug"; $out = "pkg"
+          New-Item -ItemType Directory -Force "$out\fidelityfx", "$out\scripts" | Out-Null
+          Copy-Item "$src\target\release\victory.exe" "$out\victory.exe"
+          Copy-Item "$src\LICENSE", "$src\README.md", "$src\victory.example.toml" $out
+          Copy-Item "$src\scripts\play.ps1" "$out\scripts\"
+          # o upscaler do FidelityFX SDK 2.4.0 (AMD, MIT): a DLL que o -Fsr4K deles carrega (VICTORY_FIDELITYFX_DIR)
+          $fsrBase = 'https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX'
+          $dll = 'amd_fidelityfx_upscaler_dx12.dll'
+          Invoke-WebRequest -Uri "$fsrBase/signedbin/$dll" -OutFile "$out\fidelityfx\$dll" -UseBasicParsing
+          if ((Get-FileHash "$out\fidelityfx\$dll" -Algorithm SHA256).Hash -ne 'AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE') { throw "$dll não bate com o SHA-256 esperado" }
+          Invoke-WebRequest -Uri "$fsrBase/docs/license.md" -OutFile "$out\fidelityfx\LICENSE.md" -UseBasicParsing
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir do Belobug (VIctory-Belobug-AMD),
+          commit ${{ needs.check.outputs.sha }}, da cópia em git.gtahub.st/github/Belobug--VIctory-Belobug-AMD
+          (o github.com/Belobug/VIctory-Belobug-AMD saiu do ar). cargo build --locked --release -p victory, sem mudanças.
+          O Belobug é GPL-3.0-or-later (LICENSE). O código-fonte deste commit e o repositório inteiro estão na release.
+          fidelityfx: o amd_fidelityfx_upscaler_dx12.dll do FidelityFX SDK 2.4.0 da AMD (licença MIT em fidelityfx\LICENSE.md).
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "belobug-win64.zip" -CompressionLevel Optimal
+          Get-Item belobug-win64.zip | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: belobug-win64
+          path: belobug-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora (só git: clone, archive e bundle)
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: belobug-win64
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # o backup do código: o commit compilado (zip) e o repositório inteiro, todas as branches (bundle)
+          git clone -q --mirror "$UPSTREAM.git" repo.git
+          git -C repo.git archive --format=zip --prefix="VIctory-Belobug-AMD-${SHA:0:7}/" -o "$PWD/$TAG-source.zip" "$SHA"
+          git -C repo.git bundle create "$PWD/belobug-repositorio.bundle" --all
+          git -C repo.git bundle verify "$PWD/belobug-repositorio.bundle"
+          branches=$(git -C repo.git for-each-ref --format='%(refname:short) %(objectname:short)' refs/heads | sed 's/^/  - /')
+          sha256sum belobug-win64.zip "$TAG-source.zip" belobug-repositorio.bundle > SHA256SUMS.txt
+          changes=$(git -C repo.git log --no-merges --format='- %s' -n 8 "$SHA" || true)
+          {
+            echo "## O que tem no Belobug"
+            echo "$changes"
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit \`${SHA:0:7}\` do Belobug (VIctory-Belobug-AMD),"
+            echo "> da cópia em [git.gtahub.st]($UPSTREAM/commit/$SHA) (o repositório do GitHub saiu do ar). Só o victory.exe,"
+            echo "> compilado do código deles sem mudanças (cargo build --locked --release -p victory), com o upscaler do"
+            echo "> FidelityFX SDK 2.4.0 da AMD. O Belobug é software livre sob a GPL-3.0-or-later; o código-fonte deste commit"
+            echo "> e o repositório inteiro (belobug-repositorio.bundle, com estas branches) estão anexados:"
+            echo "$branches"
+            echo ">"
+            echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          files="belobug-win64.zip $TAG-source.zip belobug-repositorio.bundle SHA256SUMS.txt"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" $files -R "$GITHUB_REPOSITORY" \
+              --title "Belobug ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  cleanup:
+    needs: [check, publish]
+    if: always() && inputs.manter != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+            -q ".[] | select(.tagName | startswith(\"$PREFIX\")) | .tagName" |
+          sort -V -r | tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done
