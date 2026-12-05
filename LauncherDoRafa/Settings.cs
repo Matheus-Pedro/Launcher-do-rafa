@@ -133,6 +133,11 @@ public sealed class Settings
     public bool ShortcutsAsked { get; set; }
     /// <summary>VIctory AMD: já voltou a imagem de antes da v2026.12.03 uma vez (VamdSettings.RestoreLook).</summary>
     public bool VamdLookRestored { get; set; }
+    /// <summary>
+    /// Vídeos dos ports: o id do último Pix de R$ 1 gerado em cada port, até o vídeo chegar no servidor. Se a pessoa paga
+    /// e o envio falha (ou o launcher fecha antes), o próximo envio confere esse Pix e usa ele, sem cobrar outro.
+    /// </summary>
+    public Dictionary<string, string> VideoPix { get; set; } = new();
     /// <summary>Mostra a introdução animada ao abrir.</summary>
     public bool IntroEnabled { get; set; } = true;
     /// <summary>Última versão do launcher aberta (para mostrar "O QUE MUDOU" uma vez a cada versão nova).</summary>
