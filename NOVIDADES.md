@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.13 · 05/12/2026
+
 - 🌎 Caixinha de Natal: quem usa o launcher em inglês, espanhol ou russo agora pode ajudar pelo PayPal, em dólar, com a conta PayPal ou com cartão, sem criar conta. O PayPal abre no navegador, e o launcher agradece quando o pagamento cai e libera o recado no mural, igual ao Pix. Em português continua o Pix de sempre.
 
 ## v3.1.12 · 04/12/2026
