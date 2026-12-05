@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.12 · 04/12/2026
+
 - ↩️ VIctory AMD de volta a como era na v3.1.7. A "imagem de antes" da v3.1.10 (Qualidade do FSR em 720p e detalhe do mundo Alto) deixou o port mais pesado, e na v3.1.8 o launcher tinha passado a tratar a preparação dos shaders dele de outro jeito. Agora as duas coisas voltam a ser como eram: na primeira vez que você jogar, quem recebeu o Qualidade e o detalhe Alto volta para o padrão de antes (Desempenho), e os presets do CONFIGURAR voltam a ser os da v3.1.7.
 
 ## v3.1.11 · 04/12/2026
