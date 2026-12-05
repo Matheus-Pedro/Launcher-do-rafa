@@ -66,7 +66,7 @@ jobs:
           case "$ref" in *[!A-Za-z0-9._/-]*) echo "ref estranho: $ref"; exit 1;; esac
           sha=""
           if refs=$(git ls-remote "$UPSTREAM.git" 2>/dev/null); then
-            sha=$(echo "$refs" | awk -v r="$ref" '$2=="refs/heads/"r || $2=="refs/tags/"r {print $1; exit}')
+            sha=$(awk -v r="$ref" '$2=="refs/heads/"r || $2=="refs/tags/"r {print $1; exit}' <<< "$refs")
           elif [ -z "$REF_IN" ]; then
             echo "::notice::A cópia do Victory NVIDIA no GTA HUB não respondeu. Fica para a próxima rodada."
             echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
@@ -84,7 +84,7 @@ jobs:
           case "$sha" in *[!0-9a-f]*|"") echo "commit estranho: $sha"; exit 1;; esac
           date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
           # um commit de uma release deles já está no backup-victory.yml: não compila de novo
-          for t in $(echo "$refs" | awk -v s="$sha" '$1==s && $2 ~ /^refs\/tags\// {sub("refs/tags/","",$2); sub(/\^\{\}$/,"",$2); print $2}'); do
+          for t in $(awk -v s="$sha" '$1==s && $2 ~ /^refs\/tags\// {sub("refs/tags/","",$2); sub(/\^\{\}$/,"",$2); print $2}' <<< "$refs"); do
             if gh release view "$PREFIX$t" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
               echo "Esse commit é a release $t deles, já guardada como $PREFIX$t."; echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
             fi
