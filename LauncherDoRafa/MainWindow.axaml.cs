@@ -4820,6 +4820,7 @@ public partial class MainWindow : Window
     private void StartUpdateWatch()
     {
         _lastUpdCheck = DateTime.Now;
+        StartRamGiveBack(); // parado, devolve a RAM que não está usando (MainWindow.Memory.cs)
         if (_updTimer is not null) return;
         _updTimer = new Avalonia.Threading.DispatcherTimer(UpdateEvery, Avalonia.Threading.DispatcherPriority.Background,
             async (_, _) => await CheckUpdatesQuietAsync());
