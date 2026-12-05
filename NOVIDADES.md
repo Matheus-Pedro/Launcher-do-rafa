@@ -9,6 +9,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- Leila v2: o launcher abre a versão nova do Leila (o motor próprio dele, que agora roda também em placas AMD, com o FSR e a geração de quadros do FSR). Ganhou a qualidade gráfica Mínima. Quem está na v1 continua jogando normalmente.
+
+- Versões novas dos ports chegam mais rápido: o servidor agora garante que o backup e a compilação de cada port rodem de hora em hora (o agendamento do GitHub pulava a maioria dos horários, e foi assim que o Leila v2 demorou a aparecer). O ReVIctory passa a pegar a versão que o autor publica.
 - Vídeos dos ports: se você pagou o Pix de R$ 1 e o envio do vídeo falhou (ou o launcher fechou antes de enviar), o Pix fica guardado e o próximo envio usa ele, sem cobrar de novo, mesmo depois de reabrir o launcher.
 - 💌 O mural mostra todos os recados de quem ajudou, não só os 30 mais novos.
 

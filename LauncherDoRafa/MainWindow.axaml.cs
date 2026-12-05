@@ -3020,7 +3020,7 @@ public partial class MainWindow : Window
 
     private void StartLeila(bool afterWarmup = false)
     {
-        var exe = LeilaExe ?? throw new InvalidOperationException(T("Não achei o victory.exe do Leila. Clique em tentar de novo para baixar outra vez."));
+        var exe = LeilaExe ?? throw new InvalidOperationException(T("Não achei o motor do Leila. Clique em tentar de novo para baixar outra vez."));
         // primeira abertura desta versão do motor: o aquecimento (ele fecha uma vez e o launcher abre de novo, no RestartGrace)
         var mark = afterWarmup ? null : Leila.WarmupMark(exe);
         _leilaWarmupMark = mark is not null && !File.Exists(mark) ? mark : null;

@@ -60,6 +60,11 @@ jobs:
         run: |
           set -euo pipefail
           ref="${REF_IN:-main}"
+          if ! gh api "repos/$UPSTREAM" >/dev/null 2>&1; then
+            # fora do ar (DMCA do GitHub em 03/12/2026, HTTP 451): as versões já guardadas aqui seguem no launcher
+            echo "::notice::O repositório do mandy ($UPSTREAM) está fora do ar. Nada a compilar; as versões daqui seguem no launcher."
+            echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           if [ -z "${REF_IN:-}" ]; then
             # Automático: o mandy recebe dezenas de commits por dia direto no main, e compilar cada um entregava versões
             # quebradas (várias de 01/12 caíam quase sempre). Só vai para o launcher um commit que passou na CI do próprio

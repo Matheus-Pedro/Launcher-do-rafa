@@ -51,6 +51,7 @@ Uso:  python3 online.py [--host 0.0.0.0] [--port 8787]
 """
 
 import argparse
+import datetime
 import hashlib
 import html
 import hmac
@@ -183,9 +184,17 @@ def stars_loop():
         time.sleep(STARS_EVERY)
 
 
-MANDY_UPSTREAM = os.environ.get("MANDY_UPSTREAM", "ProjectLeonida/mandy")
-MANDY_EVERY = 20 * 60           # de quanto em quanto tempo confere se o mandy tem commit novo
-MANDY_WORKFLOW = "build-mandy.yml"
+# O vigia dos ports: de quantos em quantos minutos cada workflow de backup/compilação tem de ter rodado. O agendamento
+# do GitHub (cron) pula a maior parte dos horários num repositório com muitos workflows (em 04/12/2026 os backups "de
+# hora em hora" rodaram 2 ou 3 vezes no dia, e o Leila v2 ficou horas sem entrar). Cada workflow decide sozinho se tem
+# versão nova (sem nada novo, ele termina em segundos); o vigia só garante que ele rode.
+WATCH_WORKFLOWS = {
+    "backup-victory.yml": 60, "backup-vamd.yml": 60, "backup-xen.yml": 60, "backup-sixmoon.yml": 60,
+    "backup-foxhound.yml": 60, "backup-coolfox.yml": 60, "backup-scarlett.yml": 60, "backup-darner.yml": 60,
+    "build-leila.yml": 60, "build-mandy.yml": 60, "build-minivi.yml": 60, "build-oldwolf.yml": 60,
+    "build-revictory.yml": 60, "build-sandbar.yml": 60, "build-turing.yml": 360, "backup-codigo.yml": 360,
+}
+WATCH_EVERY = 10 * 60  # de quanto em quanto tempo o vigia confere
 
 
 def _gh(url, method="GET", body=None):
@@ -202,29 +211,31 @@ def _gh(url, method="GET", body=None):
 whiplash.configure(_gh, GITHUB_TOKEN, GITHUB_REPO)  # a aba WHIPLASH do painel dispara a compilação pelo mesmo token
 
 
-def mandy_loop():
+def watch_loop():
     """
-    O mandy sempre atualizado: o agendamento do GitHub (cron) atrasa e pula horários (o de 3 em 3 horas passou mais de
-    um dia sem rodar). Com GITHUB_TOKEN (fine-grained, só este repositório, permissão Actions: leitura e escrita), o
-    servidor confere a cada 20 minutos o último commit do mandy e, se ainda não tem release "mandy-...-<commit>" nem
-    compilação rodando, dispara o workflow de compilar. Sem token: não faz nada (fica só o cron do GitHub).
+    Todos os ports sempre com backup e versão nova: com GITHUB_TOKEN (fine-grained, só este repositório, permissão
+    Actions: leitura e escrita), a cada WATCH_EVERY o servidor olha a última execução de cada workflow de
+    WATCH_WORKFLOWS e, se ela começou há mais que o prazo dele e nenhuma está na fila ou rodando, dispara o workflow
+    (sem campos: o modo automático, o mesmo do agendamento). Sem token: não faz nada (fica só o cron do GitHub).
     """
     if not GITHUB_TOKEN:
         return
     time.sleep(60)
+    base = f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows"
     while True:
-        try:
-            sha = _gh(f"https://api.github.com/repos/{MANDY_UPSTREAM}/commits/main")["sha"][:7]
-            tags = [r["tag_name"] for r in _gh(f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=100")]
-            if not any(t.startswith("mandy-") and t.endswith("-" + sha) for t in tags):
-                runs = _gh(f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows/{MANDY_WORKFLOW}/runs?per_page=5")
-                busy = any(r["status"] in ("queued", "in_progress", "waiting", "pending") for r in runs.get("workflow_runs", []))
-                if not busy:
-                    _gh(f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows/{MANDY_WORKFLOW}/dispatches", "POST", {"ref": "main"})
-                    print(f"mandy: commit novo {sha}, compilação disparada", flush=True)
-        except Exception as e:
-            print(f"mandy: não deu para conferir ({e})", flush=True)
-        time.sleep(MANDY_EVERY)
+        for wf, minutes in WATCH_WORKFLOWS.items():
+            try:
+                runs = (_gh(f"{base}/{wf}/runs?per_page=3") or {}).get("workflow_runs", [])
+                if any(r["status"] in ("queued", "in_progress", "waiting", "pending", "requested") for r in runs):
+                    continue
+                last = max((datetime.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).timestamp()
+                            for r in runs), default=0)
+                if time.time() - last >= minutes * 60:
+                    _gh(f"{base}/{wf}/dispatches", "POST", {"ref": "main"})
+                    print(f"vigia: {wf} disparado (a última execução foi há mais de {minutes} min)", flush=True)
+            except Exception as e:
+                print(f"vigia: não deu para conferir {wf} ({e})", flush=True)
+        time.sleep(WATCH_EVERY)
 
 
 REACTIONS_PER_HOUR = 120  # reações no mural por IP (separado dos relatórios)
@@ -888,7 +899,7 @@ def main():
     threading.Thread(target=stars_loop, daemon=True, name="stars").start()
     threading.Thread(target=cleaner, daemon=True, name="cleaner").start()
     threading.Thread(target=boletim.loop, daemon=True, name="boletim").start()
-    threading.Thread(target=mandy_loop, daemon=True, name="mandy").start()
+    threading.Thread(target=watch_loop, daemon=True, name="vigia").start()  # backups e versões novas de todos os ports
     threading.Thread(target=geo.loop, daemon=True, name="geo").start()  # a base de localização do mapa ao vivo
     try:
         relatorios.fix_first_chance()  # quedas contadas por engano (first-chance) voltam a ser partidas que deram certo
