@@ -33,6 +33,7 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /doar/ativo · POST /doar {"valor": 10} · GET /doar/status?id=   caixinha de Natal (doacao.py, MP_ACCESS_TOKEN)
     GET  /doar/mural?uid= · POST /doar/mensagem {"id", "apelido", "mensagem"}   o mural de quem ajudou (só com Pix pago)
     POST /doar/reagir {"id", "uid", "emoji"}                              liga/desliga uma reação no mural
+    POST /doar/paypal {"valor": 5} · GET /doar/paypal/volta · /doar/paypal/cancelou   a caixinha pelo PayPal (paypal.py)
     GET  /videos?port=&uid= · POST /videos/pix · POST /videos/enviar · GET /videos/arquivo/<id>   vídeos dos ports (videos.py)
     GET  /api/videos · /api/videos/arquivo?id= · /api/videos/decidir?id=&ok=1|0 · /api/videos/remover?id= (senha)
     GET  /api/mural · /api/mural/ocultar?pid=&oculto=1|0 (senha)          moderar o mural
@@ -70,6 +71,7 @@ import boletim
 import doacao
 import extras
 import geo
+import paypal
 import reportes
 import videos
 import whiplash
@@ -371,7 +373,9 @@ class Handler(BaseHTTPRequestHandler):
                 days = 7
             self.reply(200, relatorios.public_issues(q.get("port", ["nvidia"])[0][:20], days))
         elif url.path == "/doar/ativo":
-            self.reply(200, {"ativo": doacao.active()})
+            # ativo: a caixinha tem algum jeito de pagar; pix e paypal: quais (o launcher antigo só olha o ativo)
+            self.reply(200, {"ativo": doacao.active() or paypal.active(), "pix": doacao.active(), "paypal": paypal.active(),
+                             "moeda_paypal": paypal.CURRENCY})
         elif url.path == "/doar/meta":
             # o aviso da caixinha no launcher: quantos PCs jogaram nos últimos 30 dias e a meta do PC de testes (só
             # números, nada de ninguém); a meta muda pela variável DONATION_GOAL do servidor
@@ -379,13 +383,19 @@ class Handler(BaseHTTPRequestHandler):
                 goal = max(1, int(os.environ.get("DONATION_GOAL", "5000")))
             except ValueError:
                 goal = 5000
-            self.reply(200, {"pcs_30d": relatorios.players(30), "meta": goal, "ativo": doacao.active(), **doacao.totals()})
+            self.reply(200, {"pcs_30d": relatorios.players(30), "meta": goal, "ativo": doacao.active() or paypal.active(),
+                             **doacao.totals()})
         elif url.path == "/doar/mural":
             self.reply(200, {"mensagens": doacao.mural(uid=(parse_qs(url.query).get("uid") or [""])[0]),
                              "reacoes": doacao.REACTIONS})
         elif url.path == "/doar/status":
-            code, obj = doacao.status(parse_qs(url.query).get("id", [""])[0])
+            pid = parse_qs(url.query).get("id", [""])[0]
+            code, obj = (paypal.status if paypal.is_paypal(pid) else doacao.status)(pid)
             self.reply(code, obj)
+        elif url.path == "/doar/paypal/volta":
+            self.send_page(200, paypal.return_page(url.query))
+        elif url.path == "/doar/paypal/cancelou":
+            self.send_page(200, paypal.cancel_page())
         elif url.path == "/requisitos":
             self.reply(200, relatorios.requirements(parse_qs(url.query).get("port", ["nvidia"])[0][:20]))
         elif url.path == "/recomenda":
@@ -830,6 +840,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(429, {"erro": "devagar"})
                 return
             code, obj = doacao.react(data.get("id"), data.get("uid"), data.get("emoji"))
+            self.reply(code, obj)
+            return
+        if path == "/doar/paypal":
+            data = self.read_json(1024)
+            if data is None:
+                self.reply(400, {"erro": "pedido inválido"})
+                return
+            code, obj = paypal.create(data.get("valor"), self.client_ip(), self.public_base())
             self.reply(code, obj)
             return
         if path == "/doar":

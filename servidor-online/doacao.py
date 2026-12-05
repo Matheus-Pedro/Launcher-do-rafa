@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 
+import paypal
 import relatorios
 
 TOKEN = os.environ.get("MP_ACCESS_TOKEN", "").strip()
@@ -135,6 +136,29 @@ _BAD = re.compile(r"\b(" + "|".join([
 ]) + r")\b", re.I)
 
 
+def _save_message(pid, nick, msg):
+    with relatorios._db_lock:
+        c = _mural_db()
+        c.execute("INSERT OR IGNORE INTO mural (pid, ts, nick, msg) VALUES (?,?,?,?)", (pid, time.time(), nick, msg))
+        c.commit()
+
+
+def _post_paypal_message(pid, nick, msg):
+    """O recado de quem doou pelo PayPal (paypal.py confere que o pedido é desta caixinha e foi pago)."""
+    pid = "pp-" + str(pid)[3:33].upper()
+    msg = _clean(msg, MSG_MAX)
+    nick = _clean(nick, NICK_MAX) or "Anônimo"
+    if len(msg) < 2:
+        return 400, {"erro": "escreva uma mensagem"}
+    with relatorios._db_lock:
+        if _mural_db().execute("SELECT 1 FROM mural WHERE pid=?", (pid,)).fetchone():
+            return 409, {"erro": "essa doação já deixou a mensagem dela"}
+    if not paypal.paid(pid):
+        return 403, {"erro": "só quem doou pela caixinha"}
+    _save_message(pid, nick, msg)
+    return 200, {"ok": True}
+
+
 def _mural_db():
     c = relatorios.db()
     c.execute("""CREATE TABLE IF NOT EXISTS mural (
@@ -150,7 +174,9 @@ def _clean(s, n):
 
 
 def post_message(pid, nick, msg):
-    """Uma mensagem no mural, para um Pix pago da caixinha. Devolve (código HTTP, resposta)."""
+    """Uma mensagem no mural, para um Pix (ou um PayPal) pago da caixinha. Devolve (código HTTP, resposta)."""
+    if paypal.is_paypal(pid):
+        return _post_paypal_message(pid, nick, msg)
     if not TOKEN:
         return 503, {"erro": "caixinha desligada"}
     pid = str(pid or "")[:30]
@@ -168,10 +194,7 @@ def post_message(pid, nick, msg):
     if r.get("status") != "approved" or not str(r.get("description", "")).startswith("Caixinha de Natal"):
         return 403, {"erro": "só quem fez o Pix pela caixinha"}
     _record(r)
-    with relatorios._db_lock:
-        c = _mural_db()
-        c.execute("INSERT OR IGNORE INTO mural (pid, ts, nick, msg) VALUES (?,?,?,?)", (pid, time.time(), nick, msg))
-        c.commit()
+    _save_message(pid, nick, msg)
     return 200, {"ok": True}
 
 
@@ -272,7 +295,10 @@ def _donations_db():
     if "liquido" not in have:
         c.execute("ALTER TABLE doacoes ADD COLUMN liquido REAL")  # o que chegou na conta, depois da taxa
     if "origem" not in have:
-        c.execute("ALTER TABLE doacoes ADD COLUMN origem TEXT DEFAULT 'caixinha'")  # caixinha ou video
+        c.execute("ALTER TABLE doacoes ADD COLUMN origem TEXT DEFAULT 'caixinha'")  # caixinha, video ou paypal
+    if "moeda" not in have:  # o PayPal vem em dólar: o valor fica em reais (para somar) e o original aqui
+        c.execute("ALTER TABLE doacoes ADD COLUMN moeda TEXT")
+        c.execute("ALTER TABLE doacoes ADD COLUMN valor_original REAL")
     return c
 
 
@@ -329,10 +355,12 @@ def _sync():
 
 
 def totals():
-    """{"arrecadado": reais doados, "doacoes": quantos Pix}, da caixinha e dos vídeos juntos. Dispara a busca no Mercado
+    """{"arrecadado": reais doados, "doacoes": quantas}, da caixinha (Pix e PayPal) e dos vídeos juntos. Dispara a busca no Mercado
     Pago em segundo plano se passou do tempo. É o que aparece no launcher (o valor que as pessoas mandaram)."""
     if TOKEN and time.time() - _synced > _SYNC_EVERY:
         threading.Thread(target=_sync, daemon=True).start()
+    if paypal.active() and time.time() - paypal._swept > paypal.SWEEP_EVERY:
+        threading.Thread(target=paypal.sweep, daemon=True).start()
     with relatorios._db_lock:
         row = _donations_db().execute("SELECT COALESCE(SUM(valor), 0), COUNT(*) FROM doacoes").fetchone()
     return {"arrecadado": round(float(row[0]), 2), "doacoes": int(row[1])}
@@ -349,7 +377,7 @@ def receipts(limit=500):
         videos._db()   # e a dos vídeos também (o Pix de vídeo mostra se o vídeo chegou)
         c = _donations_db()
         rows = c.execute("""SELECT d.ts, d.valor, d.liquido, COALESCE(d.origem, 'caixinha') AS origem,
-                                   (m.pid IS NOT NULL) AS recado, v.id AS video_id, v.status AS video_status FROM doacoes d
+                                   (m.pid IS NOT NULL) AS recado, d.moeda, d.valor_original, v.id AS video_id, v.status AS video_status FROM doacoes d
                             LEFT JOIN mural m ON m.pid = d.pid LEFT JOIN videos v ON v.pid = d.pid
                             ORDER BY d.ts DESC LIMIT ?""", (limit,)).fetchall()
         net = c.execute("SELECT COALESCE(SUM(COALESCE(liquido, valor)), 0) FROM doacoes").fetchone()[0]
@@ -358,4 +386,4 @@ def receipts(limit=500):
                GROUP BY COALESCE(origem, 'caixinha')""")}
     return {**t, "recebido": round(float(net), 2), "taxas": round(t["arrecadado"] - float(net), 2), "por_origem": by,
             "lista": [{"ts": r["ts"], "valor": r["valor"], "liquido": r["liquido"], "origem": r["origem"],
-                       "recado": bool(r["recado"]), "video_id": r["video_id"], "video_status": r["video_status"]} for r in rows]}
+                       "recado": bool(r["recado"]), "moeda": r["moeda"], "valor_original": r["valor_original"], "video_id": r["video_id"], "video_status": r["video_status"]} for r in rows]}

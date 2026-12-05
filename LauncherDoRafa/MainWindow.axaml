@@ -1540,6 +1540,15 @@
                     <TextBlock Text="No app do banco: Pix → Ler QR code" FontSize="10.5" Foreground="#80FFFFFF" HorizontalAlignment="Center"/>
                     <Button x:Name="DonateCopyBtn" Classes="ghost" Content="COPIAR PIX" HorizontalAlignment="Center" Padding="16,7"/>
                   </StackPanel>
+                  <!-- o PayPal: abre a página dele no navegador; o launcher espera o pagamento cair -->
+                  <StackPanel x:Name="DonatePayPalPanel" Spacing="10" IsVisible="False" VerticalAlignment="Center" Margin="0,18,0,0">
+                    <TextBlock x:Name="DonatePayPalValue" FontSize="30" FontWeight="Black" FontStyle="Italic" HorizontalAlignment="Center" Foreground="#FFD166"/>
+                    <Button x:Name="DonatePayPalBtn" Classes="ghost" Content="DOAR COM PAYPAL" HorizontalAlignment="Center" Padding="22,10"
+                            FontWeight="Bold" Background="#CC0070BA" BorderBrush="#3DA5FF"/>
+                    <TextBlock Text="Abre o PayPal no navegador. Dá para pagar com a conta PayPal ou com cartão, sem criar conta." FontSize="11"
+                               Foreground="#99FFFFFF" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBlock x:Name="DonatePayPalNote" FontSize="11.5" Foreground="#FFD166" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                  </StackPanel>
                   <!-- depois que o Pix cai: o recado no mural -->
                   <StackPanel x:Name="DonateThanksPanel" Spacing="8" IsVisible="False" VerticalAlignment="Center">
                     <TextBlock Text="Recebido! Valeu demais!" FontSize="22" FontWeight="Black" FontStyle="Italic" Foreground="#3DDC97" HorizontalAlignment="Center"/>

@@ -503,7 +503,7 @@ function viewReports() {
 }
 
 const brl = n => n == null ? "–" : "R$ " + Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const ORIGEM = { caixinha: "Caixinha", video: "Vídeo" };
+const ORIGEM = { caixinha: "Caixinha", video: "Vídeo", paypal: "PayPal" };
 const VIDEO_STATUS = { pendente: "esperando aprovação", aprovado: "aprovado", recusado: "recusado", substituido: "trocado", removido: "tirado do ar" };
 
 /**
@@ -512,16 +512,16 @@ const VIDEO_STATUS = { pendente: "esperando aprovação", aprovado: "aprovado", 
  */
 function viewReceipts() {
   const card = el("section", { class: "card" }, el("h2", { text: "RECEBIMENTOS" }),
-    el("p", { class: "sub", text: "Os Pix pagos da caixinha e dos vídeos. Doado é o que a pessoa mandou; recebido é o que chegou na conta, depois da taxa do Mercado Pago. O launcher mostra no MURAL o total doado, somado na meta." }));
+    el("p", { class: "sub", text: "Os Pix pagos da caixinha e dos vídeos, e as doações pelo PayPal (em dólar, convertidas para reais). Doado é o que a pessoa mandou; recebido é o que chegou na conta, depois da taxa do Mercado Pago ou do PayPal. O launcher mostra no MURAL o total doado, somado na meta." }));
   const body = el("div", {}, el("p", { class: "small muted", text: "Carregando…" }));
   card.append(body);
   fetch("/api/doacoes", { credentials: "same-origin", cache: "no-store" }).then(r => r.json()).then(d => {
     const kpi = (label, value, sub, tone) => el("div", { class: "card kpi t-" + (tone || "plain") },
       el("div", { class: "l", text: label }), el("div", { class: "v", text: value }), sub ? el("div", { class: "d muted", text: sub }) : null);
     const by = d.por_origem || {};
-    const part = o => by[o] ? `${ORIGEM[o]}: ${brl(by[o].recebido)} em ${fmt(by[o].pix)} Pix` : null;
+    const part = o => by[o] ? `${ORIGEM[o]}: ${brl(by[o].recebido)} em ${fmt(by[o].pix)} ${o === "paypal" ? "doações" : "Pix"}` : null;
     const kpis = el("div", { class: "grid kpis", style: "margin-bottom:14px" },
-      kpi("RECEBIDO", brl(d.recebido), [part("caixinha"), part("video")].filter(Boolean).join(" · ") || "ainda nenhum Pix", "good"),
+      kpi("RECEBIDO", brl(d.recebido), [part("caixinha"), part("paypal"), part("video")].filter(Boolean).join(" · ") || "ainda nenhum Pix", "good"),
       kpi("DOADO", brl(d.arrecadado), `${fmt(d.doacoes)} Pix pagos`),
       kpi("TAXAS", brl(d.taxas), "o que o Mercado Pago ficou"));
     const lista = d.lista || [];
@@ -531,7 +531,7 @@ function viewReceipts() {
         r.origem !== "video" ? null : r.video_id
           ? el("span", { class: "small muted", text: ` · vídeo #${r.video_id} (${VIDEO_STATUS[r.video_status] || r.video_status})` })
           : el("span", { class: "small", style: "color:var(--pink)", title: "A pessoa pagou, mas o vídeo não chegou ao servidor (o envio falhou ou o launcher fechou antes). Com o launcher novo (depois desta correção), o Pix fica guardado e o próximo envio usa ele sem cobrar de novo.", text: " · sem vídeo: o envio não chegou" })),
-      el("td", { class: "n", text: brl(r.valor) }),
+      el("td", { class: "n", text: brl(r.valor) + (r.moeda && r.moeda !== "BRL" && r.valor_original != null ? ` (${r.moeda} ${Number(r.valor_original).toFixed(2)})` : "") }),
       el("td", { class: "n", text: r.liquido == null ? "–" : brl(r.liquido) })));
     body.replaceChildren(kpis, lista.length
       ? el("div", { class: "tablewrap" }, el("table", {},
