@@ -522,8 +522,8 @@ function viewReceipts() {
     const part = o => by[o] ? `${ORIGEM[o]}: ${brl(by[o].recebido)} em ${fmt(by[o].pix)} ${o === "paypal" ? "doações" : "Pix"}` : null;
     const kpis = el("div", { class: "grid kpis", style: "margin-bottom:14px" },
       kpi("RECEBIDO", brl(d.recebido), [part("caixinha"), part("paypal"), part("video")].filter(Boolean).join(" · ") || "ainda nenhum Pix", "good"),
-      kpi("DOADO", brl(d.arrecadado), `${fmt(d.doacoes)} Pix pagos`),
-      kpi("TAXAS", brl(d.taxas), "o que o Mercado Pago ficou"));
+      kpi("DOADO", brl(d.arrecadado), `${fmt(d.doacoes)} ${d.doacoes === 1 ? "doação paga" : "doações pagas"} (Pix e PayPal)`),
+      kpi("TAXAS", brl(d.taxas), "o que o Mercado Pago e o PayPal ficaram"));
     const lista = d.lista || [];
     const rows = lista.map(r => el("tr", {},
       el("td", { text: new Date(r.ts * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) }),
@@ -537,7 +537,7 @@ function viewReceipts() {
       ? el("div", { class: "tablewrap" }, el("table", {},
           el("thead", {}, el("tr", {}, el("th", { text: "QUANDO" }), el("th", { text: "DE ONDE" }), el("th", { class: "n", text: "DOADO" }), el("th", { class: "n", text: "RECEBIDO" }))),
           el("tbody", {}, rows)))
-      : el("p", { class: "small muted", text: "Nenhum Pix pago registrado ainda. O servidor busca no Mercado Pago a cada 10 minutos." }));
+      : el("p", { class: "small muted", text: "Nenhuma doação paga registrada ainda. O servidor confere o Mercado Pago e o PayPal a cada 10 minutos." }));
   }).catch(() => body.replaceChildren(el("p", { class: "small muted", text: "Não deu para carregar os recebimentos." })));
   return card;
 }
