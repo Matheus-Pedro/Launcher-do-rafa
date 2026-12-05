@@ -191,18 +191,30 @@ def _reactions_db(c):
     return c
 
 
-def mural(limit=30, admin=False, uid=None):
+# o mural mostra todos os recados (antes, só os 30 mais novos); o teto só protege o servidor e o launcher
+MURAL_MAX = 2000
+
+
+def mural(limit=MURAL_MAX, admin=False, uid=None):
+    """Os recados do mural, do mais novo para o mais antigo: todos (até MURAL_MAX), com as reações de cada um."""
     me = _uid(uid)
     with relatorios._db_lock:
         c = _reactions_db(_mural_db())
         rows = c.execute(("SELECT rowid AS id, pid, ts, nick, msg, hidden FROM mural" if admin else
                           "SELECT rowid AS id, ts, nick, msg FROM mural WHERE hidden=0") + " ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
         out = [dict(r) for r in rows]
+        # as reações de todos os recados de uma vez (antes eram duas consultas por recado)
+        counts, mine = {}, {}
+        for r in c.execute("SELECT mid, emoji, COUNT(*) AS n FROM mural_reacoes GROUP BY mid, emoji"):
+            if r["emoji"] in REACTIONS:
+                counts.setdefault(r["mid"], {})[r["emoji"]] = r["n"]
+        if me:
+            for r in c.execute("SELECT mid, emoji FROM mural_reacoes WHERE uid=?", (me,)):
+                if r["emoji"] in REACTIONS:
+                    mine.setdefault(r["mid"], []).append(r["emoji"])
         for m in out:
-            counts = c.execute("SELECT emoji, COUNT(*) AS n FROM mural_reacoes WHERE mid=? GROUP BY emoji", (m["id"],)).fetchall()
-            m["reacoes"] = {r["emoji"]: r["n"] for r in counts if r["emoji"] in REACTIONS}
-            m["minhas"] = [r["emoji"] for r in c.execute(
-                "SELECT emoji FROM mural_reacoes WHERE mid=? AND uid=?", (m["id"], me)).fetchall()] if me else []
+            m["reacoes"] = counts.get(m["id"], {})
+            m["minhas"] = mine.get(m["id"], [])
     return out
 
 
