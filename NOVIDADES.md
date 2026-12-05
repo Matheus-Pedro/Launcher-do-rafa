@@ -10,6 +10,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 ## Próxima versão
 
 - Vídeos dos ports: se você pagou o Pix de R$ 1 e o envio do vídeo falhou (ou o launcher fechou antes de enviar), o Pix fica guardado e o próximo envio usa ele, sem cobrar de novo, mesmo depois de reabrir o launcher.
+- 💌 O mural mostra todos os recados de quem ajudou, não só os 30 mais novos.
 
 ## v3.1.10 · 04/12/2026
 
