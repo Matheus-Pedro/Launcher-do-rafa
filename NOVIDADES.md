@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- Victory NVIDIA: o código dele continua guardado aqui, inteiro, e o launcher compila a última versão que o autor deixou (mais nova que a última release dele, com o trabalho de texturas e memória de vídeo). Ela aparece em VERSÕES como versão de teste; quem não escolher continua na de sempre. O autor parou o Victory NVIDIA e seguiu no Darner, que também está no launcher.
+
 ## v3.1.13 · 05/12/2026
 
 - 🌎 Caixinha de Natal: quem usa o launcher em inglês, espanhol ou russo agora pode ajudar pelo PayPal, em dólar, com a conta PayPal ou com cartão, sem criar conta. O PayPal abre no navegador, e o launcher agradece quando o pagamento cai e libera o recado no mural, igual ao Pix. Em português continua o Pix de sempre.
