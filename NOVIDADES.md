@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.15 · 05/12/2026
+
 - 🆕 Dois ports novos em MAIS PORTS: larp (NVIDIA) e larp AMD, a versão da comunidade do larp da CNF. Roda o jogo com DLSS ou FSR, geração de quadros e Reflex, tudo no menu F10 dentro do jogo; console, limite de fps, memória para texturas, HDR e câmera no mouse 1:1 ficam em CONFIGURAR, e o MOD MENU (LDR Menu) funciona nos dois. Na NVIDIA, o launcher oferece o ajuste de "shader heap" do driver que evita o travamento 0x887A0005: o Windows pede permissão de administrador uma vez, e dá para desligar em CONFIGURAR. Os dois estão em teste
 - 🐧 Linux: o JOGAR do VIctory xmem voltou a abrir o jogo. Com "Abrir os ports sem janela preta" ligado (o padrão), o launcher tentava abrir o jogo pelo cmd.exe, que só existe no Windows, e dava erro. No Linux ele agora abre o jogo direto.
 - 🇮🇷 Idioma novo: persa (فارسی), em Configurações > Idioma, e automático para quem tem o Windows em persa. O launcher inteiro foi traduzido e fica da direita para a esquerda, com uma fonte que tem as letras persas. Na primeira vez em persa aparece uma mensagem curta de boas-vindas.
