@@ -10,6 +10,7 @@
 # Ficam os 3 bundles mais novos de cada port (cada um contém tudo dos anteriores).
 #
 # Restaurar: baixe o .bundle e rode  git clone <arquivo>.bundle pasta  (ou  git clone --mirror  para ter todos os refs).
+# Port que saiu do GitHub (as ondas de DMCA de 26/11 a 04/12/2026) segue pelo "alt": a cópia em git.gtahub.st.
 # Só código-fonte publicado pelos autores (GPL-3.0 e outras licenças livres). Nenhum arquivo do jogo.
 name: Backup completo do código dos ports
 
@@ -40,9 +41,9 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - { port: victory-nvidia, url: 'https://github.com/trustno1-coder/VIctory-NVIDIA' }
-          - { port: jaxe, url: 'https://github.com/eikkapine/jaxe' } # VIctory AMD e jaxe NVIDIA (fora do ar desde 04/12/2026)
-          - { port: razda4a-xen, url: 'https://github.com/crossducking/RAZDA4A-XEN' }
+          - { port: victory-nvidia, url: 'https://github.com/trustno1-coder/VIctory-NVIDIA', alt: 'https://git.gtahub.st/github/trustno1-coder--VIctory-NVIDIA.git' }
+          - { port: jaxe, url: 'https://github.com/eikkapine/jaxe', alt: 'https://git.gtahub.st/MrEikka/jaxe.git' } # VIctory AMD e jaxe NVIDIA (fora do GitHub desde 04/12/2026; o autor continua no gtahub)
+          - { port: razda4a-xen, url: 'https://github.com/crossducking/RAZDA4A-XEN', alt: 'https://git.gtahub.st/github/crossducking--RAZDA4A-XEN.git' }
           - { port: sixmoon, url: 'https://github.com/srmooon/sixmoon' }
           - { port: foxhound, url: 'https://github.com/readmet3xt-lab/foxhound' }
           - { port: cool-fox, url: 'https://github.com/DoubleGhosty/cool_fox' }
@@ -51,12 +52,14 @@ jobs:
           - { port: darner-codeberg, url: 'https://codeberg.org/TrustNo1-Coder/Darner' } # a origem (404 desde 03/12/2026)
           - { port: xmem, url: 'https://github.com/lobomfz/VIctory-xmem' }
           - { port: leila, url: 'https://github.com/tshadofr/Leila' }
-          - { port: mandy, url: 'https://github.com/ProjectLeonida/mandy' }
+          - { port: mandy, url: 'https://github.com/ProjectLeonida/mandy', alt: 'https://git.gtahub.st/github/ProjectLeonida--mandy.git' }
+          - { port: mandy-leonida, url: 'https://git.gtahub.st/github/git.leonida.now--leonida--mandy.git' } # a origem em git.leonida.now
           - { port: minivi, url: 'https://github.com/Androtim/MiniVI' }
           - { port: oldwolf, url: 'https://github.com/bymsec/victory-rx580' }
           - { port: revictory, url: 'https://github.com/ReTerryDavis/ReVIctory' }
           - { port: sandbar, url: 'https://github.com/SandBar-developer/VIctory-SandBar' }
           - { port: turing, url: 'https://github.com/AirKyzzZ/VIctory-Turing' }
+          - { port: donnie, url: 'https://github.com/RParagon/Donnie' } # o nosso port
     steps:
       - name: Copiar o repositório inteiro
         if: ${{ !inputs.port || inputs.port == matrix.port }}
@@ -64,6 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PORT: ${{ matrix.port }}
           URL: ${{ matrix.url }}
+          ALT: ${{ matrix.alt }}
         run: |
           set -euo pipefail
           TAG="codigo-$PORT"
@@ -88,8 +92,14 @@ jobs:
           # o que está lá agora: branches e tags (sem os refs/pull dos PRs)
           export GIT_TERMINAL_PROMPT=0
           if ! git -C repo.git ls-remote "$URL" > remote.txt 2>err.txt; then
-            echo "::notice::$PORT: a origem $URL não respondeu ($(head -c 200 err.txt | tr '\n' ' ')). Os backups daqui continuam valendo."
-            exit 0
+            # saiu do GitHub (DMCA): a cópia do git.gtahub.st, que guarda os mesmos commits, continua o backup
+            if [ -n "${ALT:-}" ] && git -C repo.git ls-remote "$ALT" > remote.txt 2>err2.txt && grep -q 'refs/heads/' remote.txt; then
+              echo "::notice::$PORT: $URL não respondeu; usando a cópia $ALT"
+              URL="$ALT"
+            else
+              echo "::notice::$PORT: a origem $URL não respondeu ($(head -c 200 err.txt | tr '\n' ' ')). Os backups daqui continuam valendo."
+              exit 0
+            fi
           fi
           git -C repo.git fetch -q --no-prune --tags "$URL" '+refs/heads/*:refs/remotes/up/*' '+refs/tags/*:refs/tags/*'
 

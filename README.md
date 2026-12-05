@@ -191,6 +191,10 @@ Dois jeitos de pôr arquivos na pasta do jogo (e o `.torrent` / `magnet.txt` do 
 - **Pelo painel (recomendado):** aba **EXTRAS** do painel. Suba os arquivos com o caminho dentro da pasta do jogo: ficam no rascunho, sem nenhum launcher ver. **PUBLICAR** manda para todo mundo: cada launcher baixa o que falta ou mudou na próxima abertura, conferindo a SHA-256, sem precisar lançar um launcher novo. Um arquivo que já estava na pasta da pessoa e não veio do launcher não é trocado.
 - **Dentro do .exe:** a pasta `LauncherDoRafa\Extras` (fora do git) vai embutida no `LauncherDoRafa.exe` na hora de compilar.
 
+### LDR CLI (testers e devs do Donnie)
+
+A pasta [`ldr-cli/`](ldr-cli/README.md) tem o **LDR CLI**, a ferramenta de terminal para melhorar o Donnie com segurança: versões de teste lado a lado (`donnieteste-v*`, que o launcher não oferece), experimentos A/B às cegas, o veredito de cada versão nos mesmos PCs do painel, as travas antes de publicar (uma mudança por versão) e os forks da comunidade. Também é um servidor MCP para agentes (`ldr mcp`).
+
 ### Configuração opcional
 
 Um `launcher.json` ao lado do `.exe` muda de onde ele baixa (veja `launcher.example.json`).

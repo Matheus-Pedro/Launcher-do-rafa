@@ -76,6 +76,7 @@ import reportes
 import videos
 import whiplash
 import relatorios
+import testes
 
 WINDOW = 75             # segundos sem "estou aqui" até sair da conta (o launcher novo manda a cada 25, o antigo a cada 60)
 KEEPALIVE = 15          # o /stream manda um comentário vazio a cada 15 s: o proxy não fecha e uma conexão morta aparece
@@ -94,7 +95,7 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 # (resumo, reports com prints e logs, logs de erro). Não responde, não apaga, não publica nem dispara nada. Serve para
 # um assistente (ou outra ferramenta) ler os reports sem a senha do painel. Vazio = desligada.
 READ_KEY = os.environ.get("PAINEL_LEITURA_KEY", "")
-READ_ONLY_PATHS = {"/api/resumo", "/api/logs", "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/whiplash", "/api/comparar", "/api/mapa"}  # opcional: com ele, 5000 consultas por hora em vez de 60
+READ_ONLY_PATHS = {"/api/resumo", "/api/testes", "/api/testes/lista", "/api/logs", "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/whiplash", "/api/comparar", "/api/mapa"}  # opcional: com ele, 5000 consultas por hora em vez de 60
 STARS_EVERY = 120
 
 lock = threading.Lock()
@@ -436,7 +437,8 @@ class Handler(BaseHTTPRequestHandler):
                           "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover",
                           "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar",
                           "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/reportes/status", "/api/reportes/lido",
-                          "/api/reportes/apagar", "/api/reportes/bloquear", "/api/reportes/liberar", "/api/whiplash"):
+                          "/api/reportes/apagar", "/api/reportes/bloquear", "/api/reportes/liberar", "/api/whiplash",
+                          "/api/testes", "/api/testes/lista"):
             self.admin(url.path, parse_qs(url.query))
         else:
             self.reply(404, {"erro": "não existe"})
@@ -640,6 +642,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(code, obj)
         elif path == "/api/logs":
             self.reply(200, relatorios.error_logs(q.get("sig", [""])[0][:64]))
+        elif path == "/api/testes":
+            # as partidas de teste do LDR CLI (fora das contas públicas): o ldr experimento resultado lê daqui
+            self.reply(200, testes.linhas(q.get("exp", [""])[0][:41], days))
+        elif path == "/api/testes/lista":
+            self.reply(200, testes.lista(days))
         elif path == "/api/boletim":
             # o boletim de agora (para conferir); com &enviar=1, manda no Discord também (não conta como o do dia)
             msg = boletim.message(boletim.stats())
@@ -858,7 +865,7 @@ class Handler(BaseHTTPRequestHandler):
             code, obj = doacao.create(data.get("valor"), self.client_ip())
             self.reply(code, obj)
             return
-        if path in ("/report", "/session"):
+        if path in ("/report", "/session", "/teste"):
             data = self.read_json(MAX_REPORT if path == "/report" else 8192)
             if data is None:
                 self.reply(400, {"erro": "pedido inválido"})
@@ -871,6 +878,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "/report":
                     self.reply(200, {"novo": relatorios.add_error(data)})
+                elif path == "/teste":
+                    # uma partida do LDR CLI: numa tabela só dela (testes.py), fora do /recomenda e do painel público
+                    code, obj = testes.add(data)
+                    self.reply(code, obj)
                 else:
                     relatorios.add_session(data)
                     self.reply(200, {"ok": True})
