@@ -15,7 +15,6 @@ public static class VamdSettings
         ["Quality"] = "Auto", ["Resolution"] = "Auto", ["Console"] = "Auto", ["FrameRate"] = "Locked 30", ["RayTracing"] = "Off",
         ["Window"] = "Borderless", ["Overlay"] = "Off", ["Mouse"] = "On", ["Performance"] = "Off", ["Upscaler"] = "Auto",
         ["UpscaleQuality"] = "Performance", ["FrameGen"] = "Off", ["Precompile"] = "On", ["Ultrawide"] = "Off", ["SkipIntro"] = "Off",
-        ["WorldDetail"] = "Performance",
     };
 
     public static readonly VictoryOption[] Options =
@@ -28,10 +27,8 @@ public static class VamdSettings
             [("Auto", "Automática"), ("1080p", "1080p"), ("1440p", "1440p"), ("4K", "4K")]),
         new("Upscaler", "Upscaler", "FSR 4 / FSR 3: o do PC (mais nítido, precisa para a geração de quadros). Desligado: o do próprio jogo, que pode deixar rastros.",
             [("Auto", "Automático"), ("FSR 4", "FSR 4"), ("FSR 3", "FSR 3"), ("Off", "Desligado (o do jogo)")]),
-        new("UpscaleQuality", "Qualidade do FSR", "De que tamanho a cena sai antes do FSR. No VIctory AMD vale também no Series S: Qualidade é o 720p do próprio jogo (o de antes), Equilibrado ~635p e Desempenho 540p (mais borrado, mais FPS). No Series X: Qualidade 1440p, Desempenho 1080p.",
+        new("UpscaleQuality", "Qualidade do FSR", "Só no perfil Series X (o FSR do PC até 4K). No Series S o próprio jogo renderiza em 720p para 1080p.",
             [("Performance", "Desempenho"), ("Balanced", "Equilibrado"), ("Quality", "Qualidade")]),
-        new("WorldDetail", "Detalhe do mundo", "Até que distância prédios, árvores e chão ficam com o detalhe inteiro. Alto: como era antes desta opção existir. Desempenho: o detalhe cai mais perto, uns 10% mais FPS.",
-            [("Performance", "Desempenho"), ("Balanced", "Equilibrado"), ("High", "Alto (o de antes)")]),
         new("FrameGen", "Geração de quadros", "Precisa do upscaler ligado. Dobra os quadros na tela, não a velocidade do jogo. Abaixo de uns 25 FPS de verdade borra o que se mexe.",
             [("Off", "Desligada"), ("Auto (newest for this card)", "Automática (a mais nova para a placa)"), ("FSR 3 FG", "FSR 3"), ("FSR 4 FG", "FSR 4")]),
         new("FrameRate", "Limite de FPS", "Travado em 30 é o ritmo do jogo e o mais estável.",
@@ -69,18 +66,19 @@ public static class VamdSettings
     public static void Reset(string dir) => VictoryAmd.SetValues(dir, Options.ToDictionary(o => o.Var, o => Defaults[o.Var]));
 
     /// <summary>
-    /// A imagem de antes, uma vez. O VIctory AMD mudou dois padrões sem perguntar: a v2026.12.03 trouxe o "World detail"
-    /// já em Desempenho (o detalhe do mundo cai mais perto) e a v2026.12.03.1 passou a usar a qualidade do FSR também no
-    /// Series S, onde o padrão Desempenho renderiza de 540p (antes, os 720p do próprio jogo). O preset padrão do launcher
-    /// ainda gravava Desempenho no FSR. Quem atualizou viu a imagem piorar ("cagou literal a qualidade", Discord 04/12).
-    /// Aqui, quem está no padrão (as duas em Desempenho e o modo desempenho desligado) volta para Qualidade e Alto, como
-    /// era. Quem ligou o modo desempenho, ou escolheu outra coisa, fica como está. Devolve se mudou.
+    /// Desfaz, uma vez, a "imagem de antes" das v3.1.10/v3.1.11: elas gravaram WorldDetail=High (que a v3.1.7 nunca
+    /// gravava) e, fora do Series X, UpscaleQuality=Quality no jaxe.ini. Com isso o VIctory AMD ficou mais pesado nas
+    /// placas de 8 GB. Aqui ele volta a ser como na v3.1.7: sem a linha WorldDetail (vale o padrão do jaxe) e com a
+    /// Qualidade do FSR em Desempenho. Só mexe em quem tem a marca dessas versões (WorldDetail=High). Devolve se mudou.
     /// </summary>
-    public static bool RestoreLook(string dir)
+    public static bool UndoRestoredLook(string dir)
     {
-        var now = Current(dir);
-        if (now["Performance"] == "On" || now["UpscaleQuality"] != "Performance" || now["WorldDetail"] != "Performance") return false;
-        Save(dir, new Dictionary<string, string> { ["UpscaleQuality"] = "Quality", ["WorldDetail"] = "High" });
+        var ini = VictoryAmd.ReadIni(dir);
+        if (!ini.TryGetValue("WorldDetail", out var wd) || !wd.StartsWith("High", StringComparison.OrdinalIgnoreCase)) return false;
+        var seriesX = ini.TryGetValue("Console", out var c) && c.StartsWith("Series X", StringComparison.OrdinalIgnoreCase);
+        if (!seriesX && ini.TryGetValue("UpscaleQuality", out var uq) && uq == "Quality")
+            VictoryAmd.SetValues(dir, new Dictionary<string, string> { ["UpscaleQuality"] = "Performance" });
+        VictoryAmd.RemoveValue(dir, "WorldDetail");
         return true;
     }
 }

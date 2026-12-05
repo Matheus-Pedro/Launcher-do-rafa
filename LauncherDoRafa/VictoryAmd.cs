@@ -188,6 +188,16 @@ public static class VictoryAmd
         File.WriteAllLines(path, lines, new UTF8Encoding(true)); // o Set-Content -Encoding UTF8 dele grava com BOM
     }
 
+    /// <summary>Tira uma opção do victory.ini dele (volta a valer o padrão do próprio port).</summary>
+    public static void RemoveValue(string dir, string key)
+    {
+        var path = IniPathForWrite(dir);
+        if (!File.Exists(path)) return;
+        var lines = File.ReadAllLines(path).ToList();
+        if (lines.RemoveAll(l => l.TrimStart('﻿').StartsWith(key + "=", StringComparison.OrdinalIgnoreCase)) > 0)
+            File.WriteAllLines(path, lines, new UTF8Encoding(true)); // o Set-Content -Encoding UTF8 dele grava com BOM
+    }
+
     /// <summary>
     /// PRÉ-COMPILAR dentro do launcher: o VIctory.ps1 -Warm sem janela. Ele roda o "shaders" e o "warm" do victory.exe
     /// no mesmo console (-NoNewWindow), então o progresso vem para o launcher, no formato do Victory.

@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- ↩️ VIctory AMD de volta a como era na v3.1.7. A "imagem de antes" da v3.1.10 (Qualidade do FSR em 720p e detalhe do mundo Alto) deixou o port mais pesado, e na v3.1.8 o launcher tinha passado a tratar a preparação dos shaders dele de outro jeito. Agora as duas coisas voltam a ser como eram: na primeira vez que você jogar, quem recebeu o Qualidade e o detalhe Alto volta para o padrão de antes (Desempenho), e os presets do CONFIGURAR voltam a ser os da v3.1.7.
+
 ## v3.1.11 · 04/12/2026
 
 - 🧠 O launcher usa bem menos RAM: parado, ele devolve ao Windows a memória que sobrou de abrir. Ele faz isso uma vez logo depois de abrir e de novo sempre que fica minimizado, escondido perto do relógio ou 1 minuto com outra janela na frente. Num PC de teste caiu de uns 400 MB para uns 75 MB, sem mudar nada na tela. A RAM livre fica para o jogo, e falta de RAM é a queda mais comum nos PCs de 16 GB.

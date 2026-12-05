@@ -107,8 +107,8 @@ public partial class MainWindow
         // VIctory AMD e Donnie AMD: o .cmd da preparação que o script deles abre escreve no arquivo "-preparo" (o
         // jaxe.exe/donnie.exe dela aparecia como jogo aberto, e quem esperava minutos depois de trocar de versão
         // fechava achando que tinha travado: report de 04/12/2026, Donnie AMD v0.1.1 numa RX 6600)
-        var output = IsJaxeNv ? JaxeNvidia.StartOutput : IsVamdLike ? GameLogFile(PortKey + "-preparo") : Mandy.StartOutput;
-        var p = IsFoxhound ? Foxhound.ReadProgress(_gameStarted) : IsMandy || IsJaxeNv || IsVamdLike ? PrepLog.Read(output, _gameStarted, 25758) : null;
+        var output = IsJaxeNv ? JaxeNvidia.StartOutput : IsDonnieAmd ? GameLogFile(PortKey + "-preparo") : Mandy.StartOutput;
+        var p = IsFoxhound ? Foxhound.ReadProgress(_gameStarted) : IsMandy || IsJaxeNv || IsDonnieAmd ? PrepLog.Read(output, _gameStarted, 25758) : null;
         var active = p is { Ended: false } && (IsFoxhound ? !_gameSeen
             : StarterAlive() && DateTime.Now - File.GetLastWriteTime(output) < TimeSpan.FromSeconds(90));
         if (!active || p is null)
