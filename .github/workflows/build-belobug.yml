@@ -189,7 +189,7 @@ jobs:
           git clone -q --mirror "$UPSTREAM.git" repo.git
           git -C repo.git archive --format=zip --prefix="VIctory-Belobug-AMD-${SHA:0:7}/" -o "$PWD/$TAG-source.zip" "$SHA"
           git -C repo.git bundle create "$PWD/belobug-repositorio.bundle" --all
-          git bundle verify belobug-repositorio.bundle
+          git -C repo.git bundle verify "$PWD/belobug-repositorio.bundle"
           branches=$(git -C repo.git for-each-ref --format='%(refname:short) %(objectname:short)' refs/heads | sed 's/^/  - /')
           sha256sum belobug-win64.zip "$TAG-source.zip" belobug-repositorio.bundle > SHA256SUMS.txt
           changes=$(git -C repo.git log --no-merges --format='- %s' -n 8 "$SHA" || true)
