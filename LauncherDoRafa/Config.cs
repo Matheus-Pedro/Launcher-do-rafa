@@ -133,6 +133,13 @@ public sealed class Config
     /// <summary>Prefixo das releases do Old Wolf compiladas pelo launcher (ex.: oldwolf-v0.2.9.1).</summary>
     public string OldWolfMirrorTagPrefix { get; set; } = "oldwolf-";
 
+    // ---- Belobug (VIctory-Belobug-AMD): saiu do GitHub; o build-belobug.yml compila da cópia no git.gtahub.st e publica aqui
+    public string BelobugOwner { get; set; } = "Belobug";
+    public string BelobugRepo { get; set; } = "VIctory-Belobug-AMD";
+    public string BelobugAssetName { get; set; } = "belobug-win64.zip";
+    /// <summary>Prefixo das releases do Belobug compiladas pelo launcher (ex.: belobug-v2026.11.26-4eb6cfd).</summary>
+    public string BelobugMirrorTagPrefix { get; set; } = "belobug-";
+
     // ---- SandBar (RTX 30+ com Resizable BAR): o zip deles traz o victory.exe compilado no PC do autor; o build-sandbar.yml compila do código e publica aqui
     public string SandBarOwner { get; set; } = "SandBar-developer";
     public string SandBarRepo { get; set; } = "VIctory-SandBar";

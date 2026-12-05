@@ -30,6 +30,26 @@ public static class PcCheck
 {
     private const ulong GB = 1UL << 30;
 
+    /// <summary>
+    /// O que o Belobug pede (o README dele, 26/11/2026): processador com AVX2, placa com mesh shaders e shader model 6.6,
+    /// e 64 GB de RAM por enquanto (uns 30 GB só do jogo). Feito numa RX 7900 XTX; numa RTX 3090 ficou em uns 2 fps.
+    /// </summary>
+    private static IEnumerable<PcItem> BelobugNeeds(string gpuName, bool amdCard)
+    {
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("bb-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", "Belobug"));
+        if (RamGb() is { } ram)
+            yield return ram < 31
+                ? new PcItem("bb-ram", PcItem.Bad, Tr.T("Pouca RAM para o Belobug"), Tr.F("{0} GB de RAM: o Belobug usa uns 30 GB e o autor recomenda 64 por enquanto. Com menos de 32 ele fecha por falta de memória; deixe a memória virtual bem grande num SSD ou escolha outro port.", ram), FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
+                : ram < 63
+                    ? new PcItem("bb-ram", PcItem.Warn, Tr.T("RAM abaixo do que o Belobug recomenda"), Tr.F("{0} GB de RAM: o Belobug usa uns 30 GB e o autor recomenda 64 por enquanto. Feche o que pesa antes de jogar e deixe a memória virtual ligada num SSD.", ram), FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
+                    : new PcItem("bb-ram", PcItem.Ok, Tr.T("RAM para o Belobug"), Tr.F("{0} GB de RAM (ele recomenda 64).", ram));
+        if (!amdCard && gpuName.Length > 0)
+            yield return new PcItem("bb-gpu", PcItem.Warn, Tr.T("O Belobug é feito para AMD"),
+                Tr.F("O Belobug foi feito e medido numa Radeon RX 7900 XTX. Numa GeForce RTX 3090 ele abriu, mas a uns 2 fps. Na {0}, um port feito para a sua placa deve rodar bem melhor.", gpuName));
+    }
+
     public static List<PcItem> Run(string port, string? gameDir, string? dataDir, string gpuName, bool? meshShaders, bool frameGen = false)
     {
         var items = new List<PcItem>();
@@ -105,6 +125,7 @@ public static class PcCheck
                 : owRam < 31
                     ? new PcItem("ow-ram", PcItem.Warn, Tr.T("RAM abaixo do que o Old Wolf pede"), Tr.F("{0} GB de RAM: o Old Wolf pede 32. Deixe a memória virtual ligada num SSD, com 24 GB ou mais (RAM + memória virtual: 40 GB ou mais), e feche o que pesa antes de jogar.", owRam), FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
                     : new PcItem("ow-ram", PcItem.Ok, Tr.T("RAM para o Old Wolf"), Tr.F("{0} GB de RAM (ele pede 32).", owRam)));
+        if (port == Belobug.Key) items.AddRange(BelobugNeeds(gpuName, amdCard));
         if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
         if (port == SandBar.Key) items.AddRange(SandBarNeeds(gpuName, nvCard));
         if (port == MiniVi.Key) items.AddRange(MiniViNeeds(gpuName, nvCard));

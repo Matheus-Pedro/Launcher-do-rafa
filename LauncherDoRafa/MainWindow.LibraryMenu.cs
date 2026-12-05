@@ -126,6 +126,7 @@ public partial class MainWindow
             "scarlett" => System.IO.Path.Combine(game, Scarlett.Folder),
             "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
             OldWolf.Key => System.IO.Path.Combine(game, OldWolf.Folder),
+            Belobug.Key => System.IO.Path.Combine(game, Belobug.Folder),
             SandBar.Key => System.IO.Path.Combine(game, SandBar.Folder),
             MiniVi.Key => System.IO.Path.Combine(game, MiniVi.Folder),
             Turing.Key => System.IO.Path.Combine(game, Turing.Folder),
