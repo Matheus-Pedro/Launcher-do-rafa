@@ -140,6 +140,15 @@ public sealed class Config
     /// <summary>Prefixo das releases do Belobug compiladas pelo launcher (ex.: belobug-v2026.11.26-4eb6cfd).</summary>
     public string BelobugMirrorTagPrefix { get; set; } = "belobug-";
 
+    // ---- larp (gamingwithhomie/larp, o fork da comunidade do larp da CNF): o backup-larp.yml guarda os pacotes completos aqui
+    public string LarpOwner { get; set; } = "gamingwithhomie";
+    public string LarpRepo { get; set; } = "larp";
+    public string LarpAssetName { get; set; } = "windows-nvidia-FULL.zip";
+    public string LarpAmdAssetName { get; set; } = "windows-amd-FULL.zip";
+    /// <summary>Prefixos dos backups do larp (ex.: larp-v1.1.0 e larpamd-v1.1.0).</summary>
+    public string LarpMirrorTagPrefix { get; set; } = "larp-";
+    public string LarpAmdMirrorTagPrefix { get; set; } = "larpamd-";
+
     // ---- SandBar (RTX 30+ com Resizable BAR): o zip deles traz o victory.exe compilado no PC do autor; o build-sandbar.yml compila do código e publica aqui
     public string SandBarOwner { get; set; } = "SandBar-developer";
     public string SandBarRepo { get; set; } = "VIctory-SandBar";

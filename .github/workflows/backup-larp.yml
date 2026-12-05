@@ -15,7 +15,8 @@ name: Backup do larp
 
 on:
   push:
-    branches: [main, claude/larp] # claude/larp: TEMPORÁRIO, teste na branch
+    branches: [main]
+    paths: ['.github/workflows/backup-larp.yml']
   schedule:
     - cron: '29 * * * *'
   workflow_dispatch:

@@ -127,6 +127,7 @@ public partial class MainWindow
             "revictory" => System.IO.Path.Combine(game, ReVictory.Folder),
             OldWolf.Key => System.IO.Path.Combine(game, OldWolf.Folder),
             Belobug.Key => System.IO.Path.Combine(game, Belobug.Folder),
+            Larp.Key or Larp.AmdKey => System.IO.Path.Combine(game, Larp.Of(port).Folder),
             SandBar.Key => System.IO.Path.Combine(game, SandBar.Folder),
             MiniVi.Key => System.IO.Path.Combine(game, MiniVi.Folder),
             Turing.Key => System.IO.Path.Combine(game, Turing.Folder),

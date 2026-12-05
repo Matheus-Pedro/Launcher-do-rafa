@@ -20,7 +20,7 @@ namespace LauncherDoRafa;
 /// </summary>
 public static class PortEnv
 {
-    private static readonly string[] Prefixes = ["VICTORY_", "JAXE_", "SIXMOON_", "DONNIE_", "DARNER_", "XEN_", "COOLFOX_", "LEONIDA_", "SCARLETT_", "WHIPLASH_", "LEILA_"]; // LEILA_: o Leila v2; JAXE_: o VIctory AMD; LEONIDA_: o mandy; SCARLETT_: o ScarlettPort
+    private static readonly string[] Prefixes = ["VICTORY_", "JAXE_", "SIXMOON_", "DONNIE_", "DARNER_", "XEN_", "COOLFOX_", "LEONIDA_", "SCARLETT_", "WHIPLASH_", "LEILA_", "LARP_"]; // LEILA_: o Leila v2; JAXE_: o VIctory AMD; LEONIDA_: o mandy; SCARLETT_: o ScarlettPort
 
     public static void Clean(ProcessStartInfo psi, string port)
     {

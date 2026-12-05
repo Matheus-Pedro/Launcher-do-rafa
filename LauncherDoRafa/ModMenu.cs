@@ -107,6 +107,7 @@ public static class ModMenu
         "revictory" => ExeDir(Path.Combine(game, ReVictory.Folder), ReVictory.ExeName),                  // o victory.exe compilado pelo launcher
         OldWolf.Key => ExeDir(Path.Combine(game, OldWolf.Folder), OldWolf.ExeName),                      // o victory.exe compilado pelo launcher
         Belobug.Key => ExeDir(Path.Combine(game, Belobug.Folder), Belobug.ExeName),                      // o victory.exe compilado pelo launcher
+        Larp.Key or Larp.AmdKey => ExeDir(Path.Combine(game, Larp.Of(port).Folder), Larp.ExeName),       // Larp\bin\larp.exe do pacote
         SandBar.Key => ExeDir(Path.Combine(game, SandBar.Folder), SandBar.ExeName),                      // o victory.exe compilado pelo launcher
         MiniVi.Key => ExeDir(Path.Combine(game, MiniVi.Folder), MiniVi.ExeName),                         // o MiniVI.exe compilado pelo launcher
         Turing.Key => ExeDir(Path.Combine(game, Turing.Folder), Turing.ExeName),                         // o victory.exe compilado pelo launcher

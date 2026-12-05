@@ -41,7 +41,7 @@ public partial class MainWindow
         _pcItems.Where(i => i.Level == PcItem.Bad && !_settings.PcCheckIgnored.Contains(PcIgnoreKey(i.Code))).ToList();
 
     /// <summary>A pasta onde o port escolhido grava (shaders, saves): é o disco que precisa de espaço.</summary>
-    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamdLike ? VamdDir : IsMandy ? Mandy.Home : IsJaxeNv ? JaxeNvidia.Home : IsScarlett ? Scarlett.Home : IsOldWolf ? OldWolf.Home : IsBelobug ? Belobug.Home : IsSandBar ? SandBar.Home : IsMiniVi ? MiniVi.Home : IsTuring ? Turing.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
+    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamdLike ? VamdDir : IsMandy ? Mandy.Home : IsJaxeNv ? JaxeNvidia.Home : IsScarlett ? Scarlett.Home : IsOldWolf ? OldWolf.Home : IsBelobug ? Belobug.Home : IsLarpAny ? CurLarp.Home : IsSandBar ? SandBar.Home : IsMiniVi ? MiniVi.Home : IsTuring ? Turing.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
 
     /// <summary>RAM e memória da placa de quem joga bem cada port (do servidor; uma vez por port nesta abertura).</summary>
     private readonly Dictionary<string, (double? RamLow, double? RamMid, double? VramLow, double? VramMid, int Pcs)?> _requirements = new();
@@ -450,9 +450,9 @@ public partial class MainWindow
         ? OldWolf.Key // placa sem mesh shaders (RX 580, GTX 10): o único port feito para ela
         : SuggestedGpu() switch
     {
-        // o Donnie troca de pacote (NVIDIA <-> AMD), os outros vão para o port da marca que menos cai
-        "amd" => PortKey == Donnie.Key ? Donnie.AmdKey : PortKey == "vamd" ? "amd" : "vamd",
-        "nvidia" => PortKey == Donnie.AmdKey ? Donnie.Key : PortKey == "nvidia" ? Donnie.Key : "nvidia",
+        // o Donnie e o larp trocam de pacote (NVIDIA <-> AMD), os outros vão para o port da marca que menos cai
+        "amd" => PortKey == Donnie.Key ? Donnie.AmdKey : PortKey == Larp.Key ? Larp.AmdKey : PortKey == "vamd" ? "amd" : "vamd",
+        "nvidia" => PortKey == Donnie.AmdKey ? Donnie.Key : PortKey == Larp.AmdKey ? Larp.Key : PortKey == "nvidia" ? Donnie.Key : "nvidia",
         _ => PortVendor == "amd" ? "nvidia" : "vamd",
     };
 

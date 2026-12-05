@@ -74,6 +74,10 @@ public static class PcCheck
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este é o Donnie para placas AMD. Com NVIDIA, use o Donnie NVIDIA (a troca NVIDIA / AMD na página do Donnie)."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
         else if (port == Donnie.Key && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este é o Donnie para placas NVIDIA. Com AMD, use o Donnie AMD (a troca NVIDIA / AMD na página do Donnie)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
+        else if (port == Larp.AmdKey && nvCard && !amdCard)
+            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este é o larp para placas AMD. Com NVIDIA, use o larp NVIDIA (com DLSS)."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
+        else if (port == Larp.Key && amdCard && !nvCard)
+            items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este é o larp para placas NVIDIA. Com AMD, use o larp AMD (com FSR)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
         else if (port is "amd" or "vamd" && nvCard && !amdCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("O RAZDA4A XEN é para placas AMD. Com NVIDIA, escolha NVIDIA (Victory), SIXMOON ou COOL FOX."), FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA")));
         else if (port == "coolfox" && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000)
