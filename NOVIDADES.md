@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.14 · 05/12/2026
+
 - 🆕 Port novo: Belobug, em MAIS PORTS. É um fork do VIctory feito numa AMD RX 7900 XTX, que muda o jeito do jogo desenhar para funcionar como um jogo de PC (uns 22 fps na rua). Tem FSR 4K, ray tracing, os patches de desempenho dele e teclado e mouse estilo GTA V, tudo em CONFIGURAR. Pede 64 GB de RAM por enquanto. O repositório dele saiu do GitHub: o launcher compila a partir de uma cópia guardada e mantém um backup do código.
 - Victory NVIDIA: o código dele continua guardado aqui, inteiro, e o launcher compila a última versão que o autor deixou (mais nova que a última release dele, com o trabalho de texturas e memória de vídeo). Ela aparece em VERSÕES como versão de teste; quem não escolher continua na de sempre. O autor parou o Victory NVIDIA e seguiu no Darner, que também está no launcher.
 
