@@ -3113,6 +3113,8 @@ public partial class MainWindow : Window
     {
         var lp = CurLarp;
         var exe = LarpExe ?? throw new InvalidOperationException(F("Não achei o larp.exe do {0}. Clique em tentar de novo para baixar outra vez.", lp.Name));
+        if (LarpPort.GameIs64Bit(_settings.GamePath) == false)
+            throw new InvalidOperationException(T("O game_scarlett_master.exe da pasta do jogo é de 32 bits, e o larp só abre o de 64 bits (o jogo de verdade, versão 1.0.2.1). Essa pasta deve ter o instalador ou o atalho de um repack no lugar do jogo: instale o jogo por completo e escolha a pasta onde ficou o game_scarlett_master.exe grande (cerca de 115 MB)."));
         var o = lp.Current(_settings);
         if (lp.HeapWanted(o) is { } mb && mb != _settings.LarpHeapApplied && mb != _settings.LarpHeapDeclined)
         {

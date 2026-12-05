@@ -9,6 +9,9 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🩹 larp e larp AMD: o launcher não reconhecia o larp.exe como o jogo. A janela do jogo não vinha para a frente (teclado e controle podiam não responder), o botão ficava em CARREGANDO, FECHAR O JOGO não fechava, e depois de 10 minutos o launcher dizia "O jogo não abriu" com o jogo aberto. Agora o larp conta como jogo desde o JOGAR, como os outros ports.
+- 🩹 larp: se o game_scarlett_master.exe da pasta do jogo for de 32 bits (o instalador ou o atalho de um repack no lugar do jogo), o launcher avisa antes de abrir, em vez do erro "expected PE32+, found Pe32".
+
 ## v3.1.15 · 05/12/2026
 
 - 🆕 Dois ports novos em MAIS PORTS: larp (NVIDIA) e larp AMD, a versão da comunidade do larp da CNF. Roda o jogo com DLSS ou FSR, geração de quadros e Reflex, tudo no menu F10 dentro do jogo; console, limite de fps, memória para texturas, HDR e câmera no mouse 1:1 ficam em CONFIGURAR, e o MOD MENU (LDR Menu) funciona nos dois. Na NVIDIA, o launcher oferece o ajuste de "shader heap" do driver que evita o travamento 0x887A0005: o Windows pede permissão de administrador uma vez, e dá para desligar em CONFIGURAR. Os dois estão em teste

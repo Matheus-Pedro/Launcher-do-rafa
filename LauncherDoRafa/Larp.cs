@@ -59,6 +59,29 @@ public sealed class LarpPort
     public Dictionary<string, string> Current(Settings s) =>
         Options.ToDictionary(o => o.Var, o => Store(s).GetValueOrDefault(o.Var, ""));
 
+    /// <summary>
+    /// O game_scarlett_master.exe é de 64 bits (PE32+)? O larp só carrega esse; um de 32 bits (o instalador ou o atalho de
+    /// um repack no lugar do jogo) fecha na hora com "unsupported image: expected PE32+, found Pe32". false = 32 bits,
+    /// null = não deu para ler (falta o arquivo ou está preso): aí o larp diz o motivo.
+    /// </summary>
+    public static bool? GameIs64Bit(string game)
+    {
+        try
+        {
+            using var f = File.OpenRead(Path.Combine(game.TrimEnd('\\', '/'), "game_scarlett_master.exe"));
+            using var r = new BinaryReader(f);
+            if (f.Length < 0x40 || r.ReadUInt16() != 0x5A4D) return null; // "MZ"
+            f.Position = 0x3C;
+            var pe = r.ReadInt32();
+            if (pe <= 0 || pe + 26 > f.Length) return null;
+            f.Position = pe;
+            if (r.ReadUInt32() != 0x00004550) return null; // "PE\0\0"
+            f.Position = pe + 24;
+            return r.ReadUInt16() switch { 0x20B => true, 0x10B => false, _ => null };
+        }
+        catch { return null; }
+    }
+
     /// <summary>JOGAR: "run --execute", como o launch.ps1 deles.</summary>
     public ProcessStartInfo PlayInfo(string exe, string game, IReadOnlyDictionary<string, string> o)
     {
