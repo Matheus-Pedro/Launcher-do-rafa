@@ -571,7 +571,7 @@ class Handler(BaseHTTPRequestHandler):
                 people = [(v[3], v[1], v[2]) for v in seen.values() if port not in PORTS or v[1] == port]
             self.reply(200, geo.snapshot(people))  # fora do lock: as consultas na base não seguram os pings
         elif path == "/api/mural":
-            self.reply(200, {"mensagens": doacao.mural(200, admin=True), **doacao.totals()})
+            self.reply(200, {"mensagens": doacao.mural(admin=True), **doacao.totals()})
         elif path == "/api/comparar":
             self.reply(200, relatorios.compare_versions(q.get("port", [""])[0][:20], q.get("a", [""])[0][:60], q.get("b", [""])[0][:60]))
         elif path == "/api/doacoes":

@@ -576,12 +576,18 @@ public partial class MainWindow
     private async Task StartVideoSendAsync()
     {
         if (_videoFile is null) return;
-        if (_videoPaidPid is { } paid) { _videoPaidPid = null; await UploadVideoAsync(paid); return; } // o Pix de um envio que caiu
         var req = ++_videoReq;
         VideosSendNote.Foreground = new SolidColorBrush(Color.Parse("#99FFFFFF"));
         VideosSendNote.Text = T("Conferindo com o servidor...");
         try
         {
+            // um Pix deste port já pago e ainda sem vídeo (o envio falhou ou o launcher fechou antes): usa ele
+            if (_settings.VideoPix.TryGetValue(PortKey, out var saved) && await PixApprovedAsync(saved))
+            {
+                if (req != _videoReq) return;
+                await UploadVideoAsync(saved);
+                return;
+            }
             using var resp = await GitHub.Http.PostAsync($"{VideosBase}/pix", Json(new { port = PortKey, uid = _settings.InstallId }), _cts.Token);
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(_cts.Token));
             var root = doc.RootElement;
@@ -593,6 +599,7 @@ public partial class MainWindow
             }
             if (root.TryGetProperty("sem_pix", out var free) && free.GetBoolean()) { await UploadVideoAsync(null); return; }
             var id = root.GetProperty("id").GetString();
+            if (!string.IsNullOrEmpty(id)) { _settings.VideoPix[PortKey] = id; _settings.Save(); }
             _videoPixPayload = root.GetProperty("pix").GetString() ?? "";
             using (var data = new QRCodeGenerator().CreateQrCode(_videoPixPayload, QRCodeGenerator.ECCLevel.M))
             using (var ms = new MemoryStream(new PngByteQRCode(data).GetGraphic(8)))
@@ -603,19 +610,14 @@ public partial class MainWindow
             for (var i = 0; i < 360 && req == _videoReq; i++)
             {
                 await Task.Delay(5000);
-                try
+                if (await PixApprovedAsync(id))
                 {
-                    using var st = await GitHub.Http.GetFromJsonAsync<JsonDocument>($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/status?id={Uri.EscapeDataString(id ?? "")}", _cts.Token);
-                    if (st?.RootElement.TryGetProperty("status", out var s) == true && s.GetString() == "approved")
-                    {
-                        if (req != _videoReq) return;
-                        VideosPixPanel.IsVisible = false;
-                        await UploadVideoAsync(id);
-                        return;
-                    }
+                    if (req != _videoReq) return;
+                    VideosPixPanel.IsVisible = false;
+                    await UploadVideoAsync(id);
+                    return;
                 }
-                catch (OperationCanceledException) { return; }
-                catch { /* tenta de novo */ }
+                if (_cts.IsCancellationRequested) return;
             }
             if (req == _videoReq) { VideosSendNote.Foreground = Yellow; VideosSendNote.Text = T("O Pix expirou. Escolha o vídeo de novo para gerar outro."); VideosPixPanel.IsVisible = false; }
         }
@@ -644,6 +646,7 @@ public partial class MainWindow
     private async Task UploadVideoAsync(string? pid)
     {
         if (_videoFile is not { } path) return;
+        var port = PortKey;
         _videoSending = true;
         VideosPickBtn.IsEnabled = false;
         VideosProgress.IsVisible = true;
@@ -653,7 +656,7 @@ public partial class MainWindow
         try
         {
             var specs = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(VideoSpecs())));
-            var url = $"{VideosBase}/enviar?port={PortKey}&uid={Uri.EscapeDataString(_settings.InstallId)}&pid={Uri.EscapeDataString(pid ?? "")}" +
+            var url = $"{VideosBase}/enviar?port={port}&uid={Uri.EscapeDataString(_settings.InstallId)}&pid={Uri.EscapeDataString(pid ?? "")}" +
                       $"&nick={Uri.EscapeDataString((VideosNick.Text ?? "").Trim())}";
             await using var file = File.OpenRead(path);
             var total = file.Length;
@@ -667,25 +670,34 @@ public partial class MainWindow
             var body = await resp.Content.ReadAsStringAsync(_cts.Token);
             if (resp.IsSuccessStatusCode)
             {
+                ForgetVideoPix(port, pid);
                 VideosSendNote.Foreground = Green;
                 VideosSendNote.Text = T("✓ Vídeo enviado! Ele aparece aqui assim que for aprovado. Valeu por ajudar o projeto!");
                 VideosProgress.Value = 100;
                 await LoadVideosAsync();
                 return;
             }
-            string? err = null;
-            try { using var d = JsonDocument.Parse(body); err = d.RootElement.TryGetProperty("erro", out var e) ? e.GetString() : null; } catch { /* sem JSON */ }
+            string? err = null, code = null;
+            try
+            {
+                using var d = JsonDocument.Parse(body);
+                err = d.RootElement.TryGetProperty("erro", out var e) ? e.GetString() : null;
+                code = d.RootElement.TryGetProperty("codigo", out var c) ? c.GetString() : null;
+            }
+            catch { /* sem JSON */ }
+            // o Pix já virou um envio (o que chegou mesmo com a resposta perdida): o próximo envio gera outro Pix
+            if (err == "esse Pix já foi usado num envio" || code == "pendente") ForgetVideoPix(port, pid);
             VideosSendNote.Foreground = Red;
-            VideosSendNote.Text = err is not null ? T(err) : F("O servidor recusou o envio ({0}).", (int)resp.StatusCode);
+            VideosSendNote.Text = (err is not null ? T(err) : F("O servidor recusou o envio ({0}).", (int)resp.StatusCode))
+                + (KeepsVideoPix(port, pid) ? " " + T("O seu Pix já está pago e fica guardado: escolha o vídeo de novo e ele vai sem cobrar outro.") : "");
         }
         catch (OperationCanceledException) { }
         catch
         {
             VideosSendNote.Foreground = Red;
-            VideosSendNote.Text = pid is not null
-                ? T("O envio caiu no meio. O seu Pix já está pago: escolha o mesmo vídeo de novo e o envio continua sem cobrar outro.")
+            VideosSendNote.Text = KeepsVideoPix(port, pid)
+                ? T("O envio caiu no meio. O seu Pix já está pago e fica guardado: escolha o vídeo de novo e ele vai sem cobrar outro.")
                 : T("O envio caiu no meio. Tente de novo.");
-            _videoPaidPid = pid;
         }
         finally
         {
@@ -694,8 +706,28 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>O Pix já pago de um envio que caiu: o próximo envio usa ele (sem cobrar de novo).</summary>
-    private string? _videoPaidPid;
+    /// <summary>O Pix (de vídeo) com esse id já caiu? Falso também quando não deu para perguntar.</summary>
+    private async Task<bool> PixApprovedAsync(string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return false;
+        try
+        {
+            using var st = await GitHub.Http.GetFromJsonAsync<JsonDocument>($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/status?id={Uri.EscapeDataString(id)}", _cts.Token);
+            return st?.RootElement.TryGetProperty("status", out var s) == true && s.GetString() == "approved";
+        }
+        catch { return false; }
+    }
+
+    /// <summary>O Pix pago deste port continua guardado para o próximo envio?</summary>
+    private bool KeepsVideoPix(string port, string? pid) => pid is not null && _settings.VideoPix.TryGetValue(port, out var s) && s == pid;
+
+    /// <summary>O vídeo chegou (ou o Pix já foi usado): o Pix guardado deste port sai.</summary>
+    private void ForgetVideoPix(string port, string? pid)
+    {
+        if (pid is null || !_settings.VideoPix.TryGetValue(port, out var s) || s != pid) return;
+        _settings.VideoPix.Remove(port);
+        _settings.Save();
+    }
 
     /// <summary>Um stream que avisa quanto já foi lido (a barra do envio).</summary>
     private sealed class ProgressReadStream(Stream inner, Action<long> onRead) : Stream
