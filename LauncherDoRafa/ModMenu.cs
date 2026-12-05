@@ -81,7 +81,11 @@ public static class ModMenu
     /// Turing (04/12/2026): o victory.exe que o build-turing.yml compila é o VIctory NVIDIA mantido em dia com o de cima (o
     /// código do commit a077160 importa o D3DCompile do d3dcompiler_47.dll e carrega o jogo como "victory-image-..."). O
     /// "play" dele só apaga as VICTORY_*.
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key, "revictory", OldWolf.Key, Belobug.Key, SandBar.Key, MiniVi.Key, Turing.Key];
+    /// larp e larp AMD (05/12/2026): os dois Larp\bin\larp.exe da v1.1.0 importam o D3DCompile do d3dcompiler_47.dll e o
+    /// LoadLibraryExW do kernel32 (tabela de importação dos .exe publicados), e o larp-loader carrega o jogo preparado como
+    /// "larp-image-&lt;hash&gt;.dll" pelo LoadLibraryExW. O carregador fica ao lado do larp.exe, em Larp\bin; o launcher só
+    /// apaga as LARP_* do ambiente, então a LAUNCHERDORAFA_MODS chega.
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key, "revictory", OldWolf.Key, Belobug.Key, SandBar.Key, MiniVi.Key, Turing.Key, Larp.Key, Larp.AmdKey];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
