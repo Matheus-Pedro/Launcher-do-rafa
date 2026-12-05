@@ -11,6 +11,8 @@ namespace LauncherDoRafa;
 /// obrigado: não aparece sozinho, não tem aviso nem contagem. Só no Natal (dezembro até DonationUntil).
 /// O Pix vem do servidor do launcher (/doar, pela API do Mercado Pago, com o token só lá): ele diz quando o pagamento
 /// cai ("Recebido!"). Sem o servidor com a caixinha ligada, vale a chave Pix fixa do Config (DonationPixKey), se tiver.
+/// Para quem é de fora, o PayPal (/doar/paypal, servidor-online/paypal.py): abre a página do PayPal no navegador e o
+/// launcher espera o pagamento cair do mesmo jeito. Em português só aparece o Pix; nos outros idiomas, só o PayPal.
 /// </summary>
 public partial class MainWindow
 {
@@ -22,6 +24,14 @@ public partial class MainWindow
     private int _donateReq;
     private string? _donateId;
     private string? _donatePaidId; // o Pix pago: dá direito a uma mensagem no mural
+
+    // o PayPal (em dólar): o servidor diz se tem Pix, PayPal ou os dois
+    private static readonly decimal[] PayPalValues = [2, 5, 10, 20];
+    private bool _donatePix, _donatePayPal, _donateMethodsKnown;
+    private bool _donateUsePayPal;
+    private decimal _payPalValue = 5;
+    private string _payPalCurrency = "USD";
+    private (decimal Value, string Id, string Url)? _payPalOrder; // o pedido já aberto: o botão abre o mesmo de novo
 
     private bool DonateSeason =>
         DateTime.TryParse(_cfg.DonationUntil, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var until)
@@ -39,7 +49,16 @@ public partial class MainWindow
             try
             {
                 using var doc = await GitHub.Http.GetFromJsonAsync<JsonDocument>($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/ativo", _cts.Token);
-                _donateServer = doc?.RootElement.TryGetProperty("ativo", out var a) == true && a.GetBoolean();
+                if (doc is not null)
+                {
+                    var r = doc.RootElement;
+                    _donateServer = r.TryGetProperty("ativo", out var a) && a.ValueKind == JsonValueKind.True;
+                    // servidor antigo (só "ativo"): era só o Pix
+                    _donatePix = r.TryGetProperty("pix", out var px) ? px.ValueKind == JsonValueKind.True : _donateServer;
+                    _donatePayPal = r.TryGetProperty("paypal", out var pp) && pp.ValueKind == JsonValueKind.True;
+                    if (r.TryGetProperty("moeda_paypal", out var m) && m.GetString() is { Length: 3 } cur) _payPalCurrency = cur;
+                    _donateMethodsKnown = true;
+                }
             }
             catch { /* servidor fora: fica a chave fixa, se tiver */ }
         }
@@ -55,6 +74,7 @@ public partial class MainWindow
         Opened += (_, _) => _ = CheckDonateAsync();
         DonateBtn.Click += (_, _) => OpenDonate();
         DonateCloseBtn.Click += (_, _) => { DonateOverlay.IsVisible = false; _donateReq++; };
+        DonatePayPalBtn.Click += async (_, _) => await PayPalAsync();
         DonateSendBtn.Click += async (_, _) => await SendMuralAsync();
         DonateCopyBtn.Click += async (_, _) =>
         {
@@ -67,10 +87,17 @@ public partial class MainWindow
 
     private void OpenDonate()
     {
-        DonatePixPanel.IsVisible = true;
+        // o aviso da caixinha (/doar/meta) pode ligar o servidor antes do /doar/ativo responder: aí é o Pix, como antes
+        if (!_donateMethodsKnown) _donatePix = _donateServer;
+        var pixOk = _donatePix || _cfg.DonationPixKey.Trim().Length > 0;
+        var payPalOk = _donatePayPal && (Online.Enabled(_cfg) || PreviewMode);
+        // no Brasil (o launcher em português) só o Pix; nos outros idiomas só o PayPal. Se o jeito daquela pessoa estiver
+        // desligado no servidor, vale o outro (melhor do que a caixinha vazia)
+        _donateUsePayPal = Tr.Lang == "pt" ? !pixOk && payPalOk : payPalOk;
+        _payPalOrder = null;
         DonateThanksPanel.IsVisible = false;
         BuildDonateAmounts();
-        ShowDonateQr();
+        ShowDonate();
         DonateOverlay.IsVisible = true;
         _ = LoadMuralAsync();
     }
@@ -145,30 +172,96 @@ public partial class MainWindow
     private void BuildDonateAmounts()
     {
         DonateAmounts.Children.Clear();
-        foreach (var v in DonateValues)
+        var payPal = _donateUsePayPal;
+        var current = payPal ? _payPalValue : _donateValue;
+        foreach (var v in payPal ? PayPalValues : DonateValues)
         {
-            var b = new Button { Classes = { "libfilter" }, Margin = new Avalonia.Thickness(3), Content = new TextBlock { Text = Money(v) } };
-            b.Classes.Set("selected", v == _donateValue);
-            b.Click += (_, _) => { _donateValue = v; BuildDonateAmounts(); ShowDonateQr(); };
+            var b = new Button { Classes = { "libfilter" }, Margin = new Avalonia.Thickness(3), Content = new TextBlock { Text = payPal ? UsdMoney(v) : Money(v) } };
+            b.Classes.Set("selected", v == current);
+            b.Click += (_, _) =>
+            {
+                if (payPal) _payPalValue = v; else _donateValue = v;
+                BuildDonateAmounts();
+                ShowDonate();
+            };
             DonateAmounts.Children.Add(b);
         }
         // outro valor: digita e o QR muda na hora
         var other = new TextBox
         {
             Watermark = T("Outro"), Width = 76, Height = 26, MinHeight = 26, FontSize = 11, Margin = new Avalonia.Thickness(3), Padding = new Avalonia.Thickness(8, 3),
-            Text = DonateValues.Contains(_donateValue) ? "" : _donateValue.ToString("0.##", Tr.Culture),
+            Text = (payPal ? PayPalValues : DonateValues).Contains(current) ? "" : current.ToString("0.##", Tr.Culture),
         };
         other.TextChanged += (_, _) =>
         {
-            var t = (other.Text ?? "").Replace("R$", "").Trim().Replace(',', '.');
-            if (decimal.TryParse(t, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v) && v is >= 1 and <= 10000)
+            var t = (other.Text ?? "").Replace("R$", "").Replace("US$", "").Replace("$", "").Trim().Replace(',', '.');
+            if (decimal.TryParse(t, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)
+                && v >= 1 && v <= (payPal ? 500 : 10000))
             {
-                _donateValue = Math.Round(v, 2);
+                if (payPal) _payPalValue = Math.Round(v, 2); else _donateValue = Math.Round(v, 2);
                 foreach (var c in DonateAmounts.Children.OfType<Button>()) c.Classes.Set("selected", false);
-                ShowDonateQr();
+                ShowDonate();
             }
         };
         DonateAmounts.Children.Add(other);
+    }
+
+    private string UsdMoney(decimal v) =>
+        _payPalCurrency == "USD" ? v.ToString("C" + (v % 1 == 0 ? "0" : "2"), System.Globalization.CultureInfo.GetCultureInfo("en-US"))
+            : $"{_payPalCurrency} {v.ToString(v % 1 == 0 ? "0" : "0.00", System.Globalization.CultureInfo.InvariantCulture)}";
+
+    /// <summary>Mostra o Pix (QR) ou o PayPal (o botão), com o valor escolhido.</summary>
+    private void ShowDonate()
+    {
+        DonatePixPanel.IsVisible = !_donateUsePayPal;
+        DonatePayPalPanel.IsVisible = _donateUsePayPal;
+        if (!_donateUsePayPal) { ShowDonateQr(); return; }
+        _donateReq++; // para o Pix que estava sendo criado ou conferido
+        _donateId = null;
+        DonatePayPalValue.Text = UsdMoney(_payPalValue);
+        DonatePayPalBtn.IsEnabled = true;
+        DonatePayPalBtn.Content = T(_payPalOrder?.Value == _payPalValue ? "ABRIR O PAYPAL DE NOVO" : "DOAR COM PAYPAL");
+        DonatePayPalNote.Text = "";
+    }
+
+    /// <summary>DOAR COM PAYPAL: o servidor cria o pedido, o navegador abre a página do PayPal e o launcher confere a cada
+    /// 5 s se caiu (o mesmo /doar/status do Pix). Clicar de novo com o mesmo valor reabre o mesmo pedido.</summary>
+    private async Task PayPalAsync()
+    {
+        if (PreviewMode || !Online.Enabled(_cfg)) return;
+        var value = _payPalValue;
+        if (_payPalOrder is { } open && open.Value == value)
+        {
+            OpenUrl(open.Url);
+            return;
+        }
+        var req = ++_donateReq;
+        DonatePayPalBtn.IsEnabled = false;
+        DonatePayPalNote.Text = T("Abrindo o PayPal…");
+        try
+        {
+            using var resp = await GitHub.Http.PostAsync($"{_cfg.OnlineUrl.TrimEnd('/')}/doar/paypal", Json(new { valor = value }), _cts.Token);
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(_cts.Token));
+            if (req != _donateReq) return;
+            var r = doc.RootElement;
+            if (resp.IsSuccessStatusCode && r.TryGetProperty("url", out var u) && u.GetString() is { } url
+                && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && r.TryGetProperty("id", out var idp) && idp.GetString() is { } id)
+            {
+                _payPalOrder = (value, id, url);
+                _donateId = id;
+                OpenUrl(url);
+                DonatePayPalBtn.Content = T("ABRIR O PAYPAL DE NOVO");
+                DonatePayPalNote.Text = T("Esperando o pagamento no PayPal. Depois de pagar, volte aqui.");
+                DonatePayPalBtn.IsEnabled = true;
+                _ = WatchDonationAsync(req, id);
+                return;
+            }
+            DonatePayPalNote.Text = r.TryGetProperty("erro", out var e) && resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests
+                ? T(e.GetString() ?? "") : T("Não deu para abrir o PayPal agora. Tente de novo daqui a pouco.");
+        }
+        catch (OperationCanceledException) { return; }
+        catch { if (req == _donateReq) DonatePayPalNote.Text = T("Não deu para abrir o PayPal agora. Tente de novo daqui a pouco."); }
+        if (req == _donateReq) DonatePayPalBtn.IsEnabled = true;
     }
 
     /// <summary>
@@ -229,7 +322,7 @@ public partial class MainWindow
         catch { DonateQr.Source = null; }
     }
 
-    /// <summary>Com a caixinha aberta, confere a cada 5 s se o Pix caiu: aí agradece.</summary>
+    /// <summary>Com a caixinha aberta, confere a cada 5 s se o Pix (ou o PayPal) caiu: aí agradece.</summary>
     private async Task WatchDonationAsync(int req, string? id)
     {
         if (id is null) return;
@@ -241,9 +334,17 @@ public partial class MainWindow
             {
                 using var doc = await GitHub.Http.GetFromJsonAsync<JsonDocument>(
                     $"{_cfg.OnlineUrl.TrimEnd('/')}/doar/status?id={Uri.EscapeDataString(id)}", _cts.Token);
-                if (doc?.RootElement.TryGetProperty("status", out var st) == true && st.GetString() == "approved" && req == _donateReq)
+                var st = doc?.RootElement.TryGetProperty("status", out var s) == true ? s.GetString() : null;
+                if (st == "approved" && req == _donateReq)
                 {
                     ShowDonateThanks(id);
+                    return;
+                }
+                if (st == "cancelled" && req == _donateReq && _donateUsePayPal)
+                {
+                    _payPalOrder = null;
+                    DonatePayPalBtn.Content = T("DOAR COM PAYPAL");
+                    DonatePayPalNote.Text = T("Pagamento cancelado no PayPal. Nada foi cobrado.");
                     return;
                 }
             }
@@ -256,7 +357,8 @@ public partial class MainWindow
     private void ShowDonateThanks(string id)
     {
         _donatePaidId = id;
-        DonatePixPanel.IsVisible = false;
+        _payPalOrder = null;
+        DonatePixPanel.IsVisible = DonatePayPalPanel.IsVisible = false;
         DonateThanksPanel.IsVisible = true;
         DonateMsg.Text = DonateNick.Text = "";
         DonateMsg.IsEnabled = DonateNick.IsEnabled = DonateSendBtn.IsEnabled = true;
@@ -264,8 +366,9 @@ public partial class MainWindow
     }
 
     /// <summary>Para as prévias: a caixinha com uma chave de exemplo.</summary>
-    internal void DemoDonate()
+    internal void DemoDonate(bool payPal = false)
     {
+        if (payPal) { _donatePix = false; _donatePayPal = _donateMethodsKnown = true; }
         _cfg.DonationPixKey = "123e4567-e12b-12d1-a456-426655440000";
         _cfg.DonationName = "Launcher do Rafa";
         _cfg.DonationCity = "Sao Paulo";

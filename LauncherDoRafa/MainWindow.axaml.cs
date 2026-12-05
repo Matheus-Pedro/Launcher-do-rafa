@@ -7823,11 +7823,11 @@ public partial class MainWindow : Window
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 DemoLibrary(state == "librarymin");
                 break;
-            case "donate":
+            case "donate" or "donatepaypal":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
-                DemoDonate();
+                DemoDonate(state == "donatepaypal"); // donatepaypal: a caixinha com Pix e PayPal (em inglês, abre no PayPal)
                 break;
             case "donatenudge":
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
