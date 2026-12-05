@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🌎 Caixinha de Natal: quem usa o launcher em inglês, espanhol ou russo agora pode ajudar pelo PayPal, em dólar, com a conta PayPal ou com cartão, sem criar conta. O PayPal abre no navegador, e o launcher agradece quando o pagamento cai e libera o recado no mural, igual ao Pix. Em português continua o Pix de sempre.
+
 ## v3.1.12 · 04/12/2026
 
 - ↩️ VIctory AMD de volta a como era na v3.1.7. A "imagem de antes" da v3.1.10 (Qualidade do FSR em 720p e detalhe do mundo Alto) deixou o port mais pesado, e na v3.1.8 o launcher tinha passado a tratar a preparação dos shaders dele de outro jeito. Agora as duas coisas voltam a ser como eram: na primeira vez que você jogar, quem recebeu o Qualidade e o detalhe Alto volta para o padrão de antes (Desempenho), e os presets do CONFIGURAR voltam a ser os da v3.1.7.
