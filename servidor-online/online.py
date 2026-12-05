@@ -18,7 +18,7 @@ Só a biblioteca padrão do Python 3 (nenhum pip install). Tudo fica na memória
 volta sozinha (os launchers reconectam). Nenhum IP é guardado em disco (só na memória, para limitar quantos
 códigos cada IP pode mandar).
 
-    POST /ping    {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|donnie|donnieamd|darner|coolfox|foxhound|vamd|mandy|jaxenv|scarlett|revictory|oldwolf|belobug|sandbar|minivi|turing|leila|whipamd|whipnv|xmem", "playing": true|false}
+    POST /ping    {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|donnie|donnieamd|darner|coolfox|foxhound|vamd|mandy|jaxenv|scarlett|revictory|oldwolf|belobug|larp|larpamd|sandbar|minivi|turing|leila|whipamd|whipnv|xmem", "playing": true|false}
     POST /bye     {"id": "<32 hex>"}
     GET  /online  → {"online": 248, "playing": 97, "ports": {"nvidia": {"online": 120, "playing": 50}, ...}, "peak": 310,
                      "stars": 163}
@@ -86,7 +86,7 @@ MAX_STREAMS = 5_000     # teto de conexões abertas no /stream (cada uma é uma 
 MAX_BODY = 1024
 MAX_REPORT = 700_000    # um relatório de erro, com o fim do log
 REPORTS_PER_HOUR = 30   # por IP (relatórios de erro + partidas): ninguém enche o banco
-PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "belobug", "sandbar", "minivi", "turing", "leila", "whipamd", "whipnv", "xmem"}
+PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "belobug", "larp", "larpamd", "sandbar", "minivi", "turing", "leila", "whipamd", "whipnv", "xmem"}
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 TRUST_PROXY = os.environ.get("TRUST_PROXY") == "1"
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "RParagon/Launcher-do-rafa")  # de onde vêm as estrelas
@@ -194,7 +194,7 @@ def stars_loop():
 WATCH_WORKFLOWS = {
     "backup-victory.yml": 60, "backup-vamd.yml": 60, "backup-xen.yml": 60, "backup-sixmoon.yml": 60,
     "backup-foxhound.yml": 60, "backup-coolfox.yml": 60, "backup-scarlett.yml": 60, "backup-darner.yml": 60,
-    "build-leila.yml": 60, "build-mandy.yml": 60, "build-minivi.yml": 60, "build-oldwolf.yml": 60, "build-belobug.yml": 360, "build-victory-nvidia.yml": 360,
+    "build-leila.yml": 60, "build-mandy.yml": 60, "build-minivi.yml": 60, "build-oldwolf.yml": 60, "build-belobug.yml": 360, "backup-larp.yml": 60, "build-victory-nvidia.yml": 360,
     "build-revictory.yml": 60, "build-sandbar.yml": 60, "build-turing.yml": 360, "backup-codigo.yml": 360,
 }
 WATCH_EVERY = 10 * 60  # de quanto em quanto tempo o vigia confere

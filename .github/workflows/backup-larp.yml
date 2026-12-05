@@ -1,0 +1,148 @@
+# Backup do larp (github.com/gamingwithhomie/larp, o "Community Enhanced Fork" do larp da CNF): confere as últimas 15
+# releases da origem e guarda aqui uma cópia de cada pacote completo que ainda não tem:
+#   larp-v1.1.0-windows-nvidia-FULL.zip  ->  release "larp-<tag>"     (o port "larp", NVIDIA)
+#   larp-v1.1.0-windows-amd-FULL.zip     ->  release "larpamd-<tag>"  (o port "larp AMD"; a tag deles é "<versão>-amd")
+# Só os pacotes FULL (o programa com o DLSS, o FSR, o D3D12 e os shaders trocados): os UPDATE e os larp.exe soltos
+# das releases antigas precisam de um pacote anterior e não instalam sozinhos. O pacote de Linux fica de fora.
+#
+# Cada backup leva o pacote, o código-fonte daquela tag e um "git bundle" com o repositório inteiro (todas as
+# branches: main, amd-test, linux-test e stock-original, o larp original da CNF). O larp é GPL-3.0-or-later.
+# Nenhum arquivo do jogo.
+#
+# Se o GitHub deles sair do ar, o backup usa o espelho deles no Codeberg (codeberg.org/gamingwithhomie/larp, "mesmo
+# código, branches, tags e zips"). Limpeza: rode à mão com "manter" = quantos backups de cada port guardar.
+name: Backup do larp
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup-larp.yml']
+  schedule:
+    - cron: '29 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag específica do larp (vazio = as mais recentes)'
+        required: false
+      manter:
+        description: 'Limpeza: quantos backups manter de cada port (os mais novos). Vazio = não apaga nada'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: gamingwithhomie/larp
+  CODEBERG: https://codeberg.org/api/v1/repos/gamingwithhomie/larp
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir e copiar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_IN: ${{ inputs.tag }}
+          KEEP: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          root=$PWD
+          # As releases da origem, numa lista só: "tag<TAB>pré-lançamento<TAB>nome do arquivo<TAB>endereço<TAB>tamanho".
+          # Primeiro o GitHub; fora do ar, o Codeberg (a API do Forgejo tem os mesmos campos).
+          query='.[] | select(.draft | not) | . as $r | .assets[] | [$r.tag_name, ($r.prerelease|tostring), .name, .browser_download_url, (.size|tostring)] | @tsv'
+          if gh api "repos/$UPSTREAM/releases?per_page=15" > releases.json 2>upstream-err.txt; then
+            export SOURCE=github
+          elif curl -fsS -m 60 "$CODEBERG/releases?limit=15" > releases.json; then
+            echo "::notice::O GitHub do larp não respondeu ($(tr -d '\n' < upstream-err.txt)); usando o espelho do Codeberg."
+            export SOURCE=codeberg
+          else
+            echo "::notice::Nem o GitHub nem o Codeberg do larp responderam. Os backups daqui continuam valendo."
+            exit 0
+          fi
+          jq -r "$query" releases.json > assets.tsv
+          echo "Origem: $SOURCE"
+
+          export root
+          make_bundle() {
+            [ -f "$root/larp-repositorio.bundle" ] && return 0
+            if [ "$SOURCE" = github ]; then url="https://github.com/$UPSTREAM.git"; else url="https://codeberg.org/$UPSTREAM.git"; fi
+            git clone -q --mirror "$url" "$root/repo.git"
+            git -C "$root/repo.git" bundle create "$root/larp-repositorio.bundle" --all
+            git -C "$root/repo.git" bundle verify "$root/larp-repositorio.bundle"
+          }
+
+          # Um backup: o pacote FULL "$3" (endereço "$4", "$7" bytes) da tag "$1" vira a release "$5" aqui.
+          backup_one() {
+            tag="$1" pre="$2" name="$3" url="$4" mine="$5" kind="$6" size="$7"
+            if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Backup $mine já existe."; return 0
+            fi
+            make_bundle
+            work=$(mktemp -d)
+            if [ "$SOURCE" = github ]; then
+              # pela API (com o token): o endereço público às vezes devolve a página do repositório em vez do arquivo
+              gh release download "$tag" -R "$UPSTREAM" -p "$name" -D "$work"
+            else
+              curl -fsSL -m 1800 "$url" -o "$work/$name"
+            fi
+            got=$(stat -c %s "$work/$name")
+            if [ "$got" != "$size" ]; then echo "O $name veio com $got bytes, e não $size."; return 1; fi
+            unzip -tq "$work/$name" >/dev/null || { echo "O $name não é um zip inteiro."; return 1; }
+            if [ "$SOURCE" = github ]; then
+              gh api "repos/$UPSTREAM/zipball/$tag" > "$work/larp-$tag-source.zip"
+              gh api "repos/$UPSTREAM/releases/tags/$tag" -q .body > "$work/upstream-notes.md" || true
+              link="https://github.com/$UPSTREAM/releases/tag/$tag"
+            else
+              curl -fsSL -m 600 "https://codeberg.org/$UPSTREAM/archive/$tag.zip" -o "$work/larp-$tag-source.zip"
+              jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .body' "$root/releases.json" > "$work/upstream-notes.md" || true
+              link="https://codeberg.org/$UPSTREAM/releases/tag/$tag"
+            fi
+            cp "$root/larp-repositorio.bundle" "$work/"
+            (cd "$work" && sha256sum "$name" "larp-$tag-source.zip" larp-repositorio.bundle > SHA256SUMS.txt)
+            {
+              echo "> **Backup automático** da release [$tag]($link) do [larp](https://github.com/$UPSTREAM) ($kind),"
+              echo "> feito pelo Launcher do Rafa. O larp é software livre sob a GPL-3.0-or-later; o código-fonte desta versão"
+              echo "> (\`larp-$tag-source.zip\`) e o repositório inteiro (\`larp-repositorio.bundle\`) estão anexados."
+              echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+              echo
+              echo "---"
+              echo
+              head -c 20000 "$work/upstream-notes.md"
+            } > "$work/notes.md"
+            extra=()
+            if [ "$pre" = true ]; then extra+=(--prerelease); fi
+            gh release create "$mine" "$work/$name" "$work/larp-$tag-source.zip" "$work/larp-repositorio.bundle" "$work/SHA256SUMS.txt" \
+              -R "$GITHUB_REPOSITORY" "${extra[@]}" --title "larp $kind ${mine#*-} (backup)" --notes-file "$work/notes.md" --latest=false
+          }
+
+          export -f make_bundle backup_one
+          failed=0
+          while IFS=$'\t' read -r tag pre name url size; do
+            [ -n "${TAG_IN:-}" ] && [ "$tag" != "$TAG_IN" ] && continue
+            case "$tag" in *[!A-Za-z0-9._-]*) echo "tag estranha: $tag"; continue;; esac
+            case "$name" in
+              *-windows-nvidia-FULL.zip) mine="larp-$tag"; kind="NVIDIA";;
+              *-windows-amd-FULL.zip) mine="larpamd-${tag%-amd}"; kind="AMD";;
+              *) continue;;
+            esac
+            bash -euo pipefail -c 'backup_one "$@"' _ "$tag" "$pre" "$name" "$url" "$mine" "$kind" "$size" </dev/null || { echo "::warning::Backup de $tag ($kind) falhou"; failed=1; }
+          done < assets.tsv
+
+          if [ -n "${KEEP:-}" ]; then
+            case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+            if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 backups."; exit 1; fi
+            for prefix in larp- larpamd-; do
+              gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName \
+                -q ".[] | select(.tagName | startswith(\"$prefix\")) | .tagName" |
+              sort -V -r | tail -n +$((KEEP + 1)) |
+              while read -r old; do
+                echo "Apagando o backup $old"
+                gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+              done
+            done
+          fi
+          exit $failed

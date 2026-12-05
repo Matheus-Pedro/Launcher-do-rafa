@@ -504,6 +504,17 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     public static PortSource Belobug(Config c) =>
         new(c.BelobugOwner, c.BelobugRepo, c.BelobugAssetName, LauncherDoRafa.Belobug.ExeName, c.BelobugMirrorTagPrefix, LauncherDoRafa.Belobug.Folder) { MirrorOnly = true };
 
+    /// <summary>
+    /// O larp fica em &lt;pasta do jogo&gt;\larp (o pacote completo deles: Larp\bin\larp.exe, o DLSS, o FSR e os shaders
+    /// trocados). Só dos backups daqui (o backup-larp.yml guarda cada release deles), como os outros ports guardados.
+    /// </summary>
+    public static PortSource Larp(Config c) =>
+        new(c.LarpOwner, c.LarpRepo, c.LarpAssetName, LauncherDoRafa.Larp.ExeName, c.LarpMirrorTagPrefix, LauncherDoRafa.Larp.NvidiaPort.Folder) { MirrorOnly = true };
+
+    /// <summary>O larp AMD fica em &lt;pasta do jogo&gt;\larp-amd (o mesmo pacote, com o larp.exe compilado para Radeon).</summary>
+    public static PortSource LarpAmd(Config c) =>
+        new(c.LarpOwner, c.LarpRepo, c.LarpAmdAssetName, LauncherDoRafa.Larp.ExeName, c.LarpAmdMirrorTagPrefix, LauncherDoRafa.Larp.AmdPort.Folder) { MirrorOnly = true };
+
     /// <summary>O SandBar fica em &lt;pasta do jogo&gt;\sandbar (o victory.exe compilado pelo launcher, D3D12 e fidelityfx).</summary>
     public static PortSource SandBar(Config c) =>
         new(c.SandBarOwner, c.SandBarRepo, c.SandBarAssetName, LauncherDoRafa.SandBar.ExeName, c.SandBarMirrorTagPrefix, LauncherDoRafa.SandBar.Folder) { MirrorOnly = true };
