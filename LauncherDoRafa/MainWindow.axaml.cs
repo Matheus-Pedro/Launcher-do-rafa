@@ -960,7 +960,7 @@ public partial class MainWindow : Window
             : wolf
             ? T("As opções da janela do Old Wolf, aqui no launcher, com os mesmos padrões. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: F3 mostra o painel; com o MOD MENU ligado, F4 abre o LDR Menu.")
             : larp
-            ? T("As opções do launch.ps1 e do options.ini do larp, aqui no launcher, com os mesmos padrões. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo, F10 abre o menu dele: DLSS ou FSR, geração de quadros, Reflex e idioma.")
+            ? T("Diferente dos outros ports: os gráficos do larp se ajustam DENTRO do jogo, apertando F10 (DLSS ou FSR, geração de quadros, Reflex e idioma; fica salvo para as próximas partidas). Aqui ficam só as opções de abertura, que valem no próximo JOGAR.")
             : belo
             ? T("As opções do scripts\\play.ps1 do Belobug, aqui no launcher, com os mesmos padrões. Cada mudança já fica salva e vale quando você clicar em JOGAR. No jogo: com o MOD MENU ligado, F4 abre o LDR Menu.")
             : rev
@@ -2106,7 +2106,9 @@ public partial class MainWindow : Window
     private void SetGameRunning(string? text = null)
     {
         var loading = _gameWatch is not null && !_gameSeen;
-        SetStatus(text ?? (loading ? T("Abrindo o jogo...") : T("O jogo está aberto. Para abrir de novo, feche o jogo primeiro.")), Green);
+        SetStatus(text ?? (loading ? T("Abrindo o jogo...")
+            : IsLarpAny ? T("O jogo está aberto. As configurações do larp ficam no jogo: aperte F10. Para abrir de novo, feche o jogo primeiro.")
+            : T("O jogo está aberto. Para abrir de novo, feche o jogo primeiro.")), Green);
         Progress.IsVisible = loading;
         Progress.IsIndeterminate = true;
         ChangeFolderBtn.IsEnabled = !loading;
@@ -2877,6 +2879,7 @@ public partial class MainWindow : Window
         try
         {
             var subtitle = Installed?.Tag is { Length: > 0 } tag ? $"{PortDisplayName}  ·  {tag}" : PortDisplayName;
+            if (IsLarpAny) subtitle += "  ·  " + T("F10: configurações"); // o larp se configura dentro do jogo, não no launcher
             var game = await GameSplash.WaitForGameWindowAsync(TimeSpan.FromMinutes(10), _cts.Token);
             if (game is null) return;
             await Task.Delay(1500, _cts.Token); // deixa o jogo desenhar a primeira imagem
@@ -3807,8 +3810,8 @@ public partial class MainWindow : Window
             : IsReVictory ? T("Mínimo: 32 GB de RAM e processador com AVX2 (64 GB recomendados). Feito na RX 9070 XT: 25 a 30 fps.")
             : IsOldWolf ? T("Feito para placas sem mesh shaders (RX 580 8 GB): 10 a 18 fps. Pede 32 GB de RAM e a memória virtual ligada num SSD. Os primeiros 10 a 20 minutos são lentos (ele monta os gráficos).")
             : IsBelobug ? T("Feito numa RX 7900 XTX: uns 22 fps na rua no Series S. Pede placa com mesh shaders, processador com AVX2 e 64 GB de RAM por enquanto (usa uns 30 GB).")
-            : IsLarpAmd ? T("O larp compilado para Radeon (ainda em teste por eles). Com 16 GB de vídeo ou mais, Series X; com 8 a 12, Series S. A primeira partida demora: ele monta os shaders.")
-            : IsLarp ? T("DLSS, geração de quadros e Reflex no menu F10 do jogo. Placas de 6 a 12 GB vão melhor no Series S. A primeira partida demora: ele monta os shaders.")
+            : IsLarpAmd ? T("Configurações dentro do jogo: aperte F10 (FSR e geração de quadros). O larp compilado para Radeon, ainda em teste por eles. A primeira partida demora: ele monta os shaders.")
+            : IsLarp ? T("Configurações dentro do jogo: aperte F10 (DLSS, geração de quadros e Reflex). Placas de 6 a 12 GB vão melhor no Series S. A primeira partida demora: ele monta os shaders.")
             : IsSandBar ? T("RTX 30 ou mais nova, Resizable BAR e Windows 11 24H2: a memória do jogo fica na placa. Sem isso roda igual, um pouco mais lento.")
             : IsMiniVi ? T("Para placas de 8 GB e 16 a 32 GB de RAM, NVIDIA ou AMD: ele se ajusta sozinho à placa.")
             : IsTuring ? T("Para RTX 20, placa de 6 GB e 16 GB de RAM. Pede memória virtual de 32 GB num SSD.")
