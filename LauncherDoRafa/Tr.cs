@@ -9,10 +9,10 @@ namespace LauncherDoRafa;
 /// "PLAY" em inglês. Texto sem tradução aparece em português. O idioma vem das preferências
 /// ("" = automático: o do Windows, se for um dos que existem aqui; senão português).
 /// </summary>
-public static class Tr
+public static partial class Tr
 {
     public static readonly (string Code, string Name)[] Languages =
-        [("pt", "Português (Brasil)"), ("en", "English"), ("es", "Español"), ("ru", "Русский")];
+        [("pt", "Português (Brasil)"), ("en", "English"), ("es", "Español"), ("ru", "Русский"), ("fa", "فارسی")];
 
     public static string Lang { get; private set; } = "pt";
 
@@ -21,11 +21,12 @@ public static class Tr
         "en" => CultureInfo.GetCultureInfo("en-US"),
         "es" => CultureInfo.GetCultureInfo("es-ES"),
         "ru" => CultureInfo.GetCultureInfo("ru-RU"),
+        "fa" => CultureInfo.GetCultureInfo("fa-IR"),
         _ => CultureInfo.GetCultureInfo("pt-BR"),
     };
 
     /// <summary>
-    /// "" ou desconhecido = automático (idioma do Windows). LAUNCHERDORAFA_LANG (pt, en, es, ru) força um
+    /// "" ou desconhecido = automático (idioma do Windows). LAUNCHERDORAFA_LANG (pt, en, es, ru, fa) força um
     /// idioma, para testar e gerar as prévias.
     /// </summary>
     public static void Init(string? setting)
@@ -43,9 +44,15 @@ public static class Tr
 
     public static string T(string pt)
     {
-        if (Lang == "pt" || !D.TryGetValue(pt, out var t)) return pt;
+        if (Lang == "pt") return pt;
+        // persa: a tradução dele; o que ainda não tem tradução sai em inglês (que o pessoal de lá lê), não em português
+        if (Lang == "fa") return Fa.TryGetValue(pt, out var fa) ? fa : D.TryGetValue(pt, out var en) ? en.En : pt;
+        if (!D.TryGetValue(pt, out var t)) return pt;
         return Lang switch { "en" => t.En, "es" => t.Es, "ru" => t.Ru, _ => pt };
     }
+
+    /// <summary>O idioma escolhido se escreve da direita para a esquerda (o persa).</summary>
+    public static bool IsRtl => Lang == "fa";
 
     public static string F(string pt, params object?[] args) => string.Format(CultureInfo.InvariantCulture, T(pt), args);
 
@@ -53,6 +60,14 @@ public static class Tr
     public static void Apply(Control root)
     {
         if (Lang == "pt") return;
+        // persa se lê da direita para a esquerda: o Avalonia espelha o layout inteiro (textos, painéis e setas)
+        if (IsRtl)
+        {
+            root.FlowDirection = Avalonia.Media.FlowDirection.RightToLeft;
+            HookRtlLetterSpacing();
+            // a Inter não tem as letras persas: Segoe UI (Windows) e Tahoma têm, e a Inter fica para o resto
+            if (root is Avalonia.Controls.Primitives.TemplatedControl tc) tc.FontFamily = new Avalonia.Media.FontFamily("Segoe UI, Tahoma, fonts:Inter#Inter");
+        }
         foreach (var node in new[] { root }.Concat(root.GetLogicalDescendants()))
         {
             if (node is TextBlock { Inlines.Count: > 0 } withRuns)
@@ -63,7 +78,24 @@ public static class Tr
             else if (node is TextBlock tb && tb.Text is { Length: > 0 } text) tb.Text = T(text);
             if (node is ContentControl cc && cc.Content is string content) cc.Content = T(content);
             if (node is Control c && ToolTip.GetTip(c) is string tip) ToolTip.SetTip(c, T(tip));
+            if (IsRtl && node is TextBlock spaced && spaced.LetterSpacing > 0) spaced.LetterSpacing = 0;
         }
+    }
+
+    private static bool _rtlSpacingHooked;
+
+    /// <summary>
+    /// As letras persas se ligam umas às outras: espaço entre letras (os títulos em caixa alta, os botões) separa a palavra
+    /// em letras soltas. Em persa, todo TextBlock perde o espaçamento, venha ele do XAML, de um estilo ou do código.
+    /// </summary>
+    private static void HookRtlLetterSpacing()
+    {
+        if (_rtlSpacingHooked) return;
+        _rtlSpacingHooked = true;
+        Avalonia.AvaloniaObjectExtensions.AddClassHandler<TextBlock>(TextBlock.LetterSpacingProperty.Changed, (tb, _) =>
+        {
+            if (IsRtl && tb.LetterSpacing > 0) tb.LetterSpacing = 0;
+        });
     }
 
     private static readonly Dictionary<string, (string En, string Es, string Ru)> D = new()

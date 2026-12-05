@@ -73,6 +73,10 @@
     </Style>
 
     <!-- Botão principal (JOGAR) -->
+    <!-- persa (da direita para a esquerda): o layout se espelha, as imagens (logos, capas com texto) não -->
+    <Style Selector="Image">
+      <Setter Property="FlowDirection" Value="LeftToRight"/>
+    </Style>
     <Style Selector="Button.primary">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="CornerRadius" Value="12"/>
@@ -962,7 +966,7 @@
                       <GradientStop Offset="1" Color="#E62B0B3A"/>
                     </LinearGradientBrush>
                   </Border.Background>
-                  <Viewbox Height="28" Stretch="Uniform">
+                  <Viewbox Height="28" Stretch="Uniform" FlowDirection="LeftToRight">
                     <Grid Width="8700" Height="1260">
                       <!-- contorno preto grosso por baixo, como nos títulos do San Andreas -->
                       <Path Data="{StaticResource JuvitandoGeometry}" Margin="90,30,0,0" Stroke="Black" StrokeThickness="150"

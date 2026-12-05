@@ -158,6 +158,8 @@ public sealed class Settings
     public bool IntroSound { get; set; } = true;
     /// <summary>Já viu o aviso da primeira abertura (versão de teste, sem garantia, jogo próprio)?</summary>
     public bool NoticeSeen { get; set; }
+    /// <summary>Já viu as boas-vindas em persa (aparecem uma vez, para quem usa o launcher em فارسی).</summary>
+    public bool PersianWelcomeSeen { get; set; }
     /// <summary>
     /// Antigo: a pasta dos saves escolhida à mão valia para todos os ports (trocar de port continuava usando a do
     /// outro). Ao abrir, vai para SaveSourceDirs, no port a que a pasta pertence, e fica vazio.
