@@ -459,6 +459,7 @@ public partial class MainWindow : Window
         else if (!_settings.InstallAsked && Installer.Drives().Count > 0) OpenInstall(firstTime: true); // uma vez, também para quem já usava
         else if (!_settings.ShortcutsAsked && Shortcuts.Supported) OpenShortcuts(firstTime: true);
         ShowWhatsNewIfUpdated(); // por cima das outras: quem atualizou vê o que mudou primeiro
+        ShowPersianWelcomeOnce(); // em persa: as boas-vindas, uma vez, por cima de tudo
 
         // sixmoon com a pasta mudada antes desta versão: os saves tinham ido para a pasta padrão; traz para a escolhida
         if (!SaveBackups.GameRunning() && await Task.Run(() => PortData.FixSixmoonStrays(_settings)) is > 0 and var brought)
@@ -7796,6 +7797,13 @@ public partial class MainWindow : Window
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
                 ShowNotice();
+                break;
+            case "persa": // as boas-vindas em persa (com LAUNCHERDORAFA_LANG=fa)
+                SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
+                Progress.IsVisible = false;
+                SetPrimary(T("JOGAR"), PlayIcon, null);
+                _demoPersianWelcome = true;
+                ShowPersianWelcomeOnce();
                 break;
             case "easteregg":
                 VersionInstalled.Text = F("{0} · a mais recente ✓", _latest!.Tag);
