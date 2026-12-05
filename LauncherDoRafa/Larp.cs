@@ -64,11 +64,58 @@ public sealed class LarpPort
     /// um repack no lugar do jogo) fecha na hora com "unsupported image: expected PE32+, found Pe32". false = 32 bits,
     /// null = não deu para ler (falta o arquivo ou está preso): aí o larp diz o motivo.
     /// </summary>
-    public static bool? GameIs64Bit(string game)
+    public static bool? GameIs64Bit(string game) => Is64BitExe(Path.Combine(game.TrimEnd('\\', '/'), GameExe));
+
+    private const string GameExe = "game_scarlett_master.exe";
+
+    /// <summary>O jogo de verdade tem uns 115 MB; o instalador ou o atalho de um repack, bem menos.</summary>
+    private const long MinGameBytes = 50L << 20;
+
+    /// <summary>
+    /// A pasta do jogo tem um game_scarlett_master.exe de 32 bits: procura o de 64 bits de verdade perto dela (o repack
+    /// que deixa o jogo numa subpasta, ou a pasta escolhida um nível abaixo do jogo). Primeiro dentro da pasta (até 3
+    /// níveis), depois nas vizinhas (a pasta de cima, até 2 níveis). Só aceita um com o tamanho do jogo e com as DLLs
+    /// dele ao lado. null = não achou.
+    /// </summary>
+    public static string? FindRealGame(string game)
+    {
+        var root = game.TrimEnd('\\', '/');
+        var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var parent = Path.GetDirectoryName(root);
+        foreach (var (dir, depth) in parent is null ? [(root, 3)] : new[] { (root, 3), (parent, 2) })
+        {
+            IEnumerable<string> found;
+            try
+            {
+                found = Directory.EnumerateFiles(dir, GameExe, new EnumerationOptions
+                    { RecurseSubdirectories = true, MaxRecursionDepth = depth, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive });
+            }
+            catch { continue; }
+            string? best = null;
+            try
+            {
+                foreach (var exe in found)
+                {
+                    if (!tried.Add(exe)) continue;
+                    var folder = Path.GetDirectoryName(exe)!;
+                    if (new FileInfo(exe).Length < MinGameBytes || Is64BitExe(exe) != true) continue;
+                    if (!Directory.EnumerateFiles(folder, "*.dll").Any()) continue; // só o exe solto: não roda
+                    // o da versão que os ports rodam (1.0.2.1) primeiro
+                    if (new FileInfo(exe).Length == 120181760) return folder;
+                    best ??= folder;
+                }
+            }
+            catch { /* pasta sumiu no meio: fica com o que achou */ }
+            if (best is not null) return best;
+        }
+        return null;
+    }
+
+    private static bool? Is64BitExe(string path)
     {
         try
         {
-            using var f = File.OpenRead(Path.Combine(game.TrimEnd('\\', '/'), "game_scarlett_master.exe"));
+            using var f = File.OpenRead(path);
             using var r = new BinaryReader(f);
             if (f.Length < 0x40 || r.ReadUInt16() != 0x5A4D) return null; // "MZ"
             f.Position = 0x3C;
