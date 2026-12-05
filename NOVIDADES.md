@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.11 · 04/12/2026
+
 - 🧠 O launcher usa bem menos RAM: parado, ele devolve ao Windows a memória que sobrou de abrir. Ele faz isso uma vez logo depois de abrir e de novo sempre que fica minimizado, escondido perto do relógio ou 1 minuto com outra janela na frente. Num PC de teste caiu de uns 400 MB para uns 75 MB, sem mudar nada na tela. A RAM livre fica para o jogo, e falta de RAM é a queda mais comum nos PCs de 16 GB.
 - Leila v2: o launcher abre a versão nova do Leila (o motor próprio dele, que agora roda também em placas AMD, com o FSR e a geração de quadros do FSR). Ganhou a qualidade gráfica Mínima. Quem está na v1 continua jogando normalmente.
 - Versões novas dos ports chegam mais rápido: o servidor agora garante que o backup e a compilação de cada port rodem de hora em hora (o agendamento do GitHub pulava a maioria dos horários, e foi assim que o Leila v2 demorou a aparecer). O ReVIctory passa a pegar a versão que o autor publica.
