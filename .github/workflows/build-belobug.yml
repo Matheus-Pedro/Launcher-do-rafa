@@ -69,7 +69,7 @@ jobs:
           # uma branch ou tag pelo ls-remote; um commit (hex) direto
           sha=""
           if refs=$(git ls-remote "$UPSTREAM.git" 2>/dev/null); then
-            sha=$(echo "$refs" | awk -v r="$ref" '$2=="refs/heads/"r || $2=="refs/tags/"r {print $1; exit}')
+            sha=$(awk -v r="$ref" '$2=="refs/heads/"r || $2=="refs/tags/"r {print $1; exit}' <<< "$refs")
           elif [ -z "$REF_IN" ]; then
             echo "::notice::A cópia do Belobug no GTA HUB não respondeu. Fica para a próxima rodada; as releases daqui continuam."
             echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
