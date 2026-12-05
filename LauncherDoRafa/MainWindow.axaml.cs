@@ -1118,12 +1118,12 @@ public partial class MainWindow : Window
         // ou sem a linha do executável, o script deles quebrava com "Exceção ao chamar Match ... Valor não pode ser nulo"
         // (report #26, 03/12). Aqui o aviso diz o que fazer.
         if ((IsVamdLike || IsJaxeNv) && GameConfigProblem(_settings.GamePath) is { } why) { SetError(why, () => LaunchAsync(withMods, skipVersionCheck)); return; }
-        // VIctory AMD: uma vez, quem está nos padrões novos dele (540p e detalhe do mundo em Desempenho) volta para a imagem de antes
-        if (IsVamd && !_settings.VamdLookRestored && !PreviewMode)
+        // VIctory AMD: uma vez, desfaz o Qualidade + detalhe Alto que a v3.1.10/v3.1.11 gravaram (volta a ser como na v3.1.7)
+        if (IsVamd && !_settings.VamdLookUndone && !PreviewMode)
         {
-            _settings.VamdLookRestored = true;
+            _settings.VamdLookUndone = true;
             _settings.Save();
-            try { if (VamdSettings.RestoreLook(VamdDir)) SetStatus(T("VIctory AMD: a imagem voltou a ser a de antes (720p do jogo e detalhe do mundo alto). Para mais FPS, CONFIGURAR > Desempenho."), Yellow); }
+            try { VamdSettings.UndoRestoredLook(VamdDir); }
             catch { /* sem acesso ao jaxe.ini: fica como está */ }
         }
         if (withMods && !skipVersionCheck && ShowModVersionAdvice()) return; // tem uma versão mais estável para o mod menu
@@ -2195,7 +2195,7 @@ public partial class MainWindow : Window
                 CheckHiddenGame();
                 if (IsWhiplash) MemoryGuardTick(); // o Whiplash reserva 30 a 45 GB: fecha antes de o Windows travar
                 // o "warm" do mandy (e o do jaxe NVIDIA, do VIctory AMD e do Donnie AMD) aparece como jogo: mostra a preparação dele
-                if (IsMandy || IsJaxeNv || IsVamdLike) UpdatePortLoading();
+                if (IsMandy || IsJaxeNv || IsDonnieAmd) UpdatePortLoading(); // o VIctory AMD como na v3.1.7
                 if (_inBackground && !QuietMode.Active) EnterQuietMode(); // escondido com o jogo aberto: não tira nada dele
                 if (!wasSeen) OnlineStateChanged(); // abriu: conta como "jogando" na hora
                 if (!wasSeen && !_launching) SetGameRunning(); // apareceu: CARREGANDO... vira JOGO ABERTO
@@ -2212,7 +2212,7 @@ public partial class MainWindow : Window
             // do jogo de verdade só aparecia na próxima abertura do launcher.
             // O jaxe NVIDIA é igual: o play-nvidia.ps1 roda "jaxe.exe shaders" e "jaxe.exe warm" antes do jogo.
             // O VIctory AMD e o Donnie AMD também: o script deles roda "shaders" e "warm" antes do jogo, com o mesmo .exe.
-            if (_gameSeen && (IsMandy || IsJaxeNv || IsVamdLike) && StarterAlive()) { _gameGap = true; UpdatePortLoading(); return; }
+            if (_gameSeen && (IsMandy || IsJaxeNv || IsDonnieAmd) && StarterAlive()) { _gameGap = true; UpdatePortLoading(); return; }
             // Leila: fechou no aquecimento (gravou a marca): abre de novo, como o launcher dele, e a partida continua
             if (_gameSeen && IsLeila && _leilaWarmupMark is { } warmed && File.Exists(warmed))
             {
@@ -4341,21 +4341,20 @@ public partial class MainWindow : Window
     /// <summary>VIctory AMD: os valores do jaxe.ini (victory.ini) dele (os mesmos da janela do jaxe.ps1).</summary>
     private static readonly (string Name, string Detail, Dictionary<string, string> Values)[] VamdPresets =
     [
-        ("Qualidade", "Series X · FSR 4 Quality · FG · detalhe alto", new()
+        ("Qualidade", "Series X · FSR 4 Quality · FG", new()
         {
             ["Quality"] = "High", ["Console"] = "Series X (heavier)", ["Upscaler"] = "FSR 4", ["UpscaleQuality"] = "Quality",
-            ["FrameGen"] = "Auto (newest for this card)", ["Performance"] = "Off", ["WorldDetail"] = "High",
+            ["FrameGen"] = "Auto (newest for this card)", ["Performance"] = "Off",
         }),
-        // a imagem de antes da v2026.12.03: o 720p do próprio jogo no Series S e o detalhe do mundo inteiro
-        ("Equilíbrio", "Automático · 720p do jogo · detalhe alto", new()
+        ("Equilíbrio", "Automático (o padrão dele)", new()
         {
-            ["Quality"] = "Auto", ["Console"] = "Auto", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Quality",
-            ["FrameGen"] = "Off", ["Performance"] = "Off", ["WorldDetail"] = "High",
+            ["Quality"] = "Auto", ["Console"] = "Auto", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Performance",
+            ["FrameGen"] = "Off", ["Performance"] = "Off",
         }),
-        ("Desempenho", "Series S · Baixa · 540p · modo desempenho", new()
+        ("Desempenho", "Series S · Baixa · modo desempenho", new()
         {
             ["Quality"] = "Low", ["Console"] = "Series S", ["Upscaler"] = "Auto", ["UpscaleQuality"] = "Performance",
-            ["FrameGen"] = "Off", ["Performance"] = "On", ["WorldDetail"] = "Performance",
+            ["FrameGen"] = "Off", ["Performance"] = "On",
         }),
     ];
 

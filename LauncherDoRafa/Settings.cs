@@ -131,8 +131,10 @@ public sealed class Settings
     public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
-    /// <summary>VIctory AMD: já voltou a imagem de antes da v2026.12.03 uma vez (VamdSettings.RestoreLook).</summary>
+    /// <summary>VIctory AMD: a v3.1.10/v3.1.11 já pôs uma vez Qualidade e detalhe Alto (a "imagem de antes", desfeita).</summary>
     public bool VamdLookRestored { get; set; }
+    /// <summary>VIctory AMD: já desfez uma vez o Qualidade/Alto da v3.1.10 (VamdSettings.UndoRestoredLook).</summary>
+    public bool VamdLookUndone { get; set; }
     /// <summary>
     /// Vídeos dos ports: o id do último Pix de R$ 1 gerado em cada port, até o vídeo chegar no servidor. Se a pessoa paga
     /// e o envio falha (ou o launcher fecha antes), o próximo envio confere esse Pix e usa ele, sem cobrar outro.
