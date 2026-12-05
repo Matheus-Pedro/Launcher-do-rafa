@@ -10,7 +10,7 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 ## Próxima versão
 
 - 🩹 larp e larp AMD: o launcher não reconhecia o larp.exe como o jogo. A janela do jogo não vinha para a frente (teclado e controle podiam não responder), o botão ficava em CARREGANDO, FECHAR O JOGO não fechava, e depois de 10 minutos o launcher dizia "O jogo não abriu" com o jogo aberto. Agora o larp conta como jogo desde o JOGAR, como os outros ports.
-- 🩹 larp: se o game_scarlett_master.exe da pasta do jogo for de 32 bits (o instalador ou o atalho de um repack no lugar do jogo), o launcher avisa antes de abrir, em vez do erro "expected PE32+, found Pe32".
+- 🩹 larp: se o game_scarlett_master.exe da pasta do jogo for de 32 bits (o instalador ou o atalho de um repack no lugar do jogo), o launcher procura o jogo de verdade nas subpastas e nas pastas ao lado e abre o larp com ele. Se o jogo não estiver no PC, avisa antes de abrir, em vez do erro "expected PE32+, found Pe32".
 - 🎮 larp: fica claro que os gráficos dele se ajustam dentro do jogo, no F10 (DLSS ou FSR, geração de quadros, Reflex, idioma), e não em CONFIGURAR como nos outros ports. Aparece no topo de CONFIGURAR, na tela do port, no "jogo aberto" e no cartão LRafa por cima do jogo.
 
 ## v3.1.15 · 05/12/2026
