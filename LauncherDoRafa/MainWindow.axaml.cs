@@ -2784,6 +2784,7 @@ public partial class MainWindow : Window
                 fresh = GameLogFile(port);
             }
             var known = ErrorReports.Classify(crash, fresh);
+            known = LarpAdvice(port, known);
             _settings.LogCheckedUntil[port] = DateTime.Now;
             _settings.PortUsedAt[port] = DateTime.Now; // jogou: vai para o começo da biblioteca
             _settings.Save();
@@ -2857,7 +2858,7 @@ public partial class MainWindow : Window
                 var rec = _settings.InstalledFor(_settings.GamePath, port);
                 var name = port switch { "amd" => "RAZDA4A XEN", "sixmoon" => "sixmoon", Donnie.Key => "Donnie", Donnie.AmdKey => "Donnie AMD", Darner.Key => "Darner", "coolfox" => "cool_fox", "foxhound" => "foxhound", "vamd" => "VIctory AMD", "mandy" => "mandy", JaxeNvidia.Key => "jaxe NVIDIA", "scarlett" => "ScarlettPort", "revictory" => "ReVIctory", OldWolf.Key => "Old Wolf", Belobug.Key => "Belobug", Larp.Key => "larp", Larp.AmdKey => "larp AMD", SandBar.Key => "SandBar", MiniVi.Key => "MiniVI", Turing.Key => "Turing", Leila.Key => "Leila", Whiplash.AmdKey => "Whiplash AMD", Whiplash.NvidiaKey => "Whiplash NVIDIA", "xmem" => "VIctory xmem", _ => "Victory NVIDIA" };
                 var portName = rec?.Tag is { Length: > 0 } t ? $"{name} {t}" : name;
-                var known = ErrorReports.Classify(crash, log);
+                var known = LarpAdvice(port, ErrorReports.Classify(crash, log));
                 var session = new SessionReport("caiu", port, rec?.Tag ?? "", 0, null, null, known?.Code);
                 _ = ErrorReports.SendSessionAsync(_settings, _cfg, session); // conta como partida que caiu
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -3145,8 +3146,53 @@ public partial class MainWindow : Window
             }
         }
         var psi = lp.PlayInfo(exe, game, o);
+        // o shader de sombra que enche a memória em alguns drivers da NVIDIA: o larp lê os substitutos de uma cópia sem ele
+        if (lp.SkipHeavyShadow(o, _settings.LarpShadowOom))
+        {
+            try
+            {
+                if (await Task.Run(() => lp.ShadowlessReplaceDir(exe)) is { } noShadow) psi.Environment["LARP_SHADER_REPLACE"] = noShadow;
+            }
+            catch (Exception ex) { Debug.WriteLine($"larp: a cópia dos shaders sem a sombra falhou: {ex.Message}"); }
+        }
         ApplyExtraEnv(psi, lp.Key);
         TrackStarter(StartPort(psi, lp.Key));
+    }
+
+    /// <summary>
+    /// O que dizer quando o larp cai, onde a causa é conhecida dele (e não do PC):
+    /// - larp NVIDIA sem memória: o compilador do driver enche a memória com o shader de sombra substituto (issues #230 e
+    ///   #249 do larp). Marca para o automático abrir sem ele na próxima.
+    /// - larp AMD numa Radeon RX 6000 (RDNA 2) com a placa recusando um comando ou caindo: o larp AMD ainda não entra no
+    ///   mundo nessas placas (issue #4 do larp, aberta na v1.1.2).
+    /// </summary>
+    private KnownProblem? LarpAdvice(string port, KnownProblem? known)
+    {
+        if (known is null) return null;
+        if (port == Larp.Key && known.Code == "sem_memoria")
+        {
+            _settings.LarpShadowOom = true;
+            _settings.Save();
+            var forcedOn = Larp.NvidiaPort.Current(_settings).GetValueOrDefault("LP_SOMBRA", "") == "on";
+            return known with
+            {
+                Code = "larp_sombra",
+                Advice = forcedOn
+                    ? T("O PC ficou sem memória enquanto o driver da NVIDIA montava o shader de sombra do larp (um problema conhecido do larp em alguns drivers). Em CONFIGURAR > DRIVER, ponha \"Shader de sombra do larp\" em Automático ou Não usar, ou atualize o driver da NVIDIA (621 ou mais novo).")
+                    : T("O PC ficou sem memória enquanto o driver da NVIDIA montava o shader de sombra do larp (um problema conhecido do larp em alguns drivers, não do seu PC). Na próxima partida o launcher já abre sem esse shader; se cair de novo, atualize o driver da NVIDIA (621 ou mais novo)."),
+                Fix = FixAction.None,
+                FixLabel = "",
+            };
+        }
+        if (port == Larp.AmdKey && Larp.Rdna2(GpuInfo.Current) && known.Code is "comando_invalido" or "driver_caiu" or "port_placa")
+            return known with
+            {
+                Code = "larp_rdna2",
+                Advice = T("O larp AMD ainda não funciona nas Radeon RX 6000 (RDNA 2): a placa recusa um comando e o jogo fecha ao entrar no mundo. É um problema conhecido do larp, ainda aberto pelos autores (não é do seu PC). Até eles corrigirem, nessas placas use o VIctory AMD ou o Donnie AMD."),
+                Fix = FixAction.None,
+                FixLabel = "",
+            };
+        return known;
     }
 
     /// <summary>JOGAR do SandBar: o victory.exe compilado pelo launcher direto ("play"), com as escolhas do sandbar-settings.txt.</summary>
