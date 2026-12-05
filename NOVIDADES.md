@@ -10,6 +10,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 ## Próxima versão
 
 - 🆕 Dois ports novos em MAIS PORTS: larp (NVIDIA) e larp AMD, a versão da comunidade do larp da CNF. Roda o jogo com DLSS ou FSR, geração de quadros e Reflex, tudo no menu F10 dentro do jogo; console, limite de fps, memória para texturas, HDR e câmera no mouse 1:1 ficam em CONFIGURAR, e o MOD MENU (LDR Menu) funciona nos dois. Na NVIDIA, o launcher oferece o ajuste de "shader heap" do driver que evita o travamento 0x887A0005: o Windows pede permissão de administrador uma vez, e dá para desligar em CONFIGURAR. Os dois estão em teste
+- 🐧 Linux: o JOGAR do VIctory xmem voltou a abrir o jogo. Com "Abrir os ports sem janela preta" ligado (o padrão), o launcher tentava abrir o jogo pelo cmd.exe, que só existe no Windows, e dava erro. No Linux ele agora abre o jogo direto.
+
 ## v3.1.14 · 05/12/2026
 
 - 🆕 Port novo: Belobug, em MAIS PORTS. É um fork do VIctory feito numa AMD RX 7900 XTX, que muda o jeito do jogo desenhar para funcionar como um jogo de PC (uns 22 fps na rua). Tem FSR 4K, ray tracing, os patches de desempenho dele e teclado e mouse estilo GTA V, tudo em CONFIGURAR. Pede 64 GB de RAM por enquanto. O repositório dele saiu do GitHub: o launcher compila a partir de uma cópia guardada e mantém um backup do código.

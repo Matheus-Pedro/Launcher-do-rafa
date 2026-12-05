@@ -341,7 +341,9 @@ public partial class MainWindow
     private Process? StartPort(ProcessStartInfo psi, string port)
     {
         QuietPreloadQuestion(psi, port);
-        if (!_settings.HideConsoleWindows) return Process.Start(psi);
+        // no Linux (VIctory xmem) não há cmd.exe nem CreateProcessW: o run.sh já grava a partida no log dele e não abre
+        // janela preta, então abre direto (report #45: "An error occurred trying to start process 'cmd.exe'")
+        if (!_settings.HideConsoleWindows || !OperatingSystem.IsWindows()) return Process.Start(psi);
         // filho direto do launcher, sem janela, saída no arquivo (o Windows deixa o jogo ficar na frente com o foco);
         // se o Windows recusar esse jeito, o cmd escondido (a janela do jogo é posta na frente depois, de qualquer forma)
         try
