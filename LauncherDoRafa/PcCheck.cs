@@ -21,7 +21,8 @@ public sealed record PcItem(string Code, int Level, string Title, string Detail,
 ///   espaço em disco          o cache de shaders passa de 10 GB
 ///   marcador .victory-root   um código-fonte de port extraído na pasta do jogo: os ports se recusam a gravar ali
 ///   pasta do jogo            dentro do OneDrive (sincroniza e trava arquivos) ou de Arquivos de Programas (permissão)
-///   port x placa             XEN é para AMD; Victory NVIDIA, sixmoon, Donnie e Darner, para NVIDIA
+///   port x placa             XEN é para AMD; Victory NVIDIA, sixmoon, Donnie e Darner, para NVIDIA (cool_fox, mandy,
+///                            ScarlettPort, Leila e MiniVI servem para as duas; SandBar e Turing, só NVIDIA)
 ///   agendamento de GPU       com o Frame Generation ligado: ele precisa do "Agendamento de GPU acelerado por
 ///                            hardware" do Windows (HwSchMode = 2), senão a geração de quadros não liga
 /// </summary>
@@ -60,7 +61,7 @@ public static class PcCheck
             items.Add(new PcItem("win10", PcItem.Bad, Tr.T("O cool_fox não roda no Windows 10"),
                 Tr.T("O próprio autor avisa: a versão pronta do cool_fox só roda no Windows 11 (no 10, o Direct3D 12 recusa o jogo e ele fecha). No Windows 10, use outro port."),
                 FixAction.ChangePort, amdCard && !nvCard ? Tr.T("TROCAR PARA AMD") : Tr.T("TROCAR PARA NVIDIA")));
-        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" or JaxeNvidia.Key or SandBar.Key && amdCard && !nvCard)
+        else if (port is "nvidia" or "sixmoon" or Donnie.Key or Darner.Key or "foxhound" or JaxeNvidia.Key or SandBar.Key or Turing.Key && amdCard && !nvCard)
             items.Add(new PcItem("port", PcItem.Warn, Tr.T("Port para outra placa"), Tr.T("Este port é feito para NVIDIA: numa placa AMD o driver dela costuma cair ao montar os shaders. Com AMD, o recomendado é o VIctory AMD (o port AMD que menos cai pelos dados do launcher)."), FixAction.ChangePort, Tr.T("TROCAR PARA AMD")));
 
         // o Controle Inteligente de Aplicativos barra a cópia do jogo que todo port prepara (sem assinatura digital)
@@ -106,6 +107,8 @@ public static class PcCheck
                     : new PcItem("ow-ram", PcItem.Ok, Tr.T("RAM para o Old Wolf"), Tr.F("{0} GB de RAM (ele pede 32).", owRam)));
         if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
         if (port == SandBar.Key) items.AddRange(SandBarNeeds(gpuName, nvCard));
+        if (port == MiniVi.Key) items.AddRange(MiniViNeeds(gpuName, nvCard));
+        if (port == Turing.Key) items.AddRange(TuringNeeds(gpuName, nvCard));
         // o Darner confere sozinho e não abre num processador sem AVX2 (README dele; as placas sem mesh shaders já estão acima)
         if (port == Darner.Key && !System.Runtime.Intrinsics.X86.Avx2.IsSupported)
             items.Add(new PcItem("darner-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
@@ -325,6 +328,94 @@ public static class PcCheck
         else if (nvCard && series >= 30)
             yield return new PcItem("sb-rebar", PcItem.Ok, Tr.T("Resizable BAR"),
                 Tr.T("Placa e Windows servem. Confira se a Resizable BAR está ligada (Painel de Controle da NVIDIA > Ajuda > Informações do sistema: \"Resizable BAR: Sim\"). Se estiver \"Não\": na BIOS, CSM desligado, \"Above 4G Decoding\" e \"Re-Size BAR\" ligados; algumas RTX 3060 Ti, 3070, 3080 e 3090 antigas precisam de uma atualização da BIOS da placa."));
+    }
+
+    // ------------------------------------------------------------------ MiniVI
+
+    /// <summary>
+    /// O que o MiniVI pede (README dele e o hardware.rs do launcher deles): placa de 8 GB ou mais (ele é feito para 8 GB,
+    /// e liga sozinho os limites de memória até 9 GB), 16 a 32 GB de RAM, AVX2 (o run.rs dele recusa o processador sem) e
+    /// mesh shaders (conferido acima, para todos). Serve para NVIDIA e AMD; o DLSS e a geração de quadros só nas RTX (o
+    /// "play" dele só liga a geração de quadros, até a do FSR 3, com o DLSS ligado).
+    /// </summary>
+    private static IEnumerable<PcItem> MiniViNeeds(string gpuName, bool nvCard)
+    {
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("mv-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", "MiniVI"));
+        if (RamGb() is { } ram)
+            yield return ram < 15
+                ? new PcItem("mv-ram", PcItem.Warn, Tr.T("Pouca RAM para o MiniVI"),
+                    Tr.F("{0} GB de RAM: o MiniVI é feito para PCs de 16 a 32 GB. Deixe a memória virtual ligada num SSD (tamanho gerenciado pelo sistema) e feche o navegador e o Discord antes de jogar.", ram),
+                    FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
+                : new PcItem("mv-ram", PcItem.Ok, Tr.T("RAM para o MiniVI"), Tr.F("{0} GB de RAM (ele é feito para 16 a 32).", ram));
+        var vram = (int)Math.Round(GpuInfo.VideoMemory / (double)GB);
+        if (vram > 0)
+        {
+            var cur = MiniVi.Current();
+            var seriesX = cur.GetValueOrDefault("VICTORY_MENU_CONSOLE") != "series-s";
+            if (vram < 8)
+                yield return new PcItem("mv-vram", PcItem.Warn, Tr.T("Placa com pouca memória para o MiniVI"),
+                    Tr.F("A placa tem {0} GB: o MiniVI é feito para 8 GB ou mais. Use o preset Desempenho (Series S) e deixe o ray tracing desligado.", vram),
+                    seriesX ? FixAction.PresetPerformance : FixAction.None, seriesX ? Tr.F("USAR O PRESET {0}", Tr.T("Desempenho").ToUpper(Tr.Culture)) : "");
+            else if (vram <= 9 && seriesX && cur.GetValueOrDefault("VICTORY_MENU_RES") == "4k")
+                yield return new PcItem("mv-vram", PcItem.Warn, Tr.T("4K numa placa de 8 GB"),
+                    Tr.F("A placa tem {0} GB e o MiniVI está em 4K, que usa muito mais memória de vídeo. Nas placas de 8 GB o recomendado é o Series S (preset Desempenho) ou o Series X de 1080p para 1440p (Equilíbrio).", vram),
+                    FixAction.PresetPerformance, Tr.F("USAR O PRESET {0}", Tr.T("Desempenho").ToUpper(Tr.Culture)));
+            else
+                yield return new PcItem("mv-vram", PcItem.Ok, Tr.T("Memória da placa"),
+                    vram <= 9 ? Tr.F("{0} GB: é a placa para a qual o MiniVI foi feito (ele liga sozinho os limites de memória). O preset Desempenho (Series S) é o mais firme; o Equilíbrio, o de mais detalhe.", vram)
+                    : vram <= 13 ? Tr.F("{0} GB: o preset Qualidade (Series X 1440p, o padrão) cabe.", vram)
+                    : Tr.F("{0} GB: o preset Qualidade (Series X 1440p) cabe com sobra; dá para tentar 4K, geração de quadros ou ray tracing.", vram));
+        }
+        if (gpuName.Length > 0 && !(nvCard && FrameGenCard.RtxSeries(gpuName) > 0))
+            yield return new PcItem("mv-dlss", PcItem.Ok, Tr.T("Sem DLSS nesta placa"),
+                Tr.F("O DLSS é só das NVIDIA RTX: na {0} o MiniVI usa o upscaler do próprio jogo, e a geração de quadros fica desligada (no MiniVI ela precisa do DLSS ligado).", gpuName));
+    }
+
+    // ------------------------------------------------------------------ Turing
+
+    /// <summary>
+    /// O que o Turing pede (README e TURING.md deles): feito numa RTX 2060 de 6 GB com 16 GB de RAM. Com 16 GB, a memória
+    /// virtual no SSD mais rápido, fixa em 32 GB ou mais (num HD o mesmo build rodou a 0,05 fps; num NVMe, joga). O "play"
+    /// dele avisa quando RAM + memória virtual não chegam a 52 GB (memória gerenciada pelo sistema conta como suficiente).
+    /// AVX2 (o run.rs recusa o processador sem) e mesh shaders (conferido acima, para todos). Os ajustes de 6 GB o launcher
+    /// liga sozinho (Turing.LowSpecPc), como o script deles.
+    /// </summary>
+    private static IEnumerable<PcItem> TuringNeeds(string gpuName, bool nvCard)
+    {
+        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+            yield return new PcItem("tu-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
+                Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", "Turing"));
+        var fix = (FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"));
+        if (RamGb() is { } ram)
+        {
+            var (managed, maxCustomGb, none) = PagingFiles();
+            if (ram < 15)
+                yield return new PcItem("tu-ram", PcItem.Warn, Tr.T("Pouca RAM para o Turing"),
+                    Tr.F("{0} GB de RAM: o Turing é feito para 16 GB. Ponha a memória virtual no SSD mais rápido, fixa em 32 GB ou mais, e feche o navegador e o Discord antes de jogar.", ram), fix.Item1, fix.Item2);
+            else if (ram <= 24 && !none && !managed && maxCustomGb < 32)
+                yield return new PcItem("tu-pagefile", PcItem.Warn, Tr.T("Memória virtual pequena para o Turing"),
+                    Tr.F("{0} GB de RAM e memória virtual de até {1} GB: com 16 GB o Turing pede a memória virtual no SSD mais rápido, fixa em 32 GB ou mais (32768 MB). Num HD ele fica quase parado.", ram, maxCustomGb), fix.Item1, fix.Item2);
+            else if (ram <= 24 && managed)
+                yield return new PcItem("tu-pagefile", PcItem.Ok, Tr.T("Memória virtual para o Turing"),
+                    Tr.F("{0} GB de RAM, memória virtual gerenciada pelo sistema. O autor recomenda deixar fixa em 32 GB ou mais (32768 MB) no SSD mais rápido, nunca num HD.", ram));
+            else if (ram <= 24 && !none)
+                yield return new PcItem("tu-pagefile", PcItem.Ok, Tr.T("Memória virtual para o Turing"),
+                    Tr.F("{0} GB de RAM e memória virtual de até {1} GB: o que o Turing pede. Deixe ela no SSD mais rápido, nunca num HD.", ram, maxCustomGb));
+            else if (ram > 24)
+                yield return new PcItem("tu-ram", PcItem.Ok, Tr.T("RAM para o Turing"), Tr.F("{0} GB de RAM: mais do que os 16 GB para os quais ele é feito.", ram));
+        }
+        var vram = (int)Math.Round(GpuInfo.VideoMemory / (double)GB);
+        if (vram > 0)
+            yield return Turing.LowSpecPc
+                ? new PcItem("tu-vram", PcItem.Ok, Tr.T("Memória da placa"), Tr.F("{0} GB: é a placa para a qual o Turing foi feito. O launcher liga os ajustes de 6 GB sozinho (em CONFIGURAR, Automático).", vram))
+                : vram <= 6
+                    ? new PcItem("tu-vram", PcItem.Ok, Tr.T("Memória da placa"), Tr.F("{0} GB: é a placa para a qual o Turing foi feito. Com mais de 24 GB de RAM os ajustes de 6 GB ficam desligados no Automático (dá para ligar em CONFIGURAR).", vram))
+                    : new PcItem("tu-vram", PcItem.Ok, Tr.T("Memória da placa"), Tr.F("{0} GB: mais do que os 6 GB para os quais o Turing é feito. Ele roda, sem os ajustes de 6 GB (dá para ligar em CONFIGURAR); outros ports podem aproveitar melhor a placa.", vram));
+        if (gpuName.Length > 0 && nvCard && FrameGenCard.RtxSeries(gpuName) == 0)
+            yield return new PcItem("tu-dlss", PcItem.Warn, Tr.T("Sem DLSS nesta placa"),
+                Tr.F("O Turing é feito para as RTX 20 com o DLSS ligado: na {0} ele usa o upscaler do próprio jogo, e a geração de quadros fica desligada (ela precisa do DLSS).", gpuName));
     }
 
     // ------------------------------------------------------------------ Whiplash

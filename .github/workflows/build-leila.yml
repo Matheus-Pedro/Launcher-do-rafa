@@ -1,5 +1,7 @@
 # Compila o Leila (github.com/tshadofr/Leila) para o launcher.
 #
+# Desde a v2.0.0 o motor é do próprio Leila (engine\, leila.exe, também em placas AMD): compila igual à parte do motor
+# do scripts\build.ps1 dele (o passo "motor da v2"). Até a v1, como está abaixo:
 # O Leila sai como um launcher próprio (leila.exe, com o motor embutido). O que o Launcher do Rafa usa é só o motor: um
 # victory.exe, o VIctory NVIDIA com os patches do Leila por cima (engine/patches, aplicados em ordem no commit de
 # engine/BASE). Aqui o GitHub roda o mesmo engine\build.ps1 do Leila (clona o VIctory NVIDIA, aplica os patches, compila
@@ -112,10 +114,11 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: leila-cargo-${{ hashFiles('leila/engine/BASE', 'leila/engine/patches/*.patch') }}
+          key: leila-cargo-${{ hashFiles('leila/engine/BASE', 'leila/engine/patches/*.patch', 'leila/engine/Cargo.lock') }}
           restore-keys: leila-cargo-
 
-      - name: Baixar o VIctory NVIDIA no commit-base do Leila
+      - name: Baixar o VIctory NVIDIA no commit-base do Leila (v1)
+        if: hashFiles('leila/engine/BASE') != ''
         shell: pwsh
         run: |
           # O build.ps1 do Leila clona github.com/trustno1-coder/VIctory-NVIDIA, que saiu do ar (02/12/2026). O commit de
@@ -142,13 +145,56 @@ jobs:
           if (-not (Test-Path leila-base-origem.txt)) { throw "nenhuma cópia pública tem o commit $base" }
           if ((git -C $work cat-file -t $base) -ne 'commit') { throw "o commit $base não veio" }
 
-      - name: Compilar o motor (o engine\build.ps1 do Leila)
+      - name: Compilar o motor da v1 (o engine\build.ps1 do Leila)
+        if: hashFiles('leila/engine/BASE') != ''
         shell: pwsh
         run: |
           # o build.ps1 clona o VIctory NVIDIA (o rust-toolchain.toml de lá fixa o Rust) e aplica os patches com git am
           git config --global core.autocrlf false
           & .\leila\engine\build.ps1 -Work "$PWD\leila\engine\work" -Out "$PWD\pkg"
           if (-not (Test-Path pkg\victory.exe)) { throw "o build.ps1 não gerou o victory.exe" }
+
+      - name: Compilar o motor da v2 (o motor próprio do Leila, como o scripts\build.ps1 dele)
+        if: hashFiles('leila/engine/BASE') == ''
+        shell: pwsh
+        run: |
+          # A v2 (desde a v2.0.0) traz o motor inteiro em engine\ (leila.exe). O scripts\build.ps1 dele compila o motor e
+          # depois o launcher Tauri com o motor dentro; aqui vai só a parte do motor, igual à dele: cargo build do
+          # pacote leila, as DLLs do FidelityFX conferidas pelo SHA-256 e o engine.txt (versão, SHA-256, tradutor).
+          $ErrorActionPreference = 'Stop'
+          $engine = "$PWD\leila\engine"; $out = "$PWD\pkg"; $target = "$PWD\target"
+          Push-Location $engine
+          $env:CARGO_TARGET_DIR = "$target\engine"
+          cargo build --release --locked -p leila
+          if ($LASTEXITCODE -ne 0) { throw 'o motor não compilou' }
+          Pop-Location
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $built = "$target\engine\release"
+          Copy-Item "$built\leila.exe" "$out\leila.exe"
+          Copy-Item "$engine\LICENSE" "$out\LICENSE.txt"
+          Copy-Item "$engine\THIRD-PARTY-NOTICES.txt" "$out\THIRD-PARTY-NOTICES.txt"
+          Copy-Item "$engine\starter-pipelines.bin" "$out\starter-pipelines.bin"
+          $fsrBase = 'https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX'
+          $fsr = [ordered]@{
+            'amd_fidelityfx_loader_dx12.dll'          = 'E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB'
+            'amd_fidelityfx_framegeneration_dx12.dll' = 'E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6'
+            'amd_fidelityfx_upscaler_dx12.dll'        = 'AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE'
+          }
+          New-Item -ItemType Directory -Force "$out\amd" | Out-Null
+          foreach ($name in $fsr.Keys) {
+            Invoke-WebRequest -Uri "$fsrBase/signedbin/$name" -OutFile "$out\amd\$name" -UseBasicParsing
+            if ((Get-FileHash "$out\amd\$name" -Algorithm SHA256).Hash -ne $fsr[$name]) { throw "$name não bate com o SHA-256 esperado" }
+          }
+          Invoke-WebRequest -Uri "$fsrBase/docs/license.md" -OutFile "$out\amd\LICENSE.md" -UseBasicParsing
+          $key = Get-ChildItem "$built\build" -Directory -Filter 'leila-gpu-*' |
+            ForEach-Object { Join-Path $_.FullName 'output' } | Where-Object { Test-Path $_ } |
+            Sort-Object { (Get-Item $_).LastWriteTime } -Descending |
+            ForEach-Object { Select-String -Path $_ -Pattern 'TRANSLATOR[^=]*=([0-9a-f]+)' } | Select-Object -First 1
+          if (-not $key) { throw 'não achei a chave do tradutor na saída do build' }
+          $hash = (Get-FileHash "$out\leila.exe" -Algorithm SHA256).Hash.ToLower()
+          $version = (Select-String -Path "$engine\Cargo.toml" -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          Set-Content -Path "$out\engine.txt" -Value "$version`n$hash`n$($key.Matches[0].Groups[1].Value)" -NoNewline
+          Get-Content "$out\engine.txt"
 
       - name: Montar o pacote
         shell: pwsh
@@ -157,11 +203,16 @@ jobs:
           Copy-Item "leila\launcher\src-tauri\icons\game.ico" "$out\leila.ico"
           Copy-Item "leila\LICENSE" "$out\LICENSE-LEILA.txt"
           Copy-Item "leila\README.md" "$out\README-LEILA.md"
-          $origem = (Get-Content leila-base-origem.txt -Raw).Trim()
+          if (Test-Path leila-base-origem.txt) {
+            $origem = (Get-Content leila-base-origem.txt -Raw).Trim()
+            $como = "com o engine\build.ps1 dele: o VIctory NVIDIA no commit de engine\BASE (buscado de github.com/$origem), com os patches de engine\patches."
+          } else {
+            $como = "o motor próprio do Leila (engine\, o pacote leila), do mesmo jeito que o scripts\build.ps1 dele."
+          }
           @"
           Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
-          github.com/tshadofr/Leila, commit ${{ needs.check.outputs.sha }}, com o engine\build.ps1 dele: o VIctory NVIDIA
-          no commit de engine\BASE (buscado de github.com/$origem), com os patches de engine\patches.
+          github.com/tshadofr/Leila, commit ${{ needs.check.outputs.sha }}:
+          $como
           O Leila e o VIctory são GPL-3.0 (LICENSE-LEILA.txt, LICENSE.txt). O código-fonte do Leila desta versão está na release.
           A pasta amd tem as DLLs de geração de quadros da AMD (FidelityFX SDK 2.4.0, licença MIT em amd\LICENSE.md).
           "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
@@ -208,7 +259,7 @@ jobs:
             echo "$changes"
             echo
             echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
-            echo "> do [Leila](https://github.com/$UPSTREAM), com o engine\\build.ps1 dele (o VIctory NVIDIA com os patches do Leila)."
+            echo "> do [Leila](https://github.com/$UPSTREAM) (até a v1: o VIctory NVIDIA com os patches do Leila; desde a v2: o motor próprio dele, o leila.exe)."
             echo "> Só o motor: o Launcher do Rafa abre o jogo com as mesmas opções do launcher do Leila."
             echo "> O Leila é software livre sob a [GPL-3.0](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
             echo "> o código-fonte desta versão está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."

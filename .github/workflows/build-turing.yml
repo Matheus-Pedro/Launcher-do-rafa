@@ -1,0 +1,242 @@
+# Compila o VIctory-Turing (github.com/AirKyzzZ/VIctory-Turing) para o launcher.
+#
+# O Turing é o VIctory NVIDIA (o de trustno1-coder) mantido em dia com ele e ajustado para RTX 20, placas de 6 GB e
+# 16 GB de RAM (feito numa RTX 2060). Eles não têm tags nem releases, só o código: aqui o GitHub compila o victory.exe do
+# commit mais novo do branch principal deles, do jeito que o README deles ensina ("cargo build --release --locked -p
+# victory"), e publica uma release "turing-v<AAAA.MM.DD>-<commit>" (a data do commit; não vira a "latest" do launcher).
+# O launcher abre o victory.exe direto ("play"), com as escolhas do victory-settings.txt (o arquivo do F1 dele, que o
+# CONFIGURAR edita) e os ajustes de 6 GB do script deles pelo --set.
+#
+# - O pacote tem o victory.exe e, conferidos pelo SHA-256 (os mesmos arquivos e hashes que os scripts deles baixam,
+#   scripts\get-d3d12.ps1 e scripts\get-amd-fsr.ps1): a pasta D3D12 com o D3D12Core.dll do Agility SDK 1.614.1 da
+#   Microsoft (o D3D12SDKVersion = 614 do main.rs deles), do nuget.org: o Windows 10 não tem o shader model 6.6 sem ele
+#   (o Windows 11 usa o dele); e a pasta fidelityfx com as duas DLLs do FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT), a
+#   geração de quadros das RTX 20 e 30. O "play" acha as duas pastas sozinho, ao lado do victory.exe.
+# - O Streamline da NVIDIA (DLSS) não vai no pacote (a licença não deixa): o launcher baixa da NVIDIA quando a pessoa
+#   pede, como nos outros ports NVIDIA. Não leva o MFG Unlocker (mod de outra pessoa que o F1 deles baixa quando ligado),
+#   os .cmd nem os scripts deles: o launcher faz esse papel.
+# - O Turing é GPL-3.0-or-later: cada release leva o código-fonte daquele commit e o link da origem. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura (sem permissão de escrever neste repositório); a release
+# é publicada por outro job, a partir do pacote pronto. Assim um commit ruim lá não consegue mexer nas releases daqui.
+#
+# Roda a cada 12 horas (o código deles muda pouco) e à mão. Automático: o commit mais novo do branch principal deles
+# (git ls-remote ... HEAD), se ainda não virou release aqui. À mão (com "ref"): compila o commit, tag ou branch pedido.
+# Limpeza: depois de cada publicação ficam só as 5 versões mais novas (pela data da release: dois commits no mesmo dia
+# têm a mesma data no nome); à mão, "manter" = quantas guardar.
+name: Compilar o Turing
+
+on:
+  schedule:
+    - cron: '41 */12 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, tag ou branch do Turing (vazio = o commit mais novo do branch principal deles)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se essa versão já tem release (1 = sim)'
+        required: false
+      manter:
+        description: 'Limpeza: quantas versões manter (as mais novas). Vazio = 5'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: AirKyzzZ/VIctory-Turing
+  PREFIX: turing-
+  KEEP_DEFAULT: '5'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-}"
+          if [ -z "$ref" ]; then
+            # sem tags nem releases: o commit mais novo do branch principal deles (só pelo git)
+            ref=$(git ls-remote "https://github.com/$UPSTREAM.git" HEAD | cut -f1)
+            case "$ref" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;; *) echo "Não achei o commit mais novo do Turing."; exit 1;; esac
+          fi
+          json=$(gh api "repos/$UPSTREAM/commits/$ref")
+          sha=$(echo "$json" | jq -r .sha)
+          case "$sha" in *[!0-9a-f]*|"") echo "commit estranho: $sha"; exit 1;; esac
+          # o nome vem da data do commit (como o Old Wolf fazia sem tag): v2026.12.02-a077160
+          date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+          name="v$date-${sha:0:7}"
+          # só letras, números, ponto, hífen e sublinhado na tag daqui
+          case "$name" in *[!A-Za-z0-9._-]*) echo "nome de versão estranho: $name"; exit 1;; esac
+          tag="${PREFIX}$name"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o Turing
+        uses: actions/checkout@v4
+        with:
+          repository: AirKyzzZ/VIctory-Turing
+          ref: ${{ needs.check.outputs.sha }}
+          path: turing
+          lfs: false
+          persist-credentials: false
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            turing/target
+          key: turing-cargo-${{ hashFiles('turing/Cargo.lock', 'turing/rust-toolchain.toml') }}
+          restore-keys: turing-cargo-
+
+      # o release deles é LTO "fat" com codegen-units = 1 (Cargo.toml): demora
+      - name: Compilar (release, como o README deles)
+        shell: pwsh
+        working-directory: turing
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo build --release --locked -p victory
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+
+      - name: Montar o pacote
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $src = "turing"; $out = "pkg"
+          New-Item -ItemType Directory -Force "$out\D3D12", "$out\fidelityfx" | Out-Null
+          Copy-Item "$src\target\release\victory.exe" "$out\victory.exe"
+          # o bindings.ini padrão deles (o "play" grava um igual na pasta dele quando o mouse e teclado é ligado)
+          Copy-Item "$src\LICENSE", "$src\README.md", "$src\TURING.md", "$src\bindings.ini" $out
+          # o D3D12 Agility SDK 1.614.1 (Microsoft, redistribuível): o main.rs deles pede o D3D12SDKVersion 614
+          $nupkg = "d3d12.nupkg"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.614.1/microsoft.direct3d.d3d12.1.614.1.nupkg" -OutFile $nupkg
+          if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne "9880AA91602DD51DD6CF7911A2BCA7A2323513B15338573CDE014B3356EEAFF2") { throw "o pacote do Agility SDK não confere" }
+          Expand-Archive $nupkg -DestinationPath agility
+          if ((Get-FileHash "agility\build\native\bin\x64\D3D12Core.dll" -Algorithm SHA256).Hash -ne "8A23D826B25B4329522FF451CB52B7F2B34D7F2913CFEB878371CE8BD765FE2D") { throw "o D3D12Core.dll não confere" }
+          Copy-Item "agility\build\native\bin\x64\D3D12Core.dll" "$out\D3D12\"
+          Copy-Item "agility\LICENSE.txt" "$out\D3D12\LICENSE-Agility-SDK.txt"
+          # o FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT, assinado pela AMD): as duas DLLs que o "play" carrega
+          $ffx = "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX"
+          $dlls = [ordered]@{
+            "amd_fidelityfx_loader_dx12.dll"          = "E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB"
+            "amd_fidelityfx_framegeneration_dx12.dll" = "E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6"
+          }
+          foreach ($name in $dlls.Keys) {
+            Invoke-WebRequest "$ffx/signedbin/$name" -OutFile "$out\fidelityfx\$name"
+            if ((Get-FileHash "$out\fidelityfx\$name" -Algorithm SHA256).Hash -ne $dlls[$name]) { throw "$name não confere" }
+          }
+          Invoke-WebRequest "$ffx/docs/license.md" -OutFile "$out\fidelityfx\LICENSE-FidelityFX.md"
+          @"
+          Compilado pelo Launcher do Rafa (github.com/RParagon/Launcher-do-rafa) a partir de
+          github.com/AirKyzzZ/VIctory-Turing, commit ${{ needs.check.outputs.sha }} (cargo build --release --locked -p victory).
+          O VIctory-Turing é GPL-3.0-or-later (LICENSE). O código-fonte deste commit está na release.
+          D3D12: o D3D12Core.dll do Agility SDK 1.614.1 da Microsoft (redistribuível; licença em D3D12\LICENSE-Agility-SDK.txt).
+          fidelityfx: as DLLs do FSR 3 da AMD (FidelityFX SDK v2.4.0, MIT; licença em fidelityfx\LICENSE-FidelityFX.md).
+          Não inclui o Streamline da NVIDIA (DLSS): o Launcher do Rafa baixa da NVIDIA quando você pede.
+          "@ | Set-Content "$out\COMPILADO-PELO-LAUNCHER.txt" -Encoding utf8
+          Compress-Archive -Path "$out\*" -DestinationPath "turing-win64.zip" -CompressionLevel Optimal
+          Get-Item turing-win64.zip | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: turing-win64
+          path: turing-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: turing-win64
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$UPSTREAM/zipball/$SHA" > "$TAG-source.zip"
+          sha256sum turing-win64.zip "$TAG-source.zip" > SHA256SUMS.txt
+          # o que mudou: os commits mais novos deles (eles não escrevem notas de versão)
+          changes=$(gh api "repos/$UPSTREAM/commits?sha=$SHA&per_page=10" \
+            -q '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]' | sed 's/^/- /' | head -n 8)
+          {
+            echo "## O que mudou no Turing"
+            echo "$changes"
+            echo
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit [\`${SHA:0:7}\`](https://github.com/$UPSTREAM/commit/$SHA)"
+            echo "> do [VIctory-Turing](https://github.com/$UPSTREAM). Só o victory.exe, compilado do código deles sem mudanças"
+            echo "> (cargo build --release --locked -p victory), com o D3D12 Agility SDK 1.614.1 da Microsoft e o FSR 3 da AMD."
+            echo "> O VIctory-Turing é software livre sob a [GPL-3.0-or-later](https://github.com/$UPSTREAM/blob/$SHA/LICENSE);"
+            echo "> o código-fonte deste commit está anexado. Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+          } > notes.md
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" turing-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" turing-win64.zip "$TAG-source.zip" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" \
+              --title "Turing ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
+
+  # depois de cada publicação (fica a KEEP_DEFAULT) ou à mão com "manter"
+  cleanup:
+    needs: [check, publish]
+    if: always() && (needs.publish.result == 'success' || inputs.manter != '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_IN: ${{ inputs.manter }}
+        run: |
+          set -euo pipefail
+          KEEP="${KEEP_IN:-$KEEP_DEFAULT}"
+          case "$KEEP" in *[!0-9]*) echo "manter tem que ser um número"; exit 1;; esac
+          if [ "$KEEP" -lt 2 ]; then echo "Guarde pelo menos 2 versões."; exit 1; fi
+          # da mais nova para a mais velha pela data da release (o nome só tem o dia do commit)
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
+            -q "[.[] | select(.tagName | startswith(\"$PREFIX\"))] | sort_by(.createdAt) | reverse | .[].tagName" |
+          tail -n +$((KEEP + 1)) |
+          while read -r old; do
+            echo "Apagando $old"
+            gh release delete "$old" -R "$GITHUB_REPOSITORY" --cleanup-tag -y
+          done

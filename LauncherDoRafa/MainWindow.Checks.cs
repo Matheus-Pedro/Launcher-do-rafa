@@ -41,7 +41,7 @@ public partial class MainWindow
         _pcItems.Where(i => i.Level == PcItem.Bad && !_settings.PcCheckIgnored.Contains(PcIgnoreKey(i.Code))).ToList();
 
     /// <summary>A pasta onde o port escolhido grava (shaders, saves): é o disco que precisa de espaço.</summary>
-    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamdLike ? VamdDir : IsMandy ? Mandy.Home : IsJaxeNv ? JaxeNvidia.Home : IsScarlett ? Scarlett.Home : IsOldWolf ? OldWolf.Home : IsSandBar ? SandBar.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
+    private string? PortDataDir() => IsAmd ? XenDir : IsCoolFox ? CoolFox.Home : IsFoxhound ? Foxhound.Home : IsVamdLike ? VamdDir : IsMandy ? Mandy.Home : IsJaxeNv ? JaxeNvidia.Home : IsScarlett ? Scarlett.Home : IsOldWolf ? OldWolf.Home : IsSandBar ? SandBar.Home : IsMiniVi ? MiniVi.Home : IsTuring ? Turing.Home : IsReVictory ? ReVictory.Home : IsLeila ? Leila.Home : IsWhiplash ? Whiplash.Home(PortKey) : IsXmem ? Xmem.Root : IsSixmoon ? Sixmoon.Home : IsDonnie ? Donnie.Home : IsDarner ? Darner.Home : VictorySettings.Home;
 
     /// <summary>RAM e memória da placa de quem joga bem cada port (do servidor; uma vez por port nesta abertura).</summary>
     private readonly Dictionary<string, (double? RamLow, double? RamMid, double? VramLow, double? VramMid, int Pcs)?> _requirements = new();
@@ -77,10 +77,13 @@ public partial class MainWindow
         var lowVram = vram is { } b && r.VramLow is { } lb && b < lb;
         string Gb(double? v) => v is { } x ? x.ToString("0", Tr.Culture) : "?";
         var name = PortName(port);
+        // numa RTX 20 de até 6 GB com até 24 GB de RAM: só uma frase lembrando que o Turing é feito para esse PC
+        var turingHint = lowVram && port != Turing.Key && Turing.LowSpecPc && FrameGenCard.RtxSeries(GpuName()) == 20
+            ? " " + Tr.T("O Turing (na lista de ports) é feito para PCs assim: RTX 20, placa de 6 GB e 16 GB de RAM.") : "";
         if (lowRam || lowVram)
             return new PcItem("req", PcItem.Warn, Tr.T("Abaixo de quem joga bem este port"),
                 Tr.F("3 de cada 4 PCs que jogam bem o {0} têm {1} GB de RAM ou mais e {2} GB na placa ou mais. O seu: {3} GB de RAM e {4} GB na placa. Pode rodar, mas com mais quedas: o preset mais leve ajuda.",
-                     name, Gb(r.RamLow), Gb(r.VramLow), Gb(ram), Gb(vram)),
+                     name, Gb(r.RamLow), Gb(r.VramLow), Gb(ram), Gb(vram)) + turingHint,
                 LightPreset is not null ? FixAction.PresetPerformance : FixAction.None,
                 LightPreset is { } lp ? Tr.F("USAR O PRESET {0}", Tr.T(lp.Name).ToUpper(Tr.Culture)) : "");
         return new PcItem("req", PcItem.Ok, Tr.T("Parecido com quem joga bem este port"),
@@ -200,7 +203,7 @@ public partial class MainWindow
     /// <summary>
     /// Pergunta ao servidor (/recomenda) como estão as versões do port escolhido e qual configuração rende mais na
     /// placa. Versão instalada com 30% ou mais de quedas (10 partidas ou mais) e outra com no máximo metade disso: avisa
-    /// lá em cima, com o botão que troca. Sem servidor: nada.
+    /// lá em cima, com o botão que troca (menos no Donnie, o nosso port). Sem servidor: nada.
     /// </summary>
     private async Task LoadRecommendAsync()
     {
@@ -218,14 +221,20 @@ public partial class MainWindow
                 .ToList();
             var best = root.TryGetProperty("best_version", out var b) ? b.GetString() : null;
             _modVersion = null;
-            if (root.TryGetProperty("mod_best_version", out var mb) && mb.GetString() is { Length: > 0 } modBest
+            if (port is not (Donnie.Key or Donnie.AmdKey) // no Donnie, nenhum aviso puxa para versão antiga (ver abaixo)
+                && root.TryGetProperty("mod_best_version", out var mb) && mb.GetString() is { Length: > 0 } modBest
                 && versions.FirstOrDefault(v => v.Version == modBest) is { Sessions: > 0 } mbv)
             {
                 var cur = versions.FirstOrDefault(v => v.Version == Installed?.Tag);
                 _modVersion = new ModVersionAdvice(port, modBest, mbv.Rate, mbv.Sessions, cur.Rate, cur.Sessions);
             }
             _versionAdvice = null;
-            if (Installed?.Tag is { Length: > 0 } mine && best is not null && best != mine
+            // No Donnie (NVIDIA e AMD), o nosso port, nunca: a versão nova precisa de gente jogando para o painel dizer
+            // como ela está, e o aviso mandava todo mundo para uma antiga. E a conta engana nele: até a 0.1.5 a queda
+            // não ia para o log da partida, então as versões de antes "caem" menos só por não contarem (a v0.1.1 com
+            // 6% contra 31% da v0.2.0, em 04/12/2026). VERSÕES continua aí para quem quiser voltar.
+            if (port is not (Donnie.Key or Donnie.AmdKey)
+                && Installed?.Tag is { Length: > 0 } mine && best is not null && best != mine
                 && versions.FirstOrDefault(v => v.Version == mine) is { Sessions: >= 10 } bad && bad.Rate >= 0.30
                 && versions.FirstOrDefault(v => v.Version == best) is { } good && good.Rate <= bad.Rate / 2
                 && !_settings.AdviceDismissed.Contains($"{port}|{mine}"))
@@ -329,7 +338,10 @@ public partial class MainWindow
             case FixAction.VirtualMemory:
                 // Opções de desempenho do Windows: aba Avançado → Memória virtual → Alterar
                 StartTool("SystemPropertiesPerformance.exe");
-                SetStatus(T("Na janela que abriu: aba Avançado → Memória virtual → Alterar → \"Gerenciar automaticamente\". Depois reinicie o PC."), Yellow);
+                SetStatus(IsTuring
+                    // o README do Turing: fixa em 32 GB ou mais, no SSD mais rápido (num HD, 0,05 fps)
+                    ? T("Na janela que abriu: aba Avançado → Memória virtual → Alterar → desmarque \"Gerenciar automaticamente\", escolha o SSD mais rápido, \"Tamanho personalizado\" com 32768 no inicial e no máximo → Definir. Depois reinicie o PC.")
+                    : T("Na janela que abriu: aba Avançado → Memória virtual → Alterar → \"Gerenciar automaticamente\". Depois reinicie o PC."), Yellow);
                 break;
             case FixAction.Hags:
                 StartTool("ms-settings:display-advancedgraphics");
@@ -404,7 +416,7 @@ public partial class MainWindow
     private void FixSceneSize()
     {
         var file = IsSixmoon ? SixmoonSettings.FilePath : IsDonnie ? DonnieSettings.FilePath : IsDarner ? DarnerSettings.FilePath
-            : IsLeila ? System.IO.Path.Combine(Leila.VictoryHome, "victory-settings.txt") : IsVictory ? VictorySettings.FilePath : null;
+            : IsLeila ? (File.Exists(System.IO.Path.Combine(Leila.VictoryHome, "leila-settings.txt")) ? System.IO.Path.Combine(Leila.VictoryHome, "leila-settings.txt") : System.IO.Path.Combine(Leila.VictoryHome, "victory-settings.txt")) : IsMiniVi ? MiniVi.SettingsFilePath : IsTuring ? Turing.SettingsFilePath : IsVictory ? VictorySettings.FilePath : null;
         var changed = false;
         try
         {

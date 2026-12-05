@@ -91,6 +91,8 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledReVictory { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledOldWolf { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledSandBar { get; set; } = new();
+    public Dictionary<string, InstallRecord> InstalledMiniVi { get; set; } = new();
+    public Dictionary<string, InstallRecord> InstalledTuring { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledLeila { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledXmem { get; set; } = new();
     public Dictionary<string, InstallRecord> InstalledWhipAmd { get; set; } = new();
@@ -106,6 +108,8 @@ public sealed class Settings
 
     /// <summary>Opções do Old Wolf escolhidas na ⚙ (OW_*, viram as VICTORY_* da partida; vazio = o padrão dele).</summary>
     public Dictionary<string, string> OldWolfOptions { get; set; } = new();
+    /// <summary>As duas opções do Turing que são só do launcher (TURING_*: os ajustes de 6 GB e os gráficos do jogo; vazio = automático).</summary>
+    public Dictionary<string, string> TuringOptions { get; set; } = new();
     /// <summary>Opções do Leila escolhidas na ⚙ (LEILA_*, viram as VICTORY_* e o settings.xml da partida; vazio = o padrão dele).</summary>
     public Dictionary<string, string> LeilaOptions { get; set; } = new();
     /// <summary>Opções do ScarlettPort escolhidas na ⚙ (SCARLETT_*, viram parâmetros do "play" da engine; vazio = o padrão).</summary>
@@ -127,6 +131,13 @@ public sealed class Settings
     public Dictionary<string, string> XenOptions { get; set; } = new();
     /// <summary>Já perguntamos sobre os atalhos (área de trabalho / Menu Iniciar)? Pergunta uma vez só.</summary>
     public bool ShortcutsAsked { get; set; }
+    /// <summary>VIctory AMD: já voltou a imagem de antes da v2026.12.03 uma vez (VamdSettings.RestoreLook).</summary>
+    public bool VamdLookRestored { get; set; }
+    /// <summary>
+    /// Vídeos dos ports: o id do último Pix de R$ 1 gerado em cada port, até o vídeo chegar no servidor. Se a pessoa paga
+    /// e o envio falha (ou o launcher fecha antes), o próximo envio confere esse Pix e usa ele, sem cobrar outro.
+    /// </summary>
+    public Dictionary<string, string> VideoPix { get; set; } = new();
     /// <summary>Mostra a introdução animada ao abrir.</summary>
     public bool IntroEnabled { get; set; } = true;
     /// <summary>Última versão do launcher aberta (para mostrar "O QUE MUDOU" uma vez a cada versão nova).</summary>
@@ -319,7 +330,7 @@ public sealed class Settings
 
     /// <summary>Os instalados de cada port: "amd", "sixmoon" ou o Victory (qualquer outro).</summary>
     private Dictionary<string, InstallRecord> InstalledOf(string port) =>
-        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, Donnie.AmdKey => InstalledDonnieAmd, Darner.Key => InstalledDarner, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, JaxeNvidia.Key => InstalledJaxeNv, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, OldWolf.Key => InstalledOldWolf, SandBar.Key => InstalledSandBar, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
+        port switch { "amd" => InstalledAmd, "sixmoon" => InstalledSixmoon, Donnie.Key => InstalledDonnie, Donnie.AmdKey => InstalledDonnieAmd, Darner.Key => InstalledDarner, "coolfox" => InstalledCoolFox, "foxhound" => InstalledFoxhound, "vamd" => InstalledVamd, "mandy" => InstalledMandy, JaxeNvidia.Key => InstalledJaxeNv, "scarlett" => InstalledScarlett, "revictory" => InstalledReVictory, OldWolf.Key => InstalledOldWolf, SandBar.Key => InstalledSandBar, MiniVi.Key => InstalledMiniVi, Turing.Key => InstalledTuring, Leila.Key => InstalledLeila, "xmem" => InstalledXmem, Whiplash.AmdKey => InstalledWhipAmd, Whiplash.NvidiaKey => InstalledWhipNv, _ => Installed };
 
     public InstallRecord? InstalledFor(string path, string port) =>
         string.IsNullOrWhiteSpace(path) ? null : InstalledOf(port).GetValueOrDefault(Key(path));

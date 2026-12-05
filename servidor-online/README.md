@@ -19,6 +19,19 @@ sai sozinho quando o jogo fecha.
 O servidor é um arquivo só (`online.py`), só com o Python 3, sem banco de dados: tudo fica na memória. Reiniciou,
 em segundos a conta volta sozinha (os launchers reconectam).
 
+## Mapa ao vivo (aba MAPA AO VIVO do painel)
+
+De onde estão as pessoas com o launcher aberto agora: um mapa-múndi com os países pintados pela quantidade de gente
+online, as cidades como bolinhas (laranja = jogando) e as listas de países e cidades. Atualiza a cada 10 segundos.
+
+- A localização sai do IP que o `/ping` já traz, numa base que fica no próprio servidor: a **DB-IP IP to City Lite**
+  (db-ip.com, licença CC BY 4.0, o crédito aparece no painel). Nenhum IP vai para outro serviço nem é gravado.
+- O painel recebe só contas: por país, e por cidade só quando ela tem 3 PCs ou mais.
+- Na primeira vez, o servidor baixa a base sozinho (~60 MB, vira ~125 MB em `DATA_DIR/geo`, no volume) e troca pela
+  do mês novo quando ela sai. Até lá o mapa diz que está preparando. Nada para configurar.
+- O desenho do mapa é o `mundo.json` (Natural Earth 1:110m, domínio público), servido em `/painel/mundo.json`.
+- `GET /api/mapa[?port=]` (com a senha ou a chave só de leitura) devolve o mesmo em JSON.
+
 ## Whiplash (aba WHIPLASH do painel)
 
 O time do Whiplash publica cada build só como código-fonte, num torrent. Na aba **WHIPLASH**: cole o magnet da build
@@ -27,7 +40,7 @@ dispara o workflow **Compilar o Whiplash**, que baixa pelo torrent conferindo pe
 publica `whiplash-amd-v<versão>` e `whiplash-nvidia-v<versão>` com o código-fonte e o `.torrent` (o backup: o
 `backup-versoes.ps1` guarda essas releases no seu PC, e o `restaurar-versoes.ps1` publica de novo num repositório
 novo). A aba mostra as compilações e as versões publicadas. Não dispara se já tem uma rodando, nem uma versão já
-publicada (a não ser marcando "compilar de novo"). Precisa do `GITHUB_TOKEN` (o mesmo do mandy, Actions: leitura e escrita).
+publicada (a não ser marcando "compilar de novo"). Precisa do `GITHUB_TOKEN` (o mesmo do vigia dos ports, Actions: leitura e escrita).
 
 ## Reports (REPORTAR UM PROBLEMA, com prints)
 
@@ -94,8 +107,9 @@ No app `online`:
      para o Claude analisar os reports sem a senha do painel. Sem ela (ou mais curta que 16), fica desligada.
    - (recomendado) `GITHUB_TOKEN` = um token **fine-grained** do GitHub só para o repositório Launcher-do-rafa, com a
      permissão **Actions: Read and write** (GitHub → Settings → Developer settings → Fine-grained tokens). Com ele:
-     as estrelas nunca batem no limite do GitHub e o servidor confere a cada 20 minutos se o mandy tem commit novo e,
-     se tiver, dispara a compilação (o agendamento do próprio GitHub atrasa e pula horários). Sem ele, só o agendamento.
+     as estrelas nunca batem no limite do GitHub e o vigia dos ports (`WATCH_WORKFLOWS` no online.py) faz cada workflow
+     de backup e de compilação rodar no prazo dele (quase todos de hora em hora): o agendamento do próprio GitHub pula
+     a maior parte dos horários. Cada workflow só publica se tem versão nova. Sem ele, só o agendamento.
    - (opcional) Vídeos dos ports (`videos.py`, aba VÍDEOS do painel). Os padrões já servem: `VIDEO_MAX_MB` (300),
      `VIDEO_MAX_APPROVED` (3 por port), `VIDEO_MAX_PENDING` (10 esperando aprovação, somando todos os ports),
      `VIDEO_REPLACE_DAYS` (0 = troca o vídeo quando quiser; ex.: 2 = só a cada 2 dias) e `VIDEO_PIX` (1 = Pix de R$ 1 por envio, com o `MP_ACCESS_TOKEN`; 0 = sem Pix). Os

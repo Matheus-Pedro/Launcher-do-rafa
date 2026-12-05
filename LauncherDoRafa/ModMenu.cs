@@ -75,7 +75,13 @@ public static class ModMenu
     /// SandBar (04/12/2026): o victory.exe que o build-sandbar.yml compila vem do mesmo VIctory (o código dele importa o
     /// D3DCompile do d3dcompiler_47.dll e carrega o jogo como "victory-image-..."; conferido no código da v0.3.1). O "play"
     /// dele só apaga as VICTORY_* do ambiente, então a LAUNCHERDORAFA_MODS chega.
-    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key, "revictory", OldWolf.Key, SandBar.Key];
+    /// MiniVI (04/12/2026): o MiniVI.exe que o build-minivi.yml compila é o mesmo VIctory com outro nome (o código da
+    /// v2026.12.04.10 importa o D3DCompile do d3dcompiler_47.dll, que a lista de importações do workflow deles permite, e
+    /// carrega o jogo como "victory-image-..." pelo LoadLibraryExW). O "play" dele só apaga as VICTORY_*.
+    /// Turing (04/12/2026): o victory.exe que o build-turing.yml compila é o VIctory NVIDIA mantido em dia com o de cima (o
+    /// código do commit a077160 importa o D3DCompile do d3dcompiler_47.dll e carrega o jogo como "victory-image-..."). O
+    /// "play" dele só apaga as VICTORY_*.
+    public static readonly string[] Ports = ["nvidia", "amd", "sixmoon", Donnie.Key, Donnie.AmdKey, Darner.Key, "coolfox", "foxhound", "vamd", "mandy", JaxeNvidia.Key, "scarlett", Whiplash.AmdKey, Whiplash.NvidiaKey, Leila.Key, "revictory", OldWolf.Key, SandBar.Key, MiniVi.Key, Turing.Key];
 
     public static bool Supported(string port) => Ports.Contains(port);
 
@@ -97,10 +103,12 @@ public static class ModMenu
         JaxeNvidia.Key => ExeDir(JaxeNvidia.ExeDir(JaxeNvidia.Dir(game)), JaxeNvidia.ExeName),        // target\diag\jaxe.exe (-Build diag)
         "scarlett" => ExeDir(Path.Combine(game, Scarlett.Folder), Scarlett.RuntimeExe),              // runtime\ScarlettPort-Runtime.exe
         Whiplash.AmdKey or Whiplash.NvidiaKey => ExeDir(Path.Combine(game, Whiplash.Folder(port)), Whiplash.ExeName(port)), // o .exe do Whiplash
-        Leila.Key => ExeDir(Path.Combine(game, Leila.Folder), Leila.ExeName),                            // o victory.exe do Leila
+        Leila.Key => Leila.Exe(game, null) is { } leilaExe ? Path.GetDirectoryName(leilaExe) : Path.Combine(game, Leila.Folder), // o leila.exe (v2) ou o victory.exe (v1)
         "revictory" => ExeDir(Path.Combine(game, ReVictory.Folder), ReVictory.ExeName),                  // o victory.exe compilado pelo launcher
         OldWolf.Key => ExeDir(Path.Combine(game, OldWolf.Folder), OldWolf.ExeName),                      // o victory.exe compilado pelo launcher
         SandBar.Key => ExeDir(Path.Combine(game, SandBar.Folder), SandBar.ExeName),                      // o victory.exe compilado pelo launcher
+        MiniVi.Key => ExeDir(Path.Combine(game, MiniVi.Folder), MiniVi.ExeName),                         // o MiniVI.exe compilado pelo launcher
+        Turing.Key => ExeDir(Path.Combine(game, Turing.Folder), Turing.ExeName),                         // o victory.exe compilado pelo launcher
         _ => null,
     };
 

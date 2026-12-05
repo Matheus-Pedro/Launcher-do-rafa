@@ -99,6 +99,28 @@ public static class VictoryAmd
     public static string CacheDir(string dir) => Path.Combine(dir, "cache");
     public static string LogDir(string dir) => Path.Combine(dir, "logs");
 
+    /// <summary>
+    /// A queda que o jaxe gravou nesta partida no crashes.log dele (data\&lt;id do jogo&gt;\crashes.log), ou null. O jaxe
+    /// (VIctory AMD) escreve a exceção só ali e na saída de erros, nunca no log da partida (logs\run-*.log), e o launcher
+    /// contava essas partidas como "ok"; o Donnie AMD, desde a 0.1.6, escreve também no log da partida. Lendo os dois
+    /// arquivos, os dois ports passam a ser medidos do mesmo jeito. O arquivo só recebe quedas e vai sendo acrescentado:
+    /// mexido desde o começo da partida, a última queda nele é desta partida.
+    /// </summary>
+    public static (string Line, string File)? CrashSince(string dir, DateTime since)
+    {
+        try
+        {
+            var data = DataDir(dir);
+            if (!Directory.Exists(data)) return null;
+            var log = new DirectoryInfo(data).EnumerateDirectories()
+                .Select(d => new FileInfo(Path.Combine(d.FullName, "crashes.log")))
+                .Where(f => f.Exists && f.LastWriteTime >= since.AddSeconds(-5))
+                .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+            return log is not null && ErrorReports.CrashLine(log.FullName) is { } line ? (line, log.FullName) : null;
+        }
+        catch { return null; }
+    }
+
     /// <summary>O arquivo de opções para ler: o jaxe.ini; no jaxe ainda sem ele, o victory.ini (que o jaxe.ps1 copia).</summary>
     private static string IniPath(string dir)
     {

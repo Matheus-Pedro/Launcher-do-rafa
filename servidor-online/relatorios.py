@@ -30,9 +30,9 @@ DISCORD_ALERTS_WEBHOOK = os.environ.get("DISCORD_ALERTS_WEBHOOK", "")
 LOGS_PER_ERROR = 5                                   # logs de exemplo guardados por tipo de erro (os mais novos)
 MAX_LOG = 600_000                                    # bytes de log aceitos por relatório
 KEEP_DAYS = 120                                      # depois disso, o detalhe sai (a conta do tipo de erro fica)
-PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "sandbar", "leila", "whipamd", "whipnv", "xmem"}
+PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "sandbar", "minivi", "turing", "leila", "whipamd", "whipnv", "xmem"}
 PORT_NAMES = {"nvidia": "Victory NVIDIA", "amd": "RAZDA4A XEN", "sixmoon": "sixmoon", "donnie": "Donnie", "donnieamd": "Donnie AMD", "darner": "Darner", "coolfox": "cool_fox", "foxhound": "foxhound",
-              "vamd": "VIctory AMD", "mandy": "mandy", "jaxenv": "jaxe NVIDIA", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "oldwolf": "Old Wolf", "sandbar": "SandBar", "leila": "Leila", "whipamd": "Whiplash AMD", "whipnv": "Whiplash NVIDIA", "xmem": "VIctory xmem"}
+              "vamd": "VIctory AMD", "mandy": "mandy", "jaxenv": "jaxe NVIDIA", "scarlett": "ScarlettPort", "revictory": "ReVIctory", "oldwolf": "Old Wolf", "sandbar": "SandBar", "minivi": "MiniVI", "turing": "Turing", "leila": "Leila", "whipamd": "Whiplash AMD", "whipnv": "Whiplash NVIDIA", "xmem": "VIctory xmem"}
 RESULTS = {"ok", "caiu", "nao_abriu"}
 # O FPS só conta de partidas com pelo menos 45 leituras "em jogo" (3 minutos jogando de verdade: janela do jogo na
 # frente, a pessoa mexendo, o mundo na tela). Menos que isso, a partida ainda pegava menu e compilação de shaders.
@@ -70,6 +70,8 @@ def db():
                 ts REAL, pc TEXT, port TEXT, version TEXT, launcher TEXT, gpu TEXT, gpu_key TEXT, vram REAL, ram REAL,
                 cpu TEXT, os TEXT, result TEXT, minutes REAL, fps_avg REAL, fps_low REAL, known TEXT);
             CREATE INDEX IF NOT EXISTS sessions_gpu ON sessions(gpu_key, port, ts);
+            -- o /recomenda e o painel procuram por port e data (sem esse índice, cada um lia a tabela inteira)
+            CREATE INDEX IF NOT EXISTS sessions_port ON sessions(port, ts);
         """)
         # coluna nova (as configurações da partida): bancos criados antes dela ganham agora
         have = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
@@ -497,6 +499,10 @@ MAIN_SETTINGS = {
     "oldwolf": [("OW_OUTPUT", "janela"), ("OW_SUN", "sombras do sol"), ("OW_CUTS", "cortes"), ("OW_SOUND", "som")],
     "sandbar": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_RES", "resolução"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_RT", "RT"),
                 ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_CARD_POOLS", "ReBAR")],
+    "minivi": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_RES", "resolução"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_RT", "RT"),
+               ("VICTORY_MENU_FRAMEGEN", "FG")],
+    "turing": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_MENU_FPS", "FPS"),
+               ("TURING_LOWSPEC", "ajustes 6 GB"), ("VICTORY_MENU_FACES", "rostos")],
     "leila": [("LEILA_PRESET", "qualidade"), ("LEILA_CONSOLE", "console"), ("LEILA_DLSS", "DLSS"), ("LEILA_FRAMEGEN", "FG"), ("LEILA_RT", "RT")],
     "whipamd": [("WA_MODE", "modo"), ("WA_RT", "RT"), ("WA_RES", "resolução"), ("WA_CONSOLE", "Series S"), ("WA_FSR", "FSR 4K")],
     "whipnv": [("VICTORY_MENU_CONSOLE", "console"), ("VICTORY_MENU_DLSS", "DLSS"), ("VICTORY_MENU_FRAMEGEN", "FG"), ("VICTORY_MENU_FPS", "FPS")],
@@ -682,6 +688,13 @@ def _fail_upper(failed, sessions, z=1.96):
 MOD_PORTS = PORTS - {"xmem"}  # os ports com mod menu: todos menos o xmem (Linux); ReVIctory e Old Wolf desde 04/12
 
 
+REC_CACHE_S = 120          # o /recomenda muda devagar (14 dias de partidas): 2 minutos de cache
+_rec_cache = {}            # (port, placa, dias) -> (quando, resposta)
+_health_cache = {}         # (port, dias) -> (quando, (versões, PCs, mais estável, mais estável com mod menu))
+_rec_locks = {}
+_rec_locks_lock = threading.Lock()
+
+
 def recommend(gpu, port, days=14):
     """
     Público (o launcher mostra e aplica): para um port, a saúde de cada versão (todas as placas: quedas e "não abriu"
@@ -693,8 +706,31 @@ def recommend(gpu, port, days=14):
     mod menu ligando em 2 partidas longas ou mais, a escolha fica só entre essas.
     """
     port = port_of(port)
-    since = time.time() - days * 86400
     key = gpu_key(gpu)
+    ck = (port, key, days)
+    now = time.time()
+    hit = _rec_cache.get(ck)
+    if hit and now - hit[0] < REC_CACHE_S:
+        return hit[1]
+    with _rec_locks_lock:
+        plock = _rec_locks.setdefault(port, threading.Lock())
+    with plock:  # muitos launchers abrindo ao mesmo tempo: um calcula, os outros esperam e pegam o cache
+        hit = _rec_cache.get(ck)
+        if hit and time.time() - hit[0] < REC_CACHE_S:
+            return hit[1]
+        out = _recommend(gpu, port, key, days)
+        if len(_rec_cache) > 5000:
+            _rec_cache.clear()
+        _rec_cache[ck] = (time.time(), out)
+        return out
+
+
+def _port_health(port, days):
+    """A parte do /recomenda que não depende da placa (a saúde de cada versão), guardada REC_CACHE_S por port."""
+    hit = _health_cache.get((port, days))
+    if hit and time.time() - hit[0] < REC_CACHE_S:
+        return hit[1]
+    since = time.time() - days * 86400
     with _db_lock:
         c = db()
         vers = [dict(r) for r in c.execute("""
@@ -703,8 +739,6 @@ def recommend(gpu, port, days=14):
             FROM sessions WHERE port=? AND ts>=? AND version != '' GROUP BY version""", (port, since))]
         pcs_total = c.execute("SELECT COUNT(DISTINCT pc) FROM sessions WHERE port=? AND ts>=? AND version != ''",
                               (port, since)).fetchone()[0]
-        played = c.execute("""SELECT pc, fps_avg, fps_low, minutes, samples, active_minutes, settings FROM sessions
-                              WHERE port=? AND gpu_key=? AND ts>=? AND result IN ('ok','caiu')""", (port, key, since)).fetchall() if key else []
     for v in vers:
         v["fail_rate"] = round(v["failed"] / v["sessions"], 3) if v["sessions"] else None
         v["fail_upper"] = round(_fail_upper(v["failed"], v["sessions"]), 3)
@@ -736,6 +770,19 @@ def recommend(gpu, port, days=14):
         proven = [v for v in ok if v.get("mod", {}).get("started_long", 0) >= 2]
         pick = min(proven or ok, key=lambda v: (v["fail_upper"], -v["sessions"]), default=None)
         mod_best = pick["version"] if pick else None
+    res = (vers, pcs_total, best, mod_best)
+    _health_cache[(port, days)] = (time.time(), res)
+    return res
+
+
+def _recommend(gpu, port, key, days):
+    vers, pcs_total, best, mod_best = _port_health(port, days)
+    since = time.time() - days * 86400
+    played = []
+    if key:
+        with _db_lock:
+            played = db().execute("""SELECT pc, fps_avg, fps_low, minutes, samples, active_minutes, settings FROM sessions
+                                     WHERE gpu_key=? AND port=? AND ts>=? AND result IN ('ok','caiu')""", (key, port, since)).fetchall()
     by_cfg = {}
     for p in played:
         by_cfg.setdefault(config_label(port, p["settings"]), []).append(p)

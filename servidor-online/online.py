@@ -18,7 +18,7 @@ Só a biblioteca padrão do Python 3 (nenhum pip install). Tudo fica na memória
 volta sozinha (os launchers reconectam). Nenhum IP é guardado em disco (só na memória, para limitar quantos
 códigos cada IP pode mandar).
 
-    POST /ping    {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|donnie|donnieamd|darner|coolfox|foxhound|vamd|mandy|jaxenv|scarlett|revictory|oldwolf|sandbar|leila|whipamd|whipnv|xmem", "playing": true|false}
+    POST /ping    {"id": "<32 hex>", "port": "nvidia|amd|sixmoon|donnie|donnieamd|darner|coolfox|foxhound|vamd|mandy|jaxenv|scarlett|revictory|oldwolf|sandbar|minivi|turing|leila|whipamd|whipnv|xmem", "playing": true|false}
     POST /bye     {"id": "<32 hex>"}
     GET  /online  → {"online": 248, "playing": 97, "ports": {"nvidia": {"online": 120, "playing": 50}, ...}, "peak": 310,
                      "stars": 163}
@@ -44,11 +44,14 @@ Relatórios (relatorios.py): os erros agrupados e as partidas (funcionou ou não
     GET  /problemas?port=<port>&days=7          público: os problemas mais comuns de um port, juntos e anônimos
     GET  /api/logs?key=<ADMIN_KEY>&sig=<tipo>   os logs de exemplo de um tipo de erro
     GET  /api/boletim?key=<ADMIN_KEY>[&enviar=1] o boletim do dia de agora (com enviar=1, manda no Discord)
+    GET  /api/mapa[?port=]                       o mapa ao vivo (geo.py): online por país e por cidade (3 PCs ou mais), sem IP
+    GET  /painel/mundo.json                      o desenho do mapa-múndi do painel (Natural Earth, domínio público)
 
 Uso:  python3 online.py [--host 0.0.0.0] [--port 8787]
 """
 
 import argparse
+import datetime
 import hashlib
 import html
 import hmac
@@ -66,6 +69,7 @@ from urllib.parse import parse_qs, urlparse
 import boletim
 import doacao
 import extras
+import geo
 import reportes
 import videos
 import whiplash
@@ -79,7 +83,7 @@ MAX_STREAMS = 5_000     # teto de conexões abertas no /stream (cada uma é uma 
 MAX_BODY = 1024
 MAX_REPORT = 700_000    # um relatório de erro, com o fim do log
 REPORTS_PER_HOUR = 30   # por IP (relatórios de erro + partidas): ninguém enche o banco
-PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "sandbar", "leila", "whipamd", "whipnv", "xmem"}
+PORTS = {"nvidia", "amd", "sixmoon", "donnie", "donnieamd", "darner", "coolfox", "foxhound", "vamd", "mandy", "jaxenv", "scarlett", "revictory", "oldwolf", "sandbar", "minivi", "turing", "leila", "whipamd", "whipnv", "xmem"}
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 TRUST_PROXY = os.environ.get("TRUST_PROXY") == "1"
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "RParagon/Launcher-do-rafa")  # de onde vêm as estrelas
@@ -88,7 +92,7 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 # (resumo, reports com prints e logs, logs de erro). Não responde, não apaga, não publica nem dispara nada. Serve para
 # um assistente (ou outra ferramenta) ler os reports sem a senha do painel. Vazio = desligada.
 READ_KEY = os.environ.get("PAINEL_LEITURA_KEY", "")
-READ_ONLY_PATHS = {"/api/resumo", "/api/logs", "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/whiplash", "/api/comparar"}  # opcional: com ele, 5000 consultas por hora em vez de 60
+READ_ONLY_PATHS = {"/api/resumo", "/api/logs", "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/whiplash", "/api/comparar", "/api/mapa"}  # opcional: com ele, 5000 consultas por hora em vez de 60
 STARS_EVERY = 120
 
 lock = threading.Lock()
@@ -180,9 +184,17 @@ def stars_loop():
         time.sleep(STARS_EVERY)
 
 
-MANDY_UPSTREAM = os.environ.get("MANDY_UPSTREAM", "ProjectLeonida/mandy")
-MANDY_EVERY = 20 * 60           # de quanto em quanto tempo confere se o mandy tem commit novo
-MANDY_WORKFLOW = "build-mandy.yml"
+# O vigia dos ports: de quantos em quantos minutos cada workflow de backup/compilação tem de ter rodado. O agendamento
+# do GitHub (cron) pula a maior parte dos horários num repositório com muitos workflows (em 04/12/2026 os backups "de
+# hora em hora" rodaram 2 ou 3 vezes no dia, e o Leila v2 ficou horas sem entrar). Cada workflow decide sozinho se tem
+# versão nova (sem nada novo, ele termina em segundos); o vigia só garante que ele rode.
+WATCH_WORKFLOWS = {
+    "backup-victory.yml": 60, "backup-vamd.yml": 60, "backup-xen.yml": 60, "backup-sixmoon.yml": 60,
+    "backup-foxhound.yml": 60, "backup-coolfox.yml": 60, "backup-scarlett.yml": 60, "backup-darner.yml": 60,
+    "build-leila.yml": 60, "build-mandy.yml": 60, "build-minivi.yml": 60, "build-oldwolf.yml": 60,
+    "build-revictory.yml": 60, "build-sandbar.yml": 60, "build-turing.yml": 360, "backup-codigo.yml": 360,
+}
+WATCH_EVERY = 10 * 60  # de quanto em quanto tempo o vigia confere
 
 
 def _gh(url, method="GET", body=None):
@@ -199,29 +211,31 @@ def _gh(url, method="GET", body=None):
 whiplash.configure(_gh, GITHUB_TOKEN, GITHUB_REPO)  # a aba WHIPLASH do painel dispara a compilação pelo mesmo token
 
 
-def mandy_loop():
+def watch_loop():
     """
-    O mandy sempre atualizado: o agendamento do GitHub (cron) atrasa e pula horários (o de 3 em 3 horas passou mais de
-    um dia sem rodar). Com GITHUB_TOKEN (fine-grained, só este repositório, permissão Actions: leitura e escrita), o
-    servidor confere a cada 20 minutos o último commit do mandy e, se ainda não tem release "mandy-...-<commit>" nem
-    compilação rodando, dispara o workflow de compilar. Sem token: não faz nada (fica só o cron do GitHub).
+    Todos os ports sempre com backup e versão nova: com GITHUB_TOKEN (fine-grained, só este repositório, permissão
+    Actions: leitura e escrita), a cada WATCH_EVERY o servidor olha a última execução de cada workflow de
+    WATCH_WORKFLOWS e, se ela começou há mais que o prazo dele e nenhuma está na fila ou rodando, dispara o workflow
+    (sem campos: o modo automático, o mesmo do agendamento). Sem token: não faz nada (fica só o cron do GitHub).
     """
     if not GITHUB_TOKEN:
         return
     time.sleep(60)
+    base = f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows"
     while True:
-        try:
-            sha = _gh(f"https://api.github.com/repos/{MANDY_UPSTREAM}/commits/main")["sha"][:7]
-            tags = [r["tag_name"] for r in _gh(f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=100")]
-            if not any(t.startswith("mandy-") and t.endswith("-" + sha) for t in tags):
-                runs = _gh(f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows/{MANDY_WORKFLOW}/runs?per_page=5")
-                busy = any(r["status"] in ("queued", "in_progress", "waiting", "pending") for r in runs.get("workflow_runs", []))
-                if not busy:
-                    _gh(f"https://api.github.com/repos/{GITHUB_REPO}/actions/workflows/{MANDY_WORKFLOW}/dispatches", "POST", {"ref": "main"})
-                    print(f"mandy: commit novo {sha}, compilação disparada", flush=True)
-        except Exception as e:
-            print(f"mandy: não deu para conferir ({e})", flush=True)
-        time.sleep(MANDY_EVERY)
+        for wf, minutes in WATCH_WORKFLOWS.items():
+            try:
+                runs = (_gh(f"{base}/{wf}/runs?per_page=3") or {}).get("workflow_runs", [])
+                if any(r["status"] in ("queued", "in_progress", "waiting", "pending", "requested") for r in runs):
+                    continue
+                last = max((datetime.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).timestamp()
+                            for r in runs), default=0)
+                if time.time() - last >= minutes * 60:
+                    _gh(f"{base}/{wf}/dispatches", "POST", {"ref": "main"})
+                    print(f"vigia: {wf} disparado (a última execução foi há mais de {minutes} min)", flush=True)
+            except Exception as e:
+                print(f"vigia: não deu para conferir {wf} ({e})", flush=True)
+        time.sleep(WATCH_EVERY)
 
 
 REACTIONS_PER_HOUR = 120  # reações no mural por IP (separado dos relatórios)
@@ -408,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, reportes.mine(parse_qs(url.query).get("uid", [""])[0]))
         elif url.path.startswith("/extras/arquivo/"):
             self.send_video(extras.file_of(url.path.rsplit("/", 1)[-1]), "application/octet-stream")
-        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/sair", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar", "/api/doacoes", "/api/comparar",
+        elif url.path in ("/painel", "/painel/app.js", "/painel/logo.png", "/painel/mundo.json", "/painel/sair", "/api/mapa", "/api/resumo", "/api/logs", "/api/boletim", "/api/mural", "/api/mural/ocultar", "/api/doacoes", "/api/comparar",
                           "/api/videos", "/api/videos/arquivo", "/api/videos/decidir", "/api/videos/remover",
                           "/api/extras", "/api/extras/remover", "/api/extras/publicar", "/api/extras/despublicar",
                           "/api/reportes", "/api/reportes/print", "/api/reportes/log", "/api/reportes/status", "/api/reportes/lido",
@@ -523,6 +537,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/painel/logo.png":
             self.send_page(200, painel_file("logo.png"), "image/png")
             return
+        if path == "/painel/mundo.json":
+            self.send_page(200, painel_file("mundo.json"), "application/json")
+            return
         if path == "/painel/sair":
             self.send_page(303, "", cookie=self.cookie("", 0), location="/painel")
             return
@@ -547,8 +564,14 @@ class Handler(BaseHTTPRequestHandler):
             days = 30
         if path == "/api/resumo":
             self.reply(200, relatorios.summary(days))
+        elif path == "/api/mapa":
+            port = q.get("port", [""])[0]
+            with lock:
+                prune(time.time())
+                people = [(v[3], v[1], v[2]) for v in seen.values() if port not in PORTS or v[1] == port]
+            self.reply(200, geo.snapshot(people))  # fora do lock: as consultas na base não seguram os pings
         elif path == "/api/mural":
-            self.reply(200, {"mensagens": doacao.mural(200, admin=True), **doacao.totals()})
+            self.reply(200, {"mensagens": doacao.mural(admin=True), **doacao.totals()})
         elif path == "/api/comparar":
             self.reply(200, relatorios.compare_versions(q.get("port", [""])[0][:20], q.get("a", [""])[0][:60], q.get("b", [""])[0][:60]))
         elif path == "/api/doacoes":
@@ -876,7 +899,8 @@ def main():
     threading.Thread(target=stars_loop, daemon=True, name="stars").start()
     threading.Thread(target=cleaner, daemon=True, name="cleaner").start()
     threading.Thread(target=boletim.loop, daemon=True, name="boletim").start()
-    threading.Thread(target=mandy_loop, daemon=True, name="mandy").start()
+    threading.Thread(target=watch_loop, daemon=True, name="vigia").start()  # backups e versões novas de todos os ports
+    threading.Thread(target=geo.loop, daemon=True, name="geo").start()  # a base de localização do mapa ao vivo
     try:
         relatorios.fix_first_chance()  # quedas contadas por engano (first-chance) voltam a ser partidas que deram certo
     except Exception as e:

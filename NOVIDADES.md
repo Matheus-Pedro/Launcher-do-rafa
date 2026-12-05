@@ -10,6 +10,31 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 ## Próxima versão
 
 - 🧠 O launcher usa bem menos RAM: parado, ele devolve ao Windows a memória que sobrou de abrir. Ele faz isso uma vez logo depois de abrir e de novo sempre que fica minimizado, escondido perto do relógio ou 1 minuto com outra janela na frente. Num PC de teste caiu de uns 400 MB para uns 75 MB, sem mudar nada na tela. A RAM livre fica para o jogo, e falta de RAM é a queda mais comum nos PCs de 16 GB.
+- Leila v2: o launcher abre a versão nova do Leila (o motor próprio dele, que agora roda também em placas AMD, com o FSR e a geração de quadros do FSR). Ganhou a qualidade gráfica Mínima. Quem está na v1 continua jogando normalmente.
+
+- Versões novas dos ports chegam mais rápido: o servidor agora garante que o backup e a compilação de cada port rodem de hora em hora (o agendamento do GitHub pulava a maioria dos horários, e foi assim que o Leila v2 demorou a aparecer). O ReVIctory passa a pegar a versão que o autor publica.
+- Vídeos dos ports: se você pagou o Pix de R$ 1 e o envio do vídeo falhou (ou o launcher fechou antes de enviar), o Pix fica guardado e o próximo envio usa ele, sem cobrar de novo, mesmo depois de reabrir o launcher.
+- 💌 O mural mostra todos os recados de quem ajudou, não só os 30 mais novos.
+
+## v3.1.10 · 04/12/2026
+
+- 🖼️ VIctory AMD com a imagem de antes. As versões novas dele mudaram dois padrões sem avisar: o detalhe do mundo passou a vir em Desempenho (prédios, árvores e chão perdem detalhe mais perto) e, no Series S, a imagem passou a sair de 540p em vez dos 720p do próprio jogo. Para quem estava no padrão, o launcher volta uma vez para Qualidade e detalhe Alto, como era. O CONFIGURAR ganhou o Detalhe do mundo, e o preset Desempenho continua com os dois em Desempenho para quem quer mais FPS.
+
+- 🩺 Quando o Donnie para logo no começo porque os arquivos .rpf do jogo estão estragados ou faltando, o launcher agora mostra isso e o que fazer, em vez de "fechou rapidinho".
+
+## v3.1.9 · 04/12/2026
+
+- 🧠 Port novo: Turing (em teste), feito para placas NVIDIA RTX 20 de 6 GB e PCs de 16 GB de RAM: o launcher já liga sozinho os ajustes que o autor mediu numa RTX 2060 e começa no Series S com DLSS Desempenho, como ele joga. Ele precisa de bastante memória virtual: 32 GB num SSD (a conferência do PC mostra como ajustar). Tem DLSS, geração de quadros do FSR 3, a correção dos rostos no CONFIGURAR e o MOD MENU (LDR Menu), como os outros. Por segurança, o launcher compila o programa a partir do código publicado por eles.
+
+## v3.1.8 · 04/12/2026
+
+- 🧩 Port novo: MiniVI (em teste), feito para placas de vídeo de 8 GB e PCs de 16 a 32 GB de RAM, NVIDIA e AMD: ele se ajusta sozinho à memória da placa, e no CONFIGURAR tem presets para placas de 8 GB e de 10 GB ou mais. Nas RTX tem DLSS e geração de quadros de 2x a 6x, e tem o menu F1 e o MOD MENU (LDR Menu), como os outros. Por segurança, o launcher compila o programa a partir do código publicado por eles, em vez de usar o que vem pronto.
+
+- 📊 VIctory AMD: as quedas agora contam nos números de compatibilidade. Ele grava a queda num arquivo à parte (crashes.log), que o launcher não lia, e muitas partidas que caíram entravam como "ok". Agora ele é medido do mesmo jeito que o Donnie AMD e os outros ports, então a porcentagem de quedas do VIctory AMD vai subir: é a medição ficando certa, não o port piorando.
+
+- 🧪 Donnie: o launcher não sugere mais trocar para uma versão antiga ("Muita gente está caindo... USAR A v0.1.1", "Mais estável", e o aviso do mod menu). A comparação enganava: até a v0.1.5 o Donnie não registrava as quedas no log da partida, então as versões antigas pareciam cair menos só porque as quedas não eram contadas. Quem quiser voltar ainda pode, em VERSÕES.
+
+- ⏳ VIctory AMD e Donnie AMD: enquanto eles preparam os shaders antes de abrir o jogo, o launcher agora mostra "Preparando antes de abrir o jogo", com a etapa e quanto falta. Antes ele dizia "O jogo está aberto" durante a preparação, que leva vários minutos depois de trocar de versão ou de driver, e muita gente fechava achando que tinha travado.
 
 ## v3.1.7 · 04/12/2026
 

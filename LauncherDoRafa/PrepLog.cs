@@ -53,7 +53,8 @@ public static class PrepLog
             if ((m = PipesAt.Match(line)).Success) return new(2, long.Parse(m.Groups[1].Value), long.Parse(m.Groups[2].Value));
             if ((m = PipesStart.Match(line)).Success) return new(2, 0, long.Parse(m.Groups[2].Value));
             if (line.StartsWith("> victory.exe warm", StringComparison.Ordinal) || line.StartsWith("Precompiling the pipelines", StringComparison.Ordinal)
-                || line.StartsWith("Precompiling every", StringComparison.Ordinal)) // o play-nvidia.ps1 do jaxe NVIDIA (o completo)
+                || line.StartsWith("Precompiling every", StringComparison.Ordinal) // o play-nvidia.ps1 do jaxe NVIDIA (o completo)
+                || line.StartsWith("Step 2/2", StringComparison.Ordinal)) // o .cmd do jaxe.ps1 / donnie.ps1 (VIctory AMD, Donnie AMD)
                 return new(2, 0, 0);
             if ((m = ShadersFile.Match(line)).Success) return new(1, long.Parse(m.Groups[2].Value), 100);
             if ((m = ShadersAt.Match(line)).Success)
@@ -61,7 +62,8 @@ public static class PrepLog
                 var done = long.Parse(m.Groups[1].Value);
                 return new(1, done, Math.Max(shaderTotalGuess, done));
             }
-            if (line.StartsWith("> victory.exe shaders", StringComparison.Ordinal) || line.StartsWith("Precompiling shaders", StringComparison.Ordinal))
+            if (line.StartsWith("> victory.exe shaders", StringComparison.Ordinal) || line.StartsWith("Precompiling shaders", StringComparison.Ordinal)
+                || line.StartsWith("Step 1/2", StringComparison.Ordinal))
                 return new(1, 0, 0);
         }
         return null;
