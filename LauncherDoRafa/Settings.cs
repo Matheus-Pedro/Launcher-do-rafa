@@ -118,6 +118,8 @@ public sealed class Settings
     public int LarpHeapApplied { get; set; }
     /// <summary>O shader heap que o usuário recusou no pedido do Windows: não pergunta de novo até a opção mudar.</summary>
     public int LarpHeapDeclined { get; set; }
+    /// <summary>Uma partida do larp NVIDIA caiu sem memória: o automático passa a abrir sem o shader de sombra pesado.</summary>
+    public bool LarpShadowOom { get; set; }
     /// <summary>As duas opções do Turing que são só do launcher (TURING_*: os ajustes de 6 GB e os gráficos do jogo; vazio = automático).</summary>
     public Dictionary<string, string> TuringOptions { get; set; } = new();
     /// <summary>Opções do Leila escolhidas na ⚙ (LEILA_*, viram as VICTORY_* e o settings.xml da partida; vazio = o padrão dele).</summary>

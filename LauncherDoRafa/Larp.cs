@@ -179,6 +179,72 @@ public sealed class LarpPort
     /// O shader heap que o JOGAR deve deixar no driver da NVIDIA: 2048 MB nas placas de 12 GB ou mais e 1024 nas outras
     /// (o docs/nv-profile.md deles), o escolhido, ou null (não mexer, ou o port de AMD, ou uma placa que não é NVIDIA).
     /// </summary>
+    /// <summary>O shader substituto que enche a memória no compilador de alguns drivers da NVIDIA (issues #230 e #249 do larp).</summary>
+    public const string HeavyShadowShader = "191ecaed66eea3b1";
+
+    /// <summary>
+    /// Abrir sem o shader de sombra substituto? Só no larp NVIDIA. "on" = sempre com ele, "off" = sem; no automático,
+    /// sem ele nos drivers da NVIDIA antes do 621 (o 616 enche a memória; o 621.47 monta tudo) ou depois de uma partida
+    /// que caiu sem memória (<paramref name="crashedOom"/>).
+    /// </summary>
+    public bool SkipHeavyShadow(IReadOnlyDictionary<string, string> o, bool crashedOom) =>
+        Nvidia && o.GetValueOrDefault("LP_SOMBRA", "") switch
+        {
+            "on" => false,
+            "off" => true,
+            _ => crashedOom || NvidiaDriver() is { } v && v < 621.00,
+        };
+
+    /// <summary>
+    /// A versão do driver da NVIDIA como a NVIDIA escreve (621.47), das 5 últimas casas da do Windows (32.0.16.2147).
+    /// null = sem NVIDIA ou não deu para ler.
+    /// </summary>
+    public static double? NvidiaDriver()
+    {
+        foreach (var card in GpuInfo.Current.Split(" | "))
+        {
+            if (!card.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)) continue;
+            var m = System.Text.RegularExpressions.Regex.Match(card, @"\b\d+\.\d+\.(\d+)\.(\d+)\s*$");
+            if (!m.Success) continue;
+            var digits = m.Groups[1].Value + m.Groups[2].Value.PadLeft(4, '0');
+            if (digits.Length < 5) continue;
+            digits = digits[^5..];
+            return int.Parse(digits[..3]) + int.Parse(digits[3..]) / 100.0;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Uma cópia da pasta shader-replace do pacote sem o shader de sombra pesado, em %LOCALAPPDATA%\larp (fora do
+    /// pacote: o pacote fica igual ao deles). O larp lê dela pelo LARP_SHADER_REPLACE. Atualiza a cópia quando o
+    /// pacote muda. null = o pacote não tem a pasta (aí não há o que tirar).
+    /// </summary>
+    public string? ShadowlessReplaceDir(string exe)
+    {
+        var src = Path.Combine(Path.GetDirectoryName(exe)!, "shader-replace");
+        if (!Directory.Exists(src)) return null;
+        var dst = Path.Combine(Home, "shader-replace-sem-sombra");
+        Directory.CreateDirectory(dst);
+        var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in Directory.EnumerateFiles(src))
+        {
+            var name = Path.GetFileName(f);
+            if (name.StartsWith(HeavyShadowShader, StringComparison.OrdinalIgnoreCase)) continue;
+            wanted.Add(name);
+            var to = Path.Combine(dst, name);
+            var a = new FileInfo(f);
+            var b = new FileInfo(to);
+            if (!b.Exists || b.Length != a.Length || b.LastWriteTimeUtc != a.LastWriteTimeUtc)
+            {
+                File.Copy(f, to, overwrite: true);
+                File.SetLastWriteTimeUtc(to, a.LastWriteTimeUtc);
+            }
+        }
+        foreach (var f in Directory.EnumerateFiles(dst))
+            if (!wanted.Contains(Path.GetFileName(f))) File.Delete(f); // de uma versão anterior do pacote
+        return dst;
+    }
+
     public int? HeapWanted(IReadOnlyDictionary<string, string> o)
     {
         if (!Nvidia || !GpuInfo.Current.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)) return null;
@@ -232,6 +298,10 @@ public static class Larp
     public static readonly LarpPort NvidiaPort = new() { Key = Key, Folder = "larp", Name = "larp", Nvidia = true };
     public static readonly LarpPort AmdPort = new() { Key = AmdKey, Folder = "larp-amd", Name = "larp AMD", Nvidia = false };
 
+    /// <summary>Uma Radeon RX 6000 (RDNA 2), onde o larp AMD ainda cai ao entrar no mundo (issue #4 deles, aberta na v1.1.2).</summary>
+    public static bool Rdna2(string gpu) =>
+        System.Text.RegularExpressions.Regex.IsMatch(gpu, @"\bRX\s*6[3-9]\d0\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     public static bool Is(string? key) => key is Key or AmdKey;
     public static LarpPort Of(string key) => key == AmdKey ? AmdPort : NvidiaPort;
 
@@ -257,6 +327,8 @@ public static class Larp
         .. Common("Automático (pela placa)"),
         new("LP_HEAP", "Shader heap do driver", "Um ajuste do driver da NVIDIA (o perfil \"Larp (shader heap)\") que evita o travamento 0x887A0005 (device lost). Ao clicar em JOGAR, o Windows pede permissão de administrador uma vez para o larp gravar. No automático: 2048 MB nas placas de 12 GB ou mais e 1024 nas outras.",
             [("", "Automático"), ("2048", "2048 MB"), ("1024", "1024 MB"), ("off", "Não mexer no driver")], Section: "DRIVER"),
+        new("LP_SOMBRA", "Shader de sombra do larp", "O larp troca o shader das sombras do jogo por um feito à mão. Em alguns drivers da NVIDIA (os 616, e algumas RTX 5060), montar esse shader enche a memória do PC e o jogo cai (\"O Windows ficou sem memória\"; issues #230 e #249 do larp). Sem ele, o jogo usa a tradução automática das sombras. No automático: sem ele nos drivers antes do 621, ou depois de uma partida que caiu assim.",
+            [("", "Automático"), ("on", "Sempre usar"), ("off", "Não usar")], Section: "DRIVER"),
     ];
 
     public static readonly VictoryOption[] AmdOptions = Common("Automático (pela placa)");
