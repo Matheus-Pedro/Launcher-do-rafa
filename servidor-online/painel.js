@@ -18,6 +18,7 @@ const PORTS = [
   { key: "scarlett", name: "ScarlettPort", color: "var(--p-scarlett)" },
   { key: "revictory", name: "ReVIctory", color: "var(--p-revictory)" },
   { key: "oldwolf", name: "Old Wolf", color: "var(--p-oldwolf)" },
+  { key: "belobug", name: "Belobug", color: "var(--p-belobug)" },
   { key: "sandbar", name: "SandBar", color: "var(--p-sandbar)" },
   { key: "minivi", name: "MiniVI", color: "var(--p-minivi)" },
   { key: "turing", name: "Turing", color: "var(--p-turing)" },

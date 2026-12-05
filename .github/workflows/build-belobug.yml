@@ -23,8 +23,6 @@
 name: Compilar o Belobug
 
 on:
-  push: # TEMPORÁRIO: teste na branch, sai antes do merge
-    branches: [claude/belobug]
   schedule:
     - cron: '41 */6 * * *'
   workflow_dispatch:
