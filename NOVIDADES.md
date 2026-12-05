@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.17 · 05/12/2026
+
 - 🩹 larp NVIDIA: em alguns drivers da NVIDIA (os 616, e algumas RTX 5060), um shader de sombra que vem com o larp enche a memória do PC ao ser montado, e o jogo caía com "O Windows ficou sem memória" (um problema conhecido do larp). Agora o launcher abre sem esse shader nos drivers antes do 621 e depois de uma queda assim, e explica o que aconteceu. Dá para escolher em CONFIGURAR > DRIVER ("Shader de sombra do larp").
 - ⚠️ larp AMD: nas Radeon RX 6000 (RDNA 2) ele ainda fecha ao entrar no mundo (problema conhecido do larp, ainda aberto pelos autores). O launcher agora avisa isso na verificação do PC e depois da queda, e indica o VIctory AMD ou o Donnie AMD para essas placas.
 
