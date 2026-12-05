@@ -145,6 +145,7 @@ O Action **Release do launcher** ficou só como reserva, manual, e gera o `.exe`
 ### Backups dos ports
 
 - **Backup do Victory NVIDIA:** roda sozinho a cada 3 horas; cada backup leva o `victory.exe`, o código-fonte daquela versão (o Victory é GPL-3.0), um `SHA256SUMS.txt` e o link da release original.
+- **Victory NVIDIA compilado da cópia:** o repositório foi bloqueado no GitHub e a cópia congelada em 01/12/2026 está em [git.gtahub.st](https://git.gtahub.st/github/trustno1-coder--VIctory-NVIDIA) (o autor seguiu no Darner). O `build-victory-nvidia.yml` compila o `victory.exe` da `main` dessa cópia, que tem commits depois da última release deles, e guarda o repositório inteiro num `git bundle` em cada release. Sai como versão de teste (`victory-v<data>-<commit>-test`, só em VERSÕES); rodado à mão com `estavel` = 1, vira a versão padrão.
 - **Backup do cool_fox:** igual ao do sixmoon, como `coolfox-<tag>`, com o código-fonte (GPL-3.0-or-later).
 - **Backup do VIctory AMD:** a cada hora, como `vamd-<tag>`, com o código-fonte (GPL-3.0) e o link da origem.
 - **Backup do ScarlettPort:** a cada hora, como `scarlett-<tag>`, com o código-fonte (GPL) e o link da origem.

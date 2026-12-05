@@ -193,7 +193,7 @@ def stars_loop():
 WATCH_WORKFLOWS = {
     "backup-victory.yml": 60, "backup-vamd.yml": 60, "backup-xen.yml": 60, "backup-sixmoon.yml": 60,
     "backup-foxhound.yml": 60, "backup-coolfox.yml": 60, "backup-scarlett.yml": 60, "backup-darner.yml": 60,
-    "build-leila.yml": 60, "build-mandy.yml": 60, "build-minivi.yml": 60, "build-oldwolf.yml": 60, "build-belobug.yml": 360,
+    "build-leila.yml": 60, "build-mandy.yml": 60, "build-minivi.yml": 60, "build-oldwolf.yml": 60, "build-belobug.yml": 360, "build-victory-nvidia.yml": 360,
     "build-revictory.yml": 60, "build-sandbar.yml": 60, "build-turing.yml": 360, "backup-codigo.yml": 360,
 }
 WATCH_EVERY = 10 * 60  # de quanto em quanto tempo o vigia confere

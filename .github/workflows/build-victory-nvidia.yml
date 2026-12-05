@@ -1,0 +1,203 @@
+# Compila o Victory NVIDIA (VIctory-NVIDIA, de trustno1-coder) da cópia guardada do código e faz backup do repositório.
+#
+# O github.com/trustno1-coder/VIctory-NVIDIA foi bloqueado no GitHub. A cópia congelada em 01/12/2026 está no Forgejo
+# do GTA HUB: git.gtahub.st/github/trustno1-coder--VIctory-NVIDIA. O autor seguiu no Darner (que o launcher já tem).
+# As releases oficiais já estão guardadas aqui pelo backup-victory.yml ("victory-<tag>"); este workflow compila o
+# código da main da cópia, que tem commits depois da última release deles (a reforma de texturas e memória de vídeo
+# da v2026.12.01.01-test continuou).
+#
+# - O pacote é igual ao das releases deles: só o victory.exe (cargo build --locked --release -p victory, sem mudanças).
+# - Cada release leva também o código-fonte do commit e um "git bundle" com o repositório inteiro (todas as branches,
+#   tags e PRs que a cópia guardou). Para abrir: git clone victory-nvidia-repositorio.bundle victory-nvidia
+# - Por padrão a release sai como versão de teste ("victory-v<data>-<commit>-test"): aparece em VERSÕES, mas o launcher
+#   continua instalando a última release estável deles. Com "estavel" = 1, sai sem o "-test" e vira a versão padrão.
+# - O Victory NVIDIA é GPL-3.0. Nenhum arquivo do jogo.
+#
+# Segurança: o código de fora é compilado num job só de leitura; a release é publicada por outro job, do pacote pronto.
+# Roda a cada 6 horas e à mão. Se a cópia do GTA HUB estiver fora do ar, avisa e não falha.
+name: Compilar o Victory NVIDIA
+
+on:
+  schedule:
+    - cron: '53 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag ou commit do Victory NVIDIA (vazio = a main da cópia)'
+        required: false
+      estavel:
+        description: 'Publicar como versão estável, a padrão do launcher (1 = sim; vazio = versão de teste)'
+        required: false
+      forcar:
+        description: 'Compilar mesmo se essa versão já tem release (1 = sim)'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: https://git.gtahub.st/github/trustno1-coder--VIctory-NVIDIA
+  API: https://git.gtahub.st/api/v1/repos/github/trustno1-coder--VIctory-NVIDIA
+  PREFIX: victory-
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.c.outputs.sha }}
+      tag: ${{ steps.c.outputs.tag }}
+      build: ${{ steps.c.outputs.build }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_IN: ${{ inputs.ref }}
+          STABLE: ${{ inputs.estavel }}
+          FORCE: ${{ inputs.forcar }}
+        run: |
+          set -euo pipefail
+          ref="${REF_IN:-main}"
+          case "$ref" in *[!A-Za-z0-9._/-]*) echo "ref estranho: $ref"; exit 1;; esac
+          sha=""
+          if refs=$(git ls-remote "$UPSTREAM.git" 2>/dev/null); then
+            sha=$(awk -v r="$ref" '$2=="refs/heads/"r || $2=="refs/tags/"r {print $1; exit}' <<< "$refs")
+          elif [ -z "$REF_IN" ]; then
+            echo "::notice::A cópia do Victory NVIDIA no GTA HUB não respondeu. Fica para a próxima rodada."
+            echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
+          else
+            echo "A cópia do Victory NVIDIA no GTA HUB não respondeu."; exit 1
+          fi
+          if [ -z "$sha" ]; then
+            case "$ref" in
+              *[!0-9a-f]*) echo "Não achei a branch ou tag $ref."; exit 1;;
+              *) sha="$ref";;
+            esac
+          fi
+          json=$(curl -fsS -m 60 "$API/git/commits/$sha")
+          sha=$(echo "$json" | jq -r .sha)
+          case "$sha" in *[!0-9a-f]*|"") echo "commit estranho: $sha"; exit 1;; esac
+          date=$(echo "$json" | jq -r .commit.committer.date | cut -c1-10 | tr - .)
+          # um commit de uma release deles já está no backup-victory.yml: não compila de novo
+          for t in $(awk -v s="$sha" '$1==s && $2 ~ /^refs\/tags\// {sub("refs/tags/","",$2); sub(/\^\{\}$/,"",$2); print $2}' <<< "$refs"); do
+            if gh release view "$PREFIX$t" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "${FORCE:-}" != "1" ]; then
+              echo "Esse commit é a release $t deles, já guardada como $PREFIX$t."; echo "build=0" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          done
+          name="v$date-${sha:0:7}"
+          [ "${STABLE:-}" = "1" ] || name="$name-test"
+          tag="$PREFIX$name"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # a mesma versão, de teste ou estável: uma só basta (a de teste vira estável só com "estavel" = 1)
+          base="${PREFIX}v$date-${sha:0:7}"
+          if [ "${FORCE:-}" != "1" ] && { gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+               { [ "${STABLE:-}" != "1" ] && gh release view "$base" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; }; }; then
+            echo "A versão $tag já existe. Nada a compilar."
+            echo "build=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vai compilar $tag ($sha)"
+            echo "build=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  # só leitura: o código de fora roda aqui (build.rs, macros), sem o token de escrita
+  build:
+    needs: check
+    if: needs.check.outputs.build == '1'
+    runs-on: windows-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar o Victory NVIDIA
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git clone --no-checkout "$env:UPSTREAM.git" victory
+          if ($LASTEXITCODE -ne 0) { throw "não consegui baixar o Victory NVIDIA" }
+          git -C victory checkout --detach "${{ needs.check.outputs.sha }}"
+          if ($LASTEXITCODE -ne 0) { throw "commit não encontrado" }
+
+      - name: Cache do cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            victory/target
+          key: victory-nvidia-cargo-${{ hashFiles('victory/Cargo.lock', 'victory/rust-toolchain.toml') }}
+          restore-keys: victory-nvidia-cargo-
+
+      - name: Compilar (release, como o README deles)
+        shell: pwsh
+        working-directory: victory
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo build --locked --release -p victory
+          if ($LASTEXITCODE -ne 0) { throw "cargo build falhou ($LASTEXITCODE)" }
+          Copy-Item target\release\victory.exe ..\victory.exe
+          Get-Item ..\victory.exe | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victory-exe
+          path: victory.exe
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora (só git: clone, archive e bundle)
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: victory-exe
+
+      - name: Publicar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git clone -q --mirror "$UPSTREAM.git" repo.git
+          git -C repo.git archive --format=zip --prefix="VIctory-NVIDIA-${SHA:0:7}/" -o "$PWD/$TAG-source.zip" "$SHA"
+          git -C repo.git bundle create "$PWD/victory-nvidia-repositorio.bundle" --all
+          git -C repo.git bundle verify "$PWD/victory-nvidia-repositorio.bundle"
+          sha256sum victory.exe "$TAG-source.zip" victory-nvidia-repositorio.bundle > SHA256SUMS.txt
+          last=$(git -C repo.git describe --tags --abbrev=0 "$SHA" 2>/dev/null || true)
+          if [ -n "$last" ]; then
+            count=$(git -C repo.git rev-list --count "$last..$SHA")
+            changes=$(git -C repo.git log --no-merges --format='- %s' -n 12 "$last..$SHA" || true)
+            since="Desde a release $last deles: $count commits. Os mais novos:"
+          else
+            changes=$(git -C repo.git log --no-merges --format='- %s' -n 12 "$SHA" || true)
+            since="Os commits mais novos:"
+          fi
+          case "$TAG" in *-test) kind="**Versão de teste**: aparece em VERSÕES, mas o launcher continua instalando a última release estável.";; *) kind="";; esac
+          {
+            echo "## O que tem nesta versão do Victory NVIDIA"
+            echo "$since"
+            echo "$changes"
+            echo
+            [ -n "$kind" ] && { echo "$kind"; echo; }
+            echo "> **Compilado pelo Launcher do Rafa** a partir do commit \`${SHA:0:7}\` do Victory NVIDIA (trustno1-coder),"
+            echo "> da cópia em [git.gtahub.st]($UPSTREAM/commit/$SHA) (o repositório do GitHub foi bloqueado). Só o victory.exe,"
+            echo "> compilado do código deles sem mudanças (cargo build --locked --release -p victory). O Victory NVIDIA é"
+            echo "> software livre sob a GPL-3.0; o código-fonte deste commit e o repositório inteiro"
+            echo "> (victory-nvidia-repositorio.bundle) estão anexados. Nenhum arquivo do jogo está incluído."
+          } > notes.md
+          files="victory.exe $TAG-source.zip victory-nvidia-repositorio.bundle SHA256SUMS.txt"
+          pre=""; case "$TAG" in *-test) pre="--prerelease";; esac
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" $files -R "$GITHUB_REPOSITORY" $pre \
+              --title "Victory NVIDIA ${TAG#$PREFIX}" --notes-file notes.md --latest=false
+          fi
