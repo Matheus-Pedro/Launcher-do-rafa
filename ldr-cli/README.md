@@ -6,6 +6,17 @@ e agentes leem o painel, conferem uma versão antes de publicar e acompanham o q
 
 Só a biblioteca padrão do Python 3.11+: roda no Windows dos testers (`ldr.exe`, um arquivo só) e no Linux dos agentes.
 
+## Começar em 1 minuto (Windows)
+
+1. Baixe o `ldr.exe` da release [`ldr-v*`](https://github.com/RParagon/Launcher-do-rafa/releases) e abra.
+2. No menu, escolha **Colocar o LDR no Windows** (ou rode `ldr windows`). Ele copia o `ldr.exe` para
+   `%LOCALAPPDATA%\Programs\LDR`, põe essa pasta no PATH e cria **Abrir o LDR aqui** no botão direito das pastas.
+   Só no seu usuário, sem administrador; `ldr windows --desfazer` tira tudo.
+3. Na pasta do jogo: botão direito > **Abrir o LDR aqui** (no Windows 11, em "Mostrar mais opções"), ou botão
+   direito > **Abrir no Terminal** e digite `ldr`. O LDR acha o jogo pela pasta em que foi aberto.
+
+O manual de uso, com tudo isso passo a passo: [docs/manual-ldr.pdf](docs/manual-ldr.pdf).
+
 ## O caminho de uma mudança
 
 ```
@@ -79,7 +90,8 @@ sozinho.
 
 ## Para testers
 
-Baixe o `ldr.exe` da release `ldr-v*` (ou rode pelo código: `ldr.cmd`, com Python 3.11+) e:
+Baixe o `ldr.exe` da release `ldr-v*` (ou rode pelo código: `ldr.cmd`, com Python 3.11+), rode `ldr windows` uma vez
+e, na pasta do jogo (botão direito > Abrir o LDR aqui):
 
 ```bat
 ldr inicio --papel tester --instalar   :: acha o jogo (o mesmo do launcher) e a placa, instala a versão de teste
@@ -116,13 +128,13 @@ e, para ler o painel, a chave só de leitura em `LDR_PAINEL_CHAVE`:
 | `ldr forks portar dono/repo sha` | um commit de um fork pronto para trazer, com o crédito `(From dono/repo sha)`; fora do GitHub, `gtahub:dono/repo` |
 | `ldr forks gtahub [--tipo "saiu do GitHub"] [--filtro x]` | o [git.gtahub.st](https://git.gtahub.st): as cópias do que saiu do GitHub nas ondas de DMCA, forks e ports que só existem lá (marca os novos) |
 | `ldr backup verificar` | o backup completo do código de cada port (`codigo-<port>`); quem saiu do GitHub segue pela cópia do gtahub |
+| `ldr patch salvar\|checar\|aplicar\|listar` | guarda as suas mudanças no código e reaplica na versão nova (worktree novo, sem mexer no seu checkout) |
+| `ldr instalar --local <pasta>` | instala um Donnie que você compilou, lado a lado (`<versão>+local.<rótulo>`) |
+| `ldr log <arquivo>` | lê o log de uma partida: resultado, linha da queda, endereço conhecido (`docs/crash-addresses.md`), FPS |
 
 Quando um fork some do GitHub, `ldr forks status` e `novidades` passam a ler a cópia dele no gtahub sozinhos (estado
 "no gtahub"). Só leitura: o LDR nunca baixa nada de lá. Os ports derivados do VIctory sofreram DMCA: traga **ideias**
 (com crédito) e escreva o código no Donnie; não copie arquivos inteiros de um port derrubado.
-| `ldr patch salvar\|checar\|aplicar\|listar` | guarda as suas mudanças no código e reaplica na versão nova (worktree novo, sem mexer no seu checkout) |
-| `ldr instalar --local <pasta>` | instala um Donnie que você compilou, lado a lado (`<versão>+local.<rótulo>`) |
-| `ldr log <arquivo>` | lê o log de uma partida: resultado, linha da queda, endereço conhecido (`docs/crash-addresses.md`), FPS |
 
 Todo comando aceita `--json`. Código de saída: 0 ok, 1 `falhou`/`reprovar`, 2 erro de uso, 3 rede, 4 arquivo que não confere.
 

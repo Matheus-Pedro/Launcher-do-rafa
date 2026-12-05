@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from ldr import (VERSION, backup, compat, config, contexto, donnie_src, experimentos, forks, ia, instalar, jogar, logs,
+from ldr import (VERSION, backup, windows, compat, config, contexto, donnie_src, experimentos, forks, ia, instalar, jogar, logs,
                  net, painel, pastas, patch, pc, perfil, release, sistema, tela, ui)
 from ldr.util import LdrErro, cor, duracao, emitir, fmt, tabela, titulo
 
@@ -192,7 +192,17 @@ def a_jogar(cfg, a):
             exp = min(lista, key=lambda e: sum(1 for h in hist if h.get("exp") == e["id"]))["id"]
     mostrar = a.mostrar_lado or cfg.get("papel") == "dev" and a.lado is not None
     return jogar.jogar(cfg, getattr(a, "placa", None), a.versao, exp, a.lado, a.set, a.nota, a.simular, mostrar,
-                       _repo_opcional(cfg, a) if a.repo else None, a.sem_perfil)
+                       _repo_opcional(cfg, a) if a.repo else None, a.sem_perfil, a.uma)
+
+
+def a_repetir(cfg, a):
+    """A última partida de novo: a mesma versão, o mesmo experimento e lado, as mesmas chaves do --set."""
+    hs = [h for h in jogar.historico() if h.get("pedido")]
+    if not hs:
+        raise LdrErro("nenhuma partida para repetir ainda", dica="ldr jogar")
+    q = hs[-1]["pedido"]
+    return jogar.jogar(cfg, q["placa"], q["versao"], q["exp"], q["lado"], q["extras"], None, a.simular, False,
+                       None, False, a.uma)
 
 
 def a_enviar(cfg, a):
@@ -437,6 +447,10 @@ def a_forks_novidades(cfg, a):
     if a.tema:
         d["commits"] = [c for c in d["commits"] if a.tema in c["temas"]]
     return d
+
+
+def a_windows(cfg, a):
+    return windows.desfazer() if a.desfazer else windows.integrar(menu=not a.sem_menu, simular=a.simular)
 
 
 def a_forks_gtahub(cfg, a):
@@ -697,6 +711,10 @@ def construir():
     s.add_argument("--nota", type=int, choices=range(1, 6), help="a nota da partida, sem perguntar")
     s.add_argument("--simular", action="store_true", help="mostra o comando sem abrir o jogo")
     s.add_argument("--sem-perfil", action="store_true", help="joga sem o perfil deste PC (o Donnie como vem)")
+    s.add_argument("--uma", action="store_true", help="uma partida só (sem a rodada: não pergunta se reabre)")
+    s = cmd("repetir", "a última partida de novo: mesma versão, experimento, lado e chaves", a_repetir, jogar.texto)
+    s.add_argument("--simular", action="store_true", help="mostra o comando sem abrir o jogo")
+    s.add_argument("--uma", action="store_true", help="uma partida só")
     cmd("enviar", "manda as partidas de teste guardadas que ainda não foram", a_enviar, _t_kv)
     s = cmd("sessoes", "as partidas guardadas neste PC", a_sessoes, t_sessoes)
     s.add_argument("--exp")
@@ -801,6 +819,11 @@ def construir():
     cmd("verificar", "confere a release codigo-<port> de cada port", a_backup, backup.texto, bk)
     s = cmd("contexto", "a página que um agente lê antes de mexer no Donnie", a_contexto, _t_simples("markdown"))
     s.add_argument("--dias", type=int, default=14)
+    s = cmd("windows", "põe o ldr no PATH e o \"Abrir o LDR aqui\" no botão direito das pastas (só este usuário)",
+            a_windows, windows.texto)
+    s.add_argument("--desfazer", action="store_true", help="tira do PATH e do botão direito")
+    s.add_argument("--sem-menu", action="store_true", help="só o PATH, sem o botão direito")
+    s.add_argument("--simular", action="store_true", help="mostra o que faria, sem mexer")
     # cada PC é um PC
     cmd("pc", "o hardware e a classe deste PC: o que a placa tem e o que já se sabe dela", a_pc, pc.texto)
     s = cmd("pastas", "todos os caminhos do Donnie neste PC, para colar na IA (o PASTAS do launcher, completo)", a_pastas, t_pastas)

@@ -43,7 +43,19 @@ def exe_do_jogo(pasta):
     return None
 
 
+def jogo_aqui():
+    """O jogo na pasta em que o ldr foi aberto (botão direito na pasta do jogo > Abrir o LDR aqui), ou None."""
+    try:
+        return exe_do_jogo(Path.cwd())
+    except OSError:
+        return None
+
+
 def achar_jogo(cfg):
+    """A pasta em que o ldr foi aberto vem primeiro: quem abriu o terminal na pasta do jogo quer esse jogo."""
+    aqui = jogo_aqui()
+    if aqui:
+        return aqui
     for c in (cfg.get("jogo"), pasta_do_launcher()):
         e = exe_do_jogo(c)
         if e:

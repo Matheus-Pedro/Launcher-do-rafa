@@ -71,7 +71,9 @@ def emitir(dados, texto=None, como_json=False):
     else:
         s = texto(dados)
         if s:
-            print(s)
+            from ldr import ui
+
+            print(ui.refluir(s) if sys.stdout.isatty() else s)
 
 
 def duracao(s):

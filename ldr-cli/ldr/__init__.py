@@ -5,4 +5,4 @@ o resultado; devs e agentes leem o painel, conferem a release antes de publicar 
 Só a biblioteca padrão do Python (3.11+): roda no Windows dos testers e no contêiner dos agentes.
 """
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"

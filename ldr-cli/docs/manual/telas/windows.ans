@@ -1,0 +1,13 @@
+[38;2;255;47;147m╭─[0m[1m[38;2;255;47;147m LDR no Windows [0m[38;2;255;47;147m────────────────────────────────────────────────╮[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mldr          [0m  C:\Users\voce\AppData\Local\Programs\LDR\ldr.exe [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mPATH         [0m  posto                                            [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mbotão direito[0m  Abrir o LDR aqui                                 [38;2;255;47;147m│[0m
+[38;2;255;47;147m╰─────────────────────────────────────────────────────────────────╯[0m
+
+  [1m[38;2;24;22;30m[48;2;255;47;147m 1 [0m [1mfeche este terminal[0m
+      [38;2;128;132;145mos terminais abertos antes não veem o PATH novo[0m
+  [1m[38;2;24;22;30m[48;2;255;47;147m 2 [0m [1mna pasta do jogo: botão direito > Abrir o LDR aqui[0m
+      [38;2;128;132;145mno Windows 11 fica em "Mostrar mais opções"; ou botão direito > Abrir no Terminal e digite ldr[0m
+  [1m[38;2;24;22;30m[48;2;255;47;147m 3 [0m [1mo ldr acha o jogo pela pasta[0m
+      [38;2;128;132;145mldr doutor confere tudo[0m
+[38;2;128;132;145mldr windows --desfazer (tira tudo)  ·  ldr windows --sem-menu (só o PATH)[0m

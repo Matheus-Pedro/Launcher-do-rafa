@@ -1,0 +1,38 @@
+[1m[38;2;255;47;147m▍[0m [1m[38;2;255;47;147mcomeçar[0m [38;2;128;132;145m────────────────────────────────────────────────────────────────────────────────────[0m
+  [38;2;128;132;145mldr[0m [1m[38;2;255;47;147mwindows[0m  ldr em qualquer terminal e "Abrir o LDR aqui" no botão direito
+  [38;2;128;132;145mldr[0m [1m[38;2;255;47;147minicio [0m  primeira vez: acha o jogo e a placa, escolhe tester ou dev
+  [38;2;128;132;145mldr[0m [1m[38;2;255;47;147mdoutor [0m  confere PC, jogo, instalação e conexão
+  [38;2;128;132;145mldr[0m [1m[38;2;255;47;147mpc     [0m  o hardware e a classe deste PC (o que a placa tem)
+
+[1m[38;2;255;138;42m▍[0m [1m[38;2;255;138;42mjogar e testar[0m [38;2;128;132;145m─────────────────────────────────────────────────────────────────────────────[0m
+  [38;2;128;132;145mldr[0m [1m[38;2;255;138;42minstalar [0m  uma versão do Donnie lado a lado (não mexe na do launcher)
+  [38;2;128;132;145mldr[0m [1m[38;2;255;138;42matualizar[0m  a mais nova do seu canal (estável ou teste)
+  [38;2;128;132;145mldr[0m [1m[38;2;255;138;42mjogar    [0m  abre o jogo e mede; fechou para configurar? Enter reabre igual
+  [38;2;128;132;145mldr[0m [1m[38;2;255;138;42mrepetir  [0m  a última partida de novo (mesma versão, lado e chaves)
+  [38;2;128;132;145mldr[0m [1m[38;2;255;138;42msessoes  [0m  as partidas medidas neste PC
+  [38;2;128;132;145mldr[0m [1m[38;2;255;138;42mlog      [0m  lê o log de uma partida: queda, endereço, FPS
+
+[1m[38;2;170;90;255m▍[0m [1m[38;2;170;90;255mcada PC é um PC[0m [38;2;128;132;145m────────────────────────────────────────────────────────────────────────────[0m
+  [38;2;128;132;145mldr[0m [1m[38;2;170;90;255mperfil[0m  os ajustes DESTE PC (atualização não apaga)
+  [38;2;128;132;145mldr[0m [1m[38;2;170;90;255mcompat[0m  como cada port e versão rodam na sua placa
+  [38;2;128;132;145mldr[0m [1m[38;2;170;90;255mpastas[0m  todos os caminhos, para colar na IA
+
+[1m[38;2;70;220;230m▍[0m [1m[38;2;70;220;230mIA[0m [38;2;128;132;145m─────────────────────────────────────────────────────────────────────────────────────────[0m
+  [38;2;128;132;145mldr[0m [1m[38;2;70;220;230mia preparar[0m  AGENTS.md + MCP para opencode, Claude Code e outros
+  [38;2;128;132;145mldr[0m [1m[38;2;70;220;230mia contexto[0m  o briefing da máquina para colar num chat
+  [38;2;128;132;145mldr[0m [1m[38;2;70;220;230mia guia    [0m  o passo a passo seguro
+
+[1m[38;2;80;170;255m▍[0m [1m[38;2;80;170;255mdev[0m [38;2;128;132;145m────────────────────────────────────────────────────────────────────────────────────────[0m
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mpatch           [0m  guarda as suas mudanças no código e reaplica na versão nova
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255minstalar --local[0m  instala um donnie.exe que você compilou
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mexperimento     [0m  testes A/B às cegas entre testers
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mavaliar         [0m  veredito de uma versão nos mesmos PCs
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mrelease checar  [0m  as travas antes de publicar
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mchaves          [0m  as chaves DONNIE_* e o padrão de cada uma
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mpainel          [0m  versões, erros, placas e testes do painel
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mforks           [0m  o que a comunidade do VIctory anda fazendo
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mforks gtahub    [0m  o git.gtahub.st: o que saiu do GitHub (DMCA) continua lá
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mcontexto        [0m  a página que um agente lê antes de mexer
+  [38;2;128;132;145mldr[0m [1m[38;2;80;170;255mmcp             [0m  servidor MCP com as ferramentas do LDR
+
+[38;2;128;132;145mldr <comando> -h (detalhes)  ·  --json (saída para agentes)  ·  ldr (menu)[0m

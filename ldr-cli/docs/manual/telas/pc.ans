@@ -1,0 +1,18 @@
+[38;2;255;47;147m╭─[0m[1m[38;2;255;47;147m este PC [0m[38;2;255;47;147m────────────────────────────────────────────────────╮[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mplaca           [0m  [1mNVIDIA GeForce RTX 3060[0m    [38;2;128;132;145mmesh shaders[0m  [38;2;60;214;130m✔[0m [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mfamília         [0m  NVIDIA RTX 30              [38;2;128;132;145mDLSS        [0m  [38;2;60;214;130m✔[0m [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mmemória da placa[0m  12 GB                      [38;2;128;132;145mgeração DLSS[0m  [38;2;255;77;90m✘[0m [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mdriver          [0m  32.0.15.6614               [38;2;128;132;145mray tracing [0m  [38;2;60;214;130m✔[0m [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mtela            [0m  1920x1080 144 Hz                           [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mRAM             [0m  15.8 GB                                    [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mmemória virtual [0m  fixo, até 8 GB em C:\                      [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145mprocessador     [0m  AMD Ryzen 5 5600                           [38;2;255;47;147m│[0m
+[38;2;255;47;147m│[0m [38;2;128;132;145msistema         [0m  Windows 11 Pro 24H2                        [38;2;255;47;147m│[0m
+[38;2;255;47;147m╰────────────────────────────────[0m[38;2;128;132;145m classe nvidia-rtx30-12g-16r [0m[38;2;255;47;147m─╯[0m
+
+[1m[38;2;255;138;42m▍[0m [1m[38;2;255;138;42mo que já se sabe para esta máquina[0m [38;2;128;132;145m─────────────────────────────────────────────────────────[0m
+  [38;2;80;170;255m●[0m RTX 20/30: DLSS sim, geração de quadros DLSS não (no F1: FSR 3 ou o MFG Unlocker, que é de terceiros)
+  [38;2;80;170;255m●[0m 16 GB de RAM: dá, mas o Old Wolf e o cache de shaders pedem 32 GB
+  [38;2;80;170;255m●[0m memória virtual: com 15.8 GB de RAM, os forks de pouca memória mediram que 32 GB de paginação é o que mais evita o jogo fechar sozinho (inicial = máximo, num SSD)
+
+[38;2;128;132;145mldr compat (como cada port roda nesta placa)  ·  ldr perfil sugerir  ·  ldr ia preparar[0m

@@ -89,10 +89,31 @@ def configurar():
 
 
 def largura_terminal(padrao=100):
+    """A largura de agora (lida a cada desenho: a janela pode ter mudado de tamanho)."""
     try:
-        return max(40, min(160, shutil.get_terminal_size((padrao, 30)).columns))
+        return max(30, min(160, shutil.get_terminal_size((padrao, 30)).columns))
     except (OSError, ValueError):
         return padrao
+
+
+def estreito():
+    """Terminal estreito (janela pela metade, notebook pequeno): blocos um embaixo do outro, menos colunas."""
+    return largura_terminal() < 72
+
+
+def refluir(texto, w=None):
+    """A rede de segurança de toda saída: linha mais larga que o terminal quebra nas palavras, com o recuo dela + 2.
+    Tabelas e caixas já cabem e passam como estão."""
+    w = w or largura_terminal() - 1
+    out = []
+    for l in str(texto).split("\n"):
+        if largura(l) <= w:
+            out.append(l)
+            continue
+        recuo = min(len(l) - len(l.lstrip(" ")), w // 3)
+        prefixo = " " * recuo
+        out += [prefixo + p for p in quebrar(l.lstrip(" "), w - recuo, recuo=2)]
+    return "\n".join(out)
 
 
 # ------------------------------------------------------------------ paleta e cores
@@ -403,7 +424,14 @@ def kv(pares, cor_chave="cinza", recuo=2, sep=None):
         return ""
     w = max(largura(k) for k, _ in itens)
     sep = sep if sep is not None else "  "
-    return "\n".join(" " * recuo + pinta(ajustar(k, w), cor_chave) + sep + _fmt(v) for k, v in itens)
+    resto = largura_terminal() - 1 - recuo - w - len(sep)
+    out = []
+    for k, v in itens:
+        val = _fmt(v)
+        partes = quebrar(val, resto, recuo=0) if resto >= 16 and "\n" not in val else [val]
+        out.append(" " * recuo + pinta(ajustar(k, w), cor_chave) + sep + partes[0])
+        out += [" " * (recuo + w + len(sep)) + p for p in partes[1:]]
+    return "\n".join(out)
 
 
 def _fmt(v):
@@ -441,12 +469,25 @@ def tabela(linhas, colunas, titulos=None, alinhar=None, borda=None, cor_titulo="
     while sum(larg) + len(sep) * (len(larg) - 1) > limite and max(larg) > 8:
         j = larg.index(max(larg))
         larg[j] -= 1
+    if sum(larg) + len(sep) * (len(larg) - 1) > limite and len(colunas) > 2:
+        return _cartoes(txt, titulos, cor_titulo)
     traco = sim("tracos")
     cab = sep.join(pinta(ajustar(t, larg[i], al[i]), cor_titulo, negrito=True) for i, t in enumerate(titulos))
     out = [cab, pinta(sep.join(traco * w for w in larg), "cinza")]
     for n, x in enumerate(txt):
         linha = sep.join(ajustar(x[i], larg[i], al[i]) for i in range(len(colunas)))
         out.append(pinta(linha, fraco=True) if zebra and n % 2 and E.cor else linha)
+    return "\n".join(out)
+
+
+def _cartoes(txt, titulos, cor_titulo="rosa"):
+    """A tabela que não cabe nem encolhida vira cartões: a primeira coluna de título, as outras como chave: valor."""
+    out = []
+    for x in txt:
+        out.append(pinta(sim("ponto"), cor_titulo) + " " + negrito(x[0]))
+        pares = [(titulos[i], x[i]) for i in range(1, len(titulos)) if ANSI.sub("", x[i]).strip() not in ("", "-")]
+        if pares:
+            out.append(kv(pares, recuo=4))
     return "\n".join(out)
 
 
@@ -525,7 +566,17 @@ def colunas(blocos, espaco=3):
 def rodape(*dicas):
     """A linha das dicas no fim de uma tela: ldr x  ·  ldr y."""
     ponto = "  ·  " if E.uni else "  |  "
-    return pinta(ponto.join(dicas), "cinza")
+    w = largura_terminal() - 1
+    linhas, atual = [], ""
+    for d in dicas:  # quebra entre as dicas, nunca no meio de um comando
+        teste = d if not atual else atual + ponto + d
+        if atual and largura(teste) > w:
+            linhas.append(atual)
+            atual = d
+        else:
+            atual = teste
+    linhas.append(atual)
+    return "\n".join(pinta(l, "cinza") for l in linhas)
 
 
 def passos(lista):
@@ -646,11 +697,18 @@ def interativo():
             and os.environ.get("LDR_MENU") != "0")
 
 
-def _tecla():
-    """Uma tecla: 'cima', 'baixo', 'enter', 'sair', um dígito ou um caractere."""
+def _tecla(timeout=None):
+    """Uma tecla: 'cima', 'baixo', 'enter', 'sair', um dígito ou um caractere. Com timeout (segundos): None se nada
+    foi apertado nesse tempo (o menu usa para notar a janela mudando de tamanho; o ldr jogar, para o relógio)."""
     if os.name == "nt":
         import msvcrt
 
+        if timeout is not None:
+            fim = time.time() + timeout
+            while not msvcrt.kbhit():
+                if time.time() >= fim:
+                    return None
+                time.sleep(0.03)
         c = msvcrt.getwch()
         if c in ("\x00", "\xe0"):
             c2 = msvcrt.getwch()
@@ -667,6 +725,11 @@ def _tecla():
     velho = termios.tcgetattr(fd)
     try:
         tty.setraw(fd)
+        if timeout is not None:
+            import select
+
+            if not select.select([fd], [], [], timeout)[0]:
+                return None
         c = os.read(fd, 1).decode(errors="ignore")
         if c == "\x1b":
             import select
@@ -684,10 +747,13 @@ def _tecla():
         termios.tcsetattr(fd, termios.TCSADRAIN, velho)
 
 
-def menu(opcoes, titulo=None, inicial=0, cor="rosa"):
+def menu(opcoes, titulo=None, inicial=0, cor="rosa", cabecalho=None):
     """
     Menu com setas ↑↓ (ou j/k), número para pular, Enter escolhe, Esc/q sai. opcoes: lista de (rótulo, descrição) ou
     de None (separador). Devolve o índice escolhido ou None. Sem terminal de verdade: lista numerada + input().
+
+    Responsivo: num terminal estreito a descrição sai só da opção escolhida, numa linha embaixo; se a janela muda de
+    tamanho, a tela é redesenhada inteira (cabecalho(), se veio, imprime o que fica acima do menu).
     """
     validos = [i for i, o in enumerate(opcoes) if o is not None]
     if not validos:
@@ -699,36 +765,55 @@ def menu(opcoes, titulo=None, inicial=0, cor="rosa"):
     wrot = max(largura(o[0]) for o in opcoes if o)
 
     def desenhar(primeira):
+        W = largura_terminal()
+        # a descrição ao lado só se couber uma descrição razoável; senão, só a da escolhida, embaixo
+        lado = W - (wrot + 10) >= 24
         linhas = []
         if titulo:
             linhas.append(pinta(titulo, cor, negrito=True))
         n = 0
+        desc_atual = ""
         for i, o in enumerate(opcoes):
             if o is None:
-                linhas.append(pinta("   " + sim("tracos") * (wrot + 4), "cinza"))
+                linhas.append(pinta("   " + sim("tracos") * min(wrot + 4, W - 4), "cinza"))
                 continue
             n += 1
             atalho = str(n) if n < 10 else " "
             rot, desc = o[0], (o[1] if len(o) > 1 else "")
             if i == atual:
+                desc_atual = desc
                 marca = pinta(seta, cor, negrito=True)
                 corpo = pinta(f" {ajustar(rot, wrot)} ", "escuro", fundo=cor, negrito=True) if E.cor else f"[{ajustar(rot, wrot)}]"
-                linhas.append(f" {marca} {pinta(atalho, 'cinza')} {corpo}  {pinta(desc, 'branco')}")
+                linhas.append(f" {marca} {pinta(atalho, 'cinza')} {corpo}" + (f"  {pinta(desc, 'branco')}" if lado else ""))
             else:
-                linhas.append(f"   {pinta(atalho, 'cinza')}  {ajustar(rot, wrot)}   {pinta(desc, 'cinza')}")
+                linhas.append(f"   {pinta(atalho, 'cinza')}  {ajustar(rot, wrot)}" + (f"   {pinta(desc, 'cinza')}" if lado else ""))
+        if not lado:
+            linhas.append(pinta("   " + (desc_atual or " "), "branco"))
         setas = "↑↓" if E.uni else "setas"
-        linhas.append(pinta(f"   {setas} mover  ·  1-9 pular  ·  Enter escolher  ·  Esc sair", "cinza"))
+        linhas.append(pinta(f"   {setas} mover  ·  1-9 pular  ·  Enter escolher  ·  Esc sair" if W >= 64
+                            else f"   {setas} · 1-9 · Enter · Esc", "cinza"))
         if not primeira:
             sys.stdout.write(f"\x1b[{desenhar.altura}A")
-        sys.stdout.write("\n".join("\x1b[2K" + cortar(l, largura_terminal() - 1) for l in linhas) + "\n")
+        sys.stdout.write("\n".join("\x1b[2K" + cortar(l, W - 1) for l in linhas) + "\n")
         sys.stdout.flush()
         desenhar.altura = len(linhas)
+        desenhar.w = W
+
+    def redesenhar_tudo():
+        limpar_tela()
+        if cabecalho:
+            cabecalho()
+        desenhar(True)
 
     sys.stdout.write("\x1b[?25l")
     try:
         desenhar(True)
         while True:
-            k = _tecla()
+            k = _tecla(0.25)
+            if k is None:  # nada apertado: a janela mudou de largura?
+                if largura_terminal() != desenhar.w:
+                    redesenhar_tudo()
+                continue
             pos = validos.index(atual)
             if k in ("cima", "k"):
                 atual = validos[(pos - 1) % len(validos)]

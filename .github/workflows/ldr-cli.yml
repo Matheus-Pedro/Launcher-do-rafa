@@ -74,6 +74,31 @@ jobs:
           python -m PyInstaller --onefile --console --name ldr --clean ldr_exe.py
           dist\ldr.exe --version
           dist\ldr.exe release preparar --versao 0.0.0
+      - name: ldr windows (PATH, botão direito e o jogo pela pasta, de ponta a ponta)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .\dist\ldr.exe windows
+          $bin = Join-Path $env:LOCALAPPDATA 'Programs\LDR'
+          if (-not (Test-Path "$bin\ldr.exe")) { throw 'o ldr.exe não foi copiado' }
+          $path = (Get-ItemProperty 'HKCU:\Environment').Path
+          if (-not ($path -split ';' -contains $bin)) { throw "o PATH do usuário não tem $bin" }
+          $cmd = (Get-ItemProperty 'HKCU:\Software\Classes\Directory\Background\shell\LDR\command').'(default)'
+          Write-Host "botão direito: $cmd"
+          if ($cmd -notmatch 'ldr\.exe') { throw 'o botão direito não chama o ldr.exe' }
+          # o terminal aberto na pasta do jogo: o ldr acha o jogo pela pasta
+          $jogo = Join-Path $env:RUNNER_TEMP 'Jogo de Teste'
+          New-Item -ItemType Directory -Force $jogo | Out-Null
+          New-Item -ItemType File -Force (Join-Path $jogo 'game_scarlett_master.exe') | Out-Null
+          Push-Location $jogo
+          $d = & "$bin\ldr.exe" doutor --json | ConvertFrom-Json
+          Pop-Location
+          $item = $d.itens | Where-Object { $_.item -eq 'jogo' }
+          Write-Host "jogo: $($item.texto)"
+          if (-not $item.ok -or $item.texto -notlike "$jogo*") { throw 'o ldr não achou o jogo pela pasta' }
+          .\dist\ldr.exe windows --desfazer
+          if (Test-Path 'HKCU:\Software\Classes\Directory\Background\shell\LDR') { throw 'o --desfazer não tirou o botão direito' }
+          if (((Get-ItemProperty 'HKCU:\Environment').Path -split ';') -contains $bin) { throw 'o --desfazer não tirou do PATH' }
       - name: SHA256SUMS
         shell: pwsh
         run: |
@@ -106,4 +131,4 @@ jobs:
           set -euo pipefail
           gh release create "ldr-v$VERSAO" ldr.exe SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "LDR CLI $VERSAO" \
-            --notes "LDR CLI $VERSAO: a ferramenta de terminal do Launcher do Rafa para testers e devs do Donnie. Baixe o ldr.exe e rode \`ldr inicio\`. Guia: ldr-cli/README.md."
+            --notes "LDR CLI $VERSAO: a ferramenta de terminal do Launcher do Rafa para testers e devs do Donnie. Baixe o ldr.exe, abra e escolha \"Colocar o LDR no Windows\" (ou rode \`ldr windows\`): depois é só botão direito na pasta do jogo > Abrir o LDR aqui. Guia: ldr-cli/README.md."
