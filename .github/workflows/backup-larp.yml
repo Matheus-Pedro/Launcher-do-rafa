@@ -50,9 +50,9 @@ jobs:
         run: |
           set -euo pipefail
           root=$PWD
-          # As releases da origem, numa lista só: "tag<TAB>pré-lançamento<TAB>nome do arquivo<TAB>endereço".
+          # As releases da origem, numa lista só: "tag<TAB>pré-lançamento<TAB>nome do arquivo<TAB>endereço<TAB>tamanho".
           # Primeiro o GitHub; fora do ar, o Codeberg (a API do Forgejo tem os mesmos campos).
-          query='.[] | select(.draft | not) | . as $r | .assets[] | [$r.tag_name, ($r.prerelease|tostring), .name, .browser_download_url] | @tsv'
+          query='.[] | select(.draft | not) | . as $r | .assets[] | [$r.tag_name, ($r.prerelease|tostring), .name, .browser_download_url, (.size|tostring)] | @tsv'
           if gh api "repos/$UPSTREAM/releases?per_page=15" > releases.json 2>upstream-err.txt; then
             export SOURCE=github
           elif curl -fsS -m 60 "$CODEBERG/releases?limit=15" > releases.json; then
@@ -74,15 +74,23 @@ jobs:
             git -C "$root/repo.git" bundle verify "$root/larp-repositorio.bundle"
           }
 
-          # Um backup: o pacote FULL "$3" (endereço "$4") da tag "$1" vira a release "$5" aqui.
+          # Um backup: o pacote FULL "$3" (endereço "$4", "$7" bytes) da tag "$1" vira a release "$5" aqui.
           backup_one() {
-            tag="$1" pre="$2" name="$3" url="$4" mine="$5" kind="$6"
+            tag="$1" pre="$2" name="$3" url="$4" mine="$5" kind="$6" size="$7"
             if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               echo "Backup $mine já existe."; return 0
             fi
             make_bundle
             work=$(mktemp -d)
-            curl -fsSL -m 1800 "$url" -o "$work/$name"
+            if [ "$SOURCE" = github ]; then
+              # pela API (com o token): o endereço público às vezes devolve a página do repositório em vez do arquivo
+              gh release download "$tag" -R "$UPSTREAM" -p "$name" -D "$work"
+            else
+              curl -fsSL -m 1800 "$url" -o "$work/$name"
+            fi
+            got=$(stat -c %s "$work/$name")
+            if [ "$got" != "$size" ]; then echo "O $name veio com $got bytes, e não $size."; return 1; fi
+            unzip -tq "$work/$name" >/dev/null || { echo "O $name não é um zip inteiro."; return 1; }
             if [ "$SOURCE" = github ]; then
               gh api "repos/$UPSTREAM/zipball/$tag" > "$work/larp-$tag-source.zip"
               gh api "repos/$UPSTREAM/releases/tags/$tag" -q .body > "$work/upstream-notes.md" || true
@@ -112,7 +120,7 @@ jobs:
 
           export -f make_bundle backup_one
           failed=0
-          while IFS=$'\t' read -r tag pre name url; do
+          while IFS=$'\t' read -r tag pre name url size; do
             [ -n "${TAG_IN:-}" ] && [ "$tag" != "$TAG_IN" ] && continue
             case "$tag" in *[!A-Za-z0-9._-]*) echo "tag estranha: $tag"; continue;; esac
             case "$name" in
@@ -120,7 +128,7 @@ jobs:
               *-windows-amd-FULL.zip) mine="larpamd-${tag%-amd}"; kind="AMD";;
               *) continue;;
             esac
-            bash -euo pipefail -c 'backup_one "$@"' _ "$tag" "$pre" "$name" "$url" "$mine" "$kind" </dev/null || { echo "::warning::Backup de $tag ($kind) falhou"; failed=1; }
+            bash -euo pipefail -c 'backup_one "$@"' _ "$tag" "$pre" "$name" "$url" "$mine" "$kind" "$size" </dev/null || { echo "::warning::Backup de $tag ($kind) falhou"; failed=1; }
           done < assets.tsv
 
           if [ -n "${KEEP:-}" ]; then
