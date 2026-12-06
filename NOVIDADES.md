@@ -9,13 +9,16 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 🆕 Donnie 0.2.2 e Donnie AMD 0.2.2: o jogo não fecha mais sozinho enquanto os shaders estão sendo feitos (o vigia do jogo achava que era trava), e não para mais por volta dos 15 segundos quando o Windows não entrega a saída de som.
+- 🎥 Donnie e Donnie AMD: primeira pessoa no F6 (a câmera do próprio jogo, a pé e no carro). F6 de novo volta.
+- 🗺️ Donnie: mouse no mapa. O cursor segue o mouse, o clique põe o marcador, arrastar move o mapa, a rodinha dá zoom e o botão direito volta.
 - 👕 LDR Menu: Roupas salvas, em Jogador > Personagem. "Salvar o que estou vestindo" guarda o seu visual inteiro com um nome (até 30), e depois é só escolher para vestir de novo, inclusive em outro dia de jogo. "Vestir de novo" desfaz a troca.
 - 🚗 LDR Menu: Minha garagem, em Veículo. Salve o carro em que você está com a pintura e as peças, e crie ele de novo igualzinho quando quiser. No mesmo lugar: pneus à prova de bala, visual aleatório e entrar no veículo mais perto.
 - 🛡️ LDR Menu: no Jogador, dinheiro (de $1.000 a $1.000.000), coletes, "polícia ignora meus crimes" e até 4 guarda-costas armados que seguem você, entram no carro junto e lutam do seu lado.
 - 🌦️ LDR Menu: no Mundo, velocidade do jogo (até 10%), velocidade do relógio (até uma hora por minuto), chuva, neve, menos trânsito, apagar incêndios e câmera livre para fotos (também no Shift+F5).
 - 🗺️ LDR Menu: Teleporte > Marcar no mapa põe um lugar pronto ou salvo no seu mapa, com a rota, e o Shift+F4 leva você ao waypoint sem abrir o menu.
 - 🩹 LDR Menu: criar um veículo que o jogo ainda não tinha carregado às vezes não criava nada e mesmo assim dizia "criado". Agora ele espera o modelo carregar e cria.
-- Tudo isso vale a partir da próxima versão do mod menu.
+- Os itens do LDR Menu valem a partir da próxima versão do mod menu.
 
 ## v3.1.17 · 05/12/2026
 
