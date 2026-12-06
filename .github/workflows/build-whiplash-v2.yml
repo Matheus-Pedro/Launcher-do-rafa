@@ -119,9 +119,10 @@ jobs:
           Copy-Item source/runtime/D3D12 pkg/D3D12 -Recurse
           Copy-Item source/runtime/fsr pkg/fidelityfx -Recurse
           Copy-Item source/runtime/THIRD-PARTY-NOTICES.txt pkg/
+          # Both executables import the VC++ runtime (the AMD binary imports VCRUNTIME140.dll too).
+          Get-ChildItem source/runtime/*.dll | Copy-Item -Destination pkg/
           if ('${{ matrix.port }}' -eq 'nvidia') {
             Copy-Item source/runtime/shader-replace pkg/shader-replace -Recurse
-            Get-ChildItem source/runtime/*.dll | Copy-Item -Destination pkg/
           }
           $core = 'pkg/D3D12/D3D12Core.dll'
           $sig = Get-AuthenticodeSignature -LiteralPath $core
