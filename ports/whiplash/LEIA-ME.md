@@ -1,5 +1,23 @@
 # Whiplash no Launcher do Rafa
 
+## Whiplash v2.0 (integração nova)
+
+O pacote v2 fornecido em 06/12/2026 contém o AMD e o NVIDIA best com código-fonte. O workflow
+`build-whiplash-v2.yml` compila estes dois, sem executar o launcher de terceiros e sem usar o binário PCMM.
+As fontes normalizadas e o SHA-256 são identificados em `v2-source.json`; a origem original é conferida por
+`.github/scripts/whiplash_v2.py`. Os binários ficam em `whiplash-amd/v2` e `whiplash-nvidia/v2`.
+
+As novas tags têm prefixos **whiplash-v2-amd-** e **whiplash-v2-nvidia-**: launchers antigos não recebem
+pacotes com comandos incompatíveis. A integração nova reúne também as tags antigas na tela VERSÕES.
+Não substituir assets nem apagar as releases antigas. O workflow de compilação só produz artifacts;
+a publicação dos ports é uma etapa separada, depois de validar o launcher compatível.
+
+O AMD v2 usa `whiplash.exe run`; o NVIDIA best usa `whiplash-nvidia.exe run`, F9 para telemetria e
+F10 para configurações. Ele não oferece os antigos comandos `play` e `preload`. Ambos levam o Agility SDK
+620 do pacote fornecido, com assinatura da Microsoft verificada. NVIDIA DLSS é obtido separadamente.
+
+## Geração anterior
+
 O Whiplash (Whiplash-AMD e Whiplash-NVIDIA, forks do VIctory, GPL-3.0) não tem repositório público nem programa pronto:
 sai como código-fonte num torrent. O workflow **Compilar o Whiplash** (`.github/workflows/build-whiplash.yml`) baixa
 esse código, confere, compila os dois no GitHub e publica uma release para cada um:

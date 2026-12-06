@@ -1,0 +1,99 @@
+name: Compilar Whiplash v2
+run-name: Whiplash v2.0.0 - AMD e NVIDIA best
+
+on:
+  push:
+    branches: ['codex/whiplash-v2']
+    paths: ['.github/workflows/build-whiplash-v2.yml', '.github/scripts/whiplash_v2.py', 'ports/whiplash/v2-source.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whiplash-v2-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - port: amd
+            package: whiplash
+            exe: whiplash.exe
+          - port: nvidia
+            package: whiplash-nvidia
+            exe: whiplash-nvidia.exe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Baixar fonte verificada (rascunho, sem publicar ports)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $meta = Get-Content ports/whiplash/v2-source.json -Raw | ConvertFrom-Json
+          gh release download $meta.tag --repo $env:GITHUB_REPOSITORY --pattern $meta.asset --dir input
+          if ($LASTEXITCODE -ne 0) { throw 'download da fonte falhou' }
+          $zip = Join-Path input $meta.asset
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $meta.sha256) { throw 'SHA-256 da fonte não confere' }
+          Expand-Archive -LiteralPath $zip -DestinationPath source
+      - name: Preparar Agility SDK no AMD
+        if: matrix.port == 'amd'
+        shell: pwsh
+        run: |
+          $main = 'source/amd/apps/whiplash/src/main.rs'
+          if ((Get-Content $main -Raw) -notmatch 'D3D12SDKVersion') {
+            Copy-Item ports/whiplash/amd-agility/build.rs source/amd/apps/whiplash/build.rs
+            $exports = (Get-Content ports/whiplash/amd-agility/main-append.rs -Raw).Replace('614', '620')
+            Add-Content -LiteralPath $main -Value $exports
+          }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            source/${{ matrix.port }}/target
+          key: whiplash-v2-${{ matrix.port }}-${{ hashFiles('ports/whiplash/v2-source.json') }}
+          restore-keys: whiplash-v2-${{ matrix.port }}-
+      - name: Compilar código-fonte (sem credencial de publicação)
+        working-directory: source/${{ matrix.port }}
+        shell: pwsh
+        run: |
+          rustup show active-toolchain
+          if ($LASTEXITCODE -ne 0) { throw 'toolchain indisponível' }
+          cargo build --locked --release -p ${{ matrix.package }}
+          if ($LASTEXITCODE -ne 0) { throw 'cargo build falhou' }
+      - name: Montar pacote com marcador v2
+        shell: pwsh
+        run: |
+          $src = 'source/${{ matrix.port }}'
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item "$src/target/release/${{ matrix.exe }}" pkg/
+          Copy-Item "$src/LICENSE", "$src/README.md", "$src/whiplash-runtime.json" pkg/
+          Copy-Item source/runtime/D3D12 pkg/D3D12 -Recurse
+          Copy-Item source/runtime/fsr pkg/fidelityfx -Recurse
+          Copy-Item source/runtime/THIRD-PARTY-NOTICES.txt pkg/
+          if ('${{ matrix.port }}' -eq 'nvidia') {
+            Copy-Item source/runtime/shader-replace pkg/shader-replace -Recurse
+            Get-ChildItem source/runtime/*.dll | Copy-Item -Destination pkg/
+          }
+          $core = 'pkg/D3D12/D3D12Core.dll'
+          $sig = Get-AuthenticodeSignature -LiteralPath $core
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'assinatura do Direct3D 12 inválida' }
+          $pkg = 'whiplash-v2-${{ matrix.port }}-win64.zip'
+          Compress-Archive -Path pkg/* -DestinationPath $pkg -CompressionLevel Optimal
+          $hash = (Get-FileHash $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $pkg" | Set-Content "SHA256SUMS-${{ matrix.port }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whiplash-v2-${{ matrix.port }}
+          path: |
+            whiplash-v2-${{ matrix.port }}-win64.zip
+            SHA256SUMS-${{ matrix.port }}.txt
+          retention-days: 14
