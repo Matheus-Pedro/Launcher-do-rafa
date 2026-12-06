@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.18 · 05/12/2026
+
 - 🆕 Donnie 0.2.2 e Donnie AMD 0.2.2: o jogo não fecha mais sozinho enquanto os shaders estão sendo feitos (o vigia do jogo achava que era trava), e não para mais por volta dos 15 segundos quando o Windows não entrega a saída de som.
 - 🎥 Donnie e Donnie AMD: primeira pessoa no F6 (a câmera do próprio jogo, a pé e no carro). F6 de novo volta.
 - 🗺️ Donnie: mouse no mapa. O cursor segue o mouse, o clique põe o marcador, arrastar move o mapa, a rodinha dá zoom e o botão direito volta.
