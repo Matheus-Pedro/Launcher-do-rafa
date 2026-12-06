@@ -3,13 +3,23 @@ LDR MENU E Z-ROX NO LAUNCHER DO RAFA - só modo história
 
 LDR MENU (lrafa_menu.dll)
   O mod menu do Launcher do Rafa, feito no SDK do Z-ROX (GPL-3.0) a partir do trainer dele, com tudo o que ele tem e
-  mais: Modo Deus num clique, teleporte (waypoint, voltar para onde estava, lugares salvos com nome), os últimos
-  veículos criados no topo, todas as armas / munição cheia / tirar armas, nível de procurado de 0 a 6 estrelas, e um
-  erro numa opção aparece na tela. Fala português, inglês, espanhol e russo: segue o idioma escolhido no launcher (o
-  launcher grava `idioma` no zrox.toml ao lado do .exe do port a cada jogo), e dá para trocar no próprio menu
-  (Configurações > Idioma; "Automático" volta a seguir o launcher).
+  mais:
+  - Jogador: Modo Deus num clique, dinheiro, coletes, polícia que ignora os crimes, nível de procurado de 0 a 6
+    estrelas, até 4 guarda-costas armados (seguem, andam de carro junto e lutam por você), roupas salvas com nome.
+  - Teleporte: waypoint, voltar para onde estava, lugares prontos, lugares salvos com nome, marcar um lugar no mapa.
+  - Veículo: os últimos criados no topo, Minha garagem (salva modelo, pintura e peças e cria de novo igual), pneus à
+    prova de bala, visual aleatório, entrar no veículo mais perto.
+  - Armas: todas as armas, munição cheia, tirar todas.
+  - Mundo: hora, clima, velocidade do jogo e do relógio, chuva, neve, trânsito, apagar incêndios, câmera livre.
+  - Um erro numa opção aparece na tela.
+  Fala português, inglês, espanhol e russo: segue o idioma escolhido no launcher (o launcher grava `idioma` no
+  zrox.toml ao lado do .exe do port a cada jogo), e dá para trocar no próprio menu (Configurações > Idioma;
+  "Automático" volta a seguir o launcher).
   No launcher: botão MOD MENU > clique no nome embaixo > LDR MENU. No jogo: F4 (ou RB + seta para a esquerda).
-  Os lugares salvos e o idioma escolhido no jogo ficam no store.txt do mod (pasta mods\lrafa-menu ao lado do port).
+  Atalhos com o menu fechado: Shift+F4 vai para o waypoint, Shift+F5 liga e desliga a câmera livre (analógicos ou
+  mouse e WASD; Correr acelera, Pular sobe, Agachar desce).
+  Os lugares, roupas e veículos salvos e o idioma escolhido no jogo ficam no store.txt do mod (pasta
+  mods\lrafa-menu ao lado do port).
   Logs: zrox\lrafa_menu.log (se ligou, ou por que não), zrox\rafa_loader.log e zrox.log (linhas "lrafa: ...").
   Código-fonte: mods/zrox/lrafa-menu (o mod e o visual do menu) e mods/zrox/rafa (a ligação de dentro do port).
 

@@ -19,6 +19,10 @@ spawn_companion = "F10"
 spawn_prop = "F11"
 inspect = "F12"
 look = "Shift+F12"
+# Vai para o waypoint do mapa com o menu fechado (com o veículo, se estiver num).
+teleport_waypoint = "Shift+F4"
+# Liga e desliga a câmera livre.
+free_camera = "Shift+F5"
 
 [mod]
 # pt, en, es ou ru (o launcher troca pelo idioma escolhido nele)

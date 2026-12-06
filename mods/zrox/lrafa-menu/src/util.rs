@@ -61,7 +61,8 @@ static LAST_SPAWN_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::Atomic
 /// Spawns `model` ahead of the player and seats them in it. A model that isn't in memory yet makes
 /// `spawn_vehicle` request it and return `ModelStreaming`, which makes Z-ROX run the action (or
 /// timer step) again until the model is in.
-pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<()> {
+/// Cria o veículo e põe o jogador nele. Volta o veículo criado (None se o pedido foi ignorado por vir repetido).
+pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<Option<zrox::ScriptHandle>> {
     let me = g.player()?;
     // Dentro de um veículo o jogo recusava ("already in a vehicle"): o novo aparece mais à frente, longe do atual,
     // e o jogador passa para ele (o de antes fica parado onde estava).
@@ -72,10 +73,12 @@ pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<()> {
     let now = g.now_ms();
     let last = LAST_SPAWN_MS.load(core::sync::atomic::Ordering::Relaxed);
     if last != 0 && now.saturating_sub(last) < 1500 {
-        return Ok(());
+        return Ok(None);
     }
-    LAST_SPAWN_MS.store(now, core::sync::atomic::Ordering::Relaxed);
     let car = g.spawn_vehicle(model, me.ahead(if inside { SPAWN_DISTANCE_M * 2.0 } else { SPAWN_DISTANCE_M })?, me.heading()?)?;
+    // Só conta depois de criado: com o modelo ainda carregando, o spawn_vehicle volta ModelStreaming e o Z-ROX chama
+    // de novo daqui a pouco; marcado antes, essa nova chamada caía no "pedido repetido" e o carro não saía.
+    LAST_SPAWN_MS.store(now, core::sync::atomic::Ordering::Relaxed);
     // Moto ou bicicleta: sentar direto no banco deixava o personagem preso em pé ao lado dela, sem
     // conseguir fazer mais nada (relato do Discord, 02/12: a moto Alvino). Nelas ele monta pela animação
     // do próprio jogo; os outros veículos continuam com o jogador sentado na hora.
@@ -83,9 +86,10 @@ pub(crate) fn spawn(g: &Game<'_>, model: Model) -> Result<()> {
         let _ = me.clear_tasks();
         me.enter_vehicle(&car, zrox::Seat::Driver, zrox::Gait::Run, Some(8000))?;
         zrox::log!("lrafa: moto criada, montando pela animação");
-        return Ok(());
+        return Ok(Some(car.handle()?));
     }
-    me.enter(&car)
+    me.enter(&car)?;
+    Ok(Some(car.handle()?))
 }
 
 

@@ -9,6 +9,14 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 👕 LDR Menu: Roupas salvas, em Jogador > Personagem. "Salvar o que estou vestindo" guarda o seu visual inteiro com um nome (até 30), e depois é só escolher para vestir de novo, inclusive em outro dia de jogo. "Vestir de novo" desfaz a troca.
+- 🚗 LDR Menu: Minha garagem, em Veículo. Salve o carro em que você está com a pintura e as peças, e crie ele de novo igualzinho quando quiser. No mesmo lugar: pneus à prova de bala, visual aleatório e entrar no veículo mais perto.
+- 🛡️ LDR Menu: no Jogador, dinheiro (de $1.000 a $1.000.000), coletes, "polícia ignora meus crimes" e até 4 guarda-costas armados que seguem você, entram no carro junto e lutam do seu lado.
+- 🌦️ LDR Menu: no Mundo, velocidade do jogo (até 10%), velocidade do relógio (até uma hora por minuto), chuva, neve, menos trânsito, apagar incêndios e câmera livre para fotos (também no Shift+F5).
+- 🗺️ LDR Menu: Teleporte > Marcar no mapa põe um lugar pronto ou salvo no seu mapa, com a rota, e o Shift+F4 leva você ao waypoint sem abrir o menu.
+- 🩹 LDR Menu: criar um veículo que o jogo ainda não tinha carregado às vezes não criava nada e mesmo assim dizia "criado". Agora ele espera o modelo carregar e cria.
+- Tudo isso vale a partir da próxima versão do mod menu.
+
 ## v3.1.17 · 05/12/2026
 
 - 🩹 larp NVIDIA: em alguns drivers da NVIDIA (os 616, e algumas RTX 5060), um shader de sombra que vem com o larp enche a memória do PC ao ser montado, e o jogo caía com "O Windows ficou sem memória" (um problema conhecido do larp). Agora o launcher abre sem esse shader nos drivers antes do 621 e depois de uma queda assim, e explica o que aconteceu. Dá para escolher em CONFIGURAR > DRIVER ("Shader de sombra do larp").
