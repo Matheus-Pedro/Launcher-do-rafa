@@ -15,7 +15,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  fonte:
+    # GitHub requires write access to read a draft release. This job only verifies/copies the archive;
+    # third-party source is built in the separate read-only job below.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Obter fonte do rascunho e conferir SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(jq -r .tag ports/whiplash/v2-source.json)
+          asset=$(jq -r .asset ports/whiplash/v2-source.json)
+          sha=$(jq -r .sha256 ports/whiplash/v2-source.json)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir input
+          echo "$sha  input/$asset" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whiplash-v2-source
+          path: input/*.zip
+          retention-days: 14
   build:
+    needs: fonte
     runs-on: windows-latest
     timeout-minutes: 150
     strategy:
@@ -32,14 +57,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Baixar fonte verificada (rascunho, sem publicar ports)
+      - uses: actions/download-artifact@v4
+        with:
+          name: whiplash-v2-source
+          path: input
+      - name: Conferir e extrair fonte
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $meta = Get-Content ports/whiplash/v2-source.json -Raw | ConvertFrom-Json
-          gh release download $meta.tag --repo $env:GITHUB_REPOSITORY --pattern $meta.asset --dir input
-          if ($LASTEXITCODE -ne 0) { throw 'download da fonte falhou' }
           $zip = Join-Path input $meta.asset
           if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $meta.sha256) { throw 'SHA-256 da fonte não confere' }
           Expand-Archive -LiteralPath $zip -DestinationPath source
