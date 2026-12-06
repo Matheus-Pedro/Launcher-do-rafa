@@ -51,15 +51,18 @@ public partial class MainWindow
     {
         var pct = Math.Min(100, pcs * 100.0 / goal);
         var n = pcs.ToString("N0", Tr.Culture);
-        DonateNudgeTitle.Text = T("💜 Uma ajudinha?");
+        var payPal = Tr.Lang != "pt" && _donateMethodsKnown && _donatePayPal;
+        DonateNudgeTitle.Text = T(payPal ? "💜 PayPal disponível!" : "💜 Uma ajudinha?");
         DonateNudgeText.Text = pcs >= goal
             ? F("Nos últimos 30 dias, {0} PCs jogaram pelo launcher. Se cada um mandasse R$ 1, já daria o PC de testes inteiro (R$ {1}), para eu rodar o jogo de verdade e deixar os ports cada vez melhores.", n, goal.ToString("N0", Tr.Culture))
             : F("Nos últimos 30 dias, {0} PCs jogaram pelo launcher. Se cada um mandasse R$ 1, seriam R$ {0}: {1}% de um PC de testes (R$ {2}) para eu rodar o jogo de verdade e deixar os ports cada vez melhores.",
                 n, pct.ToString("0", Tr.Culture), goal.ToString("N0", Tr.Culture));
         DonateNudgeBar.Value = pct;
         DonateNudgeNote.Text = T("Ninguém é obrigado: o launcher continua grátis para todo mundo. Obrigado por jogar! 💜");
+        if (payPal)
+            DonateNudgeNote.Text = T("Você já pode ajudar pelo PayPal, em dólar. Abra a caixinha para doar pelo navegador. O launcher continua grátis para todo mundo. 💜");
         DonateNudgeLaterBtn.Content = T("AGORA NÃO");
-        DonateNudgeGoBtn.Content = T("QUERO AJUDAR");
+        DonateNudgeGoBtn.Content = T(payPal ? "DOAR COM PAYPAL" : "QUERO AJUDAR");
         DonateNudge.IsVisible = true;
     }
 }

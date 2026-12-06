@@ -36,6 +36,8 @@ public static class Whiplash
     {
         if (installedExe is { Length: > 0 } && File.Exists(Path.Combine(game, installedExe))) return Path.Combine(game, installedExe);
         var root = Path.Combine(game, Folder(port));
+        var v2 = Path.Combine(root, "v2", port == AmdKey ? WhiplashV2.AmdExe : NvidiaExe);
+        if (File.Exists(v2) && WhiplashV2.IsV2(v2)) return v2;
         try
         {
             if (!Directory.Exists(root)) return null;
@@ -236,6 +238,12 @@ public static class Whiplash
     /// </summary>
     public static ProcessStartInfo PlayInfo(string port, string exe, string game, Settings s)
     {
+        if (WhiplashV2.IsV2(exe))
+        {
+            WhiplashV2.CopySaves(Home(port), WhiplashV2.Home(port), SaveBackups.TitleFolderFor(game));
+            Directory.CreateDirectory(Path.Combine(WhiplashV2.Home(port), "cache"));
+            return WhiplashV2.PlayInfo(port, exe, game, WhiplashV2.Current(port, s), WhiplashV2.Home(port));
+        }
         var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, CreateNoWindow = true };
         if (port == NvidiaKey)
         {
@@ -258,6 +266,20 @@ public static class Whiplash
     /// </summary>
     public static ProcessStartInfo[] PreloadSteps(string port, string exe, string game, Settings s)
     {
+        if (WhiplashV2.IsV2(exe))
+        {
+            // NVIDIA best compiles its pipelines while playing; it does not implement play/preload/shaders/warm.
+            if (port == NvidiaKey) return [];
+            Directory.CreateDirectory(Path.Combine(WhiplashV2.Home(port), "cache", "pipelines"));
+            ProcessStartInfo V2Step(params string[] args)
+            {
+                var psi = WhiplashV2.EnvironmentFor(port, exe, game, WhiplashV2.Current(port, s), WhiplashV2.Home(port));
+                foreach (var arg in args) psi.ArgumentList.Add(arg);
+                return ShaderPreload.Embedded(psi);
+            }
+            var count = Math.Min(Math.Max(1, Environment.ProcessorCount / 2), PreloadGuard.Jobs()).ToString();
+            return [V2Step("shaders", game.TrimEnd('\\', '/'), "--jobs", count), V2Step("warm", "--used", "--jobs", count)];
+        }
         var jobs = Math.Min(Math.Max(1, Environment.ProcessorCount / 2), PreloadGuard.Jobs()).ToString(); // pela RAM também
         var o = port == AmdKey ? AmdCurrent(s) : null;
         // a pasta dos pipelines antes do "warm" (num PC que nunca jogou ela não existe: o ReVIctory parava com "os error 3")
@@ -276,5 +298,5 @@ public static class Whiplash
 
     /// <summary>As opções principais (para o painel ligar FPS e configuração).</summary>
     public static Dictionary<string, string> MainSettings(string port, Settings s) =>
-        (port == NvidiaKey ? NvidiaCurrent() : AmdCurrent(s)).ToDictionary(p => p.Key, p => p.Value.Length > 0 ? p.Value : "padrão");
+        (WhiplashV2.Installed(port, s) ? WhiplashV2.Current(port, s) : port == NvidiaKey ? NvidiaCurrent() : AmdCurrent(s)).ToDictionary(p => p.Key, p => p.Value.Length > 0 ? p.Value : "padrão");
 }

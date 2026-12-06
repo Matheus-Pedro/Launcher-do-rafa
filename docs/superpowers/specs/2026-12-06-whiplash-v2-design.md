@@ -33,6 +33,6 @@ O ZIP contém `Whiplash-AMD` com código-fonte e executável novo `whiplash.exe`
 
 Verificar arquivos e comandos reais das duas fontes; testar seleção de geração, argumentos, caminhos e retorno à versão antiga; compilar o launcher e os ports; inspecionar as telas afetadas. Teste de jogo depende de dump e GPU compatível e não será declarado concluído sem execução real.
 
-## Pendência antes da implementação
+## Aprovação e execução
 
-Aprovação deste desenho curto, sobretudo do escopo AMD + NVIDIA best, da separação dos dados e da publicação somente depois que o launcher entender o formato novo.
+Desenho aprovado pelo usuário em 06/12/2026. Execução direta em worktree isolada, preservando a pasta original. A publicação fica para a entrega conjunta do launcher compatível e dos dois pacotes novos. O aviso de PayPal já solicitado foi preservado no candidato do launcher.

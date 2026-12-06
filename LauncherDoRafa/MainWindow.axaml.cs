@@ -293,7 +293,7 @@ public partial class MainWindow : Window
         SavesImportDirBtn.Click += async (_, _) => await ImportSaveAsync(fromZip: false);
         SavesSourceBtn.Click += async (_, _) => await PickSaveFolderAsync(source: true);
         SavesDestBtn.Click += async (_, _) => await PickSaveFolderAsync(source: false);
-        SavesAutoBtn.Click += (_, _) => { _settings.SetCustomSaveDir(_settings.Gpu, ""); _settings.Save(); RefreshSaves(); };
+        SavesAutoBtn.Click += (_, _) => { _settings.SetCustomSaveDir(SavePortKey, ""); _settings.Save(); RefreshSaves(); };
         SavesOpenBtn.Click += (_, _) => { Directory.CreateDirectory(SaveDest); OpenFolder(SaveDest); };
         SavesAutoCheck.IsCheckedChanged += (_, _) =>
         {
@@ -417,6 +417,18 @@ public partial class MainWindow : Window
     /// <summary>Whiplash (AMD ou NVIDIA): o .exe dele (compilado pelo launcher) aberto direto, com as escolhas do CONFIGURAR.</summary>
     private bool IsWhiplash => Whiplash.IsWhiplash(_settings.Gpu);
     private bool IsWhipNv => _settings.Gpu == Whiplash.NvidiaKey;
+    private bool _demoWhiplashV2;
+    private bool IsWhiplashV2 => IsWhiplash && (WhiplashV2.IsV2(WhiplashExe) || PreviewMode && _demoWhiplashV2);
+    private string WhiplashHome(string port) => WhiplashV2.ActiveHome(port, _settings);
+    private string WhiplashStreamlineDir => IsWhiplashV2 ? WhiplashV2.StreamlineDir : Whiplash.StreamlineDir;
+    private string SavePortKey => IsWhiplashV2 ? PortKey + "-v2" : PortKey;
+    private string CustomSaveFor(string port) => _settings.CustomSaveDir(Whiplash.IsWhiplash(port) && WhiplashV2.Installed(port, _settings) ? port + "-v2" : port);
+    private void RefreshWhiplashGeneration(bool wasV2)
+    {
+        if (!IsWhiplash || IsWhiplashV2 == wasV2) return;
+        BuildSettingsPanel();
+        ApplyVendorUi();
+    }
     private string? WhiplashExe => HasFolder && IsWhiplash ? Whiplash.Exe(PortKey, _settings.GamePath, Installed?.Exe) : null;
     private string? ReVictoryExe => HasFolder ? ReVictory.Exe(_settings.GamePath, Installed?.Exe) : null;
     private string? OldWolfExe => HasFolder ? OldWolf.Exe(_settings.GamePath, Installed?.Exe) : null;
@@ -693,6 +705,7 @@ public partial class MainWindow : Window
         {
             var port = _settings.Gpu;
             var amd = IsAmd;
+            var wasWhiplashV2 = IsWhiplashV2;
             var exe = IsXmem ? await _xmem.InstallAsync(rel, progress, _cts.Token)
                 : amd ? await _xen.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
                 : IsSixmoon ? await _sixmoon.InstallAsync(rel, _settings.GamePath, progress, _cts.Token)
@@ -727,6 +740,7 @@ public partial class MainWindow : Window
                 When = before?.Tag == rel.Tag ? before.When : DateTime.Now,
             }, port);
             _settings.Save();
+            RefreshWhiplashGeneration(wasWhiplashV2);
             ApplyDefaultPreset(); // port novo: já com o preset de todos os ports
             if (IsDonnie) _ = RefreshDonnieMenuAsync(); // as opções do F1 da versão instalada
             SetReady(F("Atualizado para {0}! Pronto para jogar.", rel.Tag));
@@ -936,12 +950,14 @@ public partial class MainWindow : Window
         HeroSub.Text = amd ? "XEN" : vamd || belo || IsLarpAmd ? "AMD" : jnv || IsLarp ? "NVIDIA" : don ? "BETA" : scarlett ? "PORT" : xmem ? "XMEM" : whip ? (whipNv ? "NVIDIA" : "AMD") : "";
         HeroSub.IsVisible = amd || vamd || belo || larp || jnv || (don && DonnieBanner() is null) || scarlett || xmem || whip; // Donnie: a etiqueta BETA basta
         VersionLabel.Text = amd ? "RAZDA4A XEN" : six ? "SIXMOON" : don ? (donAmd ? "DONNIE AMD" : "DONNIE") : dar ? "DARNER" : fox ? "COOL FOX" : hound ? "FOXHOUND" : vamd ? "VICTORY AMD" : mandy ? "MANDY" : jnv ? "JAXE NVIDIA" : scarlett ? "SCARLETTPORT" : rev ? "REVICTORY" : wolf ? "OLD WOLF" : belo ? "BELOBUG" : larp ? (IsLarpAmd ? "LARP AMD" : "LARP") : sand ? "SANDBAR" : mini ? "MINIVI" : turing ? "TURING" : leila ? "LEILA" : whip ? (whipNv ? "WHIPLASH NVIDIA" : "WHIPLASH AMD") : xmem ? "VICTORY XMEM" : "VICTORY";
-        SettingsHintText.Text = amd || vlike ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
+        SettingsHintText.Text = IsWhipNv && IsWhiplashV2 ? T("F10 no jogo, ou configure a abertura aqui:") : amd || vlike ? T("F2 ou ~ liga o mouse. Ou configure:") : fox ? T("Escolha o perfil da sua placa:") : T("F1 no jogo, ou configure já aqui:");
         ToolTip.SetTip(SettingsHintBtn, amd ? T("Perfil, geração de quadros e as opções do XEN") : T("Abre as mesmas opções do F1 (também na engrenagem lá em cima)"));
         ToolTip.SetTip(SettingsBtn, amd ? T("Configurações do RAZDA4A XEN") : six ? T("Configurações do sixmoon (as mesmas do F1)") : donAmd ? T("Configurações do Donnie AMD") : don ? T("Configurações do Donnie (as mesmas do F1)") : dar ? T("Configurações do Darner (as mesmas do F1)") : fox ? T("Perfil do cool_fox") : mandy ? T("Configurações do mandy") : jnv ? T("Configurações do jaxe NVIDIA") : sand ? T("Configurações do SandBar (as mesmas do F1)") : mini ? T("Configurações do MiniVI (as mesmas do F1)") : turing ? T("Configurações do Turing (as mesmas do F1)") : T("Configurações do Victory (as mesmas do F1)"));
         SettingsTitle.Text = amd ? T("CONFIGURAÇÕES DO RAZDA4A XEN") : six ? T("CONFIGURAÇÕES DO SIXMOON") : donAmd ? T("CONFIGURAÇÕES DO DONNIE AMD") : don ? T("CONFIGURAÇÕES DO DONNIE") : dar ? T("CONFIGURAÇÕES DO DARNER") : fox ? T("CONFIGURAÇÕES DO COOL FOX") : mandy ? T("CONFIGURAÇÕES DO MANDY") : jnv ? T("CONFIGURAÇÕES DO JAXE NVIDIA")
             : hound ? T("CONFIGURAÇÕES DO FOXHOUND") : vamd ? T("CONFIGURAÇÕES DO VICTORY AMD") : scarlett ? T("CONFIGURAÇÕES DO SCARLETTPORT") : rev ? T("CONFIGURAÇÕES DO REVICTORY") : wolf ? T("CONFIGURAÇÕES DO OLD WOLF") : belo ? T("CONFIGURAÇÕES DO BELOBUG") : larp ? T("CONFIGURAÇÕES DO LARP") : sand ? T("CONFIGURAÇÕES DO SANDBAR") : mini ? T("CONFIGURAÇÕES DO MINIVI") : turing ? T("CONFIGURAÇÕES DO TURING") : leila ? T("CONFIGURAÇÕES DO LEILA") : whip ? (whipNv ? T("CONFIGURAÇÕES DO WHIPLASH NVIDIA") : T("CONFIGURAÇÕES DO WHIPLASH AMD")) : xmem ? T("CONFIGURAÇÕES DO VICTORY XMEM") : T("CONFIGURAÇÕES DO VICTORY");
-        SettingsSub.Text = scarlett
+        SettingsSub.Text = IsWhiplashV2
+            ? IsWhipNv ? T("Whiplash NVIDIA v2: opções de abertura. No jogo, F10 abre as opções gráficas e F9 mostra o desempenho.") : T("Whiplash AMD v2: opções de abertura com os padrões da equipe. O cache e as configurações ficam separados da versão anterior.")
+            : scarlett
             ? T("As opções de imagem do ScarlettPort (as mesmas do launcher dele). Cada mudança já fica salva e vale quando você clicar em JOGAR.")
             : xmem
             ? T("As opções do run.sh do VIctory xmem (as mesmas do README dele). Cada mudança já fica salva e vale quando você clicar em JOGAR.")
@@ -1111,7 +1127,7 @@ public partial class MainWindow : Window
     private bool _preloadDoneForPlay;
 
     /// <summary>Os ports que preparam os shaders sozinhos a cada JOGAR (foxhound, mandy e jaxe NVIDIA) não precisam do launcher.</summary>
-    private bool PortPreparesOnPlay => IsFoxhound || IsMandy || IsJaxeNv || IsLarpAny;
+    private bool PortPreparesOnPlay => IsFoxhound || IsMandy || IsJaxeNv || IsLarpAny || IsWhipNv && IsWhiplashV2;
 
     private bool NeedsPreloadBeforePlay()
     {
@@ -1347,10 +1363,10 @@ public partial class MainWindow : Window
         else if (IsWhiplash)
         {
             var wname = IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD";
-            list.Add(new(F("DADOS DO {0}", wname.ToUpperInvariant()), F("Saves, cache de shaders e logs do {0} (numa pasta só dele: não mistura com os do Victory).", wname), Whiplash.Home(PortKey)));
-            list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? Whiplash.SaveDir(PortKey)));
-            list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), IsWhipNv ? Whiplash.LogDir(PortKey) : LauncherLogDir));
-            list.Add(CacheItem(IsWhipNv ? Whiplash.Home(PortKey) : Whiplash.CacheDir(PortKey), PortKey));
+            list.Add(new(F("DADOS DO {0}", wname.ToUpperInvariant()), F("Saves, cache de shaders e logs do {0} (numa pasta só dele: não mistura com os do Victory).", wname), WhiplashHome(PortKey)));
+            list.Add(new(T("SAVES"), T("O progresso do jogo."), SaveSource ?? System.IO.Path.Combine(WhiplashHome(PortKey), "data", SaveBackups.TitleFolderFor(_settings.GamePath), "saves")));
+            list.Add(new(T("LOGS"), T("Mande estes arquivos quando pedir ajuda com um erro."), IsWhipNv && !IsWhiplashV2 ? Whiplash.LogDir(PortKey) : LauncherLogDir));
+            list.Add(CacheItem(System.IO.Path.Combine(WhiplashHome(PortKey), "cache"), PortKey));
             list.Add(new(T("PORT INSTALADO"), wname, game is null ? null : System.IO.Path.Combine(game, Whiplash.Folder(PortKey))));
         }
         else if (IsReVictory)
@@ -1567,6 +1583,8 @@ public partial class MainWindow : Window
 
     private async Task ClearCacheAsync(string dir, string port)
     {
+        if (Whiplash.IsWhiplash(port) && !System.IO.Path.GetFullPath(dir).Equals(System.IO.Path.Combine(WhiplashHome(port), "cache"), StringComparison.OrdinalIgnoreCase))
+        { FoldersNote.Text = T("A pasta selecionada não é o cache de shaders."); return; }
         if (_foldersBusy) return;
         if (FoldersBlockedReason() is { } why) { FoldersNote.Foreground = Yellow; FoldersNote.Text = why; return; }
         if (_clearArmed != dir)
@@ -1590,6 +1608,7 @@ public partial class MainWindow : Window
                      {
                          "amd" => k.Contains("|amd", StringComparison.Ordinal),
                          "nvidia" => !k.Contains('|'),
+                         _ when Whiplash.IsWhiplash(port) => k.EndsWith("|" + port + (WhiplashV2.Installed(port, _settings) ? "|v2" : ""), StringComparison.Ordinal),
                          _ => k.EndsWith("|" + port, StringComparison.Ordinal), // sixmoon, coolfox, foxhound, vamd, mandy
                      }).ToList())
                 _settings.Preloads.Remove(key);
@@ -1810,8 +1829,8 @@ public partial class MainWindow : Window
             new("MiniVI", MiniVi.Home, new SolidColorBrush(Color.Parse("#FFB4A2")), MiniVi.CacheDir, MiniVi.Key),
             new("Turing", Turing.Home, new SolidColorBrush(Color.Parse("#7FE0C2")), Turing.CacheDir, Turing.Key),
             new("Leila", Leila.Home, new SolidColorBrush(Color.Parse("#E8A33D")), Leila.CacheDir, Leila.Key),
-            new("Whiplash AMD", Whiplash.Home(Whiplash.AmdKey), new SolidColorBrush(Color.Parse("#F0532D")), Whiplash.CacheDir(Whiplash.AmdKey), Whiplash.AmdKey),
-            new("Whiplash NVIDIA", Whiplash.Home(Whiplash.NvidiaKey), new SolidColorBrush(Color.Parse("#5BC236")), Whiplash.Home(Whiplash.NvidiaKey), Whiplash.NvidiaKey),
+            new("Whiplash AMD", WhiplashHome(Whiplash.AmdKey), new SolidColorBrush(Color.Parse("#F0532D")), System.IO.Path.Combine(WhiplashHome(Whiplash.AmdKey), "cache"), Whiplash.AmdKey),
+            new("Whiplash NVIDIA", WhiplashHome(Whiplash.NvidiaKey), new SolidColorBrush(Color.Parse("#5BC236")), System.IO.Path.Combine(WhiplashHome(Whiplash.NvidiaKey), "cache"), Whiplash.NvidiaKey),
             new("VIctory xmem", Xmem.StateDir, new SolidColorBrush(Color.Parse("#2EC4B6")), Xmem.CacheDir, "xmem"),
             new(T("Backups dos saves"), SaveDest, Green, null, ""),
             new(T("Launcher do Rafa"), Settings.Dir, Yellow, null, "", me is null ? null : [me]),
@@ -2508,7 +2527,7 @@ public partial class MainWindow : Window
                 MiniVi.Key => MiniVi.LogDir,
                 Turing.Key => Turing.LogDir,
                 Leila.Key => Leila.LogDir,
-                Whiplash.AmdKey or Whiplash.NvidiaKey => Whiplash.LogDir(port),
+                Whiplash.AmdKey or Whiplash.NvidiaKey => WhiplashV2.Installed(port, _settings) ? LauncherLogDir : Whiplash.LogDir(port),
                 "xmem" => Xmem.LogDir,
                 "sixmoon" => System.IO.Path.Combine(Sixmoon.Home, "logs"),
                 Donnie.Key => Donnie.LogDir,
@@ -3872,7 +3891,9 @@ public partial class MainWindow : Window
             : IsLeila ? T("Mínimo: processador com AVX2, placa Direct3D 12 e 16 GB de RAM (32 GB recomendados, memória virtual de 24 GB com 16). DLSS nas NVIDIA RTX.")
             : IsDarner ? T("Mínimo: RTX com mesh shaders (GTX 10 e 16 não rodam) e processador com AVX2. 32 GB de RAM é o recomendado; com menos, ele se ajusta.")
             : IsJaxeNv ? T("Para NVIDIA RTX: DLSS, e geração de quadros nas RTX 40 e 50. No primeiro JOGAR o launcher baixa os arquivos do DLSS da NVIDIA (uns 70 MB).")
+            : IsWhipNv && IsWhiplashV2 ? T("Whiplash v2: Windows x64 e placa NVIDIA RTX. O Agility SDK 620 vem junto; use F10 no jogo para configurar a imagem.")
             : IsWhipNv ? T("Mínimo: RTX com mesh shaders, 32 GB de RAM com a memória virtual ligada e processador com AVX2. Windows 10 precisa do D3D12 Agility (vem junto).")
+            : IsWhiplashV2 ? T("Whiplash AMD v2: perfil da equipe para Radeon, FSR e cache separado da versão anterior. Ainda em teste.")
             : IsWhiplash ? T("Mínimo: Radeon RDNA 3 ou mais nova, processador com AVX2 e muita RAM (64 GB recomendados). Medido numa RX 7900 XTX.")
             : T("Sempre na última versão.");
         if (installed is { Length: > 0 } && latest == installed)
@@ -4264,7 +4285,7 @@ public partial class MainWindow : Window
 
     /// <summary>As opções do que está escolhido: F1 do Victory (NVIDIA) ou as do launcher do XEN (AMD).</summary>
     private VictoryOption[] CurrentOptions =>
-        IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsDonnie ? DonnieSettings.Options : IsDarner ? DarnerSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsJaxeNv ? JaxeNvidia.Options : IsScarlett ? Scarlett.Options : IsReVictory ? ReVictory.Options : IsOldWolf ? OldWolf.Options : IsBelobug ? Belobug.Options : IsLarpAny ? CurLarp.Options : IsSandBar ? SandBar.Options : IsMiniVi ? MiniVi.Options : IsTuring ? Turing.Options : IsLeila ? Leila.Options : IsWhipNv ? Whiplash.NvidiaOptions : IsWhiplash ? Whiplash.AmdOptions : IsXmem ? Xmem.Options : IsFoxhound ? FoxhoundSettings.Options : IsVamdLike ? VamdSettings.Options : VictorySettings.Options;
+        IsWhiplashV2 ? WhiplashV2.Options(PortKey) : IsAmd ? Xen.Options : IsSixmoon ? SixmoonSettings.Options : IsDonnie ? DonnieSettings.Options : IsDarner ? DarnerSettings.Options : IsCoolFox ? CoolFoxSettings.Options : IsMandy ? Mandy.Options : IsJaxeNv ? JaxeNvidia.Options : IsScarlett ? Scarlett.Options : IsReVictory ? ReVictory.Options : IsOldWolf ? OldWolf.Options : IsBelobug ? Belobug.Options : IsLarpAny ? CurLarp.Options : IsSandBar ? SandBar.Options : IsMiniVi ? MiniVi.Options : IsTuring ? Turing.Options : IsLeila ? Leila.Options : IsWhipNv ? Whiplash.NvidiaOptions : IsWhiplash ? Whiplash.AmdOptions : IsXmem ? Xmem.Options : IsFoxhound ? FoxhoundSettings.Options : IsVamdLike ? VamdSettings.Options : VictorySettings.Options;
 
     private void BuildSettingsPanel()
     {
@@ -4331,6 +4352,7 @@ public partial class MainWindow : Window
             : IsMiniVi ? MiniVi.Current()
             : IsTuring ? Turing.Current(_settings)
             : IsLeila ? Leila.Current(_settings)
+            : IsWhiplashV2 ? WhiplashV2.Current(PortKey, _settings)
             : IsWhipNv ? Whiplash.NvidiaCurrent()
             : IsWhiplash ? Whiplash.AmdCurrent(_settings)
             : IsXmem ? Xmem.Current(_settings)
@@ -4395,7 +4417,7 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ presets (NVIDIA)
 
     private (string Name, string Detail, Dictionary<string, string> Values)[] Presets =>
-        IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsDonnie ? DonniePresets : IsDarner ? DarnerPresets : IsMandy ? MandyPresets : IsJaxeNv ? JaxeNvPresets : IsScarlett ? ScarlettPresets : IsReVictory ? ReVictoryPresets : IsOldWolf ? OldWolfPresets : IsBelobug ? BelobugPresets : IsLarpAny ? LarpPresets : IsSandBar ? SandBarPresets : IsMiniVi ? MiniViPresets : IsTuring ? TuringPresets : IsLeila ? LeilaPresets : IsWhipNv ? WhipNvPresets : IsWhiplash ? WhipAmdPresets : IsXmem ? XmemPresets : IsVamdLike ? VamdPresets : IsFoxhound ? FoxhoundPresets
+        IsWhiplashV2 ? [] : IsAmd ? XenPresets : IsSixmoon ? SixmoonPresets : IsDonnie ? DonniePresets : IsDarner ? DarnerPresets : IsMandy ? MandyPresets : IsJaxeNv ? JaxeNvPresets : IsScarlett ? ScarlettPresets : IsReVictory ? ReVictoryPresets : IsOldWolf ? OldWolfPresets : IsBelobug ? BelobugPresets : IsLarpAny ? LarpPresets : IsSandBar ? SandBarPresets : IsMiniVi ? MiniViPresets : IsTuring ? TuringPresets : IsLeila ? LeilaPresets : IsWhipNv ? WhipNvPresets : IsWhiplash ? WhipAmdPresets : IsXmem ? XmemPresets : IsVamdLike ? VamdPresets : IsFoxhound ? FoxhoundPresets
         : IsCoolFox ? [] : VictoryPresets;
 
     /// <summary>VIctory xmem: o run.sh dele (1440p, ray tracing ligado e Series X são o padrão).</summary>
@@ -4850,7 +4872,12 @@ public partial class MainWindow : Window
             }
             if (IsWhipNv)
             {
-                Whiplash.NvidiaSave(changed); // o mesmo arquivo do F1 dele
+                if (IsWhiplashV2)
+                {
+                    foreach (var (key, value) in changed) WhiplashV2.Saved(PortKey, _settings)[key] = value;
+                    _settings.Save();
+                }
+                else Whiplash.NvidiaSave(changed); // o mesmo arquivo do F1 dele
                 _settingsShown = selected;
                 SettingsNote.Foreground = Green;
                 SettingsNote.Text = T("✓ Salvo, vale no JOGAR");
@@ -4882,7 +4909,7 @@ public partial class MainWindow : Window
             }
             if (IsMandy || IsJaxeNv || IsScarlett || IsReVictory || IsOldWolf || IsBelobug || IsLarpAny || IsLeila || IsXmem || IsWhiplash)
             {
-                var store = IsMandy ? _settings.MandyOptions : IsJaxeNv ? _settings.JaxeNvOptions : IsReVictory ? _settings.ReVictoryOptions : IsOldWolf ? _settings.OldWolfOptions : IsBelobug ? _settings.BelobugOptions : IsLarpAny ? CurLarp.Store(_settings) : IsLeila ? _settings.LeilaOptions : IsXmem ? _settings.XmemOptions : IsWhiplash ? _settings.WhipAmdOptions : _settings.ScarlettOptions;
+                var store = IsMandy ? _settings.MandyOptions : IsJaxeNv ? _settings.JaxeNvOptions : IsReVictory ? _settings.ReVictoryOptions : IsOldWolf ? _settings.OldWolfOptions : IsBelobug ? _settings.BelobugOptions : IsLarpAny ? CurLarp.Store(_settings) : IsLeila ? _settings.LeilaOptions : IsXmem ? _settings.XmemOptions : IsWhiplashV2 ? WhiplashV2.Saved(PortKey, _settings) : IsWhiplash ? _settings.WhipAmdOptions : _settings.ScarlettOptions;
                 foreach (var (k, v) in selected)
                 {
                     if (v.Length == 0) store.Remove(k);
@@ -4965,6 +4992,7 @@ public partial class MainWindow : Window
             else if (IsMiniVi) MiniVi.Reset();
             else if (IsTuring) Turing.Reset(_settings);
             else if (IsLeila) { _settings.LeilaOptions.Clear(); _settings.Save(); }
+            else if (IsWhiplashV2) { WhiplashV2.Saved(PortKey, _settings).Clear(); _settings.Save(); }
             else if (IsWhipNv) Whiplash.NvidiaReset();
             else if (IsWhiplash) { _settings.WhipAmdOptions.Clear(); _settings.Save(); }
             else if (IsXmem) { _settings.XmemOptions.Clear(); _settings.Save(); }
@@ -5391,7 +5419,7 @@ public partial class MainWindow : Window
 
     /// <summary>Cada marca tem a sua pré-compilação (pastas e programas diferentes).</summary>
     private string PreloadKey(string path) =>
-        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : IsDonnie ? "|donnie" : IsDonnieAmd ? "|donnieamd" : IsDarner ? "|darner" : IsCoolFox ? "|coolfox" : IsFoxhound ? "|foxhound" : IsVamd ? "|vamd" : IsMandy ? "|mandy" : IsJaxeNv ? "|" + JaxeNvidia.Key : IsScarlett ? "|scarlett" : IsReVictory ? "|revictory" : IsOldWolf ? "|" + OldWolf.Key : IsBelobug ? "|" + Belobug.Key : IsLarpAny ? "|" + _settings.Gpu : IsSandBar ? "|" + SandBar.Key : IsMiniVi ? "|" + MiniVi.Key : IsTuring ? "|" + Turing.Key : IsLeila ? "|leila" : IsWhiplash ? "|" + PortKey : IsXmem ? "|xmem" : "");
+        System.IO.Path.GetFullPath(path).TrimEnd('\\', '/').ToLowerInvariant() + (IsAmd ? "|amd" : IsSixmoon ? "|sixmoon" : IsDonnie ? "|donnie" : IsDonnieAmd ? "|donnieamd" : IsDarner ? "|darner" : IsCoolFox ? "|coolfox" : IsFoxhound ? "|foxhound" : IsVamd ? "|vamd" : IsMandy ? "|mandy" : IsJaxeNv ? "|" + JaxeNvidia.Key : IsScarlett ? "|scarlett" : IsReVictory ? "|revictory" : IsOldWolf ? "|" + OldWolf.Key : IsBelobug ? "|" + Belobug.Key : IsLarpAny ? "|" + _settings.Gpu : IsSandBar ? "|" + SandBar.Key : IsMiniVi ? "|" + MiniVi.Key : IsTuring ? "|" + Turing.Key : IsLeila ? "|leila" : IsWhiplash ? "|" + PortKey + (IsWhiplashV2 ? "|v2" : "") : IsXmem ? "|xmem" : "");
 
     /// <summary>NVIDIA e AMD na mesma pasta têm caches diferentes: cada um com o seu registro (o NVIDIA mantém a chave de antes).</summary>
     private string PreloadRecKey => PreloadKey(_settings.GamePath) + (IsAmd ? "|amd" : "");
@@ -5402,7 +5430,7 @@ public partial class MainWindow : Window
     private void RefreshPreloadStatus()
     {
         if (ShowExternalPrepRow()) return; // a janela do port está preparando agora
-        if (IsLarpAny)
+        if (IsLarpAny || IsWhipNv && IsWhiplashV2)
         {
             // o larp não tem pré-compilação separada: monta os shaders na primeira partida e guarda no cache
             PreloadStatus.Text = T("Montados ao jogar ✓");
@@ -5498,6 +5526,11 @@ public partial class MainWindow : Window
 
     private void OpenPreload()
     {
+        if (IsWhipNv && IsWhiplashV2)
+        {
+            SetStatus(T("O Whiplash NVIDIA v2 monta os shaders ao jogar e guarda no cache. O primeiro carregamento pode demorar."), Green);
+            return;
+        }
         PreloadBeforePlayCheck.IsChecked = _settings.PreloadBeforePlayOn;
         PreloadBeforePlayCheck.IsVisible = !PortPreparesOnPlay;
         if (ExternalPrepRunning(PortKey)) { SetStatus(F("A janela do {0} ainda está aberta preparando os shaders · {1}. Espere ela terminar.", _prepName, PrepElapsed), Yellow); return; }
@@ -5515,6 +5548,11 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task PreloadButtonAsync()
     {
+        if (IsWhipNv && IsWhiplashV2)
+        {
+            SetStatus(T("O Whiplash NVIDIA v2 monta os shaders ao jogar e guarda no cache. O primeiro carregamento pode demorar."), Green);
+            return;
+        }
         if (IsLarpAny)
         {
             SetStatus(T("O larp não tem pré-compilação separada: ele monta os shaders na primeira partida (o primeiro carregamento demora) e guarda no cache para as próximas."), Green);
@@ -5563,7 +5601,7 @@ public partial class MainWindow : Window
     private async Task StartOrStopPreloadAsync()
     {
         if (_preloadRunning) { _preload.Stop(); PreloadNote.Text = T("Parando..."); return; }
-        if (IsLarpAny) return; // o larp monta os shaders ao jogar (não tem pré-compilação separada)
+        if (IsLarpAny || IsWhipNv && IsWhiplashV2) return; // montagem ao jogar, sem comando separado
         var exe = ResolveLaunchExe();
         if (exe is null || !HasGame) return;
         System.Diagnostics.ProcessStartInfo psi;
@@ -5919,7 +5957,7 @@ public partial class MainWindow : Window
 
     /// <summary>A pasta do save: a que a pessoa escolheu ou a que o launcher acha (NVIDIA: pasta do Victory\data; AMD: XEN\data).</summary>
     private string? SaveSource =>
-        _settings.CustomSaveDir(_settings.Gpu) is { Length: > 0 } custom // cada port com a sua (a do Victory não vale para o sixmoon)
+        _settings.CustomSaveDir(SavePortKey) is { Length: > 0 } custom // cada port com a sua (a do Victory não vale para o sixmoon)
             ? custom
             : GameSaveFolder is { } g && Directory.Exists(System.IO.Path.Combine(g, "saves")) ? g
             : SaveBackups.FindIn(PortDataRoot);
@@ -5949,7 +5987,7 @@ public partial class MainWindow : Window
         MiniVi.Key => MiniVi.DataDir,
         Turing.Key => Turing.DataDir,
         Leila.Key => Leila.DataDir,
-        Whiplash.AmdKey or Whiplash.NvidiaKey => Whiplash.DataDir(port),
+        Whiplash.AmdKey or Whiplash.NvidiaKey => System.IO.Path.Combine(WhiplashHome(port), "data"),
         "xmem" => Xmem.DataDir,
         _ => System.IO.Path.Combine(VictorySettings.Home, "data"),
     };
@@ -5957,7 +5995,7 @@ public partial class MainWindow : Window
     /// <summary>A pasta do save de um port (a escolhida à mão, a deste dump ou a mexida por último), se tiver save.</summary>
     private string? SaveFolderOf(string port)
     {
-        if (_settings.CustomSaveDir(port) is { Length: > 0 } custom) return custom;
+        if (CustomSaveFor(port) is { Length: > 0 } custom) return custom;
         var root = DataRootFor(port);
         if (root is not null && HasFolder && System.IO.Path.Combine(root, SaveBackups.TitleFolderFor(_settings.GamePath)) is var exact
             && Directory.Exists(System.IO.Path.Combine(exact, "saves"))) return exact;
@@ -6034,7 +6072,7 @@ public partial class MainWindow : Window
         var gpu = GpuName();
         StreamlineTip.IsVisible = (IsFoxhound || IsMandy || IsScarlett || IsWhipNv || IsSandBar || IsMiniVi || IsTuring || IsLeila) && HasGame && !PreviewMode && !_settings.AdviceDismissed.Contains("streamline")
             && (gpu.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) || gpu.Contains("GeForce", StringComparison.OrdinalIgnoreCase))
-            && (IsWhipNv ? Installed is not null && !Streamline.InstalledIn(Whiplash.StreamlineDir)
+            && (IsWhipNv ? Installed is not null && !Streamline.InstalledIn(WhiplashStreamlineDir)
                 : IsSandBar ? Installed is not null && !Streamline.InstalledIn(SandBar.StreamlineDir)
                 : IsMiniVi ? Installed is not null && !Streamline.InstalledIn(MiniVi.StreamlineDir)
                 : IsTuring ? Installed is not null && !Streamline.InstalledIn(Turing.StreamlineDir)
@@ -6069,8 +6107,8 @@ public partial class MainWindow : Window
             }
             else if (IsWhipNv)
             {
-                await Streamline.InstallToAsync(Whiplash.StreamlineDir, progress, _cts.Token);
-                SetReady(T("✓ Streamline instalado: o DLSS e a geração de quadros do Whiplash NVIDIA ficam liberados (no CONFIGURAR ou no F1 dele)."));
+                await Streamline.InstallToAsync(WhiplashStreamlineDir, progress, _cts.Token);
+                SetReady(IsWhiplashV2 ? T("DLSS instalado. No Whiplash v2, abra o F10 para configurar a imagem.") : T("✓ Streamline instalado: o DLSS e a geração de quadros do Whiplash NVIDIA ficam liberados (no CONFIGURAR ou no F1 dele)."));
             }
             else if (IsSandBar)
             {
@@ -6181,9 +6219,9 @@ public partial class MainWindow : Window
     private void RefreshSaves()
     {
         var src = SaveSource;
-        var custom = _settings.CustomSaveDir(_settings.Gpu).Length > 0;
+        var custom = _settings.CustomSaveDir(SavePortKey).Length > 0;
         SavesSourceText.Text = src is not null ? src
-            : custom ? "⚠ " + _settings.CustomSaveDir(_settings.Gpu)
+            : custom ? "⚠ " + _settings.CustomSaveDir(SavePortKey)
             : T("Ainda não tem save: jogue e salve uma vez");
         SavesSourceText.Foreground = src is not null && (Directory.Exists(src)) ? Brushes.White : Yellow;
         ToolTip.SetTip(SavesSourceText, src);
@@ -6452,7 +6490,7 @@ public partial class MainWindow : Window
         if (_savesBusy) return;
         // Sempre na pasta que o jogo vai procurar com ESTE dump (a do TitleId do MicrosoftGame.config, ou 00000000 sem
         // ele), mesmo que outra pasta de save tenha sido mexida por último. A escolhida à mão continua valendo.
-        var src = _settings.CustomSaveDir(_settings.Gpu) is { Length: > 0 } custom ? custom
+        var src = _settings.CustomSaveDir(SavePortKey) is { Length: > 0 } custom ? custom
             : GameSaveFolder ?? SaveSource
               ?? (PortDataRoot is { } root ? System.IO.Path.Combine(root, SaveBackups.TitleId) : null);
         if (src is null)
@@ -6640,7 +6678,7 @@ public partial class MainWindow : Window
                 SavesNote.Text = T("Essa pasta não é a dos saves (é a pasta do jogo ou de um port, ou tem gigas de outras coisas). O save fica numa pasta \"saves\", dentro da pasta de dados do port: deixe em AUTOMÁTICA se não souber.");
                 return;
             }
-            _settings.SetCustomSaveDir(_settings.Gpu, chosen);
+            _settings.SetCustomSaveDir(SavePortKey, chosen);
         }
         else _settings.SaveBackupDir = path;
         _settings.Save();
@@ -7192,6 +7230,7 @@ public partial class MainWindow : Window
             : IsVamdLike ? T("No VIctory AMD e no Donnie AMD as teclas são fixas (as do RAZDA4A XEN). O mouse e teclado liga e desliga em CONFIGURAR. O controle funciona junto com o teclado.")
             : IsMandy ? T("No mandy o mouse e teclado segue o GTA V de PC. Para trocar uma tecla, use o F1 dentro do jogo. O controle funciona junto com o teclado.")
             : IsJaxeNv ? T("No jaxe NVIDIA as teclas são as do próprio port: o launcher não troca. No jogo, F1 abre o menu dele e F3 o painel. O controle funciona junto com o teclado.")
+            : IsWhiplashV2 ? T("No Whiplash v2, o controle funciona junto com teclado e mouse. No NVIDIA, F10 abre as opções do port e F9 mostra o desempenho; as opções de teclado da versão anterior não se aplicam aqui.")
             : IsWhipNv ? T("No Whiplash NVIDIA as teclas seguem o GTA V de PC com o \"Mouse e teclado\" ligado em CONFIGURAR (F2 ou ~ liga o mouse na câmera). Desligado, o teclado faz o papel de um controle.")
             : IsWhiplash ? T("No Whiplash AMD o teclado faz o papel de um controle; com \"Mouse e teclado\" ligado em CONFIGURAR, o mouse vira a câmera. As teclas mudam no input.ini, ao lado dos saves.")
             : IsOldWolf ? T("No Old Wolf, teclado, mouse e controle funcionam juntos: WASD anda, o botão esquerdo atira e o direito mira, Shift ou Enter é o A, Espaço o X, F o Y, Esc o menu. As teclas ficam no bindings.ini dele, em %LOCALAPPDATA%\\victory-rx580\\data (troque com o jogo fechado).")
@@ -7210,7 +7249,7 @@ public partial class MainWindow : Window
             _capture = null;
             BindingsNote.Text = "";
             BindingsMnkOff.IsVisible = false;
-            BuildXenKeysList(IsCoolFox ? CoolFox.Keys : IsMandy ? PortKeys.Mandy : IsReVictory || IsWhipNv ? PortKeys.ReVictory : IsWhiplash ? PortKeys.WhipAmd : IsFoxhound ? PortKeys.Foxhound() : IsSixmoon || IsDonnie || IsJaxeNv || IsOldWolf || IsBelobug || IsLarpAny || IsSandBar || IsMiniVi || IsTuring ? [] : IsVamdLike ? PortKeys.Vamd : Xen.Keys);
+            BuildXenKeysList(IsWhiplashV2 ? [] : IsCoolFox ? CoolFox.Keys : IsMandy ? PortKeys.Mandy : IsReVictory || IsWhipNv ? PortKeys.ReVictory : IsWhiplash ? PortKeys.WhipAmd : IsFoxhound ? PortKeys.Foxhound() : IsSixmoon || IsDonnie || IsJaxeNv || IsOldWolf || IsBelobug || IsLarpAny || IsSandBar || IsMiniVi || IsTuring ? [] : IsVamdLike ? PortKeys.Vamd : Xen.Keys);
             BindingsOverlay.IsVisible = true;
             return;
         }
@@ -7608,6 +7647,8 @@ public partial class MainWindow : Window
 
     public void DemoState(string state)
     {
+        _demoWhiplashV2 = state.StartsWith("whipamdv2", StringComparison.Ordinal) || state.StartsWith("whipnvv2", StringComparison.Ordinal);
+        if (_demoWhiplashV2) state = state.Replace("whipamdv2", "whipamd", StringComparison.Ordinal).Replace("whipnvv2", "whipnv", StringComparison.Ordinal);
         ShowPortView();
         _settings.GamePath = "";
         // "amd", "amdsettings", "amdpreload"...: as mesmas telas com o RAZDA4A XEN escolhido
@@ -7655,11 +7696,11 @@ public partial class MainWindow : Window
         BuildSettingsPanel();
         _preloadRows.Clear();
         ApplyVendorUi();
-        if (IsMandy || IsJaxeNv || IsLarpAny) RefreshPreloadStatus();
+        if (IsMandy || IsJaxeNv || IsLarpAny || IsWhipNv && IsWhiplashV2) RefreshPreloadStatus();
         GpuHint.IsVisible = true;
         GpuHint.Text = amd ? F("Sua placa: {0}", "AMD Radeon RX 7600") : F("Sua placa: {0}", "NVIDIA GeForce RTX 4070");
         var rel = IsWhiplash
-            ? new ReleaseInfo("v2026.11.29-b1", (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") + " 2026.11.29-b1",
+            ? new ReleaseInfo(IsWhiplashV2 ? "v2.0.0" : "v2026.11.29-b1", (IsWhipNv ? "Whiplash NVIDIA" : "Whiplash AMD") + (IsWhiplashV2 ? " v2.0.0" : " 2026.11.29-b1"),
                 "## Whiplash 2026.11.29-b1\n> Compilado pelo Launcher do Rafa a partir do código-fonte do Whiplash (torrent oficial, conferido peça por peça).",
                 DateTimeOffset.Now, new ReleaseAsset(IsWhipNv ? "whiplash-nvidia-win64.zip" : "whiplash-amd-win64.zip", "", 0))
             : IsLeila
@@ -8057,6 +8098,7 @@ public partial class MainWindow : Window
                 SetStatus(T("Tudo certo! Você já está na versão mais recente."), Green);
                 Progress.IsVisible = false;
                 SetPrimary(T("JOGAR"), PlayIcon, null);
+                _donateMethodsKnown = _donatePayPal = true;
                 ShowDonateNudge(3357, 5000);
                 break;
             case "starsnag":

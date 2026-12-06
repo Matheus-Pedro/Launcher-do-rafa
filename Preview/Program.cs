@@ -9,15 +9,20 @@ AppBuilder.Configure<LauncherDoRafa.App>()
     .WithInterFont()
     .SetupWithoutStarting();
 LauncherDoRafa.MainWindow.PreviewMode = true;
+LauncherDoRafa.Settings.PreviewMode = true;
 
-var states = new[] { "erro", "librarypasta", "leila", "leilasettings", "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "donnie", "donnieamd", "donnieamdsettings", "jaxenv", "jaxenvsettings", "donnielibrary", "donniesettings", "donniepreload", "darner", "darnersettings", "darnerpreload", "darnerbindings", "donniebindings", "darnerfolders", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave", "streamline", "reports", "reportar", "meusreports", "mandy", "mandysettings", "mandyfolders", "starsnag", "library", "librarymin", "donate", "donatepaypal", "donatenudge", "foxhoundsettings", "vamdsettings", "vamdkeys", "mandykeys", "foxhoundkeys", "scarlett", "scarlettsettings", "scarlettkeys", "lastsession", "aftercrash", "rollback", "saveguard", "foxhoundprep", "scarlettpreload", "mandypreload", "vamdpreload", "terminal", "precompilando", "terminalexpandido", "starsamigo", "mural", "muralmenu", "muralmenumin", "videos", "videosenviar", "videosvazio", "videoplayer", "videoplayermeio", "revictory", "revictorysettings", "oldwolf", "oldwolfsettings", "oldwolfpccheck", "belobug", "belobugsettings", "larp", "larpsettings", "larpamd", "sandbar", "sandbarsettings", "sandbarpccheck", "minivi", "minivisettings", "minivipccheck", "turing", "turingsettings", "turingpccheck", "whipamd", "whipamdsettings", "whipamdkeys", "whipnv", "whipnvsettings", "xmem", "xmemsettings", "persa" };
+var states = new[] { "erro", "librarypasta", "leila", "leilasettings", "ready", "intro", "stars", "download", "folder", "nogame", "settings", "bindings", "preload", "update", "updatevictory", "language", "shadersstale", "notice", "saves", "shortcuts", "mods", "modsdl", "amd", "amdsettings", "amdpreload", "amdkeys", "amdversions", "sixmoon", "sixmoonsettings", "sixmoonpreload", "donnie", "donnieamd", "donnieamdsettings", "jaxenv", "jaxenvsettings", "donnielibrary", "donniesettings", "donniepreload", "darner", "darnersettings", "darnerpreload", "darnerbindings", "donniebindings", "darnerfolders", "folders", "install", "readytip", "whatsnew", "versions", "pccheck", "antesdejogar", "aviso", "recomendado", "easteregg", "coolfox", "coolfoxsettings", "coolfoxkeys", "foxhound", "vamd", "modversion", "portsave", "streamline", "reports", "reportar", "meusreports", "mandy", "mandysettings", "mandyfolders", "starsnag", "library", "librarymin", "donate", "donatepaypal", "donatenudge", "foxhoundsettings", "vamdsettings", "vamdkeys", "mandykeys", "foxhoundkeys", "scarlett", "scarlettsettings", "scarlettkeys", "lastsession", "aftercrash", "rollback", "saveguard", "foxhoundprep", "scarlettpreload", "mandypreload", "vamdpreload", "terminal", "precompilando", "terminalexpandido", "starsamigo", "mural", "muralmenu", "muralmenumin", "videos", "videosenviar", "videosvazio", "videoplayer", "videoplayermeio", "revictory", "revictorysettings", "oldwolf", "oldwolfsettings", "oldwolfpccheck", "belobug", "belobugsettings", "larp", "larpsettings", "larpamd", "sandbar", "sandbarsettings", "sandbarpccheck", "minivi", "minivisettings", "minivipccheck", "turing", "turingsettings", "turingpccheck", "whipamdv2", "whipamdv2settings", "whipnvv2", "whipnvv2settings", "whipamd", "whipamdsettings", "whipamdkeys", "whipnv", "whipnvsettings", "xmem", "xmemsettings", "persa" };
+
+if (args.Length > 0 && args[0] == "--check-whiplash") { WhiplashChecks.Run(); return; }
+
+var only = Environment.GetEnvironmentVariable("LAUNCHERDORAFA_STATES")?.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
 // --check [largura altura]: verificador de layout (textos que vazam ou ficam por cima de botões), sem gerar imagens
 if (args.Length > 0 && args[0] == "--check")
 {
     var size = args.Length >= 3 ? new Size(double.Parse(args[1]), double.Parse(args[2])) : (Size?)null;
     var found = 0;
-    foreach (var state in states.Where(s => s is not "intro" and not "easteregg"))
+    foreach (var state in states.Where(s => s is not "intro" and not "easteregg" && (only is null || only.Contains(s))))
     {
         var w = new LauncherDoRafa.MainWindow(autoStart: false);
         if (size is { } sz) { w.Width = sz.Width; w.Height = sz.Height; }
@@ -186,7 +191,6 @@ if (args.Length > 1 && args[0] == "--pad")
 // [pasta] [largura altura]: as imagens num tamanho de janela (padrão 980x580)
 var shotSize = args.Length >= 3 ? new Size(double.Parse(args[1]), double.Parse(args[2])) : (Size?)null;
 // LAUNCHERDORAFA_STATES=ready,settings: só esses
-var only = Environment.GetEnvironmentVariable("LAUNCHERDORAFA_STATES")?.Split(',', StringSplitOptions.RemoveEmptyEntries);
 foreach (var state in states.Where(s => only is null || only.Contains(s)))
 {
     var w = new LauncherDoRafa.MainWindow(autoStart: false);

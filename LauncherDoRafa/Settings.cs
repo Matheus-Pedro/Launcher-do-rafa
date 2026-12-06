@@ -66,6 +66,8 @@ public sealed class PreloadRecord
 /// <summary>Preferências de cada usuário, salvas em %APPDATA%\LauncherDoRafa\settings.json (migra do VictoryLauncher antigo).</summary>
 public sealed class Settings
 {
+    /// <summary>Headless previews use disposable preferences and never read/write the user's settings.</summary>
+    public static bool PreviewMode { get; set; }
     public string GamePath { get; set; } = "";
     public Dictionary<string, InstallRecord> Installed { get; set; } = new();
     /// <summary>"nvidia" (Victory NVIDIA), "amd" (RAZDA4A XEN) ou "sixmoon". Vazio = ainda não escolheu (o launcher sugere pela placa).</summary>
@@ -102,6 +104,8 @@ public sealed class Settings
     public Dictionary<string, InstallRecord> InstalledWhipNv { get; set; } = new();
     /// <summary>Opções do Whiplash AMD escolhidas na ⚙ (WA_*, viram as VICTORY_* e o --console da partida; vazio = o padrão da equipe).</summary>
     public Dictionary<string, string> WhipAmdOptions { get; set; } = new();
+    public Dictionary<string, string> WhipAmdV2Options { get; set; } = new();
+    public Dictionary<string, string> WhipNvV2Options { get; set; } = new();
     /// <summary>Os extras do painel que o launcher pôs na pasta do jogo (caminho completo em minúsculas → SHA-256): só esses ele troca.</summary>
     public Dictionary<string, string> ServerExtrasInstalled { get; set; } = new();
     /// <summary>Opções do VIctory xmem escolhidas na ⚙ (viram VAR=valor no run.sh dele; vazio = o padrão dele).</summary>
@@ -358,6 +362,7 @@ public sealed class Settings
 
     public static Settings Load()
     {
+        if (PreviewMode) return new Settings();
         try
         {
             var path = File.Exists(FilePath) ? FilePath : OldFilePath;
@@ -373,6 +378,7 @@ public sealed class Settings
     /// <summary>Grava (um por vez: os relatórios de erro também salvam, de outra thread) por um arquivo temporário.</summary>
     public void Save()
     {
+        if (PreviewMode) return;
         lock (SaveLock)
         {
             try

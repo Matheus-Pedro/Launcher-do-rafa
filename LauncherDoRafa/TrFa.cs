@@ -840,6 +840,8 @@ public static partial class Tr
         ["Pronto: a imagem do Series S voltou para 720p. Pode jogar."] = "تمام شد: تصویر Series S به 720p برگشت. می‌توانید بازی کنید.",
         ["Pronto: as configurações do {0} voltaram ao padrão. Pode jogar."] = "تمام شد: تنظیمات {0} به پیش‌فرض برگشت. می‌توانید بازی کنید.",
         ["💜 Uma ajudinha?"] = "💜 یک کمک کوچک؟",
+        ["💜 PayPal disponível!"] = "💜 پی‌پال اکنون در دسترس است!",
+        ["Você já pode ajudar pelo PayPal, em dólar. Abra a caixinha para doar pelo navegador. O launcher continua grátis para todo mundo. 💜"] = "اکنون می‌توانید از طریق پی‌پال به دلار از پروژه حمایت کنید. برای پرداخت در مرورگر، بخش کمک مالی را باز کنید. لانچر برای همه رایگان می‌ماند. 💜",
         ["Nos últimos 30 dias, {0} PCs jogaram pelo launcher. Se cada um mandasse R$ 1, seriam R$ {0}: {1}% de um PC de testes (R$ {2}) para eu rodar o jogo de verdade e deixar os ports cada vez melhores."] = "در 30 روز گذشته، {0} کامپیوتر از طریق لانچر بازی کردند. اگر هر کدام R$ 1 بفرستد، می‌شود R$ {0}: {1}٪ از یک کامپیوتر آزمایشی (R$ {2}) تا بتوانم بازی را واقعاً اجرا کنم و پورت‌ها را بهتر کنم.",
         ["Nos últimos 30 dias, {0} PCs jogaram pelo launcher. Se cada um mandasse R$ 1, já daria o PC de testes inteiro (R$ {1}), para eu rodar o jogo de verdade e deixar os ports cada vez melhores."] = "در 30 روز گذشته، {0} کامپیوتر از طریق لانچر بازی کردند. اگر هر کدام R$ 1 بفرستد، کل کامپیوتر آزمایشی (R$ {1}) پوشش داده می‌شود تا بتوانم بازی را واقعاً اجرا کنم و پورت‌ها را بهتر کنم.",
         ["Ninguém é obrigado: o launcher continua grátis para todo mundo. Obrigado por jogar! 💜"] = "هیچ‌کس مجبور نیست: لانچر برای همه رایگان می‌ماند. ممنون که بازی می‌کنید! 💜",
