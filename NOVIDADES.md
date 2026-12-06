@@ -9,6 +9,8 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+## v3.1.20 · 06/12/2026
+
 - 💜 PayPal is now available for international donations in USD! Click the heart to support the project through PayPal in your browser. The launcher stays free for everyone.
 - 🌎 O aviso da caixinha agora destaca o PayPal nos idiomas estrangeiros, com o botão DOAR COM PAYPAL, quando o servidor confirma que ele está habilitado.
 
