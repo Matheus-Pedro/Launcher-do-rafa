@@ -193,7 +193,7 @@ public static class SaveBackups
         if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return false;
         try
         {
-            string[] exes = ["game_scarlett_master.exe", "victory.exe", "jaxe.exe", "sixmoon.exe", "donnie.exe", "darner.exe", "RAZDA4A_XEN.exe", "leonida.exe", "Foxhound.exe", "MiniVI.exe", "larp.exe"];
+            string[] exes = ["game_scarlett_master.exe", "victory.exe", "jaxe.exe", "sixmoon.exe", "donnie.exe", "darner.exe", "RAZDA4A_XEN.exe", "leonida.exe", "Foxhound.exe", "whiplash.exe", "whiplash-nvidia.exe", "MiniVI.exe", "larp.exe"];
             if (exes.Any(e => File.Exists(Path.Combine(dir, e)))) return true;
             return BackupSize(dir) > MaxBackupBytes;
         }
