@@ -9,6 +9,13 @@ numa versão nova (e quando clicam no número da versão, lá em cima).
 
 ## Próxima versão
 
+- 💜 PayPal is now available for international donations in USD! Click the heart to support the project through PayPal in your browser. The launcher stays free for everyone.
+- 🌎 O aviso da caixinha agora destaca o PayPal nos idiomas estrangeiros, com o botão DOAR COM PAYPAL, quando o servidor confirma que ele está habilitado.
+
+- 🆕 Whiplash v2.0 para AMD e NVIDIA: comandos e opções de abertura adaptados à versão nova. O NVIDIA best usa F10 para a imagem e F9 para o desempenho; os shaders dele são montados ao jogar.
+- ↩️ O Whiplash anterior continua em VERSÕES. A v2 instala em uma pasta separada, guarda o próprio cache e copia os saves e o armazenamento da versão antiga na primeira abertura, sem sobrescrever progresso já existente na v2.
+- 🛡️ Limpar o cache do Whiplash NVIDIA agora afeta só o cache, preservando saves, configurações e arquivos do DLSS.
+
 ## v3.1.18 · 05/12/2026
 
 - 🆕 Donnie 0.2.2 e Donnie AMD 0.2.2: o jogo não fecha mais sozinho enquanto os shaders estão sendo feitos (o vigia do jogo achava que era trava), e não para mais por volta dos 15 segundos quando o Windows não entrega a saída de som.

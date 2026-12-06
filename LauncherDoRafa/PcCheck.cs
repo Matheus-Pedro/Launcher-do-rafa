@@ -133,7 +133,7 @@ public static class PcCheck
                     ? new PcItem("ow-ram", PcItem.Warn, Tr.T("RAM abaixo do que o Old Wolf pede"), Tr.F("{0} GB de RAM: o Old Wolf pede 32. Deixe a memória virtual ligada num SSD, com 24 GB ou mais (RAM + memória virtual: 40 GB ou mais), e feche o que pesa antes de jogar.", owRam), FixAction.VirtualMemory, Tr.T("AJUSTAR A MEMÓRIA VIRTUAL"))
                     : new PcItem("ow-ram", PcItem.Ok, Tr.T("RAM para o Old Wolf"), Tr.F("{0} GB de RAM (ele pede 32).", owRam)));
         if (port == Belobug.Key) items.AddRange(BelobugNeeds(gpuName, amdCard));
-        if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, gpuName, amdCard, nvCard));
+        if (Whiplash.IsWhiplash(port)) items.AddRange(WhiplashNeeds(port, gameDir, dataDir, gpuName, amdCard, nvCard));
         if (port == SandBar.Key) items.AddRange(SandBarNeeds(gpuName, nvCard));
         if (port == MiniVi.Key) items.AddRange(MiniViNeeds(gpuName, nvCard));
         if (port == Turing.Key) items.AddRange(TuringNeeds(gpuName, nvCard));
@@ -453,14 +453,16 @@ public static class PcCheck
     /// RAM recomendados (cada partida reserva uns 30 a 45 GB). NVIDIA: AVX2, 32 GB com a memória virtual ligada, e no
     /// Windows 10 o D3D12 Agility (D3D12\D3D12Core.dll ao lado do programa: o pacote do launcher já traz).
     /// </summary>
-    private static IEnumerable<PcItem> WhiplashNeeds(string port, string? game, string gpuName, bool amdCard, bool nvCard)
+    private static IEnumerable<PcItem> WhiplashNeeds(string port, string? game, string? dataDir, string gpuName, bool amdCard, bool nvCard)
     {
         var nv = port == Whiplash.NvidiaKey;
+        // The v2 package is compiled for portable x86-64, with runtime SIMD detection.
+        var v2 = dataDir is not null && Path.GetFullPath(dataDir).TrimEnd('\\', '/').Equals(Path.Combine(WhiplashV2.Home(port), "data"), StringComparison.OrdinalIgnoreCase);
         var name = nv ? "Whiplash NVIDIA" : "Whiplash AMD";
-        if (!System.Runtime.Intrinsics.X86.Avx2.IsSupported)
+        if (!v2 && !System.Runtime.Intrinsics.X86.Avx2.IsSupported)
             yield return new PcItem("whip-avx2", PcItem.Bad, Tr.T("Processador sem AVX2"),
                 Tr.F("O {0} precisa de um processador com AVX2 (Intel de 4ª geração ou AMD Ryzen em diante). Neste PC ele não abre.", name));
-        if (RamGb() is { } ram)
+        if (!v2 && RamGb() is { } ram)
             yield return nv
                 ? ram < 31
                     ? new PcItem("whip-ram", PcItem.Warn, Tr.T("Pouca RAM para o Whiplash NVIDIA"),
@@ -483,7 +485,7 @@ public static class PcCheck
             yield return new PcItem("port", PcItem.Bad, Tr.T("Port feito para AMD"),
                 Tr.T("O Whiplash AMD é feito e medido em placas Radeon. Para NVIDIA, use o Whiplash NVIDIA."),
                 FixAction.ChangePort, Tr.T("TROCAR PARA NVIDIA"));
-        if (!nv && amdCard && System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*6\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        if (!v2 && !nv && amdCard && System.Text.RegularExpressions.Regex.IsMatch(gpuName, @"RX\s*6\d{3}", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             yield return new PcItem("whip-gpu", PcItem.Warn, Tr.T("Placa que o Whiplash AMD ainda não segura"),
                 Tr.F("O README do Whiplash AMD avisa que nas RX 6000 a placa ainda cai no meio do jogo. Na {0}, o VIctory AMD ou o RAZDA4A XEN costumam ir melhor.", gpuName));
         // Windows 10 com o Whiplash AMD: ao contrário do NVIDIA, ele não exporta o D3D12SDKVersion (não pede o Direct3D 12
@@ -493,7 +495,7 @@ public static class PcCheck
         // fica só para quem ainda tem a versão sem o arquivo na pasta.
         if (!nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000 && game is { Length: > 0 })
         {
-            var amdRoot = Path.Combine(game, Whiplash.AmdFolder);
+            var amdRoot = v2 ? Path.Combine(game, Whiplash.AmdFolder, "v2") : Path.Combine(game, Whiplash.AmdFolder);
             var amdAgility = Directory.Exists(amdRoot) && Directory.EnumerateFiles(amdRoot, "D3D12Core.dll", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3 }).Any();
             if (Directory.Exists(amdRoot) && !amdAgility)
                 yield return new PcItem("whip-win10", PcItem.Bad, Tr.T("O Whiplash AMD não roda no Windows 10"),
@@ -503,7 +505,7 @@ public static class PcCheck
         // Windows 10: o Direct3D 12 dele não tem o shader model 6.6; o Whiplash NVIDIA traz o Agility SDK ao lado
         if (nv && OperatingSystem.IsWindows() && Environment.OSVersion.Version.Build < 22000 && game is { Length: > 0 })
         {
-            var root = Path.Combine(game, Whiplash.NvidiaFolder);
+            var root = v2 ? Path.Combine(game, Whiplash.NvidiaFolder, "v2") : Path.Combine(game, Whiplash.NvidiaFolder);
             var hasAgility = Directory.Exists(root) && Directory.EnumerateFiles(root, "D3D12Core.dll", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3 }).Any();
             if (Directory.Exists(root) && !hasAgility)
                 yield return new PcItem("whip-agility", PcItem.Bad, Tr.T("Falta o D3D12 Agility no Windows 10"),

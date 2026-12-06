@@ -438,6 +438,9 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// </summary>
     public bool MirrorOnly { get; init; }
 
+    /// <summary>Geração anterior, mantida em VERSÕES e instalada no seu diretório original.</summary>
+    public PortSource? LegacySource { get; init; }
+
     /// <summary>
     /// Prefixo das tags na própria origem (o Donnie publica "donnie-v0.1.0"). O launcher mostra e guarda a versão sem
     /// ele ("v0.1.0") e põe de volta ao perguntar à origem. Vazio = as tags da origem são a própria versão.
@@ -540,9 +543,11 @@ public sealed record PortSource(string Owner, string Repo, string AssetName, str
     /// são só as que o build-whiplash.yml compila aqui (o "dono" é o próprio repositório do launcher).
     /// </summary>
     public static PortSource WhipAmd(Config c) =>
-        new(c.LauncherOwner, c.LauncherRepo, c.WhipAmdAssetName, LauncherDoRafa.Whiplash.AmdExe, c.WhipAmdMirrorTagPrefix, LauncherDoRafa.Whiplash.AmdFolder) { MirrorOnly = true };
+        new(c.LauncherOwner, c.LauncherRepo, "whiplash-v2-amd-win64.zip", "whiplash.exe", "whiplash-v2-amd-", Path.Combine(LauncherDoRafa.Whiplash.AmdFolder, "v2"))
+        { MirrorOnly = true, LegacySource = new(c.LauncherOwner, c.LauncherRepo, c.WhipAmdAssetName, LauncherDoRafa.Whiplash.AmdExe, c.WhipAmdMirrorTagPrefix, LauncherDoRafa.Whiplash.AmdFolder) { MirrorOnly = true } };
     public static PortSource WhipNv(Config c) =>
-        new(c.LauncherOwner, c.LauncherRepo, c.WhipNvAssetName, LauncherDoRafa.Whiplash.NvidiaExe, c.WhipNvMirrorTagPrefix, LauncherDoRafa.Whiplash.NvidiaFolder) { MirrorOnly = true };
+        new(c.LauncherOwner, c.LauncherRepo, "whiplash-v2-nvidia-win64.zip", LauncherDoRafa.Whiplash.NvidiaExe, "whiplash-v2-nvidia-", Path.Combine(LauncherDoRafa.Whiplash.NvidiaFolder, "v2"))
+        { MirrorOnly = true, LegacySource = new(c.LauncherOwner, c.LauncherRepo, c.WhipNvAssetName, LauncherDoRafa.Whiplash.NvidiaExe, c.WhipNvMirrorTagPrefix, LauncherDoRafa.Whiplash.NvidiaFolder) { MirrorOnly = true } };
 
     /// <summary>O ScarlettPort fica em &lt;pasta do jogo&gt;\scarlettport (o ScarlettPort.exe e a pasta runtime com a engine).</summary>
     public static PortSource Scarlett(Config c) =>
@@ -587,6 +592,8 @@ public sealed class NoReleaseYetException(string message) : HttpRequestException
 /// <summary>Busca a última versão de um port (Victory NVIDIA ou sixmoon) e instala na pasta do build.</summary>
 public sealed class Updater(Config cfg, PortSource src)
 {
+    public static bool IsLegacyWhiplashVersion(string tag) =>
+        System.Text.RegularExpressions.Regex.IsMatch(tag, @"^v?20\d{2}[.]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     internal static string SafeName(string s) => string.Concat(s.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == ' ' ? '_' : c));
 
     /// <summary>Origem oficial primeiro; se o GitHub dele falhar, o backup no repositório do launcher.</summary>
@@ -739,11 +746,23 @@ public sealed class Updater(Config cfg, PortSource src)
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { /* sem a lista dos backups: só as da origem */ }
+        if (src.LegacySource is { } legacy)
+        {
+            try
+            {
+                foreach (var v in await new Updater(cfg, legacy).ListVersionsAsync(ct))
+                    Add(v.Tag, v.Published, v.Official, v.Backup);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch when (all.Count > 0) { /* a v2 já foi listada: indisponibilidade da API antiga não esconde a nova */ }
+        }
         if (all.Count == 0) throw new HttpRequestException("GitHub sem resposta");
         // da mais nova para a mais velha pelo número da versão (os backups saem fora de ordem); a data desempata
         var sorted = all.Values.ToList();
         sorted.Sort((a, b) =>
         {
+            if (src.LegacySource is not null && IsLegacyWhiplashVersion(a.Tag) != IsLegacyWhiplashVersion(b.Tag))
+                return IsLegacyWhiplashVersion(a.Tag) ? 1 : -1;
             var c = GitHub.CompareVersions(b.Tag, a.Tag);
             if (c == 0) c = (b.Published ?? DateTimeOffset.MinValue).CompareTo(a.Published ?? DateTimeOffset.MinValue);
             return c != 0 ? c : StringComparer.OrdinalIgnoreCase.Compare(b.Tag, a.Tag);
@@ -781,12 +800,15 @@ public sealed class Updater(Config cfg, PortSource src)
     public async Task<ReleaseInfo?> GetMirrorAsync(CancellationToken ct)
     {
         var r = await GitHub.LatestWithPrefixAsync(cfg.LauncherOwner, cfg.LauncherRepo, src.MirrorPrefix, ct);
-        return r is null ? null : FromRelease(r.Value, src.MirrorPrefix, fromMirror: true);
+        return r is not null ? FromRelease(r.Value, src.MirrorPrefix, fromMirror: true)
+            : src.LegacySource is { } legacy ? await new Updater(cfg, legacy).GetMirrorAsync(ct) : null;
     }
 
     /// <summary>O backup da mesma versão (para quando o download da origem falha).</summary>
     public async Task<ReleaseInfo?> GetMirrorOfAsync(string tag, CancellationToken ct)
     {
+        if (src.LegacySource is { } legacy && IsLegacyWhiplashVersion(tag))
+            return await new Updater(cfg, legacy).GetMirrorOfAsync(tag, ct);
         try
         {
             using var doc = await GitHub.GetJsonAsync(
@@ -831,13 +853,15 @@ public sealed class Updater(Config cfg, PortSource src)
     public async Task<string> InstallAsync(ReleaseInfo rel, string gameDir,
         IProgress<(long done, long total)> progress, CancellationToken ct)
     {
+        if (src.LegacySource is { } legacy && IsLegacyWhiplashVersion(rel.Tag))
+            return await new Updater(cfg, legacy).InstallAsync(rel, gameDir, progress, ct);
         // Testa permissão de escrita ANTES de baixar (evita baixar 2x se precisar de admin)
         var probe = Path.Combine(gameDir, $".victory_write_test_{Guid.NewGuid():N}");
         File.WriteAllText(probe, "");
         File.Delete(probe);
 
         // mesmo nome para a mesma versão: um download parado continua (GitHub.DownloadAsync)
-        var tmp = Path.Combine(GitHub.PartialDir, $"{(src.SubDir.Length > 0 ? src.SubDir : "victory")}_{SafeName(rel.Tag)}_{rel.Asset.Name}");
+        var tmp = Path.Combine(GitHub.PartialDir, $"{SafeName(src.SubDir.Length > 0 ? src.SubDir : "victory")}_{SafeName(rel.Tag)}_{rel.Asset.Name}");
         try
         {
             await GitHub.DownloadAsync(rel.Asset, tmp, progress, ct);
@@ -847,6 +871,7 @@ public sealed class Updater(Config cfg, PortSource src)
                 string? mainExe;
                 using (var zip = ZipFile.OpenRead(tmp))
                 {
+                    if (src.LegacySource is not null) WhiplashV2.ValidatePackage(zip, src.ExeName);
                     var exes = zip.Entries.Where(e => e.FullName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
                     mainExe = (!string.IsNullOrWhiteSpace(src.ExeName)
                                   ? src.ExeName.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

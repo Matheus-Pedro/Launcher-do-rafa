@@ -1,0 +1,141 @@
+name: Compilar Whiplash v2
+run-name: Whiplash v2.0.0 - AMD e NVIDIA best
+
+on:
+  push:
+    branches: ['codex/whiplash-v2']
+    paths: ['.github/workflows/build-whiplash-v2.yml', '.github/scripts/whiplash_v2.py', 'ports/whiplash/v2-source.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whiplash-v2-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fonte:
+    # GitHub requires write access to read a draft release. This job only verifies/copies the archive;
+    # third-party source is built in the separate read-only job below.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Obter fonte do rascunho e conferir SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(jq -r .tag ports/whiplash/v2-source.json)
+          asset=$(jq -r .asset ports/whiplash/v2-source.json)
+          sha=$(jq -r .sha256 ports/whiplash/v2-source.json)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir input
+          echo "$sha  input/$asset" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whiplash-v2-source
+          path: input/*.zip
+          retention-days: 14
+  build:
+    needs: fonte
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - port: amd
+            package: whiplash
+            exe: whiplash.exe
+          - port: nvidia
+            package: whiplash-nvidia
+            exe: whiplash-nvidia.exe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: whiplash-v2-source
+          path: input
+      - name: Conferir e extrair fonte
+        shell: pwsh
+        run: |
+          $meta = Get-Content ports/whiplash/v2-source.json -Raw | ConvertFrom-Json
+          $zip = Join-Path input $meta.asset
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $meta.sha256) { throw 'SHA-256 da fonte não confere' }
+          Expand-Archive -LiteralPath $zip -DestinationPath source
+      - name: Preparar Agility SDK no AMD
+        if: matrix.port == 'amd'
+        shell: pwsh
+        run: |
+          $main = 'source/amd/apps/whiplash/src/main.rs'
+          if ((Get-Content $main -Raw) -notmatch 'D3D12SDKVersion') {
+            Copy-Item ports/whiplash/amd-agility/build.rs source/amd/apps/whiplash/build.rs
+            $exports = (Get-Content ports/whiplash/amd-agility/main-append.rs -Raw).Replace('614', '620')
+            Add-Content -LiteralPath $main -Value $exports
+          }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            source/${{ matrix.port }}/target
+          key: whiplash-v2-${{ matrix.port }}-${{ hashFiles('ports/whiplash/v2-source.json') }}
+          restore-keys: whiplash-v2-${{ matrix.port }}-
+      - name: Compilar código-fonte (sem credencial de publicação)
+        working-directory: source/${{ matrix.port }}
+        shell: pwsh
+        run: |
+          rustup show active-toolchain
+          if ($LASTEXITCODE -ne 0) { throw 'toolchain indisponível' }
+          cargo build --locked --release -p ${{ matrix.package }}
+          if ($LASTEXITCODE -ne 0) { throw 'cargo build falhou' }
+      - name: Conferir comandos reais do executável
+        working-directory: source/${{ matrix.port }}
+        shell: pwsh
+        run: |
+          $exe = '.\target\release\${{ matrix.exe }}'
+          & $exe --help
+          if ($LASTEXITCODE -ne 0) { throw 'CLI --help falhou' }
+          & $exe run --help
+          if ($LASTEXITCODE -ne 0) { throw 'CLI run --help falhou' }
+          if ('${{ matrix.port }}' -eq 'amd') {
+            & $exe shaders --help
+            if ($LASTEXITCODE -ne 0) { throw 'CLI shaders --help falhou' }
+            & $exe warm --help
+            if ($LASTEXITCODE -ne 0) { throw 'CLI warm --help falhou' }
+          }
+      - name: Montar pacote com marcador v2
+        shell: pwsh
+        run: |
+          $src = 'source/${{ matrix.port }}'
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item "$src/target/release/${{ matrix.exe }}" pkg/
+          Copy-Item "$src/LICENSE", "$src/README.md", "$src/whiplash-runtime.json" pkg/
+          Copy-Item source/runtime/D3D12 pkg/D3D12 -Recurse
+          Copy-Item source/runtime/fsr pkg/fidelityfx -Recurse
+          Copy-Item source/runtime/THIRD-PARTY-NOTICES.txt pkg/
+          # Both executables import the VC++ runtime (the AMD binary imports VCRUNTIME140.dll too).
+          Get-ChildItem source/runtime/*.dll | Copy-Item -Destination pkg/
+          if ('${{ matrix.port }}' -eq 'nvidia') {
+            Copy-Item source/runtime/shader-replace pkg/shader-replace -Recurse
+          }
+          $core = 'pkg/D3D12/D3D12Core.dll'
+          $sig = Get-AuthenticodeSignature -LiteralPath $core
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'assinatura do Direct3D 12 inválida' }
+          if ((Get-Item $core).VersionInfo.FileVersion -notlike '1.620.*') { throw 'versão incompatível do Agility SDK' }
+          $pkg = 'whiplash-v2-${{ matrix.port }}-win64.zip'
+          Compress-Archive -Path pkg/* -DestinationPath $pkg -CompressionLevel Optimal
+          $hash = (Get-FileHash $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $pkg" | Set-Content "SHA256SUMS-${{ matrix.port }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whiplash-v2-${{ matrix.port }}
+          path: |
+            whiplash-v2-${{ matrix.port }}-win64.zip
+            SHA256SUMS-${{ matrix.port }}.txt
+          retention-days: 14

@@ -18,7 +18,10 @@ public partial class MainWindow
     private static readonly Regex EnvName = new(@"^[A-Za-z_][A-Za-z0-9_]*$");
 
     /// <summary>Os prefixos que cada port lê. null = o port não aceita variáveis de fora.</summary>
-    private static string[]? EnvPrefixes(string port) => port switch
+    private bool IsWhiplashV2For(string port) => Whiplash.IsWhiplash(port) && (port == PortKey ? IsWhiplashV2 : WhiplashV2.Installed(port, _settings));
+    private string ExtraEnvKey(string port) => IsWhiplashV2For(port) ? port + "-v2" : port;
+
+    private string[]? EnvPrefixes(string port) => IsWhiplashV2For(port) ? ["WHIPLASH_", "MIMALLOC_"] : port switch
     {
         "sixmoon" => ["SIXMOON_", "MIMALLOC_"],
         Donnie.Key => ["DONNIE_", "MIMALLOC_"],
@@ -32,7 +35,7 @@ public partial class MainWindow
     };
 
     /// <summary>As linhas válidas do texto (NOME=valor de um prefixo do port) e as que ficaram de fora.</summary>
-    private static (Dictionary<string, string> Ok, List<string> Ignored) ParseExtraEnv(string port, string text)
+    private (Dictionary<string, string> Ok, List<string> Ignored) ParseExtraEnv(string port, string text)
     {
         var ok = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var ignored = new List<string>();
@@ -58,14 +61,14 @@ public partial class MainWindow
     /// <summary>O texto guardado do port (no foxhound, o "extra" do launcher.ini dele, sem as pastas que o launcher põe).</summary>
     private string ExtraEnvText(string port)
     {
-        if (port != "foxhound") return _settings.ExtraEnv.GetValueOrDefault(port, "");
+        if (port != "foxhound") return _settings.ExtraEnv.GetValueOrDefault(ExtraEnvKey(port), "");
         var extra = Foxhound.ReadIni().GetValueOrDefault("extra", "");
         return string.Join("\n", extra.Split('\n').Select(l => l.TrimEnd('\r'))
             .Where(l => !l.TrimStart().StartsWith("VICTORY_DATA_DIR=", StringComparison.OrdinalIgnoreCase)
                         && !l.TrimStart().StartsWith("VICTORY_CACHE_DIR=", StringComparison.OrdinalIgnoreCase)));
     }
 
-    private void SaveExtraEnvText(string port, string text)
+    private void SaveExtraEnvText(string port, string text, string? storageKey = null)
     {
         text = text.Replace("\r", "").Trim();
         if (port == "foxhound")
@@ -75,7 +78,8 @@ public partial class MainWindow
             Foxhound.EnsureSeparateFolders();
             return;
         }
-        if (text.Length == 0) _settings.ExtraEnv.Remove(port); else _settings.ExtraEnv[port] = text;
+        var key = storageKey ?? ExtraEnvKey(port);
+        if (text.Length == 0) _settings.ExtraEnv.Remove(key); else _settings.ExtraEnv[key] = text;
         _settings.Save();
     }
 
@@ -99,6 +103,7 @@ public partial class MainWindow
     private Control? BuildExtraEnvRow()
     {
         var port = PortKey;
+        var storageKey = ExtraEnvKey(port); // a removed v1 text box may lose focus after installing v2
         if (EnvPrefixes(port) is not { } prefixes) return null;
         var help = new SolidColorBrush(Color.Parse("#8CFFFFFF"));
         var box = new TextBox
@@ -117,7 +122,7 @@ public partial class MainWindow
                 : ok.Count > 0 ? F("{0} variáveis valendo no JOGAR e no PRÉ-COMPILAR.", ok.Count)
                 : T("Uma NOME=valor por linha. Só mude se souber o que faz (o README do port ou o autor dele diz quais existem).");
         }
-        box.LostFocus += (_, _) => { SaveExtraEnvText(port, box.Text ?? ""); Check(); };
+        box.LostFocus += (_, _) => { SaveExtraEnvText(port, box.Text ?? "", storageKey); Check(); };
         box.TextChanged += (_, _) => Check();
         Check();
         var content = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0) };

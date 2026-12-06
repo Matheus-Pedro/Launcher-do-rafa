@@ -15,8 +15,8 @@ Launcher open-source que deixa a sua versão do port sempre atualizada, para pla
 | **NVIDIA e AMD** (em teste) | [mandy (Leonida Continued)](https://github.com/ProjectLeonida/mandy) | compilado pelo launcher (o mandy não publica o programa pronto) |
 | **NVIDIA e AMD** (em teste) | [ScarlettPort](https://github.com/ZigZagBoi1/ScarlettPort) | releases do repositório oficial |
 | **AMD RX 9000** (em teste) | [ReVIctory](https://github.com/ReTerryDavis/ReVIctory) | compilado pelo launcher (o ReVIctory não publica o programa pronto) |
-| **AMD RDNA 3+** (em teste) | Whiplash AMD (time Whiplash, GPL-3.0) | compilado pelo launcher a partir do código-fonte do torrent oficial (`build-whiplash.yml`, veja `ports/whiplash`) |
-| **NVIDIA RTX** (em teste) | Whiplash NVIDIA (time Whiplash, GPL-3.0) | compilado pelo launcher a partir do código-fonte do torrent oficial |
+| **AMD RDNA 3+** (em teste) | Whiplash AMD (time Whiplash, GPL-3.0) | Whiplash v2.0, compilado pelo launcher a partir dos fontes do pacote v2 (`build-whiplash-v2.yml`); a geração anterior continua em VERSÕES (veja `ports/whiplash`) |
+| **NVIDIA RTX** (em teste) | Whiplash NVIDIA (time Whiplash, GPL-3.0) | Whiplash v2.0 NVIDIA best, compilado pelo launcher a partir dos fontes do pacote v2; a geração anterior continua em VERSÕES |
 | **Placas sem mesh shaders: RX 580, GTX 10** (em teste) | [Old Wolf](https://github.com/bymsec/victory-rx580) | compilado pelo launcher: só o `victory.exe`, do código deles (`build-oldwolf.yml`), sem o launcher, o mod menu e o ScriptHook do zip deles |
 | **AMD RX 7000 e mais novas** (em teste) | [Belobug](https://git.gtahub.st/github/Belobug--VIctory-Belobug-AMD) | compilado pelo launcher: o `victory.exe` do código deles (`build-belobug.yml`), da cópia guardada no GTA HUB (o repositório saiu do GitHub); cada release leva também um backup do repositório inteiro |
 | **NVIDIA** (em teste) | [larp](https://github.com/gamingwithhomie/larp) (Community Enhanced Fork do larp da CNF) | backups das releases oficiais (`backup-larp.yml`: o pacote completo, o código-fonte e o repositório inteiro; se o GitHub deles cair, pelo espelho no Codeberg) |
