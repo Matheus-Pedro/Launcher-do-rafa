@@ -1,6 +1,7 @@
 # Backup do larp (github.com/gamingwithhomie/larp, o "Community Enhanced Fork" do larp da CNF): confere as últimas 15
 # releases da origem e guarda aqui uma cópia de cada pacote completo que ainda não tem:
 #   larp-v1.1.0-windows-nvidia-FULL.zip  ->  release "larp-<tag>"     (o port "larp", NVIDIA)
+#   larp-v1.2.0-windows-FULL.zip         ->  mesmo port NVIDIA, com nome compatível com launchers já instalados
 #   larp-v1.1.0-windows-amd-FULL.zip     ->  release "larpamd-<tag>"  (o port "larp AMD"; a tag deles é "<versão>-amd")
 # Só os pacotes FULL (o programa com o DLSS, o FSR, o D3D12 e os shaders trocados): os UPDATE e os larp.exe soltos
 # das releases antigas precisam de um pacote anterior e não instalam sozinhos. O pacote de Linux fica de fora.
@@ -75,9 +76,23 @@ jobs:
             git -C "$root/repo.git" bundle verify "$root/larp-repositorio.bundle"
           }
 
+          # O nome sem marca da placa, usado desde a v1.2.0, é o pacote NVIDIA.
+          # O nome no espelho continua reconhecível pelo launcher 3.1.20 e anteriores.
+          route_asset() {
+            mirror_name="$name"
+            case "$name" in
+              *-windows-nvidia-FULL.zip) mine="larp-$tag"; kind="NVIDIA";;
+              *-windows-amd-FULL.zip) mine="larpamd-${tag%-amd}"; kind="AMD";;
+              *-windows-FULL.zip) mine="larp-$tag"; kind="NVIDIA"; mirror_name="${name%-windows-FULL.zip}-windows-nvidia-FULL.zip";;
+              *) return 1;;
+            esac
+          }
+
           # Um backup: o pacote FULL "$3" (endereço "$4", "$7" bytes) da tag "$1" vira a release "$5" aqui.
+          # "$8" é só o nome compatível do download; não modifica o conteúdo do zip.
           backup_one() {
-            tag="$1" pre="$2" name="$3" url="$4" mine="$5" kind="$6" size="$7"
+            tag="$1" pre="$2" name="$3" url="$4" mine="$5" kind="$6" size="$7" mirror_name="$8"
+            original_name="$name"
             if gh release view "$mine" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               echo "Backup $mine já existe."; return 0
             fi
@@ -92,6 +107,10 @@ jobs:
             got=$(stat -c %s "$work/$name")
             if [ "$got" != "$size" ]; then echo "O $name veio com $got bytes, e não $size."; return 1; fi
             unzip -tq "$work/$name" >/dev/null || { echo "O $name não é um zip inteiro."; return 1; }
+            if [ "$mirror_name" != "$name" ]; then
+              mv "$work/$name" "$work/$mirror_name"
+              name="$mirror_name"
+            fi
             if [ "$SOURCE" = github ]; then
               gh api "repos/$UPSTREAM/zipball/$tag" > "$work/larp-$tag-source.zip"
               gh api "repos/$UPSTREAM/releases/tags/$tag" -q .body > "$work/upstream-notes.md" || true
@@ -108,6 +127,9 @@ jobs:
               echo "> feito pelo Launcher do Rafa. O larp é software livre sob a GPL-3.0-or-later; o código-fonte desta versão"
               echo "> (\`larp-$tag-source.zip\`) e o repositório inteiro (\`larp-repositorio.bundle\`) estão anexados."
               echo "> Nenhum arquivo do jogo está incluído: você precisa do seu próprio dump."
+              if [ "$original_name" != "$name" ]; then
+                echo "> Pacote original: \`$original_name\`. Publicado como \`$name\` para compatibilidade com os launchers existentes; conteúdo inalterado."
+              fi
               echo
               echo "---"
               echo
@@ -124,12 +146,8 @@ jobs:
           while IFS=$'\t' read -r tag pre name url size; do
             [ -n "${TAG_IN:-}" ] && [ "$tag" != "$TAG_IN" ] && continue
             case "$tag" in *[!A-Za-z0-9._-]*) echo "tag estranha: $tag"; continue;; esac
-            case "$name" in
-              *-windows-nvidia-FULL.zip) mine="larp-$tag"; kind="NVIDIA";;
-              *-windows-amd-FULL.zip) mine="larpamd-${tag%-amd}"; kind="AMD";;
-              *) continue;;
-            esac
-            bash -euo pipefail -c 'backup_one "$@"' _ "$tag" "$pre" "$name" "$url" "$mine" "$kind" "$size" </dev/null || { echo "::warning::Backup de $tag ($kind) falhou"; failed=1; }
+            route_asset || continue
+            bash -euo pipefail -c 'backup_one "$@"' _ "$tag" "$pre" "$name" "$url" "$mine" "$kind" "$size" "$mirror_name" </dev/null || { echo "::warning::Backup de $tag ($kind) falhou"; failed=1; }
           done < assets.tsv
 
           if [ -n "${KEEP:-}" ]; then
