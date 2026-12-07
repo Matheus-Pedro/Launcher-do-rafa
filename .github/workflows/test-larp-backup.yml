@@ -1,0 +1,17 @@
+name: Testar backup do larp
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/backup-larp.yml'
+      - '.github/workflows/test-larp-backup.yml'
+      - '.github/scripts/test_larp_backup.py'
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/test_larp_backup.py
