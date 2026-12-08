@@ -33,8 +33,10 @@ on:
         description: 'Limpeza: quantas versões manter (as mais novas). Vazio = não apaga nada'
         required: false
 
+# só leitura por padrão: o job que compila o código do mandy não pode escrever aqui (só o "publish" e o "cleanup",
+# que não rodam nada de fora, podem escrever)
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}
@@ -117,6 +119,8 @@ jobs:
     if: needs.check.outputs.build == '1'
     runs-on: windows-latest
     timeout-minutes: 120
+    permissions:
+      contents: read
     steps:
       - name: Baixar o mandy
         uses: actions/checkout@v4
@@ -170,8 +174,24 @@ jobs:
           Compress-Archive -Path "$out\*" -DestinationPath "mandy-win64.zip" -CompressionLevel Optimal
           Get-Item mandy-win64.zip | Format-List Name, Length
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mandy-win64
+          path: mandy-win64.zip
+          retention-days: 3
+
+  # escreve as releases daqui, sem rodar nada do código de fora (num runner novo: nada do build continua rodando)
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mandy-win64
+
       - name: Publicar a release
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
@@ -211,9 +231,11 @@ jobs:
           fi
 
   cleanup:
-    needs: [check, build]
+    needs: [check, publish]
     if: always() && inputs.manter != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
